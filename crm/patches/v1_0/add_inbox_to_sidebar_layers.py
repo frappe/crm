@@ -1,0 +1,38 @@
+import frappe
+from frappe.desk.doctype.custom_sidebar.address import SidebarAddress
+from frappe.desk.doctype.custom_sidebar.custom_sidebar import arrangement_of, write_layer
+
+from crm.fcrm.sidebar import SIDEBAR
+
+INBOX = "inbox"
+
+
+def execute():
+	"""Put the shipped Inbox row right after Dashboard in every stored layer of the CRM sidebar.
+
+	A layer anchors a new shipped row by its neighbours in the base, so a layer that moved
+	Dashboard would leave Inbox where Dashboard used to be. A layer that hides Dashboard gets
+	Inbox at the top. A layer that already places Inbox keeps its own choice.
+	"""
+	address = SidebarAddress.of(SIDEBAR)
+	# the site layer first: a user's layer is stored against the site's
+	users = frappe.get_all("Custom Sidebar", {"sidebar": SIDEBAR}, pluck="user")
+	for user in sorted((user or None for user in users), key=bool):
+		if any(row.key == INBOX for row in address.layer(user).sidebar_items):
+			continue
+		items = arrangement_of(address, user)
+		if place_inbox(items):
+			write_layer(address, user, items)
+
+
+def place_inbox(items: list[dict]) -> bool:
+	"""Move Inbox right after the shown Dashboard row, else to the top; False if there is no Inbox."""
+	inbox = next((item for item in items if item["key"] == INBOX), None)
+	if not inbox:
+		return False
+	items.remove(inbox)
+	dashboard = next(
+		(at for at, item in enumerate(items) if item["key"] == "dashboard" and not item.get("hidden")), -1
+	)
+	items.insert(dashboard + 1, inbox)
+	return True

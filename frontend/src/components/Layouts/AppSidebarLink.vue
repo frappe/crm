@@ -20,6 +20,13 @@
       >
         <span class="truncate text-sm">{{ label }}</span>
       </Tooltip>
+      <!-- a number, no dot; the rail shows none -->
+      <Badge
+        v-if="count && !isCollapsed"
+        class="ml-auto mr-2"
+        :label="count"
+        variant="subtle"
+      />
     </SidebarItem>
   </ActionContextMenu>
 </template>
@@ -34,13 +41,14 @@ import {
   useSidebarMenu,
 } from '@/components/Layouts/sidebarMenu'
 import { copyToClipboard } from '@/utils'
-import { SidebarItem, Tooltip, sidebarCollapsedKey } from 'frappe-ui'
+import { Badge, SidebarItem, Tooltip, sidebarCollapsedKey } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
   link: { type: Object, required: true },
   active: { type: Boolean, default: false },
+  count: { type: [Number, String], default: '' },
 })
 
 const emit = defineEmits(['select'])

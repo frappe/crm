@@ -72,30 +72,6 @@
                 />
               </SidebarItem>
             </ActionContextMenu>
-
-            <!-- customers' messages to act on; the count is a number, the rail shows none -->
-            <ActionContextMenu :groups="inboxGroups" ownsLinks>
-              <SidebarItem
-                class="w-full shrink-0"
-                :label="__('Inbox')"
-                :route="{ name: 'Inbox' }"
-                :active="activeItem === 'Inbox'"
-                @click="selectItem($event, 'Inbox')"
-              >
-                <template #prefix>
-                  <LucideInbox class="size-4 text-ink-gray-7" />
-                </template>
-                <span class="flex-1 truncate text-sm leading-tighter">
-                  {{ __('Inbox') }}
-                </span>
-                <Badge
-                  v-if="inbox.inboxCount"
-                  class="mr-2"
-                  :label="inbox.inboxCount"
-                  variant="subtle"
-                />
-              </SidebarItem>
-            </ActionContextMenu>
           </div>
 
           <!-- In the rail, a short line splits the rows above from the pages.
@@ -123,6 +99,7 @@
                 :key="link.key"
                 :link="link"
                 :active="activeItem === link.key"
+                :count="linkCounts[link.key]"
                 @select="selectItem"
               />
               <template v-if="isCollapsed">
@@ -212,7 +189,6 @@ import { openEditor } from '@/components/CustomizeSidebar/editor'
 import {
   SIDEBAR_MENU,
   customizeSidebarItem,
-  getLinkGroups,
   getNotificationsGroups,
   getSidebarGroups,
 } from '@/components/Layouts/sidebarMenu'
@@ -222,7 +198,6 @@ import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
 import Notifications from '@/components/Notifications.vue'
 import LucideSearch from '~icons/lucide/search'
 import LucideMessageSquare from '~icons/lucide/message-square'
-import LucideInbox from '~icons/lucide/inbox'
 import { openCommandPalette } from '@/composables/useCommandPalette'
 import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
@@ -242,11 +217,9 @@ import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { useScroll, useStorage } from '@vueuse/core'
 import { ref, computed, provide, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { copyToClipboard } from '@/utils'
+import { useRoute } from 'vue-router'
 
 const route = useRoute()
-const router = useRouter()
 const inbox = inboxStore()
 
 const views = viewsStore()
@@ -277,15 +250,8 @@ const notificationsGroups = computed(() =>
   ),
 )
 
-const inboxHref = () =>
-  new URL(router.resolve({ name: 'Inbox' }).href, window.location.origin).href
-const inboxGroups = computed(() =>
-  getLinkGroups({
-    openInNewTab: () => window.open(inboxHref(), '_blank', 'noopener'),
-    copyLink: () => copyToClipboard(inboxHref()),
-    customizeItem: customizeItem(),
-  }),
-)
+// the page links that show a count: Inbox's items to act on, a number with no dot
+const linkCounts = computed(() => ({ Inbox: inbox.inboxCount }))
 
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)
