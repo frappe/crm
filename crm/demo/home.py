@@ -127,10 +127,10 @@ def _create_meetings(records, session_user, owner_1, owner_2):
 		("ScaleUp Labs pricing call", 2.5, 30, "scaleup", ["iris.chen@example.com"]),
 	]
 	names = []
-	for subject, hours, minutes, key, emails in meetings:
+	for subject, hours, minutes, key, people in meetings:
 		starts_on = anchor + timedelta(hours=hours)
 		reference = records[key] if key else (None, None)
-		names.append(_insert_event(subject, starts_on, minutes, reference, emails))
+		names.append(_insert_event(subject, starts_on, minutes, reference, people))
 	return names
 
 
@@ -143,7 +143,7 @@ def _meeting_anchor(user):
 	return day_start + timedelta(hours=hours)
 
 
-def _insert_event(subject, starts_on, minutes, reference, emails):
+def _insert_event(subject, starts_on, minutes, reference, people):
 	doctype, docname = reference
 	event = frappe.get_doc(
 		{
@@ -154,17 +154,24 @@ def _insert_event(subject, starts_on, minutes, reference, emails):
 			"ends_on": starts_on + timedelta(minutes=minutes),
 			"reference_doctype": doctype,
 			"reference_docname": docname,
-			"event_participants": [_participant(email) for email in emails],
+			"event_participants": [_participant(person) for person in people],
 		}
 	).insert(ignore_permissions=True)
 	return event.name
 
 
-def _participant(email):
-	if frappe.db.exists("User", email):
-		return {"email": email, "reference_doctype": "User", "reference_docname": email}
-	contact = frappe.db.get_value("Contact", {"email_id": email})
-	return {"email": email, "reference_doctype": "Contact", "reference_docname": contact}
+def _participant(person):
+	"""A meeting row for a demo user (by ID) or a lead (by email); participants are listed by email."""
+	if frappe.db.exists("User", person):
+		return {
+			"email": frappe.utils.get_email_address(person),
+			"reference_doctype": "User",
+			"reference_docname": person,
+		}
+	if user := frappe.utils.get_user_by_email(person):
+		return {"email": person, "reference_doctype": "User", "reference_docname": user}
+	contact = frappe.db.get_value("Contact", {"email_id": person})
+	return {"email": person, "reference_doctype": "Contact", "reference_docname": contact}
 
 
 def _create_new_leads(session_user, owner_1):

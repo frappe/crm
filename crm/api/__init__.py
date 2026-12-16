@@ -5,6 +5,7 @@ from frappe import _
 from frappe.core.api.file import get_max_file_size
 from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations
+from frappe.utils import get_user_by_email
 
 from crm.api.deprecation import moved_to
 from crm.utils import is_frappe_version
@@ -56,12 +57,13 @@ def accept_invitation(key: str | None = None):
 	invitation = frappe.get_doc("CRM Invitation", result[0])
 
 	frappe.local.response["type"] = "redirect"
-	if frappe.db.exists("User", invitation.email) and frappe.session.user != invitation.email:
+	invitee = get_user_by_email(invitation.email)
+	if invitee and frappe.session.user != invitee:
 		accept_url = f"/api/method/crm.api.accept_invitation?key={key}"
 		frappe.local.response["location"] = "/login?" + urlencode({"redirect-to": accept_url})
 		return
 
-	is_new_user = invitation.accept()
+	user, is_new_user = invitation.accept()
 
 	# this is a GET request, which is rolled back unless a commit is requested
 	frappe.local.flags.commit = True
@@ -69,7 +71,6 @@ def accept_invitation(key: str | None = None):
 	if is_new_user:
 		# a new user has no password yet, send them to the set password page
 		# which logs them in and redirects to /crm once the password is set
-		user = frappe.get_doc("User", invitation.email)
 		frappe.local.response["location"] = user._reset_password()
 	else:
 		frappe.local.response["location"] = "/crm"

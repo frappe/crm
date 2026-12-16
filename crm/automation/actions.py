@@ -268,8 +268,7 @@ class SendEmailToRecord(AutomationAction):
 				recipients=recipient,
 				communication_type="Communication",
 				send_email=True,
-				sender=sender or None,
-				sender_full_name=frappe.db.get_value("User", sender, "full_name") if sender else None,
+				sender=sender and frappe.utils.get_mail_sender(sender),
 			)
 		finally:
 			frappe.flags.crm_automated_email = False
@@ -277,7 +276,7 @@ class SendEmailToRecord(AutomationAction):
 			"detail": _("Emailed {0}: {1}").format(recipient, subject),
 			"communication": sent.get("name"),
 			"recipient": recipient,
-			"sender": sender,
+			"sender": sender and frappe.utils.get_user_display_id(sender),
 		}
 
 	def _sender(self, params, context):
@@ -349,7 +348,9 @@ class SendCRMNotification(AutomationAction):
 		message = render_value(params.get("message") or "", doc, context)
 		for user in recipients:
 			self._notify(doc, user, text, message)
-		return _("Notified {0}").format(", ".join(recipients))
+
+		names = [frappe.utils.get_user_display_id(user) for user in recipients]
+		return _("Notified {0}").format(", ".join(names))
 
 	def _notify(self, doc, user, text, message):
 		"""Written straight rather than through `notify_user`, which drops a notification a user

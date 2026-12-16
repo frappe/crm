@@ -71,7 +71,7 @@ def remove_crm_roles(user: str):
 	if node_name:
 		frappe.delete_doc("CRM Sales Hierarchy", node_name, ignore_permissions=True)
 
-	frappe.msgprint(_("User {0} has been removed from CRM roles.").format(user))
+	frappe.msgprint(_("User {0} has been removed from CRM roles.").format(user_doc.email))
 
 
 def validate_not_a_manager_in_hierarchy(user: str):
@@ -92,7 +92,7 @@ def validate_no_role_profile(user_doc):
 	if user_doc.get("role_profiles") or user_doc.get("role_profile_name"):
 		frappe.throw(
 			_("Roles of user {0} are managed by a Role Profile. Update the Role Profile instead.").format(
-				frappe.bold(user_doc.name)
+				frappe.bold(user_doc.email)
 			),
 			title=_("Role Profile Assigned"),
 		)

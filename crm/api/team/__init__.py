@@ -31,12 +31,14 @@ def get_users(include_all: bool = False) -> tuple[list[dict], list[dict]]:
 
 
 @frappe.whitelist(methods=["POST"])
-def add_existing_users(users: list[str], role: CRMRole = "Sales User") -> None:
+def add_existing_users(users: list[str], role: CRMRole = "Sales User") -> dict:
 	"""Give existing users a CRM role, so they join the CRM.
 
-	Needs Sales Manager or System Manager; only a System Manager gives Sales Manager or
-	System Manager. Fails for a user whose roles come from a Role Profile.
-	users: the User names.
+	Returns {added, not_found}: the IDs of the users given the role, and the values that match
+	no user. Fails when none match, or for Administrator, Guest or a user whose roles come from a
+	Role Profile. Needs Sales Manager or System Manager; only a System Manager gives Sales
+	Manager or System Manager.
+	users: user IDs or emails.
 	role: the role to give; default "Sales User".
 	"""
 	frappe.only_for(["System Manager", "Sales Manager"], True)
@@ -45,9 +47,22 @@ def add_existing_users(users: list[str], role: CRMRole = "Sales User") -> None:
 		frappe.throw(_("Only System Managers can assign the System Manager role"), frappe.PermissionError)
 	if role == "Sales Manager" and not is_system_manager:
 		frappe.throw(_("Only System Managers can assign the Sales Manager role"), frappe.PermissionError)
+	# the old crm.api.user.add_existing_users passes parsed JSON without type checks
+	if not isinstance(users, list) or not all(isinstance(user, str) for user in users):
+		frappe.throw(_("Users must be a list of emails or user IDs"))
 
-	for user in users:
+	found = find_users(users)
+	if not found:
+		frappe.throw(_("No users found to add"))
+	if set(found) & set(frappe.STANDARD_USERS):
+		frappe.throw(_("Standard users can't be added"))
+
+	for user in found:
 		roles.set_crm_role(user, role)
+
+	matched = {*found, *found.values()}
+	not_found = [user for user in users if user not in matched and user.strip().lower() not in matched]
+	return {"added": list(found), "not_found": not_found}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -111,3 +126,16 @@ def invite_by_email(emails: str, role: CRMRole) -> dict | None:
 		"existing_invites": existing_invites,
 		"to_invite": to_invite,
 	}
+
+
+def find_users(users: list[str]) -> dict[str, str]:
+	"""Return {user ID: email} of the users whose ID or email is in `users`."""
+	emails = [user.strip().lower() for user in users]
+	return dict(
+		frappe.get_all(
+			"User",
+			or_filters={"name": ("in", users), "email": ("in", emails)},
+			fields=["name", "email"],
+			as_list=True,
+		)
+	)
