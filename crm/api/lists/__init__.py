@@ -248,8 +248,8 @@ def get_views(doctype: str | None = None) -> list[dict]:
 
 	Returns CRM View Settings rows: every public view and the user's own, the standard ones too.
 	filters, columns, rows, kanban_columns, kanban_fields and group_by_settings are JSON text.
-	is_default is 1 on the user's default view of its DocType. Needs read on the DocType; with
-	none, read on CRM View Settings, and views of DocTypes the user cannot read are left out.
+	is_default is 1 on the user's default view of its DocType. Needs read on CRM View Settings
+	and on the DocType; with none, views of DocTypes the user cannot read are left out.
 	doctype: the DocType whose views to return; empty for every DocType.
 	"""
 	return views.get_views(doctype)
@@ -346,6 +346,7 @@ def get_saved_view(doctype, name):
 	if not name:
 		return frappe._dict()
 
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if not frappe.get_all(
 		"CRM View Settings",
 		filters={"name": name, "dt": doctype},
