@@ -1,6 +1,7 @@
 import json
 
 import frappe
+from frappe import _
 
 from crm.api.dashboard import digest, insights
 from crm.api.dashboard.chart_options import get_all_chart_options, get_chart_resolver
@@ -9,6 +10,7 @@ from crm.fcrm.doctype.crm_dashboard.crm_dashboard import (
 	create_default_manager_dashboard,
 	default_manager_dashboard_layout,
 )
+from crm.permissions.org_hierarchy import hierarchy_enabled, team_members_query
 from crm.utils import sales_user_only
 
 
@@ -21,10 +23,11 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 	A Sales User always sees their own figures. Dates default to the current month.
 	from_date: the first day, as YYYY-MM-DD.
 	to_date: the last day, as YYYY-MM-DD.
-	user: a user ID to show one person's figures; managers only.
+	user: a user ID to show one person's figures; managers only. With the sales hierarchy on,
+	only users from get_dashboard_users.
 	"""
 	from_date, to_date = month_by_default(from_date, to_date)
-	user = own_user_for_sales_users(user)
+	user = get_dashboard_user(user)
 	# install and migrate create it; a read never does
 	saved = frappe.db.get_value("CRM Dashboard", MANAGER_DASHBOARD, "layout")
 	layout = json.loads(saved or default_manager_dashboard_layout())
@@ -32,6 +35,19 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 		resolver = get_chart_resolver(item["name"])
 		item["data"] = resolver(from_date, to_date, user) if resolver else None
 	return layout
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@sales_user_only
+def get_dashboard_users() -> list[str] | None:
+	"""Return the user IDs whose dashboard figures this user may see.
+
+	Null when any CRM user is allowed: a System Manager, or a Sales Manager while the sales
+	hierarchy is off. With it on, a Sales Manager gets themselves and the users below them.
+	A Sales User gets only themselves.
+	"""
+	return allowed_dashboard_users()
 
 
 @frappe.whitelist(methods=["GET"])
@@ -111,10 +127,24 @@ def month_by_default(from_date: str | None, to_date: str | None) -> tuple:
 	)
 
 
-def own_user_for_sales_users(user: str | None) -> str | None:
-	"""A Sales User who is not a manager sees only their own figures."""
-	roles = frappe.get_roles(frappe.session.user)
-	is_sales_manager = "Sales Manager" in roles or "System Manager" in roles
-	if "Sales User" in roles and not is_sales_manager:
+def get_dashboard_user(user: str | None) -> str | None:
+	"""The user whose figures to show. A Sales User always gets themselves."""
+	roles = frappe.get_roles()
+	if "Sales Manager" not in roles and "System Manager" not in roles:
 		return frappe.session.user
+	allowed = allowed_dashboard_users()
+	if user and allowed is not None and user not in allowed:
+		frappe.throw(_("You can only see the figures of your own team."), frappe.PermissionError)
 	return user
+
+
+def allowed_dashboard_users() -> list[str] | None:
+	roles = frappe.get_roles()
+	if "System Manager" in roles:
+		return None
+	if "Sales Manager" not in roles:
+		return [frappe.session.user]
+	if not hierarchy_enabled():
+		return None
+	# the subtree holds the manager too; a manager outside the hierarchy has only themselves
+	return team_members_query(frappe.session.user).run(pluck=True) or [frappe.session.user]

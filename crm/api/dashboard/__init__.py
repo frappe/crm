@@ -26,7 +26,8 @@ def get_chart(
 	type: not used; kept for older callers.
 	from_date: the first day, as YYYY-MM-DD.
 	to_date: the last day, as YYYY-MM-DD.
-	user: a user ID to show one person's figures; managers only.
+	user: a user ID to show one person's figures; managers only. With the sales hierarchy on,
+	only users from crm.api.dashboard.ui.get_dashboard_users.
 	"""
 	options = get_all_chart_options()
 	valid_chart_names = {option["value"] for values in options.values() for option in values}
@@ -35,7 +36,7 @@ def get_chart(
 		return {"error": _("Invalid chart name")}
 
 	from_date, to_date = ui.month_by_default(from_date, to_date)
-	return resolver(from_date, to_date, ui.own_user_for_sales_users(user))
+	return resolver(from_date, to_date, ui.get_dashboard_user(user))
 
 
 def __getattr__(name: str):
