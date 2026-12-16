@@ -28,7 +28,6 @@ from frappe.utils import (
 	get_datetime,
 	get_system_timezone,
 	get_time,
-	get_url,
 	now_datetime,
 	validate_email_address,
 )

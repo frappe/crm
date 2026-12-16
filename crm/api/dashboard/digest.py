@@ -12,7 +12,6 @@ from frappe.utils import (
 	format_date,
 	format_time,
 	get_datetime,
-	get_url,
 	get_user_display_id,
 	now_datetime,
 	pretty_date,
@@ -30,6 +29,7 @@ from crm.fcrm.doctype.crm_dashboard.home_widgets import (
 	TodaysMeetings,
 )
 from crm.fcrm.doctype.crm_task.rules import TaskDue
+from crm.utils.site_url import get_site_url
 
 DIGEST_HOUR = 8
 COUNT_CAP = 500
@@ -96,7 +96,7 @@ class MorningDigest:
 					"first_name": frappe.db.get_value("User", self.user, "first_name"),
 					"date": format_date(self.local_now.date(), "EEEE, d MMMM"),
 					"sections": sections,
-					"home_url": get_url("/crm"),
+					"home_url": get_site_url("/crm"),
 				},
 			)
 		frappe.defaults.set_user_default(LAST_RUN_KEY, str(self.now), self.user)
@@ -195,7 +195,7 @@ class MeetingsSection(Section, TodaysMeetings):
 		return {
 			"title": row.subject,
 			"detail": joined(when, _("with {0}").format(people) if names else None),
-			"url": get_url("/crm/calendar"),
+			"url": get_site_url("/crm/calendar"),
 			"join_url": link,
 		}
 
@@ -290,5 +290,5 @@ def joined(*parts) -> str:
 
 
 def record_url(doctype: str, name: str, tab: str | None = None) -> str:
-	url = get_url_to_page(doctype, name) or get_url("/crm")
+	url = get_url_to_page(doctype, name) or get_site_url("/crm")
 	return url + (f"#{tab}" if tab else "")
