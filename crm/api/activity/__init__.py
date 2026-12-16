@@ -87,6 +87,21 @@ def send_scheduled_email_now(name: str) -> None:
 		frappe.get_doc("Email Queue", queue).send()
 
 
+@frappe.whitelist(methods=["POST"])
+def copy_email_attachments(name: str) -> dict:
+	"""Copy an email's attachments for a forward of it to attach.
+
+	The forward owns the copies: taking one off the draft deletes the copy, never the email's
+	own File. The copies belong to the user and to no record, so the record's attachments stay
+	as they were. Needs read and email access to the email's record, as its timeline and sending do.
+	Returns attachments (each copy's name, file_name, file_url and file_type, at most 50) and
+	left_out (the file names not copied: private files the user may not open, files whose bytes
+	are gone, and any past 50).
+	name: the email's Communication.
+	"""
+	return email.copy_attachments_for_forward(name)
+
+
 @frappe.whitelist(methods=["GET", "POST"])
 @frappe.read_only()
 def get_unsubscribed_emails(emails: list[str], doctype: str, name: str | int) -> list[str]:
