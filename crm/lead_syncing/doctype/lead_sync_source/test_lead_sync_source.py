@@ -135,6 +135,12 @@ class IntegrationTestLeadSyncSource(IntegrationTestCase):
 			frappe.db.exists("Failed Lead Sync Log", {"source": self.source.name, "type": "Duplicate"})
 		)
 
+	def test_sync_sends_the_decrypted_token(self):
+		with patch(f"{FACEBOOK}.make_get_request", return_value={"data": []}) as request:
+			frappe.get_doc("Lead Sync Source", self.source.name)._sync_leads()
+
+		self.assertEqual(request.call_args.kwargs["params"]["access_token"], "test-token")
+
 
 def meta_lead(lead_id):
 	return {
