@@ -237,6 +237,42 @@ class RunChangeLogTest(IntegrationTestCase):
 		self.assertEqual(changes["industry"].new_value, industry)
 
 
+class GuestCreatedRecordTest(IntegrationTestCase):
+	"""A record a guest web form created is enriched without Guest realtime events."""
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _enrich_as(self, user):
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Web", "website": "https://acme.example"}
+		).insert(ignore_permissions=True)
+		frappe.set_user(user)
+		with (
+			mock.patch.object(tasks, "run_pipeline", return_value=canned_result()),
+			mock.patch.object(tasks, "capture"),
+			mock.patch.object(frappe, "publish_realtime") as publish,
+		):
+			tasks.run_enrichment("CRM Lead", lead.name, lead.website, user=user)
+		status = frappe.db.get_value(
+			"CRM Enrichment Run", {"reference_doctype": "CRM Lead", "reference_name": lead.name}, "status"
+		)
+		progress = [c for c in publish.call_args_list if c.args[0] == tasks.PROGRESS_EVENT]
+		return status, progress
+
+	def test_guest_run_completes_and_publishes_nothing(self):
+		status, progress = self._enrich_as("Guest")
+		self.assertEqual(status, "Completed")
+		self.assertEqual(progress, [])
+
+	def test_desk_user_run_publishes_to_their_own_room(self):
+		status, progress = self._enrich_as("Administrator")
+		self.assertEqual(status, "Completed")
+		self.assertTrue(progress)
+		self.assertEqual({c.kwargs["user"] for c in progress}, {"Administrator"})
+
+
 class ApiPermissionTest(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()

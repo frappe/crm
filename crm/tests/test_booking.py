@@ -11,6 +11,7 @@ from crm.api.booking import (
 	SlotUnavailableError,
 	book,
 	cancel_booking,
+	cancel_by_host,
 	custom_link,
 	get_slots,
 	reschedule_booking,
@@ -571,6 +572,14 @@ class TestBooking(IntegrationTestCase):
 		[email] = self.booking_emails(token, HOSTS[0])
 		self.assertIn("with J. Vera evil. example ·", email["Subject"])
 		self.assertNotIn("evil.example", email["Subject"] + get_text(email))
+
+	def test_the_guest_hears_the_host_cancel_reason(self):
+		token = self.book_as_guest(self.at(9))["token"]
+		cancel_by_host(frappe.get_doc("CRM Booking", {"token": token}), self.page)
+
+		host_name = frappe.db.get_value("User", HOSTS[0], "full_name")
+		to_guest = [get_text(m) for m in self.booking_emails(token, "visitor@example.com")]
+		self.assertTrue(any(f"Cancelled by {host_name}" in text for text in to_guest))
 
 	def test_one_email_cannot_fill_the_calendar(self):
 		self.book_as_guest(self.at(9))
