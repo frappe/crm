@@ -85,15 +85,22 @@ class Parser {
     return found?.[0]
   }
 
+  // the right side is read before combining: `&&` and `||` would skip reading it
   or() {
     let left = this.and()
-    while (this.take('||')) left = coerce(left) || coerce(this.and())
+    while (this.take('||')) {
+      const right = this.and()
+      left = coerce(left) || coerce(right)
+    }
     return left
   }
 
   and() {
     let left = this.comparison()
-    while (this.take('&&')) left = coerce(left) && coerce(this.comparison())
+    while (this.take('&&')) {
+      const right = this.comparison()
+      left = coerce(left) && coerce(right)
+    }
     return left
   }
 

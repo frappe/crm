@@ -32,6 +32,9 @@ const CASES = [
   'eval:!doc.missing',
   'eval:!(doc.missing || doc.organization)',
   'eval:(doc.a || doc.organization) && doc.first_name',
+  'eval:doc.missing && doc.organization',
+  'eval:doc.organization || doc.missing',
+  'eval:doc.missing && doc.organization || doc.first_name',
   'eval:doc["organization"] === "Acme"',
   'eval:doc.items.length',
   'eval:parent.organization',
@@ -49,6 +52,15 @@ describe('form builder conditions', () => {
         )
       }
     }
+  })
+
+  it('reads both sides of && and ||', () => {
+    expect(truthy('eval:doc.missing && doc.organization', doc, true)).toBe(
+      false,
+    )
+    expect(truthy('eval:doc.organization || doc.missing', doc, false)).toBe(
+      true,
+    )
   })
 
   it('shows a field while the field it names has a value', () => {
