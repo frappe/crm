@@ -173,6 +173,56 @@ class TestCommunicationStatus(IntegrationTestCase):
 			self.assertEqual(saved.sla_status, "First Response Due")
 			self.assertIsNone(get_status_source(doc).communication_status_set_by)
 
+	def test_insert_drops_sent_sla_and_source_fields(self):
+		forged = {
+			"first_responded_on": add_to_date(now_datetime(), minutes=-5),
+			"first_response_time": 10,
+			"sla_status": "Fulfilled",
+			"communication_status_set_by": "Administrator",
+			"rolling_responses": [{"responded_on": now_datetime(), "status": "Fulfilled"}],
+		}
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Forged", "sla": create_sla().name, **forged}
+		).insert()
+		deal = frappe.get_doc({"doctype": "CRM Deal", **forged}).insert()
+
+		for doc in (lead, deal):
+			self.assertIsNone(get_sla_fields(doc).first_responded_on)
+			self.assertIsNone(get_status_source(doc).communication_status_set_by)
+			self.assertFalse(frappe.get_all("CRM Rolling Response Time", filters={"parent": doc.name}))
+		self.assertEqual(get_sla_fields(lead).sla_status, "First Response Due")
+		self.assertFalse(get_sla_fields(deal).sla_status)
+
+	def test_converted_deal_keeps_the_leads_sla_fields_only(self):
+		from crm.api import lead as lead_api
+
+		lead = create_lead(create_sla())
+		send_email(lead, "Sent")
+		lead.reload()
+
+		deal = lead_api.convert_to_deal(
+			lead.name, deal={"sla_status": "Failed", "communication_status_set_by": "Guest"}
+		)
+
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal, "sla_status"), lead.sla_status)
+		self.assertEqual(
+			frappe.db.get_value("CRM Deal", deal, "communication_status_set_by"),
+			lead.communication_status_set_by,
+		)
+
+	def test_save_keeps_rolling_responses(self):
+		lead = create_lead(create_sla(rolling_responses=1))
+		send_email(lead, "Sent")
+		lead.reload()
+		stored = [(row.name, row.status) for row in lead.rolling_responses]
+
+		lead.rolling_responses[0].status = "Failed"
+		lead.append("rolling_responses", {"responded_on": now_datetime(), "status": "Fulfilled"})
+		lead.save()
+
+		lead.reload()
+		self.assertEqual([(row.name, row.status) for row in lead.rolling_responses], stored)
+
 	def test_save_without_an_sla_keeps_sla_status(self):
 		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "No SLA Lead"}).insert()
 
