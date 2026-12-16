@@ -1,7 +1,12 @@
 <!-- The reading pane's Snooze menu: a time, until the customer replies, or a picked date and time. -->
 <template>
-  <Dropdown :options="options" align="end" @update:open="onOpen">
-    <Button variant="ghost" icon="lucide-alarm-clock" :tooltip="__('Snooze')" />
+  <Dropdown v-model:open="open" :options="options" align="end">
+    <ShortcutTooltip
+      :label="__('Snooze')"
+      :combo="getShortcutCombo(SHORTCUTS.inboxSnooze)"
+    >
+      <Button variant="ghost" icon="lucide-alarm-clock" />
+    </ShortcutTooltip>
     <template #item-suffix="{ item }">
       <span v-if="item.time" class="text-sm tabular-nums text-ink-gray-5">
         {{ item.time }}
@@ -33,10 +38,12 @@
 </template>
 
 <script setup>
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { toSystemTime } from '@/composables/event'
 import { getSnoozeTimes } from '@/utils/inbox'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { DateTimePicker, Dialog, Dropdown, dayjs, dayjsLocal } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 /** `snooze`: `{ until, untilReply }`, `until` in the system's time zone. */
 const emit = defineEmits(['snooze'])
@@ -53,18 +60,18 @@ const TIME_FORMAT = {
 }
 
 const showPicker = ref(false)
+// DateTimePicker gives the picked time in the system's time zone
 const picked = ref('')
 const isFuture = computed(
   () =>
     Boolean(picked.value) &&
-    dayjsLocal().format('YYYY-MM-DD HH:mm:ss') < picked.value,
+    toSystemTime(dayjsLocal().format('YYYY-MM-DD HH:mm:ss')) < picked.value,
 )
 
 // the times count from when the menu opens, so "Later today" is three hours from then
+const open = ref(false)
 const openedAt = ref(dayjsLocal())
-function onOpen(open) {
-  if (open) openedAt.value = dayjsLocal()
-}
+watch(open, (isOpen) => isOpen && (openedAt.value = dayjsLocal()))
 
 const options = computed(() => [
   {
@@ -98,6 +105,9 @@ const options = computed(() => [
 
 function snoozeUntilPicked() {
   showPicker.value = false
-  emit('snooze', { until: toSystemTime(picked.value) })
+  emit('snooze', { until: picked.value })
 }
+
+/** Opens the menu (the H key). */
+defineExpose({ open: () => (open.value = true) })
 </script>

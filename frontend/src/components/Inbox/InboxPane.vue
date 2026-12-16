@@ -19,20 +19,26 @@
           :tooltip="__('Open {0}', [recordLabel])"
           :route="itemRoute(item)"
         />
-        <InboxSnooze v-if="isOwn" @snooze="snooze" />
-        <Button
-          v-if="isOwn || isUnassigned"
-          variant="subtle"
-          iconLeft="lucide-check"
+        <InboxSnooze v-if="isOwn" ref="snoozeMenu" @snooze="snooze" />
+        <ShortcutTooltip
+          v-if="canDone"
           :label="__('Done')"
-          :loading="acting"
-          @click="markDone"
-        />
+          :combo="getShortcutCombo(SHORTCUTS.inboxDone)"
+        >
+          <Button
+            variant="subtle"
+            iconLeft="lucide-check"
+            :label="__('Done')"
+            :loading="acting"
+            @click="markDone"
+          />
+        </ShortcutTooltip>
         <Button
           v-if="nextStep"
           variant="solid"
           :iconLeft="nextStep.icon"
           :label="nextStep.label"
+          :loading="isUnassigned && acting"
           @click="nextStep.onClick"
         />
       </div>
@@ -52,6 +58,7 @@
 
     <MessageInput
       v-if="replyByWhatsApp"
+      ref="messageInput"
       v-bind="messages"
       class="mx-5 mb-2.5"
       :sender-name="senderName"
@@ -76,6 +83,7 @@
     </MessageInput>
     <RecordComposer
       v-else-if="document.doc"
+      ref="composer"
       v-model:doc="document.doc"
       v-model:inset="composerInset"
       :doctype="record.doctype"
@@ -107,18 +115,23 @@ import {
 import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import InboxSnooze from '@/components/Inbox/InboxSnooze.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import { callEnabled } from '@/composables/telephony'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
 import { useRecordActivities } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
 import { sessionStore } from '@/stores/session'
 import { statusesStore } from '@/stores/statuses'
+import { usersStore } from '@/stores/users'
 import { itemRoute } from '@/utils/inbox'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
+import { openEmail, replyDraft } from '@framework/ui/components/Composer'
 import { MessageInput, useMessages } from '@whatsapp/ui'
 import { Badge, Button, call, toast } from 'frappe-ui'
-import { computed, provide, ref } from 'vue'
+import { computed, provide, ref, useTemplateRef } from 'vue'
 
 const props = defineProps({
   /** The open `get_items` row. */
@@ -140,6 +153,8 @@ const isDeal = record.doctype === 'CRM Deal'
 const recordLabel = isDeal ? __('deal') : __('lead')
 const isOwn = computed(() => props.item.user === user)
 const isUnassigned = computed(() => !props.item.user)
+// a teammate's item is theirs to close
+const canDone = computed(() => isOwn.value || isUnassigned.value)
 
 const { document } = useDocument(record.doctype, record.name)
 const doc = computed(() => document.doc || {})
@@ -202,15 +217,15 @@ const replyByWhatsApp = computed(
 const composerInset = ref(0)
 const showTemplates = ref(false)
 
+// Done, Snooze and Assign to me each take the item out of this list
 const acting = ref(false)
 async function act(method, params) {
+  if (acting.value) return
   acting.value = true
   try {
-    await call(`crm.api.inbox.${method}`, {
-      items: [props.item.name],
-      ...params,
-    })
+    await call(method, params)
     emit('removed', props.item.name)
+    return true
   } catch (error) {
     toast.error(error.messages?.[0] || error.message || __('Error'))
   } finally {
@@ -218,17 +233,23 @@ async function act(method, params) {
   }
 }
 
-const markDone = () => act('mark_done')
+const markDone = () =>
+  act('crm.api.inbox.mark_done', { items: [props.item.name] })
 const snooze = ({ until, untilReply }) =>
-  act('snooze', { until, until_reply: untilReply })
+  act('crm.api.inbox.snooze', {
+    items: [props.item.name],
+    until,
+    until_reply: untilReply,
+  })
 
+// the assignment replaces the Unassigned item with one of the user's own
 async function assignToMe() {
-  await call('frappe.desk.form.assign_to.add', {
+  const assigned = await act('frappe.desk.form.assign_to.add', {
     doctype: record.doctype,
     name: record.name,
     assign_to: [user],
   })
-  toast.success(__('Assigned to you'))
+  if (assigned) toast.success(__('Assigned to you'))
 }
 
 // the solid button: the next step the item asks for, if any
@@ -251,5 +272,38 @@ const nextStep = computed(() => {
       onClick: () => makeCall(doc.value.mobile_no),
     }
   return null
+})
+
+// R answers on the item's channel: WhatsApp, else a reply to the latest email
+const messageInput = useTemplateRef('messageInput')
+const composer = useTemplateRef('composer')
+function reply() {
+  if (replyByWhatsApp.value) return messageInput.value?.focus()
+  const email = feed.value.findLast(
+    (row) =>
+      row.type === 'email' &&
+      !row.pending &&
+      row.data?.deliveryStatus !== 'Scheduled',
+  )
+  if (!email) return composer.value?.open('email')
+  const { email: address } = usersStore().getUser()
+  openEmail(record.doctype, record.name, replyDraft(email, address, false))
+}
+
+const snoozeMenu = useTemplateRef('snoozeMenu')
+useShortcut({
+  shortcut: SHORTCUTS.inboxDone,
+  enabled: () => canDone.value && !acting.value,
+  action: markDone,
+})
+useShortcut({
+  shortcut: SHORTCUTS.inboxSnooze,
+  enabled: () => isOwn.value && !acting.value,
+  action: () => snoozeMenu.value?.open(),
+})
+useShortcut({
+  shortcut: SHORTCUTS.inboxReply,
+  enabled: () => Boolean(document.doc),
+  action: reply,
 })
 </script>
