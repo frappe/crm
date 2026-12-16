@@ -137,7 +137,11 @@ const Button = defineComponent({
 
 let root, app, composer, sent
 
-async function mountComposer({ canEmail = true, shown = true } = {}) {
+async function mountComposer({
+  canEmail = true,
+  canComment = true,
+  shown = true,
+} = {}) {
   root = document.createElement('div')
   document.body.appendChild(root)
   const instance = ref(null)
@@ -150,6 +154,7 @@ async function mountComposer({ canEmail = true, shown = true } = {}) {
         doctype: 'ToDo',
         title: 'Call Ada',
         canEmail,
+        canComment,
         shown,
         onSent: sent,
       }),
@@ -219,6 +224,14 @@ describe('RecordComposer', () => {
     expect(root.querySelector('[data-email-dock]')).toBeNull()
     expect(pill().textContent).toContain('Add a comment...')
     expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
+  })
+
+  it('leaves Comment out of both pills when the page takes no comments', async () => {
+    await mountComposer({ canComment: false })
+    expect(pill().textContent).toContain('Reply to Call Ada')
+    expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
+    await emailOpens()
+    expect(emailPill().textContent).not.toContain('Comment')
   })
 
   it('names the E and M keys in the pill tooltips', async () => {

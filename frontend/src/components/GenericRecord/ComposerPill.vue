@@ -41,7 +41,7 @@
     />
     <!-- named and filled, so Comment reads as the second way to write -->
     <ShortcutTooltip
-      v-if="canEmail"
+      v-if="canEmail && canComment"
       :label="__('Comment')"
       :combo="getShortcutCombo(SHORTCUTS.comment)"
     >
@@ -67,6 +67,8 @@ const props = defineProps({
   /** The record's title as the header shows it. */
   title: { type: String, required: true },
   canEmail: { type: Boolean, default: false },
+  /** Shows the Comment button beside Reply. */
+  canComment: { type: Boolean, default: true },
   /** The closed writer an unsent draft waits in: 'email', 'comment' or null. */
   draft: { type: String, default: null },
   /** The draft's opening words. */

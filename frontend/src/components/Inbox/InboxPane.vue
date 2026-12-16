@@ -172,6 +172,7 @@
       :doctype="record.doctype"
       :title="item.title || item.reference_name"
       :canEmail="true"
+      :canComment="false"
       :shown="isComposerShown"
       @sent="timeline.reload()"
     />

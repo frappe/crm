@@ -25,7 +25,7 @@
         :name="doc.name"
       >
         <!-- the minimized email's pill keeps the comment button of CRM's pill -->
-        <template #pill-actions>
+        <template v-if="canComment" #pill-actions>
           <Button
             iconLeft="lucide-message-square"
             size="sm"
@@ -108,6 +108,7 @@
         class="pointer-events-auto"
         :title="title"
         :canEmail="canEmail && !commentOnly"
+        :canComment="canComment"
         :draft="draft"
         :draftText="draftText"
         @open="open"
@@ -139,6 +140,8 @@ const props = defineProps({
   canEmail: { type: Boolean, default: false },
   /** On the Comments tab the pill adds a comment, not an email. */
   commentOnly: { type: Boolean, default: false },
+  /** Beside Reply the pills offer Comment; the Inbox replies to customers only. */
+  canComment: { type: Boolean, default: true },
   /** The band shows on the tabs that hold the feed. */
   shown: { type: Boolean, default: false },
 })
