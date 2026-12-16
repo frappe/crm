@@ -177,6 +177,14 @@ class TestTeamUsers(IntegrationTestCase):
 		self.assertEqual(old_session.get_user_info(json.dumps(["Administrator"])), info)
 		self.assertEqual(team_ui.get_user_info([]), [])
 
+	def test_get_user_info_finds_a_user_by_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		with test_user(roles=["Sales User"], generated_id=True) as user:
+			info = team_ui.get_user_info([user.email])
+
+		self.assertEqual([row.name for row in info], [user.name])
+
 
 class TestTeamRoles(IntegrationTestCase):
 	def setUp(self):
