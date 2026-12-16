@@ -116,7 +116,9 @@
                       v-bind="{ active, selected, option }"
                     >
                       <div class="flex min-w-0 flex-1 items-center gap-2">
-                        <span class="max-w-full shrink-0 truncate text-ink-gray-7">
+                        <span
+                          class="max-w-full shrink-0 truncate text-ink-gray-7"
+                        >
                           {{ option.label }}
                         </span>
                         <span

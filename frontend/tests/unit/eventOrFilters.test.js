@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 const emails = vi.hoisted(() => ({}))
 
 vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ getUser: (id) => ({ name: id, email: emails[id] ?? '' }) }),
+  usersStore: () => ({
+    getUser: (id) => ({ name: id, email: emails[id] ?? '' }),
+  }),
 }))
 vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
 

@@ -144,7 +144,11 @@ describe('usersStore.getUser by email', () => {
 
   it("keeps a user ID over another user's email", async () => {
     // Bob's legacy ID is an address that Jane now uses as her email
-    const bob = { name: 'bob@example.com', email: 'bob@work.com', full_name: 'Bob' }
+    const bob = {
+      name: 'bob@example.com',
+      email: 'bob@work.com',
+      full_name: 'Bob',
+    }
     const janeAtBob = { ...jane, email: 'bob@example.com' }
     for (const list of [
       [bob, janeAtBob],
@@ -162,7 +166,11 @@ describe('usersStore.getUser by email', () => {
   })
 
   it('keeps a user ID over an email when get_user_info returns both', async () => {
-    const bob = { name: 'bob@example.com', email: 'bob@work.com', full_name: 'Bob' }
+    const bob = {
+      name: 'bob@example.com',
+      email: 'bob@work.com',
+      full_name: 'Bob',
+    }
     server.responses.get_users = [[], []]
     server.users = [{ ...jane, email: 'bob@example.com' }, bob]
     const store = await freshStore()
@@ -177,7 +185,11 @@ describe('usersStore.getUser by email', () => {
 
   it('asks get_user_info for unknown users in chunks of 200', async () => {
     server.responses.get_users = [[], []]
-    const last = { name: 'id-449', email: 'last@example.com', full_name: 'Last' }
+    const last = {
+      name: 'id-449',
+      email: 'last@example.com',
+      full_name: 'Last',
+    }
     server.users = [last]
     const store = await freshStore()
     await server.resources.get_users.fetch()
