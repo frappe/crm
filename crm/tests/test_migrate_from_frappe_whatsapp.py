@@ -13,6 +13,14 @@ DEFAULT_URL = "https://graph.facebook.com"
 VALIDATE = "whatsapp.whatsapp.doctype.wa_settings.wa_settings.WASettings.validate"
 
 
+def accept_any_url(settings):
+	"""What a whatsapp release without an API URL check does."""
+
+
+def refuse_every_url(settings):
+	frappe.throw("refused")
+
+
 def refuse_other_urls(settings):
 	"""What a whatsapp release that checks the API URL does with one it does not accept."""
 	if settings.whatsapp_api_url != DEFAULT_URL:
@@ -28,7 +36,7 @@ class TestCopyWhatsAppApiUrl(IntegrationTestCase):
 
 	def test_a_url_wa_settings_refuses_is_logged_and_the_default_is_kept(self):
 		with (
-			patch(VALIDATE, autospec=True, side_effect=refuse_other_urls),
+			patch(VALIDATE, refuse_other_urls, create=True),
 			patch("frappe.log_error") as log_error,
 		):
 			save_settings_with_url(self.settings, "http://legacy.example.com")
@@ -37,7 +45,7 @@ class TestCopyWhatsAppApiUrl(IntegrationTestCase):
 		self.assertIn("http://legacy.example.com", log_error.call_args.kwargs["message"])
 
 	def test_a_url_wa_settings_accepts_is_copied(self):
-		with patch(VALIDATE, autospec=True):
+		with patch(VALIDATE, accept_any_url, create=True):
 			save_settings_with_url(self.settings, "https://legacy.example.com")
 
 		self.assertEqual(
@@ -45,6 +53,6 @@ class TestCopyWhatsAppApiUrl(IntegrationTestCase):
 		)
 
 	def test_a_refused_default_url_still_fails(self):
-		with patch(VALIDATE, autospec=True, side_effect=frappe.ValidationError("refused")):
+		with patch(VALIDATE, refuse_every_url, create=True):
 			with self.assertRaises(frappe.ValidationError):
 				save_settings_with_url(self.settings, DEFAULT_URL)
