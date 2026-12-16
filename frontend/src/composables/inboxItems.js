@@ -115,12 +115,21 @@ export function useInboxItems(filters) {
     })
   }
 
+  /** Drop rows that left this list, such as one marked done, before the refresh says so. */
+  function removeRows(names) {
+    const resource = items.value
+    resource.setData(
+      (resource.data || []).filter((row) => !names.includes(row.name)),
+    )
+  }
+
   return {
     items,
     rows,
     hasMore,
     loadMore,
     setRead,
+    removeRows,
     isOwn: (row) => row.user === user,
   }
 }

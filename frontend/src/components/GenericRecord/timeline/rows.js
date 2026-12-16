@@ -12,7 +12,8 @@ import NoteRow from '@/components/GenericRecord/timeline/NoteRow.vue'
 import RecordEventRow from '@/components/GenericRecord/timeline/RecordEventRow.vue'
 import SlaRow from '@/components/GenericRecord/timeline/SlaRow.vue'
 import TaskRow from '@/components/GenericRecord/timeline/TaskRow.vue'
-import { h, markRaw } from 'vue'
+import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+import { defineAsyncComponent, h, markRaw } from 'vue'
 
 /** Row types ActivityTimeline draws itself. */
 export const BUILT_IN_TYPES = [
@@ -97,6 +98,16 @@ export const TIMELINE_ROWS = {
   sla: { row: markRaw(SlaRow), icon: SlaIcon },
   converted: { row: markRaw(RecordEventRow), icon: ConvertedIcon },
   record_created: { row: markRaw(RecordEventRow), icon: RecordCreatedIcon },
+  // a feed that merges the record's WhatsApp thread in, as the Inbox's does
+  // loaded with the first such row, so a record page does not load the whatsapp app's bubble
+  whatsapp: {
+    row: markRaw(
+      defineAsyncComponent(
+        () => import('@/components/GenericRecord/timeline/WhatsAppRow.vue'),
+      ),
+    ),
+    icon: iconOf(WhatsAppIcon),
+  },
 }
 
 /**

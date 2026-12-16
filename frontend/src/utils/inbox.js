@@ -81,3 +81,25 @@ function timeFormat() {
   const format = window.sysdefaults?.time_format || 'HH:mm:ss'
   return format.replace(/:ss$/, '')
 }
+
+const DATETIME = 'YYYY-MM-DD HH:mm:ss'
+const MORNING = '09:00:00'
+
+/**
+ * The snooze menu's fixed times, as `{ key, until }` with `until` the user's
+ * local time: three hours on while that is still today, tomorrow morning and
+ * next Monday morning. `now` is the user's local time, which dayjsLocal gives.
+ */
+export function getSnoozeTimes(now = dayjsLocal()) {
+  const times = []
+  const later = now.add(3, 'hour')
+  if (later.isSame(now, 'day'))
+    times.push({ key: 'later', until: later.format(DATETIME) })
+  const tomorrow = now.add(1, 'day').format('YYYY-MM-DD')
+  times.push({ key: 'tomorrow', until: `${tomorrow} ${MORNING}` })
+  // Sunday is 0, so Monday is one day after it and a week after a Monday
+  const toMonday = (8 - now.day()) % 7 || 7
+  const monday = now.add(toMonday, 'day').format('YYYY-MM-DD')
+  times.push({ key: 'nextWeek', until: `${monday} ${MORNING}` })
+  return times
+}

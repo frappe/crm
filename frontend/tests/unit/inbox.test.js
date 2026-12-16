@@ -1,6 +1,7 @@
 import router from '@/router'
 import {
   getInboxFilters,
+  getSnoozeTimes,
   inboxTime,
   itemRoute,
   oneRowPerRecord,
@@ -113,5 +114,27 @@ describe('inboxTime', () => {
       setConfig('systemTimezone', null)
       setConfig('localTimezone', null)
     }
+  })
+})
+
+describe('getSnoozeTimes', () => {
+  const at = (datetime) =>
+    Object.fromEntries(
+      getSnoozeTimes(dayjs(datetime)).map(({ key, until }) => [key, until]),
+    )
+  it('offers later today, tomorrow morning and next Monday morning', () => {
+    // a Wednesday
+    expect(at('2026-12-16 10:15:00')).toEqual({
+      later: '2026-12-16 13:15:00',
+      tomorrow: '2026-12-17 09:00:00',
+      nextWeek: '2026-12-21 09:00:00',
+    })
+  })
+  it('leaves out later today once three hours on is tomorrow', () => {
+    expect(at('2026-12-16 21:30:00').later).toBeUndefined()
+  })
+  it('counts next week from a Sunday and a Monday', () => {
+    expect(at('2026-12-20 10:00:00').nextWeek).toBe('2026-12-21 09:00:00')
+    expect(at('2026-12-21 10:00:00').nextWeek).toBe('2026-12-28 09:00:00')
   })
 })

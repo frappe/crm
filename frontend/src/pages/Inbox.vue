@@ -37,61 +37,104 @@
       </template>
     </LayoutHeader>
 
-    <Tabs>
-      <!-- the record page tab bar's height and spacing (RecordTabBar) -->
-      <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
-        <TabTrigger
-          v-for="folder in folders"
-          :key="folder.value"
-          :value="folder.value"
-          :route="folder.route"
-        >
-          {{ folder.label }}
-          <template v-if="folder.count" #suffix>
-            <span class="tabular-nums text-ink-gray-5">{{ folder.count }}</span>
-          </template>
-        </TabTrigger>
-      </TabList>
-    </Tabs>
+    <div class="flex min-h-0 flex-1">
+      <!-- the list pane; an empty list takes the whole width, with no pane beside it -->
+      <div
+        class="flex min-h-0 flex-col"
+        :class="
+          hasPane
+            ? 'w-[400px] shrink-0 border-r border-outline-gray-1'
+            : 'flex-1'
+        "
+      >
+        <Tabs>
+          <!-- the record page tab bar's height and spacing (RecordTabBar) -->
+          <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
+            <TabTrigger
+              v-for="folder in folders"
+              :key="folder.value"
+              :value="folder.value"
+              :route="folder.route"
+            >
+              {{ folder.label }}
+              <template v-if="folder.count" #suffix>
+                <span class="tabular-nums text-ink-gray-5">
+                  {{ folder.count }}
+                </span>
+              </template>
+            </TabTrigger>
+          </TabList>
+        </Tabs>
 
-    <ScrollArea
-      ref="scrollArea"
-      class="min-h-0 flex-1"
-      viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
-    >
-      <ActionContextMenu v-if="rows.length" :groups="rowMenuGroups" ownsLinks>
-        <div
-          class="flex w-full flex-col gap-0.5 px-3 py-2"
-          @pointerdown.capture="aim.onPointerdown"
-          @contextmenu.capture="aim.onContextmenu"
+        <ScrollArea
+          ref="scrollArea"
+          class="min-h-0 flex-1"
+          viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
         >
-          <InboxRow
-            v-for="row in rows"
-            :key="row.name"
-            :row="row"
-            :folder="filters.folder"
-            :data-item="row.name"
-            @open="setRead(row, true)"
+          <ActionContextMenu
+            v-if="rows.length"
+            :groups="rowMenuGroups"
+            ownsLinks
+          >
+            <div
+              class="py-2"
+              @pointerdown.capture="aim.onPointerdown"
+              @contextmenu.capture="aim.onContextmenu"
+            >
+              <!-- the Leads list's row height and insets -->
+              <List
+                v-model:active="openName"
+                class="px-3 list-row-px-2"
+                :columns="LIST_COLUMNS"
+                :rowHeight="40"
+              >
+                <ListRows v-slot="{ item }" :items="rows">
+                  <InboxRow
+                    :row="item"
+                    :route="inboxRoute({ item: item.name })"
+                    :folder="filters.folder"
+                  />
+                </ListRows>
+              </List>
+            </div>
+          </ActionContextMenu>
+          <EmptyState
+            v-else-if="items.error"
+            inline
+            centered
+            icon="lucide-circle-alert"
+            :title="__('Could not load the Inbox')"
+            :description="items.error.messages?.[0] || items.error.message"
           />
-        </div>
-      </ActionContextMenu>
-      <EmptyState
-        v-else-if="items.error"
-        inline
-        centered
-        icon="lucide-circle-alert"
-        :title="__('Could not load the Inbox')"
-        :description="items.error.messages?.[0] || items.error.message"
-      />
-      <EmptyState
-        v-else-if="items.fetched"
-        inline
-        centered
-        icon="lucide-inbox"
-        :title="emptyState.title"
-        :description="emptyState.description"
-      />
-    </ScrollArea>
+          <EmptyState
+            v-else-if="items.fetched"
+            inline
+            centered
+            icon="lucide-inbox"
+            :title="emptyState.title"
+            :description="emptyState.description"
+          />
+        </ScrollArea>
+      </div>
+
+      <template v-if="hasPane">
+        <InboxPane
+          v-if="openRow"
+          :key="openRow.name"
+          :item="openRow"
+          @removed="onRemoved"
+        />
+        <EmptyState
+          v-else
+          inline
+          centered
+          class="flex-1"
+          icon="lucide-mail-open"
+          :title="__('No conversation open')"
+          :description="__('Pick one from the list to read and reply.')"
+        />
+      </template>
+    </div>
   </div>
 </template>
 
@@ -99,6 +142,7 @@
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { useMenuAim } from '@/components/ContextMenu/recordMenu'
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import InboxPane from '@/components/Inbox/InboxPane.vue'
 import InboxRow from '@/components/Inbox/InboxRow.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
@@ -109,15 +153,11 @@ import { getSettings } from '@/stores/settings'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
 import { copyToClipboard } from '@/utils'
-import {
-  CHANNELS,
-  channelIcon,
-  getInboxFilters,
-  itemRoute,
-} from '@/utils/inbox'
+import { CHANNELS, channelIcon, getInboxFilters } from '@/utils/inbox'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { List, ListRows } from 'frappe-ui/list'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -130,8 +170,33 @@ const { user: sessionUser } = sessionStore()
 usePageMeta(() => ({ title: __('Inbox'), icon: brand.favicon }))
 
 const filters = computed(() => getInboxFilters(route))
-const { items, rows, hasMore, loadMore, setRead, isOwn } =
+const { items, rows, hasMore, loadMore, setRead, removeRows, isOwn } =
   useInboxItems(filters)
+
+// channel icon, record and message, time
+const LIST_COLUMNS = ['1rem', 'minmax(0,1fr)', 'auto']
+
+// the open item, in the query; one not in the loaded rows leaves the pane empty
+// the List tracks an active row only with v-model:active; the row's own link opens it
+const openName = computed({
+  get: () => route.query.item || null,
+  set: () => {},
+})
+const openRow = computed(
+  () => rows.value.find((row) => row.name === openName.value) || null,
+)
+const hasPane = computed(() => rows.value.length > 0)
+
+// opening the user's own unread item reads it
+watch(openRow, (row) => row && setRead(row, true), { immediate: true })
+
+// a done or snoozed item leaves the list, and the next one opens
+function onRemoved(name) {
+  const index = rows.value.findIndex((row) => row.name === name)
+  removeRows([name])
+  const next = rows.value[index] || rows.value[index - 1]
+  router.replace(inboxRoute({ item: next?.name || null }))
+}
 
 const channelLabels = {
   Email: __('Email'),
@@ -156,7 +221,10 @@ const folders = computed(() => {
     { value: 'done', label: __('Done') },
   ].map((folder) => ({
     ...folder,
-    route: inboxRoute({ folder: folder.value === 'inbox' ? '' : folder.value }),
+    route: inboxRoute({
+      folder: folder.value === 'inbox' ? '' : folder.value,
+      item: null,
+    }),
   }))
 })
 
@@ -182,7 +250,9 @@ function scopeOption(label, scope, user = null) {
     label,
     selected: scope === current && user === currentUser,
     onClick: () =>
-      router.replace(inboxRoute({ scope: scope === 'me' ? '' : scope, user })),
+      router.replace(
+        inboxRoute({ scope: scope === 'me' ? '' : scope, user, item: null }),
+      ),
   }
 }
 
@@ -223,7 +293,7 @@ const channelOptions = computed(() =>
     label: channel ? channelLabels[channel] : __('All channels'),
     icon: channel ? channelIcon(channel) : 'lucide-layers',
     selected: filters.value.channel === channel,
-    onClick: () => router.replace(inboxRoute({ channel })),
+    onClick: () => router.replace(inboxRoute({ channel, item: null })),
   })),
 )
 
@@ -261,7 +331,10 @@ const rowMenuGroups = computed(() => {
   const row = aim.aimed.value
   if (!row) return []
   const href = () =>
-    new URL(router.resolve(itemRoute(row)).href, window.location.origin).href
+    new URL(
+      router.resolve(inboxRoute({ item: row.name })).href,
+      window.location.origin,
+    ).href
   return [
     {
       items: [
