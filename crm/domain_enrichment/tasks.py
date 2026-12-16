@@ -196,10 +196,10 @@ def run_enrichment(
 	Failed, logged, and an error event is published.
 	"""
 	user = user or frappe.session.user
-	# A guest web form just created the record: report progress to no one, and save
-	# the result without a write check.
-	from_guest = user == "Guest"
-	if from_guest:
+	# A web form sender (a guest or a website user) just created the record: report
+	# progress to no one, and save the result without a write check.
+	from_web_form = user == "Guest" or frappe.db.get_value("User", user, "user_type") != "System User"
+	if from_web_form:
 		user = None
 	started_on = frappe.utils.now_datetime()
 
@@ -220,7 +220,7 @@ def run_enrichment(
 		result = run_pipeline(website, cfg=cfg, progress=progress)
 
 		doc = frappe.get_doc(reference_doctype, reference_name)
-		if not from_guest:
+		if not from_web_form:
 			doc.check_permission("write")
 		# Drop changes that only differ in type (9000 vs "9000"), so the toast's
 		# filled fields, which decide whether Undo shows, match the stored rows.
@@ -230,7 +230,7 @@ def run_enrichment(
 			if frappe.utils.cstr(change.old_value) != frappe.utils.cstr(change.new_value)
 		]
 		if changes:
-			doc.save(ignore_permissions=from_guest)  # nosemgrep: frappe-ignore-permissions
+			doc.save(ignore_permissions=from_web_form)  # nosemgrep: frappe-ignore-permissions
 		filled_fields = filled_labels(changes)
 
 		write_run(
