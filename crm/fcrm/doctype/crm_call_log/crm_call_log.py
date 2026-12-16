@@ -4,12 +4,13 @@
 import frappe
 from frappe import _, generate_hash
 from frappe.model.document import Document
-from frappe.utils import strip_html_tags
+from frappe.utils import get_datetime, strip_html_tags
 
 from crm.api import activity
 from crm.api import lead as lead_api
-from crm.api.activity.interactions import record
+from crm.api.activity.interactions import get_routed_record, record
 from crm.api.deprecation import moved_to
+from crm.api.inbox.writers import Message, add_inbound, clear
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 from crm.integrations.phone_lookup import find_contact_by_phone_number
 from crm.utils import seconds_to_duration
@@ -32,6 +33,7 @@ CALL_LOG_FIELDS = (
 	"creation",
 	"recording_url",
 )
+MISSED_CALL_STATUSES = ("No Answer", "Busy", "Failed", "Canceled")
 # get_call_log lists at most this many notes and tasks
 LINKED_LIMIT = 50
 NOTE_TEXT_LENGTH = 300
@@ -91,6 +93,24 @@ class CRMCallLog(Document):
 			at = self.end_time or self.start_time or self.creation
 			for doctype, docname in self.get_crm_references().items():
 				record(doctype, docname, "Outbound", at)
+		self.update_inbox()
+
+	def update_inbox(self):
+		"""A missed incoming call asks for a call back; an answered one clears the record's items."""
+		if self.type != "Incoming":
+			return
+		references = self.get_crm_references()
+		before = self.get_doc_before_save()
+		# telephony integrations link the record in a later save than the one that sets the status
+		if before and before.status == self.status and before.get_crm_references() == references:
+			return
+		at = self.start_time or self.creation
+		records = {get_routed_record(doctype, docname) for doctype, docname in references.items()}
+		for doctype, docname in records:
+			if self.status in MISSED_CALL_STATUSES:
+				add_inbound(doctype, docname, Message("Call", self.doctype, self.name, get_datetime(at)))
+			elif self.status == "Completed":
+				clear(doctype, docname, self.end_time or at)
 
 	@staticmethod
 	def get_additional_list_data(calls):

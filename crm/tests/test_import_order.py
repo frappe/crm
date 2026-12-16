@@ -11,6 +11,8 @@ FIRST_IMPORTS = (
 	"crm.api.activity",
 	"crm.api.activity.activities",
 	"crm.api.activity.interactions",
+	"crm.api.inbox",
+	"crm.api.inbox.writers",
 	"crm.api.activity.ui",
 	"crm.api.comment",
 	"crm.api.email",

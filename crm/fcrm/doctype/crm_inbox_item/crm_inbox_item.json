@@ -1,0 +1,173 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-16 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "status",
+  "is_read",
+  "column_break_state",
+  "snoozed_until",
+  "until_reply",
+  "section_break_reference",
+  "reference_doctype",
+  "reference_name",
+  "column_break_sender",
+  "sender",
+  "sender_name",
+  "is_discarded",
+  "section_break_last",
+  "last_message_at",
+  "last_channel",
+  "last_preview",
+  "column_break_source",
+  "last_source_doctype",
+  "last_source_name"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "description": "Empty for Unassigned"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Open\nSnoozed\nDone",
+   "default": "Open",
+   "in_list_view": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "is_read",
+   "fieldtype": "Check",
+   "label": "Read",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_state",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "snoozed_until",
+   "fieldtype": "Datetime",
+   "label": "Snoozed Until"
+  },
+  {
+   "fieldname": "until_reply",
+   "fieldtype": "Check",
+   "label": "Until They Reply",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_reference",
+   "fieldtype": "Section Break",
+   "label": "Record"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Link",
+   "label": "Reference Document Type",
+   "options": "DocType",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference Name",
+   "options": "reference_doctype",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_sender",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sender",
+   "fieldtype": "Data",
+   "label": "Sender",
+   "description": "Email address or phone number of an unmatched sender"
+  },
+  {
+   "fieldname": "sender_name",
+   "fieldtype": "Data",
+   "label": "Sender Name"
+  },
+  {
+   "fieldname": "is_discarded",
+   "fieldtype": "Check",
+   "label": "Discarded",
+   "default": "0"
+  },
+  {
+   "fieldname": "section_break_last",
+   "fieldtype": "Section Break",
+   "label": "Latest Message"
+  },
+  {
+   "fieldname": "last_message_at",
+   "fieldtype": "Datetime",
+   "label": "Last Message At",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "last_channel",
+   "fieldtype": "Select",
+   "label": "Last Channel",
+   "options": "Email\nWhatsApp\nCall"
+  },
+  {
+   "fieldname": "last_preview",
+   "fieldtype": "Small Text",
+   "label": "Last Preview"
+  },
+  {
+   "fieldname": "column_break_source",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_source_doctype",
+   "fieldtype": "Link",
+   "label": "Last Source Document Type",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "last_source_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Last Source Name",
+   "options": "last_source_doctype"
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-16 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "FCRM",
+ "name": "CRM Inbox Item",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "last_message_at",
+ "sort_order": "DESC",
+ "states": []
+}

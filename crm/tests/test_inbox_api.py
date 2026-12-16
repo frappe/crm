@@ -1,0 +1,171 @@
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, now_datetime
+
+from crm.api import inbox as inbox_api
+from crm.api.inbox import get_counts, get_items, mark_done, mark_read, mark_unread, snooze
+from crm.tests.test_home import AGENT, MANAGER, make_user
+from crm.tests.test_inbox import ITEM, items
+from crm.tests.test_interactions import at, make_communication, make_deal, make_lead
+from crm.tests.test_record_api import AgentApiRules
+from crm.tests.test_reply_alerts import assign_to
+from crm.tests.test_team_widgets import hierarchy_node
+
+OUTSIDER = "inbox.outsider@example.com"
+ITEM_KEYS = {
+	"name",
+	"user",
+	"reference_doctype",
+	"reference_name",
+	"status",
+	"snoozed_until",
+	"until_reply",
+	"is_read",
+	"last_message_at",
+	"last_channel",
+	"last_preview",
+	"last_source_doctype",
+	"last_source_name",
+	"title",
+}
+
+
+class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = inbox_api
+	methods = frozenset({"get_items", "get_counts", "mark_done", "snooze", "mark_read", "mark_unread"})
+	reads = frozenset({"get_items", "get_counts"})
+
+
+class InboxApiTestCase(IntegrationTestCase):
+	def setUp(self):
+		make_user(AGENT, "Sales User")
+		make_user(MANAGER, "Sales User", "Sales Manager")
+		make_user(OUTSIDER, "Sales User")
+		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 0)
+		frappe.db.delete(ITEM)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def inbound(self, *users, minutes=0, doctype="CRM Lead") -> str:
+		name = make_lead() if doctype == "CRM Lead" else make_deal(make_lead())
+		if users:
+			assign_to(doctype, name, *users)
+		make_communication(doctype, name, "Received", at(minutes))
+		return name
+
+	def names(self, **kwargs) -> list[str]:
+		return [row["reference_name"] for row in get_items(**kwargs)]
+
+	def item(self, record: str, user: str | None):
+		return items(reference_name=record, user=user or ("is", "not set"))[0].name
+
+
+class TestGetItems(InboxApiTestCase):
+	def test_rows_have_the_item_fields_and_the_title_newest_first(self):
+		older = self.inbound(AGENT, minutes=0)
+		newer = self.inbound(AGENT, minutes=5, doctype="CRM Deal")
+		frappe.set_user(AGENT)
+		rows = get_items()
+		self.assertEqual([row["reference_name"] for row in rows], [newer, older])
+		self.assertEqual(set(rows[0]), ITEM_KEYS)
+		self.assertEqual(rows[1]["title"], "Interactions")
+
+	def test_folders_scope_and_channel(self):
+		lead = self.inbound(AGENT)
+		unassigned = self.inbound()
+		frappe.db.set_value(ITEM, self.item(lead, AGENT), "status", "Done")
+
+		frappe.set_user(MANAGER)
+		self.assertEqual(self.names(scope="unassigned"), [unassigned])
+		self.assertEqual(self.names(scope="user", user=AGENT), [])
+		self.assertEqual(self.names(folder="Done", scope="user", user=AGENT), [lead])
+		self.assertEqual(self.names(scope="all", channel="WhatsApp"), [])
+		self.assertIn(unassigned, self.names(scope="all", channel="Email"))
+
+	def test_sales_user_sees_only_items_on_records_they_can_read(self):
+		self.inbound(AGENT)
+		hidden = self.inbound(OUTSIDER)
+		unassigned = self.inbound()
+		frappe.set_user(AGENT)
+		self.assertEqual(len(self.names()), 1)
+		for scope in ("all", "unassigned"):
+			self.assertNotIn(hidden, self.names(scope=scope))
+			self.assertNotIn(unassigned, self.names(scope=scope))
+		self.assertEqual(self.names(scope="user", user=OUTSIDER), [])
+
+	def test_manager_in_the_hierarchy_sees_their_team_only(self):
+		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
+		frappe.db.delete("CRM Sales Hierarchy", {"user": ["in", [AGENT, MANAGER, OUTSIDER]]})
+		hierarchy_node(AGENT, reports_to=hierarchy_node(MANAGER, is_group=1))
+		hierarchy_node(OUTSIDER)
+		team = self.inbound(AGENT)
+		outside = self.inbound(OUTSIDER)
+
+		frappe.set_user(MANAGER)
+		self.assertEqual(self.names(scope="user", user=AGENT), [team])
+		self.assertEqual(self.names(scope="user", user=OUTSIDER), [])
+		self.assertNotIn(outside, self.names(scope="all"))
+
+	def test_page_length_is_bounded(self):
+		with self.assertRaises(frappe.ValidationError):
+			get_items(page_length=101)
+
+
+class TestItemActions(InboxApiTestCase):
+	def test_own_items_take_done_snooze_and_read_state(self):
+		lead = self.inbound(AGENT)
+		name = self.item(lead, AGENT)
+		frappe.set_user(AGENT)
+
+		mark_read([name])
+		self.assertEqual(frappe.db.get_value(ITEM, name, "is_read"), 1)
+		mark_unread([name])
+		self.assertEqual(frappe.db.get_value(ITEM, name, "is_read"), 0)
+
+		until = add_days(now_datetime(), 1)
+		snooze([name], until=str(until))
+		self.assertEqual(frappe.db.get_value(ITEM, name, ["status", "until_reply"]), ("Snoozed", 0))
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 1})
+
+		snooze([name], until_reply=True)
+		self.assertEqual(frappe.db.get_value(ITEM, name, ["snoozed_until", "until_reply"]), (None, 1))
+
+		mark_done([name])
+		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 0})
+
+	def test_snooze_needs_a_future_time_or_until_reply(self):
+		name = self.item(self.inbound(AGENT), AGENT)
+		frappe.set_user(AGENT)
+		with self.assertRaises(frappe.ValidationError):
+			snooze([name])
+		with self.assertRaises(frappe.ValidationError):
+			snooze([name], until=str(add_days(now_datetime(), -1)))
+
+	def test_a_teammates_items_are_read_only(self):
+		name = self.item(self.inbound(AGENT), AGENT)
+		frappe.set_user(MANAGER)
+		for action in (mark_done, mark_read, lambda names: snooze(names, until_reply=True)):
+			with self.assertRaises(frappe.PermissionError):
+				action([name])
+		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Open")
+
+	def test_done_on_unassigned_clears_it_for_everyone_but_snooze_is_refused(self):
+		name = self.item(self.inbound(), None)
+		frappe.set_user(MANAGER)
+		with self.assertRaises(frappe.PermissionError):
+			snooze([name], until_reply=True)
+		mark_done([name])
+		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
+
+	def test_sales_user_cannot_clear_unassigned_items_they_cannot_read(self):
+		name = self.item(self.inbound(), None)
+		frappe.set_user(AGENT)
+		with self.assertRaises(frappe.PermissionError):
+			mark_done([name])
+
+	def test_missing_items_and_empty_lists_fail(self):
+		frappe.set_user(AGENT)
+		with self.assertRaises(frappe.DoesNotExistError):
+			mark_done(["no-such-item"])
+		with self.assertRaises(frappe.ValidationError):
+			mark_done([])
