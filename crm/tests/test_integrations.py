@@ -2,6 +2,7 @@
 # See license.txt
 
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import frappe
 import requests
@@ -23,6 +24,7 @@ from crm.integrations.exotel.handler import (
 	EXOTEL_CALL_STATUSES,
 	EXOTEL_TIMEOUT,
 	get_call_log_status,
+	get_status_updater_url,
 	handle_request,
 	normalize_call_status,
 )
@@ -31,6 +33,7 @@ from crm.integrations.phone_lookup import (
 	find_contact_by_phone_number,
 	find_contact_lead_or_deal_from_number,
 )
+from crm.tests import request_from_other_host
 
 
 class TestIntegrations(IntegrationTestCase):
@@ -69,6 +72,13 @@ class TestIntegrations(IntegrationTestCase):
 
 		self.assertFalse(result["integrations"]["twilio"])
 		self.assertTrue(result["integrations"]["exotel"])
+
+	def test_status_callback_uses_the_site_host_not_the_request_host(self):
+		frappe.db.set_single_value("CRM Exotel Settings", "webhook_verify_token", "token-1200")
+		with request_from_other_host():
+			callback = urlparse(get_status_updater_url())
+		self.assertEqual(callback.hostname, frappe.local.site)
+		self.assertIn("key=token-1200", callback.query)
 
 	def test_get_user_default_calling_medium_no_agent(self):
 		"""Test get_user_default_calling_medium when user has no telephony agent record"""

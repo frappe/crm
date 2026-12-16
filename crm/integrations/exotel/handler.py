@@ -9,6 +9,7 @@ from crm.api.deprecation import moved_to
 from crm.api.integrations import telephony
 from crm.integrations.exotel.sla import enqueue_call_response
 from crm.integrations.phone_lookup import find_contact_by_phone_number
+from crm.utils.site_url import get_site_url
 
 EXOTEL_TIMEOUT = 30
 
@@ -113,11 +114,9 @@ def get_all_exophones():
 
 
 def get_status_updater_url():
-	from frappe.utils.data import get_url
-
 	webhook_verify_token = get_exotel_settings().get_password("webhook_verify_token", raise_exception=False)
-	return get_url(
-		f"api/method/crm.integrations.exotel.handler.handle_request"
+	return get_site_url(
+		f"/api/method/crm.integrations.exotel.handler.handle_request"
 		f"?key={webhook_verify_token}&agent={frappe.session.user}"
 	)
 

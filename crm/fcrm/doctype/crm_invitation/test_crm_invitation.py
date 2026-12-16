@@ -2,12 +2,21 @@
 # See license.txt
 
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import frappe
+from frappe.email.doctype.email_queue.email_queue import EmailQueue
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_user_by_email, now
 
 from crm.permissions.test_org_hierarchy import make_user
+from crm.tests import (
+	OTHER_HOST,
+	get_linked_urls,
+	get_queued_email_html,
+	make_default_outgoing_email_account,
+	request_from_other_host,
+)
 
 
 class TestCRMInvitation(IntegrationTestCase):
@@ -25,6 +34,20 @@ class TestCRMInvitation(IntegrationTestCase):
 		self.assertEqual(invitation.status, "Pending")
 		self.assertTrue(invitation.key)
 		self.assertEqual(invitation.invited_by, frappe.session.user)
+
+	def test_invite_email_uses_the_site_host_not_the_request_host(self):
+		make_default_outgoing_email_account("_Test Invitation", "invitations@example.com")
+		# queue the email but do not send it: sending commits
+		with request_from_other_host(), patch.object(EmailQueue, "send"):
+			invitation = frappe.get_doc(
+				doctype="CRM Invitation", email="invitee@example.com", role="Sales User"
+			)
+			invitation.insert(ignore_permissions=True)
+		html = get_queued_email_html("invitee@example.com")
+		self.assertNotIn(OTHER_HOST, html)
+		invite_links = [url for url in get_linked_urls(html) if invitation.key in url]
+		self.assertEqual(len(invite_links), 1)
+		self.assertEqual(urlparse(invite_links[0]).hostname, frappe.local.site)
 
 	def test_accept_pending_invitation(self):
 		invitation = self.make_invitation()
