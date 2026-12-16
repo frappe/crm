@@ -10,7 +10,7 @@ from crm.fcrm.doctype.crm_dashboard.crm_dashboard import (
 	create_default_manager_dashboard,
 	default_manager_dashboard_layout,
 )
-from crm.permissions.org_hierarchy import hierarchy_enabled, team_members_query
+from crm.permissions.org_hierarchy import permission_query_conditions, team_members_query
 from crm.utils import sales_user_only
 
 
@@ -43,9 +43,9 @@ def get_dashboard(from_date: str | None = None, to_date: str | None = None, user
 def get_dashboard_users() -> list[str] | None:
 	"""Return the user IDs whose dashboard figures this user may see.
 
-	Null when any CRM user is allowed: a System Manager, or a Sales Manager while the sales
-	hierarchy is off. With it on, a Sales Manager gets themselves and the users below them.
-	A Sales User gets only themselves.
+	Null when any CRM user is allowed: whoever sees every lead, such as a System Manager or a
+	Sales Manager outside the sales hierarchy. A Sales Manager placed in the hierarchy gets
+	themselves and the users below them. A Sales User gets only themselves.
 	"""
 	return allowed_dashboard_users()
 
@@ -139,12 +139,11 @@ def get_dashboard_user(user: str | None) -> str | None:
 
 
 def allowed_dashboard_users() -> list[str] | None:
-	roles = frappe.get_roles()
-	if "System Manager" in roles:
+	"""Same scope as the lead and deal lists: unrestricted there means any user here."""
+	user = frappe.session.user
+	if not permission_query_conditions(user, "CRM Lead"):
 		return None
-	if "Sales Manager" not in roles:
-		return [frappe.session.user]
-	if not hierarchy_enabled():
-		return None
-	# the subtree holds the manager too; a manager outside the hierarchy has only themselves
-	return team_members_query(frappe.session.user).run(pluck=True) or [frappe.session.user]
+	if "Sales Manager" not in frappe.get_roles():
+		return [user]
+	# a restricted Sales Manager is placed in the hierarchy; the subtree holds them too
+	return team_members_query(user).run(pluck=True)

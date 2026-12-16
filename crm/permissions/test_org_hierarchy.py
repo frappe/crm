@@ -257,6 +257,16 @@ class TestOrgHierarchy(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_dashboard_unplaced_sales_manager_sees_anyone(self):
+		make_user("unplaced.manager@hier.test", roles=["Sales Manager"])
+		frappe.set_user("unplaced.manager@hier.test")
+		try:
+			self.assertIsNone(get_dashboard_users())
+			self.assertTrue(get_dashboard(user="rep1@hier.test"))
+			self.assertIn("value", get_chart("total_leads", user="outsider@hier.test"))
+		finally:
+			frappe.set_user("Administrator")
+
 	def test_dashboard_sales_user_still_sees_only_themselves(self):
 		frappe.set_user("rep1@hier.test")
 		try:
