@@ -140,11 +140,12 @@ def set_status_source_by_hand(doc: Document):
 
 def keep_server_set_fields(doc: Document):
 	"""Undo what a save sent for the SLA and status-source fields; the SLA and the status set them later.
-	A new record starts with them empty, unless it is a deal that copies its lead's (`copies_lead_sla`)."""
+	A record created in a web request starts with them empty, unless it is a deal that copies its
+	lead's (`copies_lead_sla`). Server code outside a request, such as a data import, may set them."""
 	if not doc.is_new():
 		stored = doc.get_latest()
 		doc.update({field: copy_value(stored.get(field)) for field in SERVER_SET_FIELDS})
-	elif not doc.flags.copies_lead_sla:
+	elif getattr(frappe.local, "request", None) and not doc.flags.copies_lead_sla:
 		doc.update({field: [] if field == "rolling_responses" else None for field in SERVER_SET_FIELDS})
 
 
