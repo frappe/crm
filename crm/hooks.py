@@ -539,6 +539,14 @@ standard_dropdown_items = [
 		"is_standard": 1,
 	},
 	{
+		"name1": "explore_crm",
+		"label": "Explore CRM",
+		"type": "Route",
+		"icon": "compass",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
 		"name1": "documentation",
 		"label": "Documentation",
 		"type": "Route",
