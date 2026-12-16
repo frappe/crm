@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import random
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -238,6 +239,31 @@ class TestWhatsAppMessagePermissions(ReferenceRecordTestCase):
 		self.assertNotIn(hidden.name, names)
 		self.assertFalse(frappe.has_permission("WA Message", "read", hidden.name, user=OUTSIDER))
 
+	def test_unfiled_message_shown_on_a_readable_contact_can_be_reacted_to_and_replied_to(self):
+		message = make_message(message_id="wamid.contact")
+		link_profile(message.to, "Contact", make_contact())
+		self.assertTrue(frappe.has_permission("WA Message", "read", message.name, user=OUTSIDER))
+		for action in self.get_message_actions(message):
+			self.run_as(OUTSIDER, action)
+
+	def test_message_filed_under_a_hidden_deal_cannot_be_reacted_to_or_replied_to(self):
+		message = make_message(reference=("CRM Deal", make_deal(REP).name), message_id="wamid.deal")
+		link_profile(message.to, "Contact", make_contact())
+		for action in self.get_message_actions(message):
+			with self.assertRaises(frappe.PermissionError):
+				self.run_as(OUTSIDER, action)
+
+	def get_message_actions(self, message):
+		from whatsapp.whatsapp.api import messages
+
+		submit = patch("whatsapp.whatsapp.api.messages._submit")
+		submit.start()
+		self.addCleanup(submit.stop)
+		return (
+			lambda: messages.react_to_message(message.name, "👍"),
+			lambda: messages.send_message(to=message.to, message="hi", reply_to=message.name),
+		)
+
 	def test_message_on_no_record_is_hidden_from_sales_users(self):
 		message = make_message()
 		self.assertReaders(message, allowed=[], denied=[REP, PEER, OUTSIDER])
@@ -305,7 +331,7 @@ def link_profile(profile, doctype, name):
 	profile.save(ignore_permissions=True)
 
 
-def make_message(reference=None, profile=None, owner=None):
+def make_message(reference=None, profile=None, owner=None, message_id=None):
 	if not profile:
 		profile = make_profile()
 	doc = frappe.get_doc(
@@ -316,6 +342,7 @@ def make_message(reference=None, profile=None, owner=None):
 			"whatsapp_account": frappe.db.get_value("WA Profile", profile, "whatsapp_account"),
 			"to": profile,
 			"message": "secret",
+			"message_id": message_id,
 		}
 	)
 	return insert_as(doc, reference, owner)

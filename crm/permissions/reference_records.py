@@ -118,8 +118,8 @@ class WhatsAppMessageScope(ReferenceRecordScope):
 	"""A lead or deal also shows the messages of the conversations linked to it that are filed under no lead or deal.
 
 	A message filed under a lead or deal follows only that lead or deal, even in a shared conversation.
-	A message filed under another record is its owner's. CRM scopes only its sales roles: another app's
-	grant on WA Message stays that app's.
+	In lists, a message filed under another record is its owner's. CRM scopes only its sales roles:
+	another app's grant on WA Message stays that app's.
 	"""
 
 	doctype = "WA Message"
@@ -143,6 +143,27 @@ class WhatsAppMessageScope(ReferenceRecordScope):
 			)
 			rules.append(is_outside_records(row) & row["to"].isin(profiles))
 		return rules
+
+	def has_permission(self, doc, ptype: str) -> bool:
+		if super().has_permission(doc, ptype):
+			return True
+		return ptype in ("read", "select") and self.is_in_a_readable_conversation(doc)
+
+	def is_in_a_readable_conversation(self, doc) -> bool:
+		"""A message the whatsapp app's get_messages shows on some record the user can read, so they can react and reply.
+
+		That is a message filed under a document the user can read, or, filed under nothing, one in a
+		conversation linked to a record the user can read.
+		"""
+		if doc.reference_doctype and doc.reference_docname:
+			if frappe.db.exists(doc.reference_doctype, doc.reference_docname):
+				return can_read_document(doc.reference_doctype, doc.reference_docname, self.user)
+		links = frappe.get_all(
+			"Dynamic Link",
+			filters={"parenttype": "WA Profile", "parent": doc.to},
+			fields=["link_doctype", "link_name"],
+		)
+		return any(can_read_document(link.link_doctype, link.link_name, self.user) for link in links)
 
 
 SCOPES = {scope.doctype: scope for scope in (NoteScope, TaskScope, WhatsAppMessageScope)}
@@ -169,6 +190,12 @@ def can_read_record(doctype: str | None, name: str | None, user: str) -> bool:
 		return True
 	record = frappe.qb.DocType(doctype)
 	return bool(readable_records_query(user, doctype).where(record.name == name).limit(1).run())
+
+
+def can_read_document(doctype: str, name: str, user: str) -> bool:
+	if doctype in RECORD_DOCTYPES:
+		return can_read_record(doctype, name, user)
+	return frappe.db.exists(doctype, name) and bool(frappe.has_permission(doctype, "read", name, user=user))
 
 
 def has_sales_role(user: str) -> bool:
