@@ -3,7 +3,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-const jane = { name: 'ab12cd34ef', email: 'jane@example.com', full_name: 'Jane Doe' }
+const jane = {
+  name: 'ab12cd34ef',
+  email: 'jane@example.com',
+  full_name: 'Jane Doe',
+}
 
 const server = vi.hoisted(() => ({ responses: {}, resources: {} }))
 const { setRecordTitles } = vi.hoisted(() => ({ setRecordTitles: vi.fn() }))

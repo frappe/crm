@@ -26,7 +26,9 @@ describe('record titles on a frappe with the kit cache', () => {
   })
 
   it("reads titles from the kit's cache, never with its own request", () => {
-    kit.getLinkTitle.mockReturnValueOnce('Jane Doe').mockReturnValueOnce(undefined)
+    kit.getLinkTitle
+      .mockReturnValueOnce('Jane Doe')
+      .mockReturnValueOnce(undefined)
     expect(getRecordTitle('User', 'ab12cd34ef')).toBe('Jane Doe')
     expect(getRecordTitle('User', 'p1q2r3s4t5')).toBe('')
     expect(kit.getLinkTitle).toHaveBeenCalledWith('User', 'ab12cd34ef')
