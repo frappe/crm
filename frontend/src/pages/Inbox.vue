@@ -1,0 +1,298 @@
+<template>
+  <div class="flex h-full flex-col overflow-hidden">
+    <LayoutHeader>
+      <template #left-header>
+        <ViewBreadcrumbs routeName="Inbox" />
+      </template>
+      <template #right-header>
+        <DropdownSheet
+          align="end"
+          :options="scopeOptions"
+          :title="__('Whose inbox')"
+        >
+          <Button
+            variant="ghost"
+            :label="scopeLabel"
+            iconRight="lucide-chevron-down"
+          />
+        </DropdownSheet>
+        <DropdownSheet
+          align="end"
+          :options="channelOptions"
+          :title="__('Channel')"
+        >
+          <Button
+            v-if="filters.channel"
+            variant="ghost"
+            :label="channelLabels[filters.channel]"
+            :iconLeft="channelIcon(filters.channel)"
+          />
+          <Button
+            v-else
+            variant="ghost"
+            icon="lucide-list-filter"
+            :tooltip="__('Filter by channel')"
+          />
+        </DropdownSheet>
+      </template>
+    </LayoutHeader>
+
+    <Tabs>
+      <TabList class="shrink-0 gap-5 px-5">
+        <TabTrigger
+          v-for="folder in folders"
+          :key="folder.value"
+          :value="folder.value"
+          :route="folder.route"
+        >
+          {{ folder.label }}
+          <template v-if="folder.count" #suffix>
+            <span class="tabular-nums text-ink-gray-5">{{ folder.count }}</span>
+          </template>
+        </TabTrigger>
+      </TabList>
+    </Tabs>
+
+    <ScrollArea
+      ref="scrollArea"
+      class="min-h-0 flex-1"
+      viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+    >
+      <ActionContextMenu v-if="rows.length" :groups="rowMenuGroups" ownsLinks>
+        <div
+          class="flex w-full flex-col gap-0.5 px-3 py-2"
+          @pointerdown.capture="aim.onPointerdown"
+          @contextmenu.capture="aim.onContextmenu"
+        >
+          <InboxRow
+            v-for="row in rows"
+            :key="row.name"
+            :row="row"
+            :folder="filters.folder"
+            :data-item="row.name"
+            @open="setRead(row, true)"
+          />
+        </div>
+      </ActionContextMenu>
+      <EmptyState
+        v-else-if="items.fetched"
+        inline
+        centered
+        icon="lucide-inbox"
+        :title="emptyState.title"
+        :description="emptyState.description"
+      />
+    </ScrollArea>
+  </div>
+</template>
+
+<script setup>
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { useMenuAim } from '@/components/ContextMenu/recordMenu'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import InboxRow from '@/components/Inbox/InboxRow.vue'
+import LayoutHeader from '@/components/LayoutHeader.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { useInboxItems } from '@/composables/inboxItems'
+import { inboxStore } from '@/stores/inbox'
+import { getSettings } from '@/stores/settings'
+import { sessionStore } from '@/stores/session'
+import { usersStore } from '@/stores/users'
+import { copyToClipboard } from '@/utils'
+import {
+  CHANNELS,
+  channelIcon,
+  getInboxFilters,
+  itemRoute,
+} from '@/utils/inbox'
+import { useInfiniteScroll } from '@vueuse/core'
+import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+const route = useRoute()
+const router = useRouter()
+const { brand } = getSettings()
+const inbox = inboxStore()
+const users = usersStore()
+const { user: sessionUser } = sessionStore()
+
+usePageMeta(() => ({ title: __('Inbox'), icon: brand.favicon }))
+
+const filters = computed(() => getInboxFilters(route))
+const { items, rows, hasMore, loadMore, setRead, isOwn } =
+  useInboxItems(filters)
+
+const channelLabels = {
+  Email: __('Email'),
+  WhatsApp: __('WhatsApp'),
+  Call: __('Missed call'),
+}
+
+// a folder or filter change keeps the others
+function inboxRoute({ folder = route.params.folder, ...query }) {
+  const merged = { ...route.query, ...query }
+  for (const key of Object.keys(merged)) if (!merged[key]) delete merged[key]
+  return { name: 'Inbox', params: { folder: folder || '' }, query: merged }
+}
+
+const folders = computed(() => {
+  // counts are the session user's own; another scope's list has its own
+  const counts = filters.value.scope === 'me' ? inbox.counts.data || {} : {}
+  return [
+    { value: 'inbox', label: __('Inbox'), count: counts.inbox },
+    { value: 'snoozed', label: __('Snoozed'), count: counts.snoozed },
+    { value: 'done', label: __('Done') },
+  ].map((folder) => ({
+    ...folder,
+    route: inboxRoute({ folder: folder.value === 'inbox' ? '' : folder.value }),
+  }))
+})
+
+const teammates = computed(() =>
+  (users.crmUsers || [])
+    .filter((user) => user.name !== sessionUser && user.enabled !== 0)
+    .sort((a, b) => a.full_name.localeCompare(b.full_name)),
+)
+
+const scopeLabel = computed(() => {
+  const { scope, user } = filters.value
+  if (scope === 'user')
+    return (
+      teammates.value.find((t) => t.name === user)?.full_name || __('Teammate')
+    )
+  return {
+    me: __('Assigned to me'),
+    unassigned: __('Unassigned'),
+    all: __('Everyone I can see'),
+  }[scope]
+})
+
+function scopeOption(label, scope, user = null) {
+  const { scope: current, user: currentUser } = filters.value
+  return {
+    label,
+    selected: scope === current && user === currentUser,
+    onClick: () =>
+      router.replace(inboxRoute({ scope: scope === 'me' ? '' : scope, user })),
+  }
+}
+
+const scopeOptions = computed(() =>
+  [
+    {
+      group: '',
+      hideLabel: true,
+      options: [
+        scopeOption(__('Assigned to me'), 'me'),
+        scopeOption(__('Unassigned'), 'unassigned'),
+        scopeOption(__('Everyone I can see'), 'all'),
+      ],
+    },
+    teammatesGroup.value,
+  ].filter(Boolean),
+)
+
+// a short team is listed in the menu; a longer one in a submenu, so the menu fits
+const MENU_TEAMMATES = 8
+const teammatesGroup = computed(() => {
+  const options = teammates.value.map((t) =>
+    scopeOption(t.full_name, 'user', t.name),
+  )
+  if (!options.length) return null
+  if (options.length <= MENU_TEAMMATES)
+    return { group: __('Teammates'), options }
+  const label = __('Teammates')
+  return {
+    group: label,
+    hideLabel: true,
+    options: [{ label, icon: 'lucide-users', submenu: options }],
+  }
+})
+
+const channelOptions = computed(() =>
+  [null, ...CHANNELS].map((channel) => ({
+    label: channel ? channelLabels[channel] : __('All channels'),
+    icon: channel ? channelIcon(channel) : 'lucide-layers',
+    selected: filters.value.channel === channel,
+    onClick: () => router.replace(inboxRoute({ channel })),
+  })),
+)
+
+const emptyState = computed(() => {
+  const { folder, scope, channel } = filters.value
+  if (folder === 'Snoozed')
+    return {
+      title: __('Nothing snoozed'),
+      description: __('Snoozed items wait here until they come back.'),
+    }
+  if (folder === 'Done')
+    return {
+      title: __('Nothing done yet'),
+      description: __('Items you mark done show up here.'),
+    }
+  if (channel || scope !== 'me')
+    return {
+      title: __('All caught up'),
+      description: __('Nothing needs a reply here.'),
+    }
+  return {
+    title: __('All caught up'),
+    description: __(
+      'New replies, WhatsApp messages and missed calls on your leads and deals show up here.',
+    ),
+  }
+})
+
+// right-click on a row: open it in a new tab, copy its link, mark it read or unread
+const aim = useMenuAim((target) => {
+  const name = target.closest?.('[data-item]')?.dataset.item
+  return rows.value.find((row) => row.name === name) || null
+})
+const rowMenuGroups = computed(() => {
+  const row = aim.aimed.value
+  if (!row) return []
+  const href = () =>
+    new URL(router.resolve(itemRoute(row)).href, window.location.origin).href
+  return [
+    {
+      items: [
+        {
+          label: __('Open in new tab'),
+          icon: 'lucide-external-link',
+          onClick: () => window.open(href(), '_blank', 'noopener'),
+        },
+        {
+          label: __('Copy link'),
+          icon: 'lucide-link',
+          onClick: () => copyToClipboard(href()),
+        },
+      ],
+    },
+    isOwn(row) && {
+      items: [
+        row.is_read
+          ? {
+              label: __('Mark as unread'),
+              icon: 'lucide-mail',
+              onClick: () => setRead(row, false),
+            }
+          : {
+              label: __('Mark as read'),
+              icon: 'lucide-mail-open',
+              onClick: () => setRead(row, true),
+            },
+      ],
+    },
+  ].filter(Boolean)
+})
+
+// the next page loads as the list nears its end
+const scrollArea = ref(null)
+useInfiniteScroll(
+  computed(() => scrollArea.value?.viewportElement),
+  loadMore,
+  { distance: 200, canLoadMore: () => hasMore.value },
+)
+</script>

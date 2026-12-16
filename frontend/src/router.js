@@ -66,6 +66,12 @@ const routes = [
     name: 'Notifications',
     component: () => import('@/pages/MobileNotification.vue'),
   },
+  // scope, user and channel are in the query: ?scope=user&user=<id>&channel=WhatsApp
+  {
+    path: '/inbox/:folder(snoozed|done)?',
+    name: 'Inbox',
+    component: () => import('@/pages/Inbox.vue'),
+  },
   {
     path: '/dashboard',
     name: 'Dashboard',
