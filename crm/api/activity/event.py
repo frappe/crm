@@ -478,7 +478,7 @@ def _get_notification_recipients(notification):
 	emails = [email.strip().lower() for email in notification.get("event_participants", []) if email]
 	users = frappe.get_all(
 		"User",
-		filters={"name": ("!=", "Guest")},
+		filters={"name": ("!=", "Guest"), "enabled": 1},
 		or_filters={"name": notification.get("owner"), "email": ("in", emails)},
 		fields=["name", "email"],
 	)

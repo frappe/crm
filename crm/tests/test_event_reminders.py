@@ -299,6 +299,24 @@ class TestEventReminders(IntegrationTestCase):
 
 		self.assertCountEqual(recipients, [self.owner, participant.name])
 
+	def test_a_disabled_participant_gets_no_reminder(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		with test_user(roles=["Sales User"], generated_id=True, enabled=0) as participant:
+			event = self.make_event(
+				customers=[
+					{
+						"reference_doctype": "User",
+						"reference_docname": participant.name,
+						"email": participant.email,
+					}
+				]
+			)
+
+			recipients = self.run_scheduler_job(event)
+
+		self.assertCountEqual(recipients, [self.owner])
+
 	def test_the_reminder_log_names_users_by_email_and_administrator_by_name(self):
 		from frappe.core.doctype.user.test_user import test_user
 
