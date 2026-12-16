@@ -184,6 +184,101 @@ class TestFormAPI(IntegrationTestCase):
 		# "Qualification" is a Deal status; the guard must keep it off the Lead
 		self.assertNotEqual(lead.status, "Qualification")
 
+	def submit_deal_form_as_guest(self, data):
+		"""Send `data` through the framework's accept() as Guest, then run the job it
+		queued, as Guest too. Return the response and the saved deal."""
+		from unittest.mock import patch
+
+		from frappe.website.doctype.web_form.web_form import accept
+
+		route = f"guest-deal-{frappe.generate_hash(length=6).lower()}"
+		fieldnames = ("first_name", "email", "mobile_no", "organization_name")
+		fields = [{"fieldname": f, "fieldtype": "Data"} for f in fieldnames]
+		name = make_form(route, document_type="CRM Deal", title=route, fields=fields)
+		F.set_published(name, 1)
+		frappe.form_dict["web_form"] = name
+		frappe.set_user("Guest")
+		with patch("frappe.enqueue") as enqueue:
+			response = accept(web_form=name, data={"first_name": "Visitor", **data}).as_dict()
+		if enqueue.call_args:
+			from crm.api.settings.web_forms import link_submitted_people
+
+			link_submitted_people(enqueue.call_args.kwargs["deal"], enqueue.call_args.kwargs["details"])
+		frappe.set_user("Administrator")
+		return response, frappe.get_doc("CRM Deal", response["name"])
+
+	def make_contact(self, email, mobile_no):
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Known Person",
+				"email_ids": [{"email_id": email, "is_primary": 1}],
+				"phone_nos": [{"phone": mobile_no, "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		return contact.name
+
+	def make_organization(self, name):
+		return frappe.get_doc(
+			{
+				"doctype": "CRM Organization",
+				"organization_name": name,
+				"website": "https://known-org-wf.example",
+				"annual_revenue": 987654,
+				"organization_logo": "/files/known-org-wf-logo.png",
+				"company_description": "Known org description WF",
+				"linkedin": "https://www.linkedin.com/company/known-org-wf",
+			}
+		).insert(ignore_permissions=True)
+
+	def assert_no_people(self, response):
+		self.assertFalse(response.get("contacts"))
+		self.assertFalse(response.get("organization"))
+		self.assertFalse(response.get("email"))
+		self.assertFalse(response.get("mobile_no"))
+
+	def test_guest_deal_form_answers_the_same_for_known_and_new_people(self):
+		"""A guest's response never carries the deal's contact or organization, whether
+		the details match existing records or not. The job then links or creates them."""
+		contact = self.make_contact("wf-known@test.invalid", "+15550101")
+		org = self.make_organization("Known Org WF")
+
+		for data, hidden in (
+			({"email": "wf-known@test.invalid"}, "+15550101"),
+			({"mobile_no": "+15550101"}, "wf-known@test.invalid"),
+		):
+			response, deal = self.submit_deal_form_as_guest(data)
+			self.assert_no_people(response)
+			for value in (contact, "Known Person", hidden):
+				self.assertNotIn(value, frappe.as_json(response))
+			self.assertEqual([(c.contact, c.is_primary) for c in deal.contacts], [(contact, 1)])
+
+		response, deal = self.submit_deal_form_as_guest({"organization_name": org.name})
+		self.assert_no_people(response)
+		# website, logo and LinkedIn all carry "known-org-wf"
+		for value in ("known-org-wf", "987654", "Known org description"):
+			self.assertNotIn(value, frappe.as_json(response))
+		self.assertEqual(deal.organization, org.name)
+
+		response, deal = self.submit_deal_form_as_guest(
+			{"email": "wf-new-person@test.invalid", "organization_name": "New Org WF"}
+		)
+		self.assert_no_people(response)
+		new_contact = frappe.db.get_value(
+			"Contact Email", {"email_id": "wf-new-person@test.invalid"}, "parent"
+		)
+		self.assertEqual([c.contact for c in deal.contacts], [new_contact])
+		self.assertEqual(deal.email, "wf-new-person@test.invalid")
+		self.assertEqual(deal.organization, "New Org WF")
+
+	def test_a_sender_who_can_read_people_gets_them_linked_at_once(self):
+		contact = self.make_contact("wf-known@test.invalid", "+15550101")
+		frappe.flags.in_web_form = True
+		deal = frappe.get_doc(
+			{"doctype": "CRM Deal", "first_name": "Ada", "email": "wf-known@test.invalid"}
+		).insert(ignore_permissions=True)
+		self.assertEqual([c.contact for c in deal.contacts], [contact])
+
 	# ---- field conditional logic ----
 
 	def test_save_form_persists_field_conditional_rules(self):

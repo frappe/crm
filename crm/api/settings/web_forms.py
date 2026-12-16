@@ -17,6 +17,20 @@ from frappe import _
 from frappe.utils.telemetry import capture
 
 ALLOWED_DOCTYPES = ("CRM Lead", "CRM Deal")
+PERSON_FIELDS = ("first_name", "last_name", "email", "mobile_no")
+# what `create_contact` and `create_organization` read from a submission
+SUBMITTED_DETAIL_FIELDS = (
+	*PERSON_FIELDS,
+	"salutation",
+	"gender",
+	"organization",
+	"organization_name",
+	"website",
+	"territory",
+	"industry",
+	"annual_revenue",
+	"no_of_employees",
+)
 FORM_SOURCE = "Web Form"
 FORM_MODULE = "FCRM"
 
@@ -576,19 +590,55 @@ def enrich_form_submission(doc):
 
 	from crm.api.deal.creation import create_contact, create_organization
 
+	wants_organization = doc.get("organization_name") and not doc.get("organization")
+	wants_contact = not doc.get("contacts") and any(doc.get(f) for f in PERSON_FIELDS)
+	if not (wants_organization or wants_contact):
+		return
+
+	# Senders without read access to contacts and organizations get the same answer
+	# either way: their organization and contact are found or made after the request.
+	if not can_read_people():
+		doc.flags.submitted_details = {f: doc.get(f) for f in SUBMITTED_DETAIL_FIELDS}
+		return
+
 	# auto-create the linked Organization from the org name (as the CRM does for deals)
-	if doc.get("organization_name") and not doc.get("organization"):
-		created = create_organization(doc)
-		if created:
-			doc.organization = created
+	if wants_organization:
+		doc.organization = create_organization(doc)
 
 	# auto-create & link a primary Contact from the person's details
-	if not doc.get("contacts") and (
-		doc.get("first_name") or doc.get("last_name") or doc.get("email") or doc.get("mobile_no")
-	):
-		contact = create_contact(doc)
-		if contact:
-			doc.append("contacts", {"contact": contact, "is_primary": 1})
+	if wants_contact:
+		doc.append("contacts", {"contact": create_contact(doc), "is_primary": 1})
+
+
+def can_read_people() -> bool:
+	return frappe.has_permission("Contact", "read") and frappe.has_permission("CRM Organization", "read")
+
+
+def link_after_submission(doc):
+	"""Called from the CRM Deal `after_insert`: queue the organization and contact
+	that `enrich_form_submission` left for after the submission is saved."""
+	if details := doc.flags.get("submitted_details"):
+		frappe.enqueue(
+			"crm.api.settings.web_forms.link_submitted_people",
+			queue="short",
+			enqueue_after_commit=True,
+			deal=doc.name,
+			details=details,
+		)
+
+
+def link_submitted_people(deal: str, details: dict):
+	"""Find or create the Organization and primary Contact of a deal created through
+	a web form, from the details it was submitted with."""
+	from crm.api.deal.creation import create_contact, create_organization
+
+	details = frappe._dict(details)
+	doc = frappe.get_doc("CRM Deal", deal)
+	if details.organization_name and not doc.organization:
+		doc.organization = create_organization(details)
+	if not doc.contacts and any(details.get(f) for f in PERSON_FIELDS):
+		doc.append("contacts", {"contact": create_contact(details), "is_primary": 1})
+	doc.save(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
 
 
 def _check_form_answers(doc):
