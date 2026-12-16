@@ -79,10 +79,24 @@ class TestNotePermissions(ReferenceRecordTestCase):
 		note = make_note(reference=("CRM Lead", make_lead(REP).name))
 		self.assertReaders(note, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
 
-	def test_outsider_cannot_change_a_note_on_a_hidden_deal(self):
+	def test_outsider_cannot_change_or_delete_a_note_on_a_hidden_deal(self):
 		note = make_note(reference=("CRM Deal", make_deal(REP).name))
 		with self.assertRaises(frappe.PermissionError):
 			self.run_as(OUTSIDER, frappe.client.set_value, "FCRM Note", note.name, "content", "changed")
+		with self.assertRaises(frappe.PermissionError):
+			self.run_as(OUTSIDER, frappe.client.delete, "FCRM Note", note.name)
+		self.run_as(REP, frappe.client.delete, "FCRM Note", note.name)
+		self.assertFalse(frappe.db.exists("FCRM Note", note.name))
+
+	def test_count_and_value_leave_out_a_note_on_a_hidden_deal(self):
+		note = make_note(reference=("CRM Deal", make_deal(REP).name))
+		filters = {"name": note.name}
+		self.assertEqual(self.run_as(OUTSIDER, frappe.client.get_count, "FCRM Note", filters), 0)
+		self.assertEqual(self.run_as(REP, frappe.client.get_count, "FCRM Note", filters), 1)
+		self.assertFalse(self.run_as(OUTSIDER, frappe.client.get_value, "FCRM Note", "content", filters))
+		self.assertEqual(
+			self.run_as(REP, frappe.client.get_value, "FCRM Note", "content", filters)["content"], "secret"
+		)
 
 	def test_note_cannot_be_added_to_a_hidden_deal(self):
 		deal = make_deal(REP)
@@ -91,21 +105,34 @@ class TestNotePermissions(ReferenceRecordTestCase):
 			self.run_as(OUTSIDER, frappe.client.insert, {**note, "reference_docname": deal.name})
 		self.assertTrue(self.run_as(REP, frappe.client.insert, {**note, "reference_docname": deal.name}))
 
+	def test_note_cannot_be_added_to_a_hidden_deal_in_another_case(self):
+		deal = make_deal(REP)
+		note = {"doctype": "FCRM Note", "title": "x", "reference_doctype": "CRM Deal"}
+		with self.assertRaises(frappe.PermissionError):
+			self.run_as(OUTSIDER, frappe.client.insert, {**note, "reference_docname": deal.name.lower()})
+
 	def test_note_cannot_be_moved_to_a_hidden_deal(self):
 		note = make_note(reference=("CRM Deal", make_deal(OUTSIDER).name), owner=OUTSIDER)
+		hidden = make_deal(REP).name
 		with self.assertRaises(frappe.PermissionError):
 			self.run_as(
-				OUTSIDER,
-				frappe.client.set_value,
-				"FCRM Note",
-				note.name,
-				"reference_docname",
-				make_deal(REP).name,
+				OUTSIDER, frappe.client.set_value, "FCRM Note", note.name, "reference_docname", hidden
 			)
 
 	def test_note_on_no_record_belongs_to_its_owner_and_their_managers(self):
 		note = make_note(owner=REP)
 		self.assertReaders(note, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
+
+	def test_note_with_an_empty_name_counts_as_on_no_record(self):
+		note = make_note(owner=REP)
+		frappe.db.set_value(
+			"FCRM Note", note.name, {"reference_doctype": "CRM Deal", "reference_docname": ""}
+		)
+		self.assertReaders(note, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
+
+	def test_note_on_another_record_stays_readable_to_sales_users(self):
+		note = make_note(reference=("Contact", make_contact()))
+		self.assertReaders(note, allowed=[REP, PEER, OUTSIDER, MANAGER], denied=[])
 
 	def test_note_of_a_call_follows_the_call(self):
 		note = make_note()
@@ -113,6 +140,24 @@ class TestNotePermissions(ReferenceRecordTestCase):
 		call.link_with_reference_doc("FCRM Note", note.name)
 		call.save(ignore_permissions=True)
 		self.assertReaders(note, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
+
+	def test_call_does_not_open_a_note_filed_under_a_deal(self):
+		note = make_note(reference=("CRM Deal", make_deal(REP).name))
+		call = make_call_log(caller=OUTSIDER)
+		call.link_with_reference_doc("FCRM Note", note.name)
+		call.save(ignore_permissions=True)
+		self.assertReaders(note, allowed=[REP], denied=[OUTSIDER])
+
+	def test_call_cannot_link_a_note_the_user_cannot_read(self):
+		hidden = make_note(reference=("CRM Deal", make_deal(REP).name))
+		own = make_note(owner=OUTSIDER)
+		for values in (
+			{"note": hidden.name},
+			{"links": [{"link_doctype": "FCRM Note", "link_name": hidden.name}]},
+		):
+			with self.assertRaises(frappe.PermissionError):
+				self.run_as(OUTSIDER, insert_call, OUTSIDER, values)
+		self.assertTrue(self.run_as(OUTSIDER, insert_call, OUTSIDER, {"note": own.name}))
 
 
 class TestTaskPermissions(ReferenceRecordTestCase):
@@ -135,6 +180,32 @@ class TestTaskPermissions(ReferenceRecordTestCase):
 		call.save(ignore_permissions=True)
 		self.assertReaders(task, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
 
+	def test_call_cannot_link_a_task_the_user_cannot_read(self):
+		hidden = make_task(reference=("CRM Deal", make_deal(REP).name))
+		links = [{"link_doctype": "CRM Task", "link_name": str(hidden.name)}]
+		with self.assertRaises(frappe.PermissionError):
+			self.run_as(OUTSIDER, insert_call, OUTSIDER, {"links": links})
+
+	def test_outsider_cannot_delete_a_task_on_a_hidden_deal(self):
+		task = make_task(reference=("CRM Deal", make_deal(REP).name))
+		with self.assertRaises(frappe.PermissionError):
+			self.run_as(OUTSIDER, frappe.client.delete, "CRM Task", task.name)
+
+
+class TestUnscopedUsers(ReferenceRecordTestCase):
+	def test_hierarchy_off_keeps_sales_users_to_their_own_records(self):
+		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 0)
+		note = make_note(reference=("CRM Deal", make_deal(REP).name))
+		task = make_task(reference=("CRM Lead", make_lead(REP).name))
+		for doc in (note, task):
+			self.assertReaders(doc, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
+
+	def test_sales_manager_outside_the_tree_and_system_manager_read_everything(self):
+		make_user("lone-manager@refrec.test", roles=["Sales Manager"])
+		make_user("admin@refrec.test", roles=["System Manager"])
+		note = make_note(reference=("CRM Deal", make_deal(REP).name))
+		self.assertReaders(note, allowed=["lone-manager@refrec.test", "admin@refrec.test"], denied=[OUTSIDER])
+
 
 @requires_whatsapp
 class TestWhatsAppMessagePermissions(ReferenceRecordTestCase):
@@ -149,17 +220,38 @@ class TestWhatsAppMessagePermissions(ReferenceRecordTestCase):
 		message = make_message(reference=("CRM Deal", make_deal(REP).name))
 		self.assertReaders(message, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
 
-	def test_message_in_a_conversation_of_a_readable_deal(self):
-		deal = make_deal(REP)
+	def test_unfiled_message_in_a_conversation_of_a_readable_deal(self):
 		unfiled = make_message()
-		profile = frappe.get_doc("WA Profile", unfiled.to)
-		profile.append("links", {"link_doctype": "CRM Deal", "link_name": deal.name})
-		profile.save(ignore_permissions=True)
+		link_profile(unfiled.to, "CRM Deal", make_deal(REP).name)
 		self.assertReaders(unfiled, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
+
+	def test_own_lead_in_the_conversation_does_not_open_the_messages_of_a_hidden_deal(self):
+		hidden = make_message(reference=("CRM Deal", make_deal(REP).name))
+		unfiled = make_message(profile=hidden.to)
+		lead = make_lead(OUTSIDER)
+		mine = make_message(reference=("CRM Lead", lead.name), profile=hidden.to, owner=OUTSIDER)
+		link_profile(hidden.to, "CRM Lead", lead.name)
+
+		names = self.list_names("WA Message", OUTSIDER)
+		self.assertIn(mine.name, names)
+		self.assertIn(unfiled.name, names)
+		self.assertNotIn(hidden.name, names)
+		self.assertFalse(frappe.has_permission("WA Message", "read", hidden.name, user=OUTSIDER))
 
 	def test_message_on_no_record_is_hidden_from_sales_users(self):
 		message = make_message()
 		self.assertReaders(message, allowed=[], denied=[REP, PEER, OUTSIDER])
+
+	def test_profile_links_only_records_the_user_can_read(self):
+		name = make_message().to
+		for owner, allowed in ((OUTSIDER, False), (REP, True)):
+			profile = frappe.get_doc("WA Profile", name)
+			profile.append("links", {"link_doctype": "CRM Deal", "link_name": make_deal(owner).name})
+			if allowed:
+				self.run_as(MANAGER, profile.save)
+			else:
+				with self.assertRaises(frappe.PermissionError):
+					self.run_as(MANAGER, profile.save)
 
 	def test_users_without_a_sales_role_are_left_to_other_apps(self):
 		make_user("agent@refrec.test")
@@ -187,7 +279,49 @@ def insert_as(doc, reference, owner):
 	return doc
 
 
-def make_message(reference=None):
+def make_contact():
+	return (
+		frappe.get_doc({"doctype": "Contact", "first_name": "Someone"}).insert(ignore_permissions=True).name
+	)
+
+
+def insert_call(caller, values):
+	call = frappe.get_doc(
+		{
+			"doctype": "CRM Call Log",
+			"id": frappe.generate_hash(length=12),
+			"type": "Outgoing",
+			"status": "Completed",
+			"caller": caller,
+			**values,
+		}
+	)
+	return call.insert()
+
+
+def link_profile(profile, doctype, name):
+	profile = frappe.get_doc("WA Profile", profile)
+	profile.append("links", {"link_doctype": doctype, "link_name": name})
+	profile.save(ignore_permissions=True)
+
+
+def make_message(reference=None, profile=None, owner=None):
+	if not profile:
+		profile = make_profile()
+	doc = frappe.get_doc(
+		{
+			"doctype": "WA Message",
+			"direction": "Incoming",
+			"status": "Sent",
+			"whatsapp_account": frappe.db.get_value("WA Profile", profile, "whatsapp_account"),
+			"to": profile,
+			"message": "secret",
+		}
+	)
+	return insert_as(doc, reference, owner)
+
+
+def make_profile():
 	account = frappe.get_doc(
 		{
 			"doctype": "WA Account",
@@ -204,16 +338,4 @@ def make_message(reference=None):
 			"phone_number": f"+91987{random.randint(1000000, 9999999)}",
 		}
 	).insert()
-	doc = frappe.get_doc(
-		{
-			"doctype": "WA Message",
-			"direction": "Incoming",
-			"status": "Sent",
-			"whatsapp_account": account.name,
-			"to": profile.name,
-			"message": "secret",
-		}
-	)
-	if reference:
-		doc.reference_doctype, doc.reference_docname = reference
-	return doc.insert(ignore_permissions=True)
+	return profile.name

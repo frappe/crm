@@ -303,12 +303,21 @@ doc_events = {
 		"on_update": ["crm.api.activity.comment.on_update"],
 	},
 	"WA Message": {
-		"validate": ["crm.api.whatsapp.validate"],
+		"validate": ["crm.api.whatsapp.validate", "crm.permissions.reference_records.validate_reference"],
 		"on_submit": [
 			"crm.api.whatsapp.update_reference_modified",
 			"crm.api.whatsapp.record_interaction",
 		],
 		"on_update": ["crm.automation.events.on_whatsapp_message"],
+	},
+	"WA Profile": {
+		"validate": ["crm.permissions.reference_records.validate_profile_links"],
+	},
+	"FCRM Note": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
+	},
+	"CRM Task": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
 	},
 	"CRM Deal": {
 		"on_update": [

@@ -632,6 +632,14 @@ class TestCountConversation(IntegrationTestCase):
 
 		self.assertEqual(count_conversation("CRM Lead", self.lead, OLD), 4)
 
+	def test_message_of_a_linked_conversation_filed_under_another_record_is_not_counted(self):
+		linked = self._profile(OLD)
+		self._link(linked, "CRM Lead", self.lead)
+		self._messages(2, linked, "CRM Lead", f"LEAD-{frappe.generate_hash(length=6)}")
+		self._messages(1, linked, "Contact", "Someone")
+
+		self.assertEqual(count_conversation("CRM Lead", self.lead, OLD), 4)
+
 	def test_linked_conversation_with_another_number_is_not_counted(self):
 		other = self._profile("+91 98765 43299")
 		self._link(other, "CRM Lead", self.lead)

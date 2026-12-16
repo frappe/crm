@@ -10,6 +10,7 @@ from crm.api.activity.reply_alerts import Reply
 from crm.api.deprecation import moved_to
 from crm.api.integrations import ui as integrations_ui
 from crm.integrations.phone_lookup import find_by_phone, find_contact_lead_or_deal_from_number
+from crm.permissions.reference_records import is_outside_records
 from crm.utils import is_unattended, normalize_phone
 
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Sales User"]
@@ -253,7 +254,8 @@ def guard_recipient_change(
 
 def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 	"""Messages the WhatsApp tab of this record shows for the given number: a Deal also
-	shows the messages of the Lead it was converted from."""
+	shows the messages of the Lead it was converted from. A linked conversation adds only
+	its messages filed under no lead or deal."""
 	target = normalize_phone(phone_number)
 	if not target:
 		return 0
@@ -286,7 +288,7 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 				(Message.reference_doctype == ref_doctype) & (Message.reference_docname == ref_docname)
 				for ref_doctype, ref_docname in references
 			)
-			| Message.to.isin(linked_profiles)
+			| (Message.to.isin(linked_profiles) & is_outside_records(Message))
 		)
 		.groupby(Profile.phone_number)
 	).run()
