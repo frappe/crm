@@ -12,25 +12,21 @@
   <Dialog
     v-else
     v-model="open"
-    :options="{
-      title: __('Snooze until'),
-      size: 'sm',
-      actions: [
-        {
-          label: __('Snooze'),
-          variant: 'solid',
-          disabled: !isFuture,
-          onClick: snoozeUntilPicked,
-        },
-      ],
-    }"
+    :title="__('Snooze until')"
+    size="sm"
+    :actions="[
+      {
+        label: __('Snooze'),
+        variant: 'solid',
+        disabled: !isFuture,
+        onClick: snoozeUntilPicked,
+      },
+    ]"
   >
-    <template #body-content>
-      <DateTimePicker
-        v-model="picked"
-        :placeholder="__('Pick a date and time')"
-      />
-    </template>
+    <DateTimePicker
+      v-model="picked"
+      :placeholder="__('Pick a date and time')"
+    />
   </Dialog>
 </template>
 
