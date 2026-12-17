@@ -254,6 +254,15 @@ describe('readLayout', () => {
     expect(listSpread.tabs.isItemsCode).toBe(true)
   })
 
+  it('marks a script that does not parse as code with a syntax error', () => {
+    const broken = readLayout("export default { a: 'x' b: 1 }")
+    expect(broken).toMatchObject({ isCode: true, hasSyntaxError: true })
+    expect(broken.tabs.isOrderCode).toBe(true)
+    expect(readLayout('export default makeScript()\n').hasSyntaxError).toBe(
+      undefined,
+    )
+  })
+
   it('reads no script as an empty layout', () => {
     expect(readLayout(null)).toMatchObject({
       isCode: false,

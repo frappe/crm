@@ -12,13 +12,15 @@ const LISTS = ['tabs', 'panelSections', 'quickActions']
  * What the site's page scripts set together, as `readLayout` reads one
  * script: `rows` are the enabled CRM Form Script rows of the page, `{ script,
  * priority, creation }`; the one that runs later wins a key. A list one script
- * sets in code is in code here too.
+ * sets in code is in code here too. A script that does not parse is left out:
+ * the page skips it, so it sets nothing.
  */
 export function readTeamLayout(rows, readLayout) {
   const reads = rows
     .filter((row) => isPageScriptSource(row.script))
     .sort(byLayerOrder)
     .map((row) => readLayout(row.script))
+    .filter((read) => !read.hasSyntaxError)
   return Object.fromEntries(
     LISTS.map((list) => [list, mergeLists(reads.map((read) => read[list]))]),
   )
