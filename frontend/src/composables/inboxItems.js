@@ -29,8 +29,17 @@ export function useInboxItems(filters) {
   const addOwnWrite = (name) => ownWrites.set(name, Date.now())
   const isOwnWrite = (name) =>
     Date.now() - (ownWrites.get(name) ?? 0) < OWN_WRITE_MS
-  // bumped on a filter change or a refresh, so a page that comes back later is dropped
-  let version = 0
+  // loads and refreshes run one at a time, each on the rows the last one left,
+  // so a refresh never drops a page that loaded while it ran
+  let queue = Promise.resolve()
+  // one waiting refresh covers every update that comes before it starts
+  let waitingRefresh = null
+  let notifyRefresh = false
+  function enqueue(task) {
+    const run = queue.then(task)
+    queue = run.catch(() => {})
+    return run
+  }
 
   // a GET sends null as the text "null", which the API refuses
   const params = computed(() =>
@@ -45,7 +54,11 @@ export function useInboxItems(filters) {
   watch(
     () => JSON.stringify(params.value),
     () => {
-      version++
+      // the old list's tasks drop their results; the new list need not wait on them
+      queue = Promise.resolve()
+      waitingRefresh = null
+      notifyRefresh = false
+      loadingMore.value = false
       ended.value = false
       dropped.value = 0
       items.value = createResource({
@@ -76,31 +89,46 @@ export function useInboxItems(filters) {
     })
   }
 
-  async function loadMore() {
+  // a filter change makes a new resource: a task for the old one drops its result
+  function loadMore() {
     const resource = items.value
     if (loadingMore.value || resource.loading || !hasMore.value) return
-    const started = version
     loadingMore.value = true
-    try {
-      // the dropped rows left the server's list too, so the next page starts at the shown length
-      const more = await fetchPage(resource.data.length, PAGE_LENGTH)
-      if (started !== version) return
-      ended.value = more.length < PAGE_LENGTH
-      resource.setData([...resource.data, ...more])
-    } catch {
-      // the rows shown stay; scrolling stops asking for more
-      if (started === version) ended.value = true
-    } finally {
-      loadingMore.value = false
-    }
+    return enqueue(async () => {
+      if (resource !== items.value || !hasMore.value) return
+      try {
+        // the dropped rows left the server's list too, so the next page starts at the shown length
+        const more = await fetchPage(resource.data.length, PAGE_LENGTH)
+        if (resource !== items.value) return
+        ended.value = more.length < PAGE_LENGTH
+        resource.setData([...resource.data, ...more])
+      } catch {
+        // the rows shown stay; scrolling stops asking for more
+        if (resource === items.value) ended.value = true
+      }
+    }).finally(() => (loadingMore.value = false))
   }
 
-  // reloads as many rows as are shown, a page at a time, so a long list keeps
-  // its length; `notify` says when it fails (a pull to refresh)
-  async function refresh({ notify = false } = {}) {
+  // `notify` says when it fails (a pull to refresh); the promise ends with it
+  function refresh({ notify = false } = {}) {
+    notifyRefresh ||= notify
+    if (waitingRefresh) return waitingRefresh
     const resource = items.value
+    waitingRefresh = enqueue(async () => {
+      if (resource !== items.value) return
+      waitingRefresh = null
+      const shouldNotify = notifyRefresh
+      notifyRefresh = false
+      await reloadShown(resource, shouldNotify)
+    })
+    return waitingRefresh
+  }
+
+  // reloads as many rows as are shown, a page at a time, so a long list keeps its length
+  async function reloadShown(resource, notify) {
+    // a list still loading brings fresh rows itself
+    if (resource.loading) return
     const shown = Math.max(resource.data?.length || 0, PAGE_LENGTH)
-    const started = ++version
     const fresh = []
     let full = true
     try {
@@ -114,7 +142,7 @@ export function useInboxItems(filters) {
       if (notify) toast.error(__('Could not refresh the Inbox'))
       return
     }
-    if (started !== version) return
+    if (resource !== items.value) return
     // a short page is the end; a full one may have more behind it
     ended.value = !full
     dropped.value = 0
@@ -127,8 +155,10 @@ export function useInboxItems(filters) {
       const names = update?.items || []
       const isOwn = names.length && names.every(isOwnWrite)
       names.forEach((name) => ownWrites.delete(name))
+      // the realtime event reaches only the user's own items; after a
+      // reconnect any list may have missed changes
       const holdsOwn = ['me', 'all'].includes(filters.value.scope)
-      if (holdsOwn && !isOwn) refresh()
+      if ((holdsOwn || update?.reconnected) && !isOwn) refresh()
     },
   )
 
@@ -168,6 +198,13 @@ export function useInboxItems(filters) {
     setRead,
     removeRows,
     isOwn: (row) => row.user === user,
+    /** One item by name, in any folder: an open item the loaded rows lack. */
+    getItem: (name) =>
+      frappeRequest({
+        url: 'crm.api.inbox.get_item',
+        method: 'GET',
+        params: { name },
+      }),
     /** The users holding a row's record, the session user first. */
     getHolders: (row) => holders.value.get(recordKey(row)) || [],
   }

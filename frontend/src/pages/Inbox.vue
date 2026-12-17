@@ -124,6 +124,15 @@
         @back="backToList"
       />
       <EmptyState
+        v-else-if="isMissing"
+        inline
+        centered
+        class="flex-1"
+        icon="lucide-circle-alert"
+        :title="__('Conversation not found')"
+        :description="__('It was deleted, or you cannot see its lead or deal.')"
+      />
+      <EmptyState
         v-else
         inline
         centered
@@ -187,6 +196,7 @@ const {
   removeRows,
   isOwn,
   getHolders,
+  getItem,
 } = useInboxItems(filters)
 // a list of others' items says whose each one is
 const showsHolders = computed(() =>
@@ -197,7 +207,7 @@ const showsHolders = computed(() =>
 const LIST_COLUMNS = ['1rem', 'minmax(0,1fr)']
 
 // the open item, in the path; opening one replaces the history entry, so Back
-// leaves the Inbox instead of walking items; one not in the loaded rows leaves the pane empty
+// leaves the Inbox instead of walking items
 // the List tracks an active row only with v-model:active; the row's own link opens it
 const openName = computed({
   get: () => route.params.item || null,
@@ -212,7 +222,33 @@ const openRow = computed(() => {
   return lastOpen.value?.name === openName.value ? lastOpen.value : null
 })
 watch(openRow, (row) => (lastOpen.value = row))
-const hasPane = computed(() => rows.value.length > 0 || Boolean(openRow.value))
+
+// an item in the path that the loaded rows lack (a shared link, an item further
+// down, another folder's) loads on its own; a missing one says so
+const missingName = ref(null)
+watch(
+  () => items.value.fetched && !openRow.value && openName.value,
+  async (name) => {
+    if (!name) return
+    let row = null
+    try {
+      row = await getItem(name)
+    } catch (error) {
+      // any other failure leaves the pane empty until the next list load
+      if (error.exc_type !== 'DoesNotExistError') return
+    }
+    if (name !== openName.value || openRow.value) return
+    if (row) lastOpen.value = row
+    else missingName.value = name
+  },
+  { immediate: true },
+)
+const isMissing = computed(
+  () => Boolean(openName.value) && missingName.value === openName.value,
+)
+const hasPane = computed(
+  () => rows.value.length > 0 || Boolean(openRow.value) || isMissing.value,
+)
 // a phone shows the open item in place of the list, with its own action bar
 const isPhoneItem = computed(() => isPhone.value && Boolean(openRow.value))
 useHidePhoneBar(() => isPhoneItem.value)
