@@ -32,8 +32,20 @@ ITEM_KEYS = {
 
 class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = inbox_api
-	methods = frozenset({"get_items", "get_counts", "mark_done", "snooze", "mark_read", "mark_unread"})
-	reads = frozenset({"get_items", "get_counts"})
+	methods = frozenset(
+		{
+			"get_items",
+			"get_counts",
+			"mark_done",
+			"snooze",
+			"mark_read",
+			"mark_unread",
+			"get_sender_messages",
+			"link",
+			"discard",
+		}
+	)
+	reads = frozenset({"get_items", "get_counts", "get_sender_messages"})
 
 
 class InboxApiTestCase(IntegrationTestCase):
@@ -124,14 +136,14 @@ class TestItemActions(InboxApiTestCase):
 		until = add_days(now_datetime(), 1)
 		snooze([name], until=str(until))
 		self.assertEqual(frappe.db.get_value(ITEM, name, ["status", "until_reply"]), ("Snoozed", 0))
-		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 1})
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 1, "unmatched": 0})
 
 		snooze([name], until_reply=True)
 		self.assertEqual(frappe.db.get_value(ITEM, name, ["snoozed_until", "until_reply"]), (None, 1))
 
 		mark_done([name])
 		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
-		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 0})
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 0, "unmatched": 0})
 
 	def test_snooze_needs_a_future_time_or_until_reply(self):
 		name = self.item(self.inbound(AGENT), AGENT)
