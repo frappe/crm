@@ -24,7 +24,7 @@
     v-model:resizeColumn="triggerResize"
     v-model:updatedPageCount="updatedPageCount"
     doctype="CRM Lead"
-    :filters="{ converted: 0, ...briefFilters }"
+    :filters="listFilters"
     :filtersLabel="briefFiltersLabel"
     :options="{
       allowedViews: ['list', 'group_by', 'kanban'],
@@ -323,6 +323,9 @@ const {
   ready: briefReady,
   clear: clearBriefFilters,
 } = useBriefFilter()
+
+// a stable object: a new one each render loops with the grouped table
+const listFilters = computed(() => ({ converted: 0, ...briefFilters.value }))
 
 function getRoute(name) {
   return {
