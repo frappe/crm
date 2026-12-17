@@ -6,7 +6,7 @@ from frappe.tests import IntegrationTestCase
 from werkzeug.wrappers import Response
 
 from crm.api import whatsapp as old_whatsapp
-from crm.api.integrations import enrichment, erpnext, telephony, ui
+from crm.api.integrations import enrichment, erpnext, telephony, ui, whatsapp
 from crm.domain_enrichment import api as old_enrichment
 from crm.fcrm.doctype.erpnext_crm_settings import erpnext_crm_settings as old_erpnext
 from crm.integrations import api as old_integrations
@@ -43,6 +43,12 @@ class TestEnrichmentApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = enrichment
 	methods = frozenset({"enrich", "retry", "undo", "get_status"})
 	reads = frozenset({"get_status"})
+
+
+class TestWhatsAppApiRules(AgentApiRules, IntegrationTestCase):
+	api_module = whatsapp
+	methods = frozenset({"get_conversation_elsewhere", "move_conversation_here"})
+	reads = frozenset({"get_conversation_elsewhere"})
 
 
 class TestIntegrationsUiRules(AgentApiRules, IntegrationTestCase):

@@ -8,7 +8,7 @@ vi.mock('frappe-ui', () => ({
 }))
 vi.mock('@/data/document', () => ({ useDocument: vi.fn() }))
 vi.mock('@/utils/whatsappRecipient', () => ({
-  withRecipientConfirmation: vi.fn(),
+  withRecipientConfirmation: vi.fn((request) => request()),
 }))
 // the Contacts list's New, which resolves the contact it made
 const createFromList = vi.fn(async () => null)
@@ -20,9 +20,8 @@ const { callEnabled, makeCall } = await vi.hoisted(async () => {
 vi.mock('@/composables/telephony', () => ({ callEnabled }))
 vi.mock('@/stores/global', () => ({ globalStore: () => ({ makeCall }) }))
 
-const { getDealContactCommands, useDealContacts } = await import(
-  '@/composables/dealContacts'
-)
+const { getDealContactCommands, useDealContacts } =
+  await import('@/composables/dealContacts')
 
 describe('useDealContacts', () => {
   beforeEach(() => {
@@ -64,6 +63,26 @@ describe('useDealContacts', () => {
     call.mockClear()
     await useDealContacts('D1').create('Lata', '')
     expect(call).not.toHaveBeenCalled()
+  })
+
+  it('asks before adding a contact whose WhatsApp chat is on another record', async () => {
+    const { call } = await import('frappe-ui')
+    const { withRecipientConfirmation } =
+      await import('@/utils/whatsappRecipient')
+    const confirm = { confirm_whatsapp_recipient_change: 1 }
+    withRecipientConfirmation.mockImplementationOnce((request) =>
+      request(confirm),
+    )
+    call.mockClear()
+    call.mockResolvedValue(true)
+    resource.data = []
+    await useDealContacts('D1').add('C5')
+    expect(call).toHaveBeenCalledWith(expect.stringContaining('add_contact'), {
+      deal: 'D1',
+      contact: 'C5',
+      ...confirm,
+    })
+    call.mockClear()
   })
 })
 

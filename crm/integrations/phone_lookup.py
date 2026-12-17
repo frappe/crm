@@ -11,6 +11,11 @@ def find_contact_lead_or_deal_from_number(number: str):
 	return _name_and_doctype(_first_match(number))
 
 
+def find_lead_or_deal_from_number(number: str):
+	"""As `find_contact_lead_or_deal_from_number`, skipping Contacts."""
+	return _name_and_doctype(next((m for m in find_by_phone(number) if m["doctype"] != "Contact"), None))
+
+
 def find_contact_by_phone_number(phone_number: str, readable_only: bool = False) -> dict:
 	"""The Contact, Lead or Deal with this phone number, shaped for telephony.
 

@@ -296,6 +296,9 @@ doc_events = {
 		"after_insert": ["crm.utils.on_comment_insert"],
 		"on_update": ["crm.api.activity.comment.on_update"],
 	},
+	"WA Profile": {
+		"validate": ["crm.api.whatsapp_conversation.refuse_second_holder"],
+	},
 	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate"],
 		"on_submit": [

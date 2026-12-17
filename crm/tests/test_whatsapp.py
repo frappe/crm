@@ -2,8 +2,7 @@
 # See license.txt
 
 import random
-from contextlib import contextmanager
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import call, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
@@ -11,115 +10,29 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 from crm.api.integrations.ui import is_whatsapp_enabled, is_whatsapp_installed
 from crm.api.whatsapp import (
 	ALLOWED_WHATSAPP_ROLES,
-	CONFIRM_PARAM,
 	LEAD_SOURCE,
 	WhatsAppRecipientChangeError,
 	_get_phone_number_from_profile,
-	_link_profile_to_crm_entities,
+	_link_contacts,
 	add_roles,
 	count_conversation,
-	guard_doc_recipient_change,
-	guard_recipient_change,
 	installed,
 	update_reference_modified,
 	validate,
 	validate_access,
 )
+from crm.api.whatsapp_number_change import NumberChange
 from crm.patches.v1_0.add_whatsapp_lead_source import execute as add_whatsapp_lead_source
-from crm.tests import requires_whatsapp
+from crm.tests import confirmed, requires_whatsapp
 
-COUNT = "crm.api.whatsapp.count_conversation"
+COUNT = "crm.api.whatsapp_number_change.count_conversation"
 OLD = "+91 98765 43220"
 NEW = "+91 98765 43221"
-
-
-@contextmanager
-def confirmed():
-	frappe.form_dict[CONFIRM_PARAM] = 1
-	try:
-		yield
-	finally:
-		frappe.form_dict.pop(CONFIRM_PARAM, None)
 
 
 class TestWhatsAppHooks(UnitTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
-
-	# --- validate() ---
-
-	def test_validate_sets_reference_when_contact_found(self):
-		"""validate() links the doc when a matching Contact/Lead is found"""
-		doc = MagicMock()
-		doc.direction = "Incoming"
-		doc.reference_doctype = None
-		doc.reference_docname = None
-
-		with (
-			patch(
-				"crm.api.whatsapp._get_phone_number_from_profile",
-				return_value="+15551234567",
-			),
-			patch("crm.api.whatsapp._is_crm_account", return_value=True),
-			patch("crm.api.whatsapp._link_profile_to_crm_entities"),
-			patch(
-				"crm.api.whatsapp.find_contact_lead_or_deal_from_number",
-				return_value=("LEAD-0001", "CRM Lead"),
-			),
-		):
-			validate(doc, None)
-
-		self.assertEqual(doc.reference_doctype, "CRM Lead")
-		self.assertEqual(doc.reference_docname, "LEAD-0001")
-
-	def test_validate_skips_reference_when_no_contact_found(self):
-		"""validate() leaves reference fields untouched when number is unknown"""
-		doc = MagicMock()
-		doc.direction = "Incoming"
-		doc.reference_doctype = None
-		doc.reference_docname = None
-
-		with (
-			patch(
-				"crm.api.whatsapp._get_phone_number_from_profile",
-				return_value="+15559999999",
-			),
-			patch("crm.api.whatsapp._is_crm_account", return_value=True),
-			patch("crm.api.whatsapp._link_profile_to_crm_entities"),
-			patch("crm.api.whatsapp._quick_create_target", return_value=None),
-			patch(
-				"crm.api.whatsapp.find_contact_lead_or_deal_from_number",
-				return_value=(None, None),
-			),
-		):
-			validate(doc, None)
-
-		self.assertIsNone(doc.reference_doctype)
-		self.assertIsNone(doc.reference_docname)
-
-	def test_validate_logs_error_on_exception(self):
-		"""validate() catches lookup exceptions and logs them instead of raising"""
-		doc = MagicMock()
-		doc.direction = "Incoming"
-		doc.reference_doctype = None
-		doc.reference_docname = None
-
-		with (
-			patch(
-				"crm.api.whatsapp._get_phone_number_from_profile",
-				return_value="invalid-number",
-			),
-			patch("crm.api.whatsapp._is_crm_account", return_value=True),
-			patch("crm.api.whatsapp._link_profile_to_crm_entities"),
-			patch(
-				"crm.api.whatsapp.find_contact_lead_or_deal_from_number",
-				side_effect=Exception("parse error"),
-			),
-			patch("frappe.log_error") as mock_log,
-		):
-			validate(doc, None)  # must not raise
-
-		mock_log.assert_called_once()
 
 	# --- _get_phone_number_from_profile() ---
 
@@ -138,45 +51,12 @@ class TestWhatsAppHooks(UnitTestCase):
 
 		mock_get_value.assert_called_once_with("WA Profile", "PROFILE-1", "phone_number")
 
-	# --- _link_profile_to_crm_entities() ---
-
-	def _link_profile(self, profile, matches):
+	def test_contact_linking_logs_error_instead_of_raising(self):
 		with (
-			patch("frappe.db.exists", return_value=True),
-			patch("frappe.db.get_value", return_value=OLD),
-			patch("crm.api.whatsapp.find_by_phone", return_value=matches),
-			patch("frappe.get_doc", return_value=profile),
-		):
-			_link_profile_to_crm_entities(frappe._dict(to="PROFILE-1"))
-
-	def test_link_profile_adds_only_missing_links(self):
-		profile = MagicMock()
-		profile.links = [frappe._dict(link_doctype="CRM Lead", link_name="LEAD-1")]
-
-		self._link_profile(
-			profile,
-			[{"doctype": "CRM Lead", "docname": "LEAD-1"}, {"doctype": "CRM Deal", "docname": "DEAL-1"}],
-		)
-
-		profile.append.assert_called_once_with(
-			"links", {"link_doctype": "CRM Deal", "link_name": "DEAL-1", "link_title": "DEAL-1"}
-		)
-		profile.save.assert_called_once()
-
-	def test_link_profile_does_not_save_when_already_linked(self):
-		profile = MagicMock()
-		profile.links = [frappe._dict(link_doctype="CRM Lead", link_name="LEAD-1")]
-
-		self._link_profile(profile, [{"doctype": "CRM Lead", "docname": "LEAD-1"}])
-
-		profile.save.assert_not_called()
-
-	def test_link_profile_logs_error_instead_of_raising(self):
-		with (
-			patch("frappe.db.exists", side_effect=Exception("db down")),
+			patch("crm.api.whatsapp.find_by_phone", side_effect=Exception("db down")),
 			patch("frappe.log_error") as mock_log,
 		):
-			_link_profile_to_crm_entities(frappe._dict(to="PROFILE-1"))
+			_link_contacts("PROFILE-1", OLD)
 
 		mock_log.assert_called_once()
 
@@ -380,58 +260,57 @@ class TestValidateAccess(UnitTestCase):
 					self.assertIsNone(validate_access())
 
 
-class TestGuardRecipientChange(UnitTestCase):
+@requires_whatsapp
+class TestNumberChangeConfirmation(UnitTestCase):
 	def test_record_without_a_number_is_allowed(self):
 		with patch(COUNT) as count:
-			guard_recipient_change("CRM Lead", "LEAD-1", None, NEW)
+			NumberChange.agreed("CRM Lead", "LEAD-1", None, NEW)
 		count.assert_not_called()
 
-	def test_same_number_in_another_format_is_allowed(self):
+	def test_same_number_in_another_format_is_no_change(self):
 		with patch(COUNT) as count:
-			guard_recipient_change("CRM Lead", "LEAD-1", OLD, "919876543220")
+			self.assertIsNone(NumberChange.agreed("CRM Lead", "LEAD-1", OLD, "919876543220"))
 		count.assert_not_called()
 
 	def test_number_without_a_conversation_is_allowed(self):
 		with patch(COUNT, return_value=0):
-			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
+			NumberChange.agreed("CRM Lead", "LEAD-1", OLD, NEW)
 
-	@requires_whatsapp
 	def test_moving_off_a_number_with_a_conversation_is_refused(self):
 		with patch(COUNT, return_value=3), self.assertRaises(WhatsAppRecipientChangeError) as refused:
-			guard_recipient_change("CRM Deal", "DEAL-1", OLD, NEW)
+			NumberChange.agreed("CRM Deal", "DEAL-1", OLD, NEW)
 
 		message = str(refused.exception)
 		self.assertIn(OLD, message)
 		self.assertIn(NEW, message)
 		self.assertIn("3", message)
 
-	@requires_whatsapp
 	def test_clearing_the_number_says_they_can_no_longer_be_messaged(self):
 		with patch(COUNT, return_value=1), self.assertRaises(WhatsAppRecipientChangeError) as refused:
-			guard_recipient_change("CRM Lead", "LEAD-1", OLD, "")
+			NumberChange.agreed("CRM Lead", "LEAD-1", OLD, "")
 
 		self.assertIn("won't be able to message them", str(refused.exception))
 
 	def test_confirmed_request_is_allowed(self):
 		with patch(COUNT, return_value=3), confirmed():
-			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
+			NumberChange.agreed("CRM Lead", "LEAD-1", OLD, NEW)
 
 	def test_data_import_is_not_blocked(self):
 		with patch(COUNT, return_value=3), patch.dict(frappe.flags, {"in_import": True}):
-			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
+			NumberChange.agreed("CRM Lead", "LEAD-1", OLD, NEW)
 
-	def test_site_without_whatsapp_is_allowed(self):
+	def test_site_without_whatsapp_is_no_change(self):
 		with (
 			patch("crm.api.integrations.ui.is_whatsapp_installed", return_value=False),
 			patch(COUNT) as count,
 		):
-			guard_recipient_change("CRM Lead", "LEAD-1", OLD, NEW)
+			self.assertIsNone(NumberChange.agreed("CRM Lead", "LEAD-1", OLD, NEW))
 		count.assert_not_called()
 
 
 @requires_whatsapp
 class TestRecipientChangePaths(IntegrationTestCase):
-	"""Every path that moves a Lead or Deal off its number has to go through the guard."""
+	"""Every path that moves a Lead or Deal off its number has to ask first."""
 
 	def _contact(self, mobile_no: str):
 		contact = frappe.get_doc(
@@ -541,27 +420,6 @@ class TestRecipientChangePaths(IntegrationTestCase):
 				[{"doctype": "CRM Deal", "docname": deal.name}],
 				remove_contact=True,
 			)
-
-
-class TestGuardDocRecipientChange(UnitTestCase):
-	def _doc(self, before):
-		doc = MagicMock(doctype="CRM Lead", mobile_no=NEW)
-		doc.name = "LEAD-1"
-		doc.is_new.return_value = before is None
-		doc.get_doc_before_save.return_value = before
-		return doc
-
-	def test_new_record_is_not_checked(self):
-		with patch("crm.api.whatsapp.guard_recipient_change") as guard:
-			guard_doc_recipient_change(self._doc(None))
-
-		guard.assert_not_called()
-
-	def test_saved_record_is_checked_against_its_previous_number(self):
-		with patch("crm.api.whatsapp.guard_recipient_change") as guard:
-			guard_doc_recipient_change(self._doc(frappe._dict(mobile_no=OLD)))
-
-		guard.assert_called_once_with("CRM Lead", "LEAD-1", OLD, NEW)
 
 
 @requires_whatsapp
@@ -769,8 +627,7 @@ class TestLeadFromIncomingWhatsApp(IntegrationTestCase):
 		).insert()
 		doc = self._message({"append_to": "CRM Deal"})
 
-		with patch("crm.api.whatsapp.find_contact_lead_or_deal_from_number", return_value=(None, None)):
-			validate(doc, None)
+		validate(doc, None)
 
 		deal = frappe.get_doc("CRM Deal", doc.reference_docname)
 		self.assertEqual(deal.contacts[0].contact, contact.name)
