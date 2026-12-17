@@ -303,11 +303,13 @@ doc_events = {
 		"on_update": ["crm.automation.events.on_lead_update"],
 	},
 	"Sales Order": {
+		"on_submit": ["crm.integrations.erpnext.deal_outcomes.sales_order_submitted"],
 		"before_validate": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_on_sales_order"
 		],
 	},
 	"Quotation": {
+		"on_change": ["crm.integrations.erpnext.deal_outcomes.quotation_changed"],
 		"after_insert": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
 		],
