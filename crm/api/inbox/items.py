@@ -24,7 +24,7 @@ MAX_PAGE_LENGTH = 100
 
 
 class InboxQuery:
-	"""Matched items in one folder that the session user can read, newest message first."""
+	"""Matched items in one folder that the session user can read, newest message first, then by name."""
 
 	def __init__(self, folder: str, scope: str, user: str | None, channel: str | None):
 		self.folder = folder
@@ -40,7 +40,9 @@ class InboxQuery:
 			.select(*(self.table[field] for field in ITEM_FIELDS))
 			.where(self.table.status == FOLDER_STATUS[self.folder])
 			.where(self.get_readable_condition())
+			# name breaks ties, so a page never skips or repeats an item with the same time
 			.orderby(self.table.last_message_at, order=Order.desc)
+			.orderby(self.table.name, order=Order.desc)
 			.limit(page_length)
 			.offset(max(start, 0))
 		)
