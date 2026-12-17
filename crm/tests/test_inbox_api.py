@@ -141,6 +141,12 @@ class TestGetItem(InboxApiTestCase):
 		self.assertEqual(row["status"], "Done")
 		self.assertEqual(get_item(self.item(lead, MANAGER))["user"], MANAGER)
 
+	def test_an_unassigned_deal_item(self):
+		deal = self.inbound(doctype="CRM Deal")
+		frappe.set_user(MANAGER)
+		row = get_item(self.item(deal, None))
+		self.assertEqual((row["reference_doctype"], row["user"]), ("CRM Deal", None))
+
 	def test_missing_and_unreadable_items_look_the_same(self):
 		hidden = self.item(self.inbound(OUTSIDER), OUTSIDER)
 		frappe.set_user(AGENT)
