@@ -1,3 +1,6 @@
+import datetime
+import re
+
 import frappe
 import requests
 from frappe import _
@@ -5,10 +8,27 @@ from frappe import _
 from crm.fcrm.doctype.fcrm_settings.fcrm_settings import FCRMSettings
 
 
+def _validate_exchange_inputs(from_currency: str, to_currency: str, date: str):
+	for code in (from_currency, to_currency):
+		if not re.fullmatch(r"[A-Za-z0-9]{2,10}", code):
+			frappe.throw(_("Invalid currency code: {0}").format(code), frappe.ValidationError)
+	if date == "latest":
+		return
+	if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+		try:
+			datetime.date.fromisoformat(date)
+			return
+		except ValueError:
+			pass
+	frappe.throw(_("Invalid date: {0}. Use YYYY-MM-DD.").format(date), frappe.ValidationError)
+
+
 @frappe.whitelist()
 def get_exchange_rate(from_currency: str, to_currency: str, date: str | None = None):
 	if not date:
 		date = "latest"
+
+	_validate_exchange_inputs(from_currency, to_currency, date)
 
 	# "latest" is keyed by today's date so tomorrow's call automatically misses the cache
 	cache_date = frappe.utils.today() if date == "latest" else date
