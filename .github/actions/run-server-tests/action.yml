@@ -59,13 +59,6 @@ runs:
               if [ "${{ inputs.workers }}" -gt 1 ] 2>/dev/null; then
                   pilot frappe set-config -g root_login root
                   pilot frappe set-config -g root_password root
-                  pilot -b frappe-bench stop || true
-                  sleep 1
-                  for service in cache queue; do
-                      redis-server "config/redis_${service}.conf" > "$RUNNER_TEMP/redis-${service}.log" 2>&1 &
-                      url=$(jq -r ".redis_${service}" sites/common_site_config.json)
-                      timeout 15 bash -c 'until redis-cli -u "$1" ping | grep -qx PONG; do sleep 0.5; done' _ "$url"
-                  done
                   extra_args+=(--workers "${{ inputs.workers }}" --retries 1)
                   if [ -n "${{ inputs.timings-path }}" ]; then
                       extra_args+=(--timings-path "${{ inputs.timings-path }}" --write-timings "${{ inputs.timings-path }}")
