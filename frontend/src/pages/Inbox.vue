@@ -18,7 +18,9 @@
       "
     >
       <div ref="headerHost" class="shrink-0" />
-      <Tabs>
+      <!-- the path's folder picks the tab: matching the tabs' links against
+           the route would select none while an item is open -->
+      <Tabs :modelValue="filters.folder.toLowerCase()">
         <!-- the record page tab bar's height and spacing (RecordTabBar) -->
         <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
           <TabTrigger
