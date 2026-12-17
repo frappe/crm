@@ -1,7 +1,7 @@
-// "Open standard page": where an app's page replaces a record or list page
-// (pageFiles/pages.js), the same address with `?standard=1`. The command
-// palette, a list row's menu, a sidebar link's menu and the replaced page's
-// own right-click offer it.
+// "Open standard page": where an app's page replaces a record or list page, or
+// the body of a record dialog (pageFiles/pages.js), the same address with
+// `?standard=1`. The command palette, a list row's menu, a sidebar link's menu
+// and the replaced page's own right-click offer it.
 import { getReplacement, isStandardRoute } from '@/pageFiles/pages'
 import {
   getDoctypeRoute,
@@ -22,7 +22,7 @@ export function getStandardPage(route) {
   const options = { viewType, view: route.query.view, standard: true }
   const record = getRouteRecord(route)
   if (record) {
-    if (!getReplacement(record.doctype, 'record')) return null
+    if (!hasReplacedRecord(record.doctype)) return null
     const to = getDoctypeRoute(record.doctype, record.name, options)
     return { doctype: record.doctype, route: to }
   }
@@ -37,10 +37,17 @@ export function getStandardPageOpener(router, to) {
   return standard ? () => router.push(standard.route) : null
 }
 
-/** The opener of a list row's standard record page (`route`, its record route); null when no app's page replaces it. */
+/** The opener of a list row's standard record page or dialog (`route`, its record route); null when no app's page replaces it. */
 export function getStandardRecordOpener(router, doctype, route) {
-  if (!getReplacement(doctype, 'record')) return null
+  if (!hasReplacedRecord(doctype)) return null
   return () => router.push(getStandardRoute(route))
+}
+
+/** Whether an app's page replaces `doctype`'s record page, or its record dialog's body. */
+export function hasReplacedRecord(doctype) {
+  return Boolean(
+    getReplacement(doctype, 'record') || getReplacement(doctype, 'body'),
+  )
 }
 
 /** Open standard page, as a menu item that runs `onClick`; null without one. */

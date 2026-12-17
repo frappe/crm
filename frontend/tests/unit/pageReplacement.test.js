@@ -170,7 +170,9 @@ describe('the standard page', () => {
     expect(
       standardPageCommands(router.resolve('/site-visit/SV-1?standard=1')),
     ).toEqual([])
-    expect(standardPageCommands(router.resolve('/fcrm-note/N-1'))).toEqual([])
+    const [note] = standardPageCommands(router.resolve('/notes/N-1'))
+    expect(router.resolve(note.to).href).toBe('/crm/notes/N-1?standard=1')
+    expect(standardPageCommands(router.resolve('/tasks/T-1'))).toEqual([])
   })
 
   it("opens from a record's or a list link's route only where an app's page replaces it", () => {
@@ -184,7 +186,12 @@ describe('the standard page', () => {
     expect(router.resolve(push.mock.lastCall[0]).href).toBe(
       '/crm/site-visit?view=v1&standard=1',
     )
-    expect(getStandardPageOpener(router, '/fcrm-note/N-1')).toBeNull()
+    // a record dialog whose body an app's page replaces
+    getStandardRecordOpener(router, 'FCRM Note', { path: '/notes/N-1' })()
+    expect(router.resolve(push.mock.lastCall[0]).href).toBe(
+      '/crm/notes/N-1?standard=1',
+    )
+    expect(getStandardPageOpener(router, '/tasks/T-1')).toBeNull()
     expect(getStandardPageOpener(router, '/site-visit/SV-1?standard=1')).toBe(
       null,
     )
