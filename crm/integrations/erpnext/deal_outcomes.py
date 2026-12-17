@@ -150,6 +150,6 @@ def quotation_loss_details(quotation: Document) -> str:
 	"""Capture both the selected ERPNext reasons and the optional explanation."""
 	reasons = ", ".join(row.lost_reason for row in quotation.get("lost_reasons", []) if row.lost_reason)
 	details = quotation.get("order_lost_reason")
-	return "\n".join(filter(None, (reasons, details))) or _("ERPNext Quotation {0} was marked Lost.").format(
-		quotation.name
-	)
+	return "\n".join(part for part in (reasons, details) if part) or _(
+		"ERPNext Quotation {0} was marked Lost."
+	).format(quotation.name)
