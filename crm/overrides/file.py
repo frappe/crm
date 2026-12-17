@@ -5,7 +5,7 @@ from frappe.core.doctype.file.file import File
 EMAIL_RECORD_DOCTYPES = ("CRM Lead", "CRM Deal")
 
 
-class CRMFile(File):
+class CRMFile:
 	"""Whoever can read a lead or deal can open the files of its emails.
 
 	Frappe opens a file on an email only for the email's owner and roles with plain read on
@@ -36,3 +36,7 @@ def can_read_email_record(communication: str | None) -> bool:
 	if not email or email.reference_doctype not in EMAIL_RECORD_DOCTYPES or not email.reference_name:
 		return False
 	return frappe.has_permission(email.reference_doctype, "read", doc=email.reference_name)
+
+
+class CRMFileV15(CRMFile, File):
+	"""Use the File controller directly on Frappe v15, which lacks mixin hooks."""

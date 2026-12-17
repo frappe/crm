@@ -235,19 +235,20 @@ automation_events = [
 # Override standard doctype classes
 
 override_doctype_class = {
-	"File": "crm.overrides.file.CRMFile",
 	"Contact": "crm.overrides.contact.CustomContact",
 	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
 }
 
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 extend_doctype_class = {
+	"File": ["crm.overrides.file.CRMFile"],
 	"Data Import": ["crm.overrides.data_import.DataImportListView"],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
 
 # Frappe v15 has no extend_doctype_class
 if int(frappe.__version__.split(".")[0]) < 16:
+	override_doctype_class["File"] = "crm.overrides.file.CRMFileV15"
 	override_doctype_class["Data Import"] = "crm.overrides.data_import.DataImportV15"
 	override_doctype_class["Assignment Rule"] = "crm.overrides.assignment_rule.CRMAssignmentRuleV15"
 
