@@ -135,14 +135,10 @@ class TestApplyDealOutcome(TestCase):
 		self.get_doc.side_effect = [self.deal, *docs]
 		outcomes.apply_outcome("DEAL-1", source_type, source_name, ["QUO-1"])
 
-	def test_fully_ordered_quotation_closes_deal_as_won_without_customer_hook(self):
-		self.db.exists.return_value = True
+	def test_submitted_order_closes_deal_as_won_without_customer_hook(self):
 		self.apply("Sales Order", "SO-1", self.order)
 		self.get_doc.assert_any_call("CRM Deal", "DEAL-1", for_update=True)
-		self.db.exists.assert_called_once_with(
-			"Quotation",
-			{"crm_deal": "DEAL-1", "name": ("in", ["QUO-1"]), "docstatus": 1, "status": "Ordered"},
-		)
+		self.db.exists.assert_not_called()
 		self.assertEqual(self.deal.status, "Contracted")
 		self.assertTrue(self.deal.flags.ignore_permissions)
 		self.assertTrue(self.deal.flags.skip_erpnext_customer)
@@ -151,10 +147,6 @@ class TestApplyDealOutcome(TestCase):
 		self.assertIn("SO-1", self.deal.add_comment.call_args.kwargs["text"])
 		self.apply("Sales Order", "SO-1")
 		self.deal.save.assert_called_once()
-
-	def test_partial_order_keeps_deal_open(self):
-		self.apply("Sales Order", "SO-1", self.order)
-		self.deal.save.assert_not_called()
 
 	def test_cancelled_order_cannot_close_deal(self):
 		self.order.docstatus = 2
