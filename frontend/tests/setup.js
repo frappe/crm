@@ -4,7 +4,7 @@ globalThis.__ = (msg, args) => {
   let str = msg
   if (Array.isArray(args)) {
     args.forEach((arg, i) => {
-      str = str.replace(`{${i}}`, arg)
+      str = str.replaceAll(`{${i}}`, arg)
     })
   }
   return str

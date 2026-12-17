@@ -1,3 +1,4 @@
+import contextlib
 import functools
 import json
 import os
@@ -79,3 +80,15 @@ def requires_whatsapp(test):
 		return test(*args, **kwargs)
 
 	return run_with_whatsapp
+
+
+@contextlib.contextmanager
+def confirmed():
+	"""The request carries the user's yes to a WhatsApp recipient change."""
+	from crm.api.whatsapp import CONFIRM_PARAM
+
+	frappe.form_dict[CONFIRM_PARAM] = 1
+	try:
+		yield
+	finally:
+		frappe.form_dict.pop(CONFIRM_PARAM, None)

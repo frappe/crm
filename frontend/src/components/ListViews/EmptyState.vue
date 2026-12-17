@@ -11,7 +11,7 @@
           {{ computedTitle }}
         </span>
         <span class="text-center text-p-base text-ink-gray-6">
-          {{ computedDescription }}
+          <slot name="description">{{ computedDescription }}</slot>
         </span>
       </div>
       <div

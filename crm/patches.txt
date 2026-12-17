@@ -55,3 +55,4 @@ crm.patches.v1_0.add_insights_roles
 crm.patches.v1_0.migrate_from_frappe_whatsapp
 crm.patches.v1_0.backfill_whatsapp_interaction_timestamps #after-migrate-from-frappe-whatsapp
 crm.patches.v1_0.add_whatsapp_lead_source
+crm.patches.v1_0.keep_whatsapp_chats_on_one_record

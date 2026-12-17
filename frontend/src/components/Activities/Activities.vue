@@ -496,13 +496,53 @@
       />
     </div>
     <div
-      v-else-if="title == 'WhatsApp' && messages.needsAccount"
+      v-else-if="title == 'WhatsApp' && messages.needsAccount && !holder"
       class="flex flex-1 flex-col px-3 sm:px-10"
     >
       <div class="min-h-12 grow" />
-      <AccountChooser v-bind="accountChooserProps" v-on="accountChooserEvents" />
+      <AccountChooser
+        v-bind="accountChooserProps"
+        v-on="accountChooserEvents"
+      />
       <div class="min-h-12 grow-[2]" />
     </div>
+    <EmptyState
+      v-else-if="title == 'WhatsApp' && holder && !messages.loading"
+      :name="__('WhatsApp')"
+      :title="
+        holder.readable
+          ? __('Conversation continued on another {0}', [holderKind])
+          : __('Conversation continued on another record')
+      "
+      :description="
+        holder.readable
+          ? ''
+          : __('Replies to this number arrive on a record you cannot open.')
+      "
+      :icon="WhatsAppIcon"
+      :top="top"
+    >
+      <template v-if="holder.readable" #description>
+        {{ chatEmptyText[0]
+        }}<router-link
+          :to="holderRoute"
+          class="text-p-base-medium text-ink-gray-8 hover:underline"
+          >{{ holder.title }}</router-link
+        >{{ chatEmptyText[1] }}
+      </template>
+      <template v-if="holder.readable" #actions>
+        <Button
+          v-if="doctype === 'CRM Lead'"
+          :label="__('Change mobile number')"
+          @click="showChangeMobileNumber = true"
+        />
+        <Button
+          variant="solid"
+          :label="__('Move chat to this {0}', [recordKind])"
+          @click="moveHere"
+        />
+      </template>
+    </EmptyState>
     <EmptyState
       v-else
       :title="emptyText"
@@ -554,9 +594,40 @@
       />
       {{ __('Add a mobile number to send WhatsApp messages.') }}
     </div>
+    <div
+      v-else-if="title == 'WhatsApp' && holder && messages.messages.length"
+      class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-10"
+    >
+      <span
+        class="lucide-info size-4 shrink-0 text-ink-amber-5"
+        aria-hidden="true"
+      />
+      <p v-if="holder.readable" class="min-w-0 flex-1 text-p-sm">
+        {{ holderText[0]
+        }}<router-link
+          :to="holderRoute"
+          class="text-p-sm-medium text-ink-gray-8 hover:underline"
+          >{{ holder.title }}</router-link
+        >{{ holderText[1] }}
+      </p>
+      <p v-else class="min-w-0 flex-1 text-p-sm">
+        {{
+          __(
+            'This number is already in a chat on a record you cannot open, so its replies arrive there.',
+          )
+        }}
+      </p>
+      <Button
+        v-if="holder.readable"
+        size="sm"
+        :label="__('Move chat to this {0}', [recordKind])"
+        @click="moveHere"
+      />
+    </div>
     <MessageInput
       v-else-if="
         title == 'WhatsApp' &&
+        chatChecked &&
         messages.messages.length &&
         !messages.needsAccount
       "
@@ -599,6 +670,12 @@
     :to="doc.mobile_no"
     :account="messages.account"
     @sent="onTemplateSent"
+  />
+  <AddMobileNumberModal
+    v-if="whatsappEnabled && doctype === 'CRM Lead'"
+    v-model="showChangeMobileNumber"
+    :document="_document"
+    :title="__('Change mobile number')"
   />
   <AddMobileNumberModal
     v-if="whatsappEnabled"
@@ -670,6 +747,7 @@ import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { useTimelinePreferences } from '@/composables/useTimelinePreferences'
 import { whatsappEnabled } from '@/composables/whatsapp'
+import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
 import { useDocument } from '@/data/document'
 import {
   AccountChooser,
@@ -769,6 +847,7 @@ const all_activities = createResource({
 
 const showWhatsAppTemplates = ref(false)
 const showAddMobileNumber = ref(false)
+const showChangeMobileNumber = ref(false)
 const hasMobileNumber = computed(() => Boolean(doc.value?.mobile_no))
 
 // shares Deal.vue's cache, so it is the list the deal's side panel shows
@@ -815,6 +894,28 @@ const messages = useMessages({
   references,
   to: () => doc.value?.mobile_no,
   enabled: whatsappEnabled,
+})
+
+// the server looks up the chat of the saved number, not the one being edited
+const savedNumber = computed(() =>
+  whatsappEnabled.value
+    ? (_document.originalDoc ?? _document.doc)?.mobile_no || ''
+    : '',
+)
+const {
+  holder,
+  holderKind,
+  holderRoute,
+  holderText,
+  emptyText: chatEmptyText,
+  recordKind,
+  checked: chatChecked,
+  moveHere,
+} = useChatElsewhere({
+  doctype: props.doctype,
+  docname: props.docname,
+  number: savedNumber,
+  onMoved: () => messages.reload(),
 })
 
 const accountChooserProps = computed(() => ({

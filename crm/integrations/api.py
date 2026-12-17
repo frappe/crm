@@ -167,6 +167,11 @@ def get_contact_by_phone_number(phone_number: str):
 	return _contact_shape(_first_match(phone_number, readable_only=True), phone_number)
 
 
+def find_lead_or_deal_from_number(number: str):
+	"""As `find_contact_lead_or_deal_from_number`, skipping Contacts."""
+	return _name_and_doctype(next((m for m in find_by_phone(number) if m["doctype"] != "Contact"), None))
+
+
 def find_contact_by_phone_number(phone_number: str):
 	"""Like get_contact_by_phone_number, but whatever the user can read.
 	For server-side linking only, never return it to the user."""

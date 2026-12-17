@@ -7,8 +7,9 @@ from pypika import Criterion
 
 from crm.api.interactions import record
 from crm.api.reply_alerts import Reply
-from crm.integrations.api import find_by_phone, find_contact_lead_or_deal_from_number
-from crm.utils import is_unattended, normalize_phone
+from crm.api.whatsapp_conversation import HOLDER_DOCTYPES, holder, is_crm_account, move
+from crm.integrations.api import find_by_phone, find_lead_or_deal_from_number
+from crm.utils import normalize_phone
 
 ALLOWED_WHATSAPP_ROLES = ["System Manager", "Sales Manager", "Sales User"]
 LEAD_SOURCE = "WhatsApp"
@@ -22,6 +23,11 @@ class WhatsAppRecipientChangeError(frappe.ValidationError):
 	pass
 
 
+class WhatsAppChatMoveError(WhatsAppRecipientChangeError):
+	"""The change takes a chat from another lead or deal. Its own class because the client
+	gets the exception's name but not the message's title."""
+
+
 def validate_access() -> None:
 	"""Registered as the WhatsApp app's `whatsapp_access_guard` hook, which calls it before
 	every client-facing endpoint. The app permission-checks the reference document itself;
@@ -31,39 +37,37 @@ def validate_access() -> None:
 
 
 def validate(doc, method):
-	if not _is_crm_account(doc.whatsapp_account):
+	"""File the message under the lead or deal that holds its conversation, never a Contact."""
+	if not is_crm_account(doc.whatsapp_account):
+		return
+	phone_number = _get_phone_number_from_profile(doc)
+	if not phone_number:
 		return
 
+	held = holder(doc.to)
 	# A set reference is the sender's choice, or for a Flow response the record that sent the form.
 	if not (doc.reference_doctype and doc.reference_docname):
-		phone_number = _get_phone_number_from_profile(doc)
-		if phone_number:
-			_resolve_reference(doc, phone_number)
+		if record := held or _record_for_sender(doc, phone_number):
+			doc.reference_doctype, doc.reference_docname = record
+	# Never swallowed: a message filed under a record that does not hold its conversation splits the chat.
+	if not held and doc.reference_doctype in HOLDER_DOCTYPES and doc.reference_docname:
+		move(doc.to, doc.reference_doctype, doc.reference_docname)
+	_link_contacts(doc.to, phone_number)
 
-	_link_profile_to_crm_entities(doc)
 
-
-def _resolve_reference(doc, phone_number: str) -> None:
+def _record_for_sender(doc, phone_number: str) -> tuple[str, str] | None:
 	try:
-		name, doctype = find_contact_lead_or_deal_from_number(phone_number)
+		name, doctype = find_lead_or_deal_from_number(phone_number)
 	except Exception:
-		frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to resolve contact from number")
-		return
-
-	if not name and doc.direction == "Incoming":
-		account = _quick_create_target(doc.whatsapp_account)
-		if account:
-			create = _create_lead if account.append_to == "CRM Lead" else _create_deal
-			name, doctype = create(doc, account), account.append_to
-
+		frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to resolve lead or deal from number")
+		return None
 	if name:
-		doc.reference_doctype = doctype
-		doc.reference_docname = name
+		return doctype, name
 
-
-def _is_crm_account(account: str | None) -> bool:
-	"""Another app's number is that app's business: CRM neither files its messages nor links its senders."""
-	return bool(account) and frappe.get_cached_value("WA Account", account, "app") == "crm"
+	if doc.direction == "Incoming" and (account := _quick_create_target(doc.whatsapp_account)):
+		create = _create_lead if account.append_to == "CRM Lead" else _create_deal
+		return account.append_to, create(doc, account)
+	return None
 
 
 def _quick_create_target(account: str | None):
@@ -121,55 +125,20 @@ def _get_phone_number_from_profile(doc) -> str | None:
 		return None
 
 
-def _link_profile_to_crm_entities(doc) -> None:
-	"""Link WhatsApp Profile to ALL matching CRM entities (Deal, Lead, Contact).
-
-	Uses Dynamic Link table (WA Profile.links) to link to matching CRM entities.
-	Idempotent: skips if already linked.
-	"""
-	profile_name = doc.get("to")
-	if not profile_name:
-		return
-
+def _link_contacts(profile_name: str, phone_number: str) -> None:
 	try:
-		if not frappe.db.exists("WA Profile", profile_name):
-			return
-
-		phone_number = frappe.db.get_value("WA Profile", profile_name, "phone_number")
-		if not phone_number:
-			return
-
-		matches = find_by_phone(phone_number)
-		if not matches:
-			return
-
+		contacts = [
+			match["docname"] for match in find_by_phone(phone_number) if match["doctype"] == "Contact"
+		]
 		profile = frappe.get_doc("WA Profile", profile_name)
-
-		existing_links = {(link.link_doctype, link.link_name) for link in (profile.links or [])}
-
-		needs_save = False
-		for match in matches:
-			doctype = match["doctype"]
-			docname = match["docname"]
-			key = (doctype, docname)
-
-			if key not in existing_links:
-				profile.append(
-					"links",
-					{
-						"link_doctype": doctype,
-						"link_name": docname,
-						"link_title": docname,
-					},
-				)
-				needs_save = True
-
-		if needs_save:
-			profile.flags.ignore_permissions = True
+		linked = {link.link_name for link in profile.links if link.link_doctype == "Contact"}
+		missing = [contact for contact in contacts if contact not in linked]
+		for contact in missing:
+			profile.append("links", {"link_doctype": "Contact", "link_name": contact, "link_title": contact})
+		if missing:
 			profile.save(ignore_permissions=True)
-
 	except Exception:
-		frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to link profile to CRM entities")
+		frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to link profile to contacts")
 
 
 def update_reference_modified(doc, method=None):
@@ -206,44 +175,6 @@ def _whatsapp_reply(doc) -> Reply:
 		source_name=doc.name,
 		sender_name=(profile and (profile.profile_name or profile.phone_number)) or _("A customer"),
 		preview=doc.message,
-	)
-
-
-def guard_doc_recipient_change(doc) -> None:
-	"""`guard_recipient_change` for a Lead or Deal being saved."""
-	before = doc.get_doc_before_save()
-	if doc.is_new() or not before:
-		return
-	guard_recipient_change(doc.doctype, doc.name, before.mobile_no, doc.mobile_no)
-
-
-def guard_recipient_change(
-	doctype: str, docname: str, old_number: str | None, new_number: str | None
-) -> None:
-	"""Refuse to move a Lead or Deal off a number it has a WhatsApp conversation with,
-	unless the request carries the user's confirmation. Replies from the old number stop
-	showing on the record after the change, so the user has to know before it happens."""
-	if not old_number or normalize_phone(old_number) == normalize_phone(new_number):
-		return
-	if frappe.form_dict.get(CONFIRM_PARAM) or is_unattended() or not is_whatsapp_installed():
-		return
-
-	count = count_conversation(doctype, docname, old_number)
-	if not count:
-		return
-
-	record = _("deal") if doctype == "CRM Deal" else _("lead")
-	if new_number:
-		outcome = _("New messages will go to {0}.").format(new_number)
-	else:
-		outcome = _("You won't be able to message them from this {0}.").format(record)
-
-	frappe.throw(
-		_(
-			"This {0} has {1} WhatsApp message(s) with {2}. After this change, their replies won't show here. {3}"
-		).format(record, count, old_number, outcome),
-		WhatsAppRecipientChangeError,
-		title=_("Change WhatsApp recipient?"),
 	)
 
 

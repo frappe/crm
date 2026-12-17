@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model:open="show" :title="__('Add mobile number')">
+  <Dialog v-model:open="show" :title="title || __('Add mobile number')">
     <template #default>
       <FormControl
         ref="input"
@@ -33,6 +33,10 @@
 </template>
 
 <script setup>
+import {
+  isRecipientChangeRefusal,
+  withRecipientConfirmation,
+} from '@/utils/whatsappRecipient'
 import { call, Dialog, ErrorMessage, FormControl } from 'frappe-ui'
 import { nextTick, ref, watch } from 'vue'
 
@@ -41,6 +45,7 @@ const props = defineProps({
   document: { type: Object, required: true },
   // a Deal's primary contact: a deal copies its number from there on every save
   contact: { type: String, default: '' },
+  title: { type: String, default: '' },
 })
 
 const emit = defineEmits(['saved'])
@@ -57,7 +62,11 @@ async function save() {
   saving.value = true
   error.value = ''
   try {
-    await (props.contact ? addToContact(value) : setOnRecord(value))
+    const saved = await (props.contact
+      ? addToContact(value)
+      : setOnRecord(value))
+    // the user kept the number's WhatsApp chat where it is
+    if (!saved) return
     show.value = false
     emit('saved')
   } catch (e) {
@@ -74,11 +83,14 @@ async function addToContact(value) {
     field: 'mobile_no',
     value,
   })
-  await call('crm.api.contact.set_as_primary', {
-    contact,
-    field: 'mobile_no',
-    value,
-  })
+  return withRecipientConfirmation((confirm) =>
+    call('crm.api.contact.set_as_primary', {
+      contact,
+      field: 'mobile_no',
+      value,
+      ...confirm,
+    }),
+  )
 }
 
 function setOnRecord(value) {
@@ -87,10 +99,11 @@ function setOnRecord(value) {
   doc.mobile_no = value
   return new Promise((resolve, reject) =>
     props.document.save.submit(null, {
-      onSuccess: resolve,
+      onSuccess: () => resolve(true),
       onError: (e) => {
         doc.mobile_no = previous
-        reject(e)
+        if (isRecipientChangeRefusal(e)) resolve(false)
+        else reject(e)
       },
     }),
   )
