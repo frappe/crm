@@ -12,13 +12,20 @@ SETTINGS = "ERPNext CRM Settings"
 
 
 def quotation_changed(doc: Document, method: str | None = None):
-	"""Queue a Deal check when ERPNext explicitly marks a submitted Quotation Lost."""
+	"""Queue a Deal check when a submitted Quotation is marked Lost or cancelled."""
 	deal = doc.get("crm_deal")
-	if not deal or doc.docstatus != 1 or doc.status != "Lost" or doc.flags.deal_loss_queued:
+	if not deal or doc.flags.deal_outcome_queued or not is_closing_change(doc):
 		return
-	if doc.has_value_changed("status") and sync_enabled(frappe.get_cached_doc(SETTINGS)):
+	if sync_enabled(frappe.get_cached_doc(SETTINGS)):
 		schedule_outcome(deal, doc.doctype, doc.name, [doc.name])
-		doc.flags.deal_loss_queued = True
+		doc.flags.deal_outcome_queued = True
+
+
+def is_closing_change(doc: Document) -> bool:
+	"""Return whether the Quotation was just cancelled or just marked Lost."""
+	if doc.docstatus == 2:
+		return doc.has_value_changed("docstatus")
+	return doc.docstatus == 1 and doc.status == "Lost" and doc.has_value_changed("status")
 
 
 def sales_order_submitted(doc: Document, method: str | None = None):
@@ -31,14 +38,14 @@ def sales_order_submitted(doc: Document, method: str | None = None):
 def queue_order_outcomes(order: str, quotations: list[str]):
 	"""Resolve the Sales Order's linked Deals after commit and queue each independently."""
 	try:
-		rows = frappe.get_list(
+		rows = frappe.db.get_values(
 			"Quotation",
-			filters={"name": ("in", quotations), "crm_deal": ("is", "set")},
-			fields=["name", "crm_deal"],
-			limit=len(quotations),
+			{"name": ("in", quotations), "crm_deal": ("is", "set")},
+			["name", "crm_deal"],
+			as_dict=True,
 		)
 	except Exception:
-		frappe.logger("crm").exception("Could not look up linked Quotations for Sales Order %s", order)
+		frappe.log_error(f"Could not look up Quotations for Sales Order {order}", defer_insert=True)
 		return
 	deals = {}
 	for row in rows:
@@ -59,7 +66,7 @@ def enqueue_outcome(deal: str, source_type: str, source_name: str, quotations: l
 			apply_outcome, deal=deal, source_type=source_type, source_name=source_name, quotations=quotations
 		)
 	except Exception:
-		frappe.logger("crm").exception("Could not queue ERPNext Deal closure for %s", deal)
+		frappe.log_error(f"Could not queue ERPNext Deal closure for {deal}", defer_insert=True)
 
 
 def sync_enabled(settings: Document) -> bool:
@@ -72,32 +79,29 @@ def sync_enabled(settings: Document) -> bool:
 
 
 def apply_outcome(deal: str, source_type: str, source_name: str, quotations: list[str]):
-	"""Recheck the source and linked Quotations before closing a Deal as the event actor."""
+	"""Recheck ERPNext state and close the Deal on behalf of the site's opt-in."""
 	settings = frappe.get_cached_doc(SETTINGS)
 	if not sync_enabled(settings):
 		return
 	record = frappe.get_doc("CRM Deal", deal, for_update=True)
-	record.check_permission("write")
 	if status_type(record.status) in ("Won", "Lost"):
 		return
-	source = frappe.get_doc(source_type, source_name)
-	source.check_permission("read")
-	if source.docstatus != 1:
-		return
-	if source_type == "Sales Order" and has_ordered_quotation(deal, quotations):
-		close_deal(record, settings.won_deal_status, "Won", source)
-	elif is_final_quotation_loss(source, deal):
-		close_deal(record, settings.lost_deal_status, "Lost", source, settings.default_deal_loss_reason)
+	if source_type == "Sales Order":
+		order = frappe.get_doc("Sales Order", source_name)
+		if order.docstatus == 1 and has_ordered_quotation(deal, quotations):
+			close_deal(record, settings.won_deal_status, "Won", order)
+	elif lost := final_lost_quotation(deal):
+		close_deal(record, settings.lost_deal_status, "Lost", lost, settings.default_deal_loss_reason)
 
 
-def is_final_quotation_loss(source: Document, deal: str) -> bool:
-	"""Ignore stale loss events and leave Deals with viable alternatives open."""
-	return (
-		source.doctype == "Quotation"
-		and source.status == "Lost"
-		and source.crm_deal == deal
-		and not has_viable_quotation(deal)
+def final_lost_quotation(deal: str) -> Document | None:
+	"""Return the latest Lost Quotation once no viable alternative is left."""
+	if has_viable_quotation(deal):
+		return None
+	name = frappe.db.get_value(
+		"Quotation", {"crm_deal": deal, "docstatus": 1, "status": "Lost"}, "name", order_by="modified desc"
 	)
+	return frappe.get_doc("Quotation", name) if name else None
 
 
 def status_type(status: str | None) -> str | None:
@@ -121,8 +125,8 @@ def has_ordered_quotation(deal: str, quotations: list[str]) -> bool:
 
 
 def has_viable_quotation(deal: str) -> bool:
-	"""Check all alternatives after the worker has verified write access to the Deal."""
-	filters = {"crm_deal": deal, "docstatus": ("<", 2)}
+	"""Check whether any submitted Quotation of the Deal is still ordered or open."""
+	filters = {"crm_deal": deal, "docstatus": 1}
 	if frappe.db.exists("Quotation", {**filters, "status": ("in", ("Ordered", "Partially Ordered"))}):
 		return True
 	if frappe.get_meta("Quotation").has_field("is_active"):
@@ -139,16 +143,22 @@ def close_deal(deal: Document, stage: str, outcome: str, source: Document, loss_
 	if outcome == "Lost":
 		deal.lost_reason = loss_reason
 		deal.lost_notes = quotation_loss_details(source)
-		message = _("Closed as Lost after ERPNext Quotation {0} was marked Lost.").format(
-			escape_html(source.name)
-		)
-		message += "<br>" + escape_html(deal.lost_notes)
-	else:
-		message = _("Closed as Won after ERPNext Sales Order {0} was submitted.").format(
-			escape_html(source.name)
-		)
+	deal.flags.ignore_permissions = True
+	deal.flags.skip_erpnext_customer = True
 	deal.save()
-	deal.add_comment(text=message)
+	deal.add_comment("Info", text=closure_message(deal, outcome, source))
+
+
+def closure_message(deal: Document, outcome: str, source: Document) -> str:
+	"""Describe the ERPNext event that closed the Deal, escaped for the timeline."""
+	if outcome == "Won":
+		return _("Closed as Won after ERPNext Sales Order {0} was submitted.").format(
+			escape_html(source.name)
+		)
+	message = _("Closed as Lost after ERPNext Quotation {0} was marked Lost.").format(
+		escape_html(source.name)
+	)
+	return message + "<br>" + escape_html(deal.lost_notes).replace("\n", "<br>")
 
 
 def quotation_loss_details(quotation: Document) -> str:
