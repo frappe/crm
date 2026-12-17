@@ -191,6 +191,7 @@ import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getSupportedBindings } from '@/utils/columnMenu'
 import { useRecordRoute } from '@/composables/listRecordRoute'
 import { seedRecordBody } from '@/data/recordBodyData'
+import { getStandardRecordOpener } from '@/pageFiles/standardPage'
 import {
   getBulkActionOptions,
   getColumnField,
@@ -493,6 +494,7 @@ function contextMenuOptions(name) {
       router.push(route)
     },
     openInNewTab: () => window.open(href, '_blank', 'noopener'),
+    openStandard: getStandardRecordOpener(router, props.doctype, route),
     copyLink: () => copyToClipboard(new URL(href, window.location.origin).href),
   })
 }

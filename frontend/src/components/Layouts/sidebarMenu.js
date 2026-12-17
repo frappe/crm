@@ -7,6 +7,7 @@ import {
   groupsOf,
   menuShortcut,
 } from '@/components/ContextMenu/recordMenu'
+import { standardPageItem } from '@/pageFiles/standardPage'
 import { useGenericViewMenu } from '@/composables/genericViewMenu'
 import { viewsStore } from '@/stores/views'
 import { SHORTCUTS } from '@/utils/shortcuts'
@@ -37,12 +38,14 @@ export function customizeSidebarItem(openEditor) {
 }
 
 /**
- * A page or view link's menu: Open in new tab and Copy link; for a saved view,
- * its own actions (the view crumb's ⋯: `viewOptions`, menu options); then
- * Customize sidebar; then the view's Delete, last and red.
+ * A page or view link's menu: Open in new tab, Open standard page (where an
+ * app's page replaces the list it opens: `openStandard`) and Copy link; for a
+ * saved view, its own actions (the view crumb's ⋯: `viewOptions`, menu
+ * options); then Customize sidebar; then the view's Delete, last and red.
  */
 export function getLinkGroups({
   openInNewTab,
+  openStandard = null,
   copyLink,
   viewOptions = [],
   customizeItem,
@@ -55,6 +58,7 @@ export function getLinkGroups({
         icon: 'lucide-external-link',
         onClick: openInNewTab,
       },
+      standardPageItem(openStandard),
       { label: __('Copy link'), icon: 'lucide-link', onClick: copyLink },
     ],
     viewActions,

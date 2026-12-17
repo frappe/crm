@@ -38,6 +38,7 @@ import { confirmRecordDelete } from '@/composables/recordActions'
 import { isPhone } from '@/composables/phone'
 import { useLongPress } from '@/composables/useLongPress'
 import { seedRecordBody } from '@/data/recordBodyData'
+import { getStandardRecordOpener } from '@/pageFiles/standardPage'
 import { isDialogRecord } from '@/pageFiles/views'
 import { copyToClipboard } from '@/utils'
 import {
@@ -138,6 +139,11 @@ function getMenu(row) {
     openFullPage: isDialogRecord(props.doctype)
       ? (event) => openFullPage(router, props.doctype, row.name, event)
       : null,
+    openStandard: getStandardRecordOpener(
+      router,
+      props.doctype,
+      getRecordRoute(props.doctype, row.name),
+    ),
     copyLink: () =>
       copyToClipboard(new URL(href().href, window.location.origin).href),
     rowOptions: getRowActionOptions(props.rowActions, row),

@@ -202,7 +202,7 @@ The page gets these props, and loads its own data:
 
 The URL, the route name, the breadcrumbs, Recent, Link field jumps and the command palette stay as they are: CRM swaps the page inside its generic record and list pages, the moved built-in ones (Leads, Deals, Contacts, Organizations) too. The dialog keeps its heading (the record's title), `⋯` and Close; `⋯` has Edit `<doctype>`, which shows the form.
 
-`?standard=1` on the URL draws the standard page, such as `/crm/todo/<name>?standard=1`. `getDoctypeRoute(doctype, name, { standard: true })` builds that address. On a replaced page the command palette has Open standard page. Recent keeps the plain address.
+`?standard=1` on the URL draws the standard page, such as `/crm/todo/<name>?standard=1`. `getDoctypeRoute(doctype, name, { standard: true })` builds that address. Open standard page opens it from the command palette and from a right-click on the replaced page where the app's page has no menu of its own; a list row's or card's menu has it for a record whose page is replaced, and a sidebar link's menu for a list that is replaced. Recent keeps the plain address.
 
 When two apps name a page for the same key, the last layer wins: the doctype's owner app first, then the other apps in installed order. The console shows one error that names the app that wins and the apps it ignores. A page file that is missing, or a page that fails to load, also shows the standard page, with an error in the console. The checker refuses a value that is not a page name, `"dialog"` for `list` or `body`, a `body` without `"record": "dialog"`, and a page name with no file beside the `views.json` that names it.
 

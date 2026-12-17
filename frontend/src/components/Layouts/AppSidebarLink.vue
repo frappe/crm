@@ -40,6 +40,7 @@ import {
   useSavedViewMenu,
   useSidebarMenu,
 } from '@/components/Layouts/sidebarMenu'
+import { getStandardPageOpener } from '@/pageFiles/standardPage'
 import { copyToClipboard } from '@/utils'
 import { Badge, SidebarItem, Tooltip, sidebarCollapsedKey } from 'frappe-ui'
 import { computed, inject } from 'vue'
@@ -79,6 +80,7 @@ const href = () =>
 const groups = computed(() =>
   getLinkGroups({
     openInNewTab: () => window.open(href(), '_blank', 'noopener'),
+    openStandard: getStandardPageOpener(router, props.link.to),
     copyLink: () => copyToClipboard(href()),
     viewOptions: viewMenu?.menu.savedViewActions(props.link.key, () => {}),
     customizeItem: sidebarMenu.customizeItem(),

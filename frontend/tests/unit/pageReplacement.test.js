@@ -5,6 +5,14 @@ import { getPageProblems, getViewsProblems } from '@/pageFiles/views'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { rememberRoute, readRecent } from '@/utils/recentRecords'
 import { standardPageCommands } from '@/components/CommandPalette/standardPageCommands'
+import { getLinkGroups } from '@/components/Layouts/sidebarMenu'
+import {
+  getStandardPageOpener,
+  getStandardRecordOpener,
+} from '@/pageFiles/standardPage'
+import { getCardMenu } from '@/utils/cards'
+import { getOneRecordSheet } from '@/utils/phoneSelection'
+import { getRowContextMenu } from '@/utils/rowContextMenu'
 
 const Page = { name: 'TrackerPage', render: () => null }
 const pageFile = (extra = {}) => ({
@@ -163,6 +171,78 @@ describe('the standard page', () => {
       standardPageCommands(router.resolve('/site-visit/SV-1?standard=1')),
     ).toEqual([])
     expect(standardPageCommands(router.resolve('/fcrm-note/N-1'))).toEqual([])
+  })
+
+  it("opens from a record's or a list link's route only where an app's page replaces it", () => {
+    const push = vi.spyOn(router, 'push').mockResolvedValue()
+    getStandardPageOpener(router, '/site-visit/SV-1?viewType=kanban')()
+    expect(router.resolve(push.mock.lastCall[0]).href).toBe(
+      '/crm/site-visit/SV-1?viewType=kanban&standard=1',
+    )
+    const list = getDoctypeRoute('Site Visit', null, { view: 'v1' })
+    getStandardPageOpener(router, list)()
+    expect(router.resolve(push.mock.lastCall[0]).href).toBe(
+      '/crm/site-visit?view=v1&standard=1',
+    )
+    expect(getStandardPageOpener(router, '/fcrm-note/N-1')).toBeNull()
+    expect(getStandardPageOpener(router, '/site-visit/SV-1?standard=1')).toBe(
+      null,
+    )
+    expect(getStandardPageOpener(router, '/leads/view/list')).toBeNull()
+    const record = getDoctypeRoute('Site Visit', 'SV-2', { viewType: 'list' })
+    getStandardRecordOpener(router, 'Site Visit', record)()
+    expect(router.resolve(push.mock.lastCall[0]).href).toBe(
+      '/crm/site-visit/SV-2?viewType=list&standard=1',
+    )
+    expect(getStandardRecordOpener(router, 'CRM Lead', {})).toBeNull()
+  })
+
+  it('is on the menus after Open in new tab, or after Open full page on a card', () => {
+    const openStandard = () => {}
+    const labels = (groups) =>
+      (groups[0].options || groups[0].items).map((option) => option.label)
+    const row = getRowContextMenu({
+      bulk: { buttons: [], menu: [] },
+      open: () => {},
+      openInNewTab: () => {},
+      openStandard,
+      copyLink: () => {},
+    })
+    expect(labels(row)).toEqual([
+      'Open',
+      'Open in new tab',
+      'Open standard page',
+      'Copy link',
+    ])
+    const link = getLinkGroups({
+      openInNewTab: () => {},
+      openStandard,
+      copyLink: () => {},
+    })
+    expect(labels(link)).toEqual([
+      'Open in new tab',
+      'Open standard page',
+      'Copy link',
+    ])
+    const card = getCardMenu({
+      open: () => {},
+      openStandard,
+      copyLink: () => {},
+    })
+    expect(labels(card)).toEqual(['Open', 'Open standard page', 'Copy link'])
+    const sheet = getOneRecordSheet({
+      openStandard,
+      copyLink: () => {},
+      bulkOptions: [],
+    })
+    expect(labels(sheet)).toEqual(['Open standard page', 'Copy link'])
+    const plain = getRowContextMenu({
+      bulk: { buttons: [], menu: [] },
+      open: () => {},
+      openInNewTab: () => {},
+      copyLink: () => {},
+    })
+    expect(labels(plain)).toEqual(['Open', 'Open in new tab', 'Copy link'])
   })
 
   it('is not kept in the recent records', () => {
