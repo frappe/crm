@@ -48,7 +48,7 @@
         class="min-h-0 flex-1"
         v-bind="
           isPhone
-            ? { onRefresh: refresh }
+            ? { onRefresh: () => refresh({ notify: true }) }
             : {
                 viewportClass:
                   '[&>div]:flex [&>div]:min-h-full [&>div]:flex-col',

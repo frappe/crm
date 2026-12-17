@@ -267,7 +267,7 @@ import { callEnabled } from '@/composables/telephony'
 import { useInboxActions } from '@/composables/inboxActions'
 import { provideRecordPeople } from '@/composables/inboxPeople'
 import { isPhone } from '@/composables/phone'
-import { onRecordEmailSent } from '@/composables/recordEmail'
+import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
@@ -483,7 +483,11 @@ function reply() {
     .filter((row) => !row.pending && row.data?.deliveryStatus !== 'Scheduled')
     .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
     .at(-1)
-  if (!email) return composer.value?.open('email')
+  // a phone has no composer band: a new email opens the writer's sheet
+  if (!email)
+    return isPhone.value
+      ? openRecordEmail(record.doctype, document.doc)
+      : composer.value?.open('email')
   openEmail(
     record.doctype,
     record.name,
@@ -495,10 +499,15 @@ function reply() {
 // a reply on the Email tab (WhatsApp's own input sits on its tab)
 const phoneStep = computed(() => {
   if (nextStep.value) return nextStep.value
-  if (!canReply.value || replyByWhatsApp.value) return null
+  if (isLoading.value || !canReply.value || replyByWhatsApp.value) return null
   return { label: __('Reply'), icon: 'lucide-reply', onClick: reply }
 })
-onRecordEmailSent(record.doctype, record.name, () => timeline.reload())
+// desktop's composer reloads it on its own `sent`
+onRecordEmailSent(
+  record.doctype,
+  record.name,
+  () => isPhone.value && timeline.reload(),
+)
 
 // the phone header's ⋯: the record and the item's link
 const phoneMenu = computed(() => [

@@ -34,6 +34,7 @@
     v-if="isPhone"
     v-model:open="showPicker"
     :title="__('Snooze until')"
+    :modelValue="typed"
     withTime
     required
     @update:modelValue="snoozeUntilTyped"
@@ -93,6 +94,7 @@ const emit = defineEmits(['snooze'])
 const DAY_FORMAT = { later: '', tomorrow: 'ddd ', nextWeek: 'ddd D MMM, ' }
 
 const showPicker = ref(false)
+const typed = ref('')
 // DateTimePicker gives the picked time in the system's time zone
 const picked = ref('')
 const isFuture = computed(
@@ -130,7 +132,14 @@ const options = computed(() => [
       {
         label: __('Pick date and time'),
         icon: 'lucide-calendar',
-        onClick: () => (showPicker.value = true),
+        onClick: () => {
+          // the phone's sheet starts at the next whole hour
+          typed.value = dayjsLocal()
+            .add(1, 'hour')
+            .startOf('hour')
+            .format('YYYY-MM-DD HH:mm:ss')
+          showPicker.value = true
+        },
       },
     ],
   },
@@ -143,8 +152,12 @@ function snoozeUntilPicked() {
 
 // the phone's sheet gives the typed time, in the user's time zone
 function snoozeUntilTyped(value) {
-  if (value <= dayjsLocal().format('YYYY-MM-DD HH:mm:ss'))
+  if (value <= dayjsLocal().format('YYYY-MM-DD HH:mm:ss')) {
+    // the sheet opens again on the time picked, to change it
+    typed.value = value
+    showPicker.value = true
     return toast.error(__('Pick a time in the future'))
+  }
   emit('snooze', { until: toSystemTime(value) })
 }
 

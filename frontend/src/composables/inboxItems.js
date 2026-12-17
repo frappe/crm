@@ -1,7 +1,7 @@
 import { inboxStore } from '@/stores/inbox'
 import { sessionStore } from '@/stores/session'
 import { getRecordHolders, oneRowPerRecord, recordKey } from '@/utils/inbox'
-import { call, createResource, frappeRequest } from 'frappe-ui'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 const PAGE_LENGTH = 50
@@ -95,8 +95,9 @@ export function useInboxItems(filters) {
     }
   }
 
-  // reloads as many rows as are shown, a page at a time, so a long list keeps its length
-  async function refresh() {
+  // reloads as many rows as are shown, a page at a time, so a long list keeps
+  // its length; `notify` says when it fails (a pull to refresh)
+  async function refresh({ notify = false } = {}) {
     const resource = items.value
     const shown = Math.max(resource.data?.length || 0, PAGE_LENGTH)
     const started = ++version
@@ -110,6 +111,7 @@ export function useInboxItems(filters) {
       }
     } catch {
       // the rows shown stay until the next update or reopen
+      if (notify) toast.error(__('Could not refresh the Inbox'))
       return
     }
     if (started !== version) return
