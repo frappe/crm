@@ -37,7 +37,7 @@ jobs:
               run: |
                   git clone --depth 1 --branch "$(bash .github/helper/frappe_ref.sh version-16)" --filter=blob:none --sparse \
                       https://github.com/frappe/frappe "$GITHUB_WORKSPACE/../frappe"
-                  git -C "$GITHUB_WORKSPACE/../frappe" sparse-checkout set ui
+                  git -C "$GITHUB_WORKSPACE/../frappe" sparse-checkout set ui frappe/geo frappe/public/js/frappe/utils
 
             - uses: actions/setup-node@v4
               with:
@@ -51,6 +51,9 @@ jobs:
                   key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/yarn.lock') }}
                   restore-keys: |
                       node-modules-${{ runner.os }}-node24-
+
+            # No whatsapp checkout beside CRM: the build uses the pinned release in
+            # frontend/whatsapp-ui.js, as the prebuilt assets do.
 
             - name: Install dependencies
               run: cd frontend && yarn install --frozen-lockfile

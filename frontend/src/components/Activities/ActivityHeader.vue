@@ -46,20 +46,9 @@
       iconLeft="lucide-plus"
       @click="showFilesUploader = true"
     />
-    <div v-else-if="title == 'WhatsApp'" class="flex gap-2 shrink-0">
-      <Button
-        :label="__('Send Template')"
-        @click="showWhatsappTemplates = true"
-      />
-      <Button
-        variant="solid"
-        :label="__('New Message')"
-        iconLeft="lucide-plus"
-        @click="whatsappBox.show()"
-      />
-    </div>
+    <!-- WhatsApp composes from the input itself, so the header offers no action here -->
     <Dropdown
-      v-else-if="title != 'Quotations'"
+      v-else-if="title != 'Quotations' && title != 'WhatsApp'"
       :options="defaultActions"
       @click.stop
     >
@@ -94,15 +83,11 @@ const props = defineProps({
   title: { type: String, default: '' },
   doc: { type: Object, default: () => ({}) },
   modalRef: { type: Object, default: () => ({}) },
-  whatsappBox: { type: Object, default: () => ({}) },
 })
 
 const { makeCall } = globalStore()
 
 const activeTab = defineModel({ type: String })
-const showWhatsappTemplates = defineModel('showWhatsappTemplates', {
-  type: Boolean,
-})
 const showFilesUploader = defineModel('showFilesUploader', { type: Boolean })
 const emailBox = defineModel('emailBox', { type: Object, default: () => ({}) })
 
