@@ -7,6 +7,7 @@ from crm.api.inbox.items import InboxQuery, check_page_length
 from crm.api.inbox.realtime import get_counts as get_user_counts
 from crm.api.inbox.unmatched import link as unmatched
 from crm.api.inbox.unmatched.pane import get_sender_messages as get_unmatched_messages
+from crm.api.inbox.unmatched.rows import get_row as get_unmatched_row
 from crm.api.inbox.unmatched.rows import get_rows as get_unmatched_rows
 
 Folder = Literal["Inbox", "Snoozed", "Done", "Unmatched"]
@@ -43,6 +44,18 @@ def get_items(
 		check_page_length(page_length)
 		return get_unmatched_rows(frappe.session.user, start, page_length)
 	return InboxQuery(folder, scope, user, channel).get_rows(start, page_length)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_item(name: str) -> dict:
+	"""One Inbox item as a `get_items` row, in any folder, of any holder.
+
+	The user must be able to read the item's lead or deal. The user's own Unmatched row comes as
+	an Unmatched `get_items` row, with `sender` and `sender_name`. Fails with DoesNotExistError
+	when the item is missing or the user cannot see it.
+	name: the CRM Inbox Item name, as in an /crm/inbox/<name> link.
+	"""
+	return get_unmatched_row(frappe.session.user, name) or InboxQuery().get_row(name)
 
 
 @frappe.whitelist(methods=["GET"])

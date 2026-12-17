@@ -17,7 +17,8 @@ export const inboxStore = defineStore('crm-inbox', () => {
     auto: true,
   })
 
-  // the latest update's item names, so an open Inbox page reloads its rows
+  // the latest update's item names, so an open Inbox page reloads its rows;
+  // `reconnected` after updates may have been missed
   const lastUpdate = ref(null)
 
   // the event carries the new counts; it only reaches the user it is for
@@ -26,6 +27,12 @@ export const inboxStore = defineStore('crm-inbox', () => {
     lastUpdate.value = { items: data?.items || [] }
   }
   $socket?.on('crm_inbox_update', onUpdate)
+  // updates sent while the socket was down are lost: fetch the counts again and
+  // reload the open lists, as after an update of other items
+  $socket?.io.on('reconnect', () => {
+    counts.reload()
+    lastUpdate.value = { items: [], reconnected: true }
+  })
 
   return {
     counts,

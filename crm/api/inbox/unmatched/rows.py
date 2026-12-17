@@ -9,6 +9,8 @@ from crm.api.inbox.unmatched.senders import SenderMessage
 from crm.api.inbox.unmatched.sources import UnlinkedMessages
 from crm.api.inbox.writers import ITEM, REOPENED
 
+ROW_FIELDS = list(dict.fromkeys((*ITEM_FIELDS, "sender", "sender_name")))
+
 
 def add(message: SenderMessage | None):
 	"""Put the sender's row at the top of each viewer's Unmatched, unread, even if they discarded it."""
@@ -109,12 +111,20 @@ def get_row_name(user: str, sender: str) -> str:
 
 
 def get_rows(user: str, start: int, page_length: int) -> list[dict]:
-	"""The user's Unmatched rows, newest message first."""
+	"""The user's Unmatched rows, newest message first; name breaks ties, so pages never skip a row."""
 	return frappe.get_all(
 		ITEM,
 		filters=get_unmatched_filters(user),
-		fields=list(dict.fromkeys((*ITEM_FIELDS, "sender", "sender_name"))),
-		order_by="last_message_at desc",
+		fields=ROW_FIELDS,
+		order_by="last_message_at desc, name desc",
 		start=max(start, 0),
 		page_length=page_length,
 	)
+
+
+def get_row(user: str, name: str) -> dict | None:
+	"""The user's own Unmatched row, as `get_rows` gives it; None for any other item."""
+	rows = frappe.get_all(
+		ITEM, filters={**get_unmatched_filters(user), "name": name}, fields=ROW_FIELDS, limit=1
+	)
+	return rows[0] if rows else None
