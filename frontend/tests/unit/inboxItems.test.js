@@ -13,11 +13,15 @@ const makeRows = (from, count) =>
 
 const inbox = reactive({ lastUpdate: null })
 
+const toast = { error: vi.fn() }
 vi.mock('frappe-ui', () => ({
   call: vi.fn(),
+  toast,
   frappeRequest: vi.fn(
     (request) =>
-      new Promise((resolve) => requests.push({ ...request, resolve })),
+      new Promise((resolve, reject) =>
+        requests.push({ ...request, resolve, reject }),
+      ),
   ),
   createResource: (options) => {
     const resource = reactive({
@@ -106,6 +110,19 @@ describe('useInboxItems paging during a refresh', () => {
 
     await answer(0, makeRows(50, 50))
     expect(items.value.data).toHaveLength(50)
+  })
+
+  it('a pull during a waiting refresh shares it and says when it fails', async () => {
+    const { refresh, loadMore } = setup(makeRows(0, 50))
+    loadMore()
+    await flush()
+    const waiting = refresh()
+    expect(refresh({ notify: true })).toBe(waiting)
+    await answer(0, makeRows(50, 50))
+    requests[1].reject(new Error('offline'))
+    await waiting
+    expect(requests).toHaveLength(2)
+    expect(toast.error).toHaveBeenCalledOnce()
   })
 
   it('a reconnect reloads any list; an update only the own ones', async () => {
