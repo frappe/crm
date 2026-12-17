@@ -28,7 +28,7 @@ def get_conversation_elsewhere(doctype: str, name: str) -> dict | None:
 	if not elsewhere:
 		return None
 	profile, (held_doctype, held_name) = max(elsewhere.items(), key=lambda item: _last_message_at(item[0]))
-	readable = bool(frappe.has_permission(held_doctype, "read", held_name))
+	readable = frappe.has_permission(held_doctype, "read", held_name)
 	return {
 		"doctype": held_doctype,
 		"name": held_name if readable else None,
