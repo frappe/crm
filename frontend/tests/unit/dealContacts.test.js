@@ -20,8 +20,9 @@ const { callEnabled, makeCall } = await vi.hoisted(async () => {
 vi.mock('@/composables/telephony', () => ({ callEnabled }))
 vi.mock('@/stores/global', () => ({ globalStore: () => ({ makeCall }) }))
 
-const { getDealContactCommands, useDealContacts } =
-  await import('@/composables/dealContacts')
+const { getDealContactCommands, useDealContacts } = await import(
+  '@/composables/dealContacts'
+)
 
 describe('useDealContacts', () => {
   beforeEach(() => {
@@ -67,8 +68,9 @@ describe('useDealContacts', () => {
 
   it('asks before adding a contact whose WhatsApp chat is on another record', async () => {
     const { call } = await import('frappe-ui')
-    const { withRecipientConfirmation } =
-      await import('@/utils/whatsappRecipient')
+    const { withRecipientConfirmation } = await import(
+      '@/utils/whatsappRecipient'
+    )
     const confirm = { confirm_whatsapp_recipient_change: 1 }
     withRecipientConfirmation.mockImplementationOnce((request) =>
       request(confirm),
