@@ -142,6 +142,7 @@ class TestGetItem(InboxApiTestCase):
 		row = get_item(done)
 		self.assertEqual(set(row), ITEM_KEYS)
 		self.assertEqual(row["status"], "Done")
+		self.assertEqual((row["sender"], row["sender_name"]), ("customer@example.com", None))
 		self.assertEqual(get_item(self.item(lead, MANAGER))["user"], MANAGER)
 
 	def test_an_unassigned_deal_item(self):
