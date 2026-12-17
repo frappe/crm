@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
 from crm.api import inbox as inbox_api
-from crm.api.inbox import get_counts, get_item, get_items, mark_done, mark_read, mark_unread, snooze
+from crm.api.inbox import get_counts, get_item, get_items, mark_done, mark_read, mark_unread, snooze, unsnooze
 from crm.tests.test_home import AGENT, MANAGER, make_user
 from crm.tests.test_inbox import ITEM, items
 from crm.tests.test_interactions import at, make_communication, make_deal, make_lead
@@ -41,6 +41,7 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 			"get_counts",
 			"mark_done",
 			"snooze",
+			"unsnooze",
 			"mark_read",
 			"mark_unread",
 			"get_sender_messages",
@@ -181,6 +182,36 @@ class TestItemActions(InboxApiTestCase):
 		mark_done([name])
 		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
 		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 0, "unmatched": 0})
+
+	def test_unsnooze_moves_snoozed_items_back_and_keeps_their_read_state(self):
+		timed, by_reply = (self.item(self.inbound(AGENT, minutes=m), AGENT) for m in (0, 1))
+		frappe.set_user(AGENT)
+		mark_read([timed])
+		snooze([timed], until=str(add_days(now_datetime(), 1)))
+		snooze([by_reply], until_reply=True)
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 2, "unmatched": 0})
+
+		unsnooze([timed, by_reply])
+		fields = ["status", "snoozed_until", "until_reply", "is_read"]
+		self.assertEqual(frappe.db.get_value(ITEM, timed, fields), ("Open", None, 0, 1))
+		self.assertEqual(frappe.db.get_value(ITEM, by_reply, fields), ("Open", None, 0, 0))
+		self.assertEqual(get_counts(), {"inbox": 2, "snoozed": 0, "unmatched": 0})
+
+		unsnooze([timed])
+		self.assertEqual(frappe.db.get_value(ITEM, timed, "status"), "Open")
+
+	def test_unsnooze_refuses_done_and_teammates_items(self):
+		name = self.item(self.inbound(AGENT), AGENT)
+		frappe.set_user(AGENT)
+		snooze([name], until_reply=True)
+		frappe.set_user(MANAGER)
+		with self.assertRaises(frappe.PermissionError):
+			unsnooze([name])
+		frappe.set_user(AGENT)
+		mark_done([name])
+		with self.assertRaises(frappe.ValidationError):
+			unsnooze([name])
+		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
 
 	def test_snooze_needs_a_future_time_or_until_reply(self):
 		name = self.item(self.inbound(AGENT), AGENT)
