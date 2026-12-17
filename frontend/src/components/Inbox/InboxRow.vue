@@ -1,4 +1,4 @@
-<!-- One Inbox item on two lines: channel, record and time, then who wrote the latest message and what it says and, in a list of others' items, who holds it. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
+<!-- One Inbox item on two lines: channel, record and time, then who wrote the latest message (when not the row's own person) and what it says and, in a list of others' items, who holds it. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
 <template>
   <ListRow
     :value="row.name"
@@ -33,8 +33,8 @@
       </div>
       <div class="flex h-5 items-center gap-2">
         <span class="min-w-0 flex-1 truncate text-ink-gray-6">
-          <span v-if="row.sender_name" class="text-ink-gray-7">
-            {{ __('{0}:', [row.sender_name]) }}
+          <span v-if="senderName" class="text-ink-gray-7">
+            {{ __('{0}:', [senderName]) }}
           </span>
           {{ preview }}
         </span>
@@ -47,7 +47,12 @@
 <script setup>
 import Icon from '@/components/Icon.vue'
 import InboxHolders from '@/components/Inbox/InboxHolders.vue'
-import { channelIcon, getSnoozedTime, inboxTime } from '@/utils/inbox'
+import {
+  channelIcon,
+  getRowSenderName,
+  getSnoozedTime,
+  inboxTime,
+} from '@/utils/inbox'
 import { ListCell, ListRow } from 'frappe-ui/list'
 import { computed } from 'vue'
 
@@ -65,6 +70,8 @@ const props = defineProps({
 const unread = computed(() => !props.row.is_read)
 
 // a missed call has no text of its own
+const senderName = computed(() => getRowSenderName(props.row))
+
 const preview = computed(
   () =>
     props.row.last_preview ||

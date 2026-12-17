@@ -71,6 +71,14 @@ export function recordKey(row) {
   return `${row.reference_doctype}\u0000${row.reference_name}`
 }
 
+/** The name before a row's preview: none when it is the row's own title. */
+export function getRowSenderName(row) {
+  const name = row.sender_name?.trim()
+  const title = (row.title || row.reference_name || '').trim()
+  if (!name || name.toLowerCase() === title.toLowerCase()) return ''
+  return name
+}
+
 export function channelIcon(channel) {
   return CHANNEL_ICONS[channel] || 'lucide-mail'
 }
