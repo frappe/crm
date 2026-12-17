@@ -28,6 +28,11 @@ import { dayjs, dayjsLocal, setConfig } from 'frappe-ui'
 
 const filtersAt = (path) => getInboxFilters(router.resolve(path))
 
+// a failed time-format test leaves no 12-hour clock behind
+afterEach(() => {
+  if (window.sysdefaults) window.sysdefaults.time_format = 'HH:mm:ss'
+})
+
 describe('Inbox route', () => {
   it('opens the Inbox folder of my items by default', () => {
     expect(filtersAt('/inbox')).toEqual({

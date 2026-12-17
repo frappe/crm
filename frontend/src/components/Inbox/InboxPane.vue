@@ -199,6 +199,7 @@ import { usersStore } from '@/stores/users'
 import {
   channelIcon,
   channelTab,
+  getAddressNames,
   getPaneTabs,
   getSenderName,
   getShownTab,
@@ -365,10 +366,15 @@ const nextStep = computed(() => {
   return null
 })
 
-// the reply goes to whoever wrote last, else the record
+// the pill writes to the record's address: name its owner from their latest email, else the record
 const replyTo = computed(() => {
+  const address = (document.doc?.email || '').toLowerCase()
   const received = channelRows.value.email
-    .filter((row) => getSenderName(row, userEmail.value) !== __('me'))
+    .filter(
+      (row) =>
+        address &&
+        getAddressNames(row.data?.sender)[0]?.address.toLowerCase() === address,
+    )
     .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
     .at(-1)
   if (received) return getSenderName(received, userEmail.value)

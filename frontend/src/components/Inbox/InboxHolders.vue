@@ -7,7 +7,7 @@
         :key="user"
         :user="user"
         size="sm"
-        class="-ml-1 shrink-0 ring-2 ring-outline-base first:ml-0"
+        class="-ml-1.5 shrink-0 ring-2 ring-outline-base first:ml-0"
         hideStatus
       />
     </div>

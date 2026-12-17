@@ -72,6 +72,7 @@
           :aria-label="__('Fold the email')"
           @click="onHeaderClick"
           @keydown.enter.self.stop="emit('fold')"
+          @keydown.space.self.prevent.stop="emit('fold')"
         >
           <Avatar size="2xl" :label="senderName" :image="email.author?.image" />
           <div class="min-w-0 flex-1">
@@ -285,6 +286,7 @@ const senderName = computed(() => getSenderName(props.email, props.user))
 // a CRM user's card for one of ours, else the customer's
 const senderUser = computed(() => {
   const address = senderAddress.value.toLowerCase()
+  if (!address) return ''
   return (
     users.crmUsers?.find((user) => user.email?.toLowerCase() === address)
       ?.name || ''
