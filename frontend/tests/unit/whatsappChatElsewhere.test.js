@@ -90,7 +90,7 @@ describe('useChatElsewhere', () => {
       },
     })
     expect(call).toHaveBeenCalledWith(
-      'crm.api.whatsapp_conversation.move_conversation_here',
+      'crm.api.integrations.whatsapp.move_conversation_here',
       { doctype: 'CRM Lead', name: 'L1' },
     )
     expect(toast.success).toHaveBeenCalled()

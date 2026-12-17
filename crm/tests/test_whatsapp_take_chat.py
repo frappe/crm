@@ -2,7 +2,8 @@ from unittest.mock import patch
 
 import frappe
 
-from crm.api.whatsapp_conversation import get_conversation_elsewhere, holder, move_conversation_here
+from crm.api.integrations.whatsapp import get_conversation_elsewhere, move_conversation_here
+from crm.api.whatsapp_conversation import holder
 from crm.tests.test_whatsapp_conversation import WhatsAppConversationCase
 
 

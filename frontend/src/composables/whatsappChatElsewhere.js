@@ -3,7 +3,7 @@ import { confirmChatMove } from '@/utils/whatsappRecipient'
 import { call, createResource, toast } from 'frappe-ui'
 import { computed, watch } from 'vue'
 
-const API = 'crm.api.whatsapp_conversation'
+const API = 'crm.api.integrations.whatsapp'
 
 /**
  * The lead or deal that holds the WhatsApp chat of this record's number, when
