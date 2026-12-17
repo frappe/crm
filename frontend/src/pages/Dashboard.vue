@@ -89,7 +89,7 @@
         :value="filters.user && getUser(filters.user).full_name"
         doctype="User"
         :filters="{
-          name: ['in', users.data.crmUsers?.map((u) => u.name)],
+          name: ['in', pickableUsers],
           ignore_user_type: 1,
         }"
         :placeholder="__('Sales User')"
@@ -240,6 +240,14 @@ const options = computed(() => [
   },
 ])
 
+const allowedUsers = ref<string[] | null>([])
+const pickableUsers = computed(() => {
+  const names = users.data.crmUsers?.map((user) => user.name) ?? []
+  if (allowedUsers.value === null) return names
+  const allowed = new Set(allowedUsers.value)
+  return names.filter((name) => allowed.has(name))
+})
+
 const dashboardItems = createResource({
   url: 'crm.api.dashboard.get_dashboard',
   makeParams() {
@@ -247,7 +255,12 @@ const dashboardItems = createResource({
       from_date: fromDate.value,
       to_date: toDate.value,
       user: filters.user,
+      include_users: true,
     }
+  },
+  transform({ layout, users }) {
+    allowedUsers.value = users
+    return layout
   },
   auto: true,
 })

@@ -197,8 +197,11 @@ class ERPNextCRMSettings(Document):
 				}
 			).insert()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def reset_erpnext_form_script(self):
+		"""Restore the quotation script only for users allowed to edit form scripts."""
+		frappe.only_for("System Manager")
+		frappe.has_permission("CRM Form Script", "write", throw=True)
 		try:
 			if frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"):
 				script = get_crm_form_script()

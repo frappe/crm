@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils.password import set_encrypted_password
 from twilio.rest import Client
 
 
@@ -62,7 +63,9 @@ class CRMTwilioSettings(Document):
 			return
 		new_key = self.create_api_key(twilio)
 		self.api_key = new_key.sid
-		self.api_secret = new_key.secret
+		# stored encrypted like a saved Password field; the table and `self` keep only the mask
+		self.api_secret = "*" * len(new_key.secret)
+		set_encrypted_password(self.doctype, self.name, new_key.secret, "api_secret")
 		frappe.db.set_single_value(
 			"CRM Twilio Settings",
 			{"api_key": self.api_key, "api_secret": self.api_secret},
@@ -109,8 +112,9 @@ class CRMTwilioSettings(Document):
 		)
 		return application
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def fetch_applications(self):
+		"""Store the names of the Twilio account's TwiML apps in `twilio_apps`."""
 		twilio = self.validate_twilio_account()
 
 		if not twilio:
@@ -126,6 +130,6 @@ class CRMTwilioSettings(Document):
 
 
 def get_public_url(path: str | None = None):
-	from frappe.utils import get_url
+	from crm.utils.site_url import get_site_url
 
-	return get_url().split(":8", 1)[0] + path
+	return get_site_url().split(":8", 1)[0] + path

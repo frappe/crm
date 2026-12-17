@@ -19,13 +19,17 @@ class TestERPNextQuotationPermissions(CRMTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		deal = frappe.get_doc({"doctype": "CRM Deal", "organization": "Test Org"})
+		deal = frappe.get_doc(
+			{"doctype": "CRM Deal", "organization": "Test Org", "deal_owner": "crm.user1@example.com"}
+		)
 		deal.flags.ignore_mandatory = True
 		deal.flags.ignore_links = True
 		cls.deal = deal.insert(ignore_permissions=True).name
 
-	def tearDown(self):
-		frappe.set_user("Administrator")
+	def setUp(self):
+		super().setUp()
+		self.addCleanup(frappe.set_user, frappe.session.user)
+		frappe.set_user("crm.user1@example.com")
 
 	def test_quotation_helpers_need_deal_read(self):
 		frappe.set_user("Guest")
