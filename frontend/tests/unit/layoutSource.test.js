@@ -345,6 +345,11 @@ describe('resetLayout', () => {
     expect(resetLayout(source)).toBe(SCRIPT)
   })
 
+  it('leaves a script that does not parse as it is', () => {
+    const broken = "export default { tabs: { a: { label: 'A' icon: 'x' } } }"
+    expect(resetNames(broken)).toBe(broken)
+  })
+
   it('marks a name set in code', () => {
     const layout = readLayout(`export default {
   tabs: { activity: { label: getLabel() } },

@@ -67,9 +67,12 @@ export function patchLayout(source, changes) {
   return text
 }
 
-/** The script without the tabs' and quick actions' label and icon this page reads. */
+/**
+ * The script without the tabs' and quick actions' label and icon this page
+ * reads; one that does not parse as it is, since the page skips it.
+ */
 export function resetNames(source) {
-  if (!source) return source
+  if (!source || readLayout(source).hasSyntaxError) return source
   let text = source
   for (const list of ['tabs', 'quickActions']) {
     for (const [name, values] of Object.entries(
