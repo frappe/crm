@@ -34,7 +34,6 @@ export const navigationItems = [
     label: 'Inbox',
     icon: LucideInbox,
     route: 'Inbox',
-    desktopOnly: true,
   },
   { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads', goTo: 'L' },
   { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals', goTo: 'D' },

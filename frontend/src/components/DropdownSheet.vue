@@ -60,6 +60,12 @@
                 {{ option.description }}
               </span>
             </span>
+            <span
+              v-if="option.suffix"
+              class="shrink-0 text-sm tabular-nums text-ink-gray-5"
+            >
+              {{ option.suffix }}
+            </span>
             <!-- the row is the switch's button; the switch only shows its state -->
             <Switch
               v-if="option.switch"

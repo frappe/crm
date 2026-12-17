@@ -1,8 +1,34 @@
-<!-- The Inbox's reading pane: the open item's record, a tab per channel it has messages on (Email, WhatsApp, Calls), and the reply on the shown tab's channel. It opens on the item's latest channel; another tab is in the query as `tab`. -->
+<!-- The Inbox's reading pane: the open item's record, a tab per channel it has messages on (Email, WhatsApp, Calls), and the reply on the shown tab's channel. It opens on the item's latest channel; another tab is in the query as `tab`. On a phone it is its own screen: back and the record in the app header, Snooze, Done and the next step in a bar at its foot. -->
 <template>
-  <div class="relative flex min-w-0 flex-1 flex-col">
+  <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <LayoutHeader v-if="isPhone">
+      <template #left-header>
+        <Button
+          variant="ghost"
+          icon="lucide-chevron-left"
+          :label="__('Back to Inbox')"
+          @click="emit('back')"
+        />
+        <h2 class="min-w-0 truncate text-lg-medium text-ink-gray-9">
+          {{ item.title || item.reference_name }}
+        </h2>
+      </template>
+      <template #right-header>
+        <DropdownSheet
+          :options="phoneMenu"
+          :title="item.title || item.reference_name"
+        >
+          <Button
+            variant="ghost"
+            icon="lucide-ellipsis"
+            :label="__('More Options')"
+          />
+        </DropdownSheet>
+      </template>
+    </LayoutHeader>
     <!-- the app header's height, beside it over the list, so their lines meet -->
     <div
+      v-else
       class="box-content flex h-10.5 shrink-0 items-center gap-2 border-b border-outline-gray-1 px-5"
     >
       <h2 class="min-w-0 truncate text-lg font-semibold text-ink-gray-9">
@@ -60,7 +86,10 @@
 
     <Tabs v-if="tabs.length > 1" v-model="tab">
       <!-- the list's folder tabs' height and spacing -->
-      <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
+      <TabList
+        class="min-h-[45px] shrink-0 gap-7.5"
+        :class="isPhone ? 'px-4' : 'px-5'"
+      >
         <TabTrigger
           v-for="one in tabs"
           :key="one.value"
@@ -83,7 +112,8 @@
     <!-- the thread's shape: a subject label, two folded cards, an open one -->
     <div
       v-if="isLoading"
-      class="flex w-full flex-col gap-2 px-5 pt-5"
+      class="flex w-full flex-col gap-2 pt-5"
+      :class="isPhone ? 'px-3' : 'px-5'"
       aria-busy="true"
     >
       <Skeleton class="mb-1 h-3.5 w-48 rounded-1" />
@@ -140,7 +170,8 @@
       <div
         v-else-if="tab === 'whatsapp'"
         key="whatsapp"
-        class="flex min-h-0 flex-1 flex-col px-5 pt-4"
+        class="flex min-h-0 flex-1 flex-col pt-4"
+        :class="isPhone ? 'px-3' : 'px-5'"
       >
         <WhatsAppTab
           :doctype="record.doctype"
@@ -158,8 +189,53 @@
       />
     </KeepAlive>
 
+    <template v-if="isPhone">
+      <!-- empty: tells the email writer the record is open; it opens as a sheet -->
+      <RecordEmailDock
+        class="hidden"
+        :doctype="record.doctype"
+        :name="record.name"
+      />
+      <div
+        class="mt-auto flex shrink-0 items-center gap-2 border-t border-outline-gray-2 bg-surface-base px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+        role="toolbar"
+        :aria-label="__('Actions')"
+      >
+        <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place -->
+        <div
+          v-if="!isOwn && !isUnassigned"
+          class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
+        >
+          <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
+          <span class="truncate">{{ users.getUserLabel(item.user) }}</span>
+        </div>
+        <InboxSnooze
+          v-if="isOwn"
+          ref="snoozeMenu"
+          :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          @snooze="snooze(item, $event)"
+        />
+        <Button
+          v-if="canDone"
+          variant="subtle"
+          iconLeft="lucide-check"
+          :label="__('Done')"
+          :loading="acting"
+          @click="markDone(item)"
+        />
+        <Button
+          v-if="phoneStep"
+          class="ml-auto"
+          variant="solid"
+          :iconLeft="phoneStep.icon"
+          :label="phoneStep.label"
+          :loading="isUnassigned && acting"
+          @click="phoneStep.onClick"
+        />
+      </div>
+    </template>
     <RecordComposer
-      v-if="document.doc"
+      v-else-if="document.doc"
       ref="composer"
       v-model:doc="document.doc"
       v-model:inset="composerInset"
@@ -176,18 +252,22 @@
 
 <script setup>
 import WhatsAppTab from '@/components/Activities/WhatsAppTab.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import InboxCalls from '@/components/Inbox/InboxCalls.vue'
 import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
 import InboxSnooze from '@/components/Inbox/InboxSnooze.vue'
 import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { callEnabled } from '@/composables/telephony'
 import { useInboxActions } from '@/composables/inboxActions'
 import { provideRecordPeople } from '@/composables/inboxPeople'
+import { isPhone } from '@/composables/phone'
+import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
@@ -207,7 +287,12 @@ import {
   itemRoute,
 } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
-import { openEmail, replyDraft } from '@framework/ui/components/Composer'
+import { copyToClipboard } from '@/utils'
+import {
+  RecordEmailDock,
+  openEmail,
+  replyDraft,
+} from '@framework/ui/components/Composer'
 import { useMessages } from '@whatsapp/ui'
 import { Badge, Button, Skeleton, TabList, TabTrigger, Tabs } from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
@@ -218,8 +303,8 @@ const props = defineProps({
   item: { type: Object, required: true },
 })
 
-/** `removed`: the item left the list, done or snoozed. */
-const emit = defineEmits(['removed'])
+/** `removed`: the item left the list, done or snoozed; `back`: a phone's back arrow. */
+const emit = defineEmits(['removed', 'back'])
 
 const route = useRoute()
 const router = useRouter()
@@ -398,13 +483,45 @@ function reply() {
     .filter((row) => !row.pending && row.data?.deliveryStatus !== 'Scheduled')
     .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
     .at(-1)
-  if (!email) return composer.value?.open('email')
+  // a phone has no composer band: a new email opens the writer's sheet
+  if (!email)
+    return isPhone.value
+      ? openRecordEmail(record.doctype, document.doc)
+      : composer.value?.open('email')
   openEmail(
     record.doctype,
     record.name,
     replyDraft(email, userEmail.value, false),
   )
 }
+
+// a phone has no reply band: its bar's solid button is the next step, else
+// a reply on the Email tab (WhatsApp's own input sits on its tab)
+const phoneStep = computed(() => {
+  if (nextStep.value) return nextStep.value
+  if (isLoading.value || !canReply.value || replyByWhatsApp.value) return null
+  return { label: __('Reply'), icon: 'lucide-reply', onClick: reply }
+})
+// desktop's composer reloads it on its own `sent`
+onRecordEmailSent(
+  record.doctype,
+  record.name,
+  () => isPhone.value && timeline.reload(),
+)
+
+// the phone header's ⋯: the record and the item's link
+const phoneMenu = computed(() => [
+  {
+    label: __('Open {0}', [recordLabel]),
+    icon: 'lucide-external-link',
+    onClick: () => router.push(itemRoute(props.item)),
+  },
+  {
+    label: __('Copy link'),
+    icon: 'lucide-link',
+    onClick: () => copyToClipboard(window.location.href),
+  },
+])
 
 const snoozeMenu = useTemplateRef('snoozeMenu')
 useShortcut({

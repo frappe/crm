@@ -1,7 +1,7 @@
 import { inboxStore } from '@/stores/inbox'
 import { sessionStore } from '@/stores/session'
 import { getRecordHolders, oneRowPerRecord, recordKey } from '@/utils/inbox'
-import { call, createResource, frappeRequest } from 'frappe-ui'
+import { call, createResource, frappeRequest, toast } from 'frappe-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 const PAGE_LENGTH = 50
@@ -95,9 +95,9 @@ export function useInboxItems(filters) {
     }
   }
 
-  // reloads as many rows as are shown, a page at a time, so a long list keeps its length
-  async function refresh() {
-    if (!['me', 'all'].includes(filters.value.scope)) return
+  // reloads as many rows as are shown, a page at a time, so a long list keeps
+  // its length; `notify` says when it fails (a pull to refresh)
+  async function refresh({ notify = false } = {}) {
     const resource = items.value
     const shown = Math.max(resource.data?.length || 0, PAGE_LENGTH)
     const started = ++version
@@ -111,6 +111,7 @@ export function useInboxItems(filters) {
       }
     } catch {
       // the rows shown stay until the next update or reopen
+      if (notify) toast.error(__('Could not refresh the Inbox'))
       return
     }
     if (started !== version) return
@@ -126,19 +127,24 @@ export function useInboxItems(filters) {
       const names = update?.items || []
       const isOwn = names.length && names.every(isOwnWrite)
       names.forEach((name) => ownWrites.delete(name))
-      if (!isOwn) refresh()
+      const holdsOwn = ['me', 'all'].includes(filters.value.scope)
+      if (holdsOwn && !isOwn) refresh()
     },
   )
 
-  /** Mark the session user's own item read or unread: on the row at once, back if the call fails. */
-  function setRead(row, read) {
-    if (row.user !== user || Boolean(row.is_read) === read) return
-    row.is_read = read ? 1 : 0
-    addOwnWrite(row.name)
+  /** Mark the session user's own items (one row or several) read or unread: on the rows at once, back if the call fails. */
+  function setRead(rows, read) {
+    const changed = []
+      .concat(rows)
+      .filter((row) => row.user === user && Boolean(row.is_read) !== read)
+    if (!changed.length) return
+    const names = changed.map((row) => row.name)
+    changed.forEach((row) => (row.is_read = read ? 1 : 0))
+    names.forEach(addOwnWrite)
     const method = read ? 'mark_read' : 'mark_unread'
-    call(`crm.api.inbox.${method}`, { items: [row.name] }).catch(() => {
-      ownWrites.delete(row.name)
-      row.is_read = read ? 0 : 1
+    call(`crm.api.inbox.${method}`, { items: names }).catch(() => {
+      names.forEach((name) => ownWrites.delete(name))
+      changed.forEach((row) => (row.is_read = read ? 0 : 1))
     })
   }
 
@@ -158,6 +164,7 @@ export function useInboxItems(filters) {
     rows,
     hasMore,
     loadMore,
+    refresh,
     setRead,
     removeRows,
     isOwn: (row) => row.user === user,
