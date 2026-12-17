@@ -117,6 +117,13 @@ class TestGetItems(InboxApiTestCase):
 		self.assertEqual(self.names(scope="user", user=OUTSIDER), [])
 		self.assertNotIn(outside, self.names(scope="all"))
 
+	def test_pages_on_one_time_neither_skip_nor_repeat_an_item(self):
+		records = [self.inbound(AGENT) for _ in range(4)]
+		frappe.set_user(AGENT)
+		paged = [self.names(start=start, page_length=1)[0] for start in range(4)]
+		self.assertCountEqual(paged, records)
+		self.assertEqual(paged, self.names())
+
 	def test_page_length_is_bounded(self):
 		with self.assertRaises(frappe.ValidationError):
 			get_items(page_length=101)
