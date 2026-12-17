@@ -18,6 +18,8 @@ MESSAGE_FIELDS = (
 	"last_preview",
 	"last_source_doctype",
 	"last_source_name",
+	"sender",
+	"sender_name",
 )
 OWNER_FIELDS = {"CRM Lead": "lead_owner", "CRM Deal": "deal_owner"}
 # an incoming call that asks for a call back
@@ -26,13 +28,18 @@ MISSED_CALL_STATUSES = ("No Answer", "Busy", "Failed", "Canceled")
 
 @dataclass(frozen=True)
 class Message:
-	"""The latest inbound message an item shows: an email, a WhatsApp message or a missed call."""
+	"""The latest inbound message an item shows: an email, a WhatsApp message or a missed call.
+
+	`sender` is the email address or phone number it came from, `sender_name` the person's name.
+	"""
 
 	channel: str
 	source_doctype: str
 	source_name: str
 	at: datetime
 	preview: str | None = None
+	sender: str | None = None
+	sender_name: str | None = None
 
 	def as_fields(self) -> dict:
 		return {
@@ -41,6 +48,8 @@ class Message:
 			"last_preview": (self.preview or "")[:PREVIEW_LENGTH] or None,
 			"last_source_doctype": self.source_doctype,
 			"last_source_name": self.source_name,
+			"sender": self.sender,
+			"sender_name": self.sender_name,
 		}
 
 

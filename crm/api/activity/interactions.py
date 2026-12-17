@@ -45,7 +45,15 @@ def record(
 		add_inbound(
 			doctype,
 			docname,
-			Message(reply.channel, reply.source_doctype, reply.source_name, at, reply.preview),
+			Message(
+				reply.channel,
+				reply.source_doctype,
+				reply.source_name,
+				at,
+				reply.preview,
+				reply.sender,
+				reply.sender_name,
+			),
 		)
 
 	if newer and direction == "Outbound":

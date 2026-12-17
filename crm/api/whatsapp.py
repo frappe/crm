@@ -172,14 +172,27 @@ def record_interaction(doc, method=None):
 
 
 def _whatsapp_reply(doc) -> Reply:
-	profile = frappe.db.get_value("WA Profile", doc.to, ["profile_name", "phone_number"], as_dict=True)
+	sender, sender_name = get_whatsapp_sender(doc.to)
 	return Reply(
 		channel="WhatsApp",
 		source_doctype=doc.doctype,
 		source_name=doc.name,
-		sender_name=(profile and (profile.profile_name or profile.phone_number)) or _("A customer"),
+		sender_name=sender_name,
 		preview=doc.message,
+		sender=sender,
 	)
+
+
+def get_whatsapp_sender(profile: str | None) -> tuple[str | None, str | None]:
+	"""An incoming message's number and its sender's WhatsApp name, from its `to` profile.
+
+	No name when WhatsApp gave none: the profile then holds the number as its name."""
+	fields = ["profile_name", "phone_number"]
+	row = (profile and frappe.db.get_value("WA Profile", profile, fields, as_dict=True)) or frappe._dict()
+	name = row.profile_name
+	if name and normalize_phone(name) == normalize_phone(row.phone_number):
+		name = None
+	return row.phone_number or None, name or None
 
 
 def count_conversation(doctype: str, docname: str, phone_number: str) -> int:

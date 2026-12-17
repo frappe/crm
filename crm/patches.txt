@@ -73,3 +73,4 @@ crm.patches.v1_0.encrypt_facebook_page_tokens
 crm.patches.v1_0.add_inbox_to_sidebar_layers
 crm.patches.v1_0.backfill_unmatched_inbox_items
 crm.patches.v1_0.keep_whatsapp_chats_on_one_record
+crm.patches.v1_0.backfill_inbox_item_senders

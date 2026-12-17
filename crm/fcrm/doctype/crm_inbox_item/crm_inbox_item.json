@@ -91,7 +91,7 @@
    "fieldname": "sender",
    "fieldtype": "Data",
    "label": "Sender",
-   "description": "Email address or phone number of an unmatched sender"
+   "description": "Email address or phone number the latest message came from"
   },
   {
    "fieldname": "sender_name",
@@ -146,7 +146,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-17 16:30:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Inbox Item",

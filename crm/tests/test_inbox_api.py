@@ -26,6 +26,8 @@ ITEM_KEYS = {
 	"last_preview",
 	"last_source_doctype",
 	"last_source_name",
+	"sender",
+	"sender_name",
 	"title",
 }
 
@@ -81,6 +83,7 @@ class TestGetItems(InboxApiTestCase):
 		self.assertEqual([row["reference_name"] for row in rows], [newer, older])
 		self.assertEqual(set(rows[0]), ITEM_KEYS)
 		self.assertEqual(rows[1]["title"], "Interactions")
+		self.assertEqual(rows[1]["sender"], "customer@example.com")
 
 	def test_folders_scope_and_channel(self):
 		lead = self.inbound(AGENT)
