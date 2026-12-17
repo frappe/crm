@@ -331,7 +331,7 @@
                     <div class="text-p-sm text-ink-gray-5">
                       {{
                         __(
-                          'Close deals when a linked quotation is fully ordered or the last viable quotation is lost.',
+                          'Close deals when a linked quotation is fully ordered, or is lost or cancelled with no open quotation left.',
                         )
                       }}
                     </div>
@@ -677,7 +677,12 @@ const isDirty = computed(() => {
     'sync_products',
   ]
 
-  return fields.some((field) => oldData[field] !== newData[field])
+  // Switch emits booleans while the saved doc holds 0/1
+  const normalize = (value) =>
+    typeof value === 'boolean' ? Number(value) : value
+  return fields.some(
+    (field) => normalize(oldData[field]) !== normalize(newData[field]),
+  )
 })
 
 const saveSettings = async () => {
