@@ -1,11 +1,22 @@
-<!-- The reading pane's Snooze menu: a time, until the customer replies, or a picked date and time. -->
+<!-- The reading pane's Snooze menu: a time, until the customer replies, or a picked date and time. On a snoozed item the button says when it comes back. -->
 <template>
   <Dropdown v-model:open="open" :options="options" align="end">
     <ShortcutTooltip
       :label="__('Snooze')"
       :combo="getShortcutCombo(SHORTCUTS.inboxSnooze)"
     >
-      <Button variant="ghost" icon="lucide-alarm-clock" />
+      <Button
+        v-if="label"
+        variant="ghost"
+        iconLeft="lucide-alarm-clock"
+        :label="label"
+      />
+      <Button
+        v-else
+        variant="ghost"
+        icon="lucide-alarm-clock"
+        :label="__('Snooze')"
+      />
     </ShortcutTooltip>
     <template #item-suffix="{ item }">
       <span v-if="item.time" class="text-sm tabular-nums text-ink-gray-5">
@@ -40,19 +51,21 @@
 <script setup>
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { toSystemTime } from '@/composables/event'
-import { getSnoozeChoices } from '@/utils/inbox'
+import { getSnoozeChoices, timeFormat } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { DateTimePicker, Dialog, Dropdown, dayjs, dayjsLocal } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
+defineProps({
+  /** A snoozed item's button label, when it comes back: "Until 09:00". */
+  label: { type: String, default: '' },
+})
+
 /** `snooze`: `{ until, untilReply }`, `until` in the system's time zone. */
 const emit = defineEmits(['snooze'])
 
-const TIME_FORMAT = {
-  later: 'HH:mm',
-  tomorrow: 'ddd HH:mm',
-  nextWeek: 'ddd D MMM, HH:mm',
-}
+// the date parts of each choice's time, before the system's time format
+const DAY_FORMAT = { later: '', tomorrow: 'ddd ', nextWeek: 'ddd D MMM, ' }
 
 const showPicker = ref(false)
 // DateTimePicker gives the picked time in the system's time zone
@@ -76,7 +89,7 @@ const options = computed(() => [
       label,
       icon: 'lucide-clock',
       // already the user's time: dayjsLocal would shift it again
-      time: dayjs(until).format(TIME_FORMAT[key]),
+      time: dayjs(until).format(DAY_FORMAT[key] + timeFormat()),
       onClick: () => emit('snooze', { until: toSystemTime(until) }),
     })),
   },

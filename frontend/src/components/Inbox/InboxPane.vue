@@ -14,6 +14,14 @@
         </template>
       </Badge>
       <div class="ml-auto flex shrink-0 items-center gap-2">
+        <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place -->
+        <div
+          v-if="!isOwn && !isUnassigned"
+          class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
+        >
+          <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
+          <span class="truncate"><PersonHoverCard :user="item.user" /></span>
+        </div>
         <Button
           variant="ghost"
           icon="lucide-external-link"
@@ -23,6 +31,7 @@
         <InboxSnooze
           v-if="isOwn"
           ref="snoozeMenu"
+          :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
           @snooze="snooze(item, $event)"
         />
         <ShortcutTooltip
@@ -155,7 +164,7 @@
       v-model:doc="document.doc"
       v-model:inset="composerInset"
       :doctype="record.doctype"
-      :title="item.title || item.reference_name"
+      :title="replyTo"
       :canEmail="true"
       :canComment="false"
       fullWidth
@@ -172,10 +181,13 @@ import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import InboxCalls from '@/components/Inbox/InboxCalls.vue'
 import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
 import InboxSnooze from '@/components/Inbox/InboxSnooze.vue'
+import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 import { callEnabled } from '@/composables/telephony'
 import { useInboxActions } from '@/composables/inboxActions'
+import { provideRecordPeople } from '@/composables/inboxPeople'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
@@ -188,7 +200,9 @@ import {
   channelIcon,
   channelTab,
   getPaneTabs,
+  getSenderName,
   getShownTab,
+  getSnoozeLabel,
   itemRoute,
 } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
@@ -238,6 +252,7 @@ const statusDot = computed(() => {
 })
 
 const { timeline } = useRecordActivities(record.doctype, record.name, $socket)
+provideRecordPeople(record, doc)
 
 // a deal also has the messages logged on the lead it was converted from
 const references = computed(() => {
@@ -348,6 +363,16 @@ const nextStep = computed(() => {
       onClick: () => makeCall(doc.value.mobile_no),
     }
   return null
+})
+
+// the reply goes to whoever wrote last, else the record
+const replyTo = computed(() => {
+  const received = channelRows.value.email
+    .filter((row) => getSenderName(row, userEmail.value) !== __('me'))
+    .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
+    .at(-1)
+  if (received) return getSenderName(received, userEmail.value)
+  return props.item.title || props.item.reference_name
 })
 
 // R answers on the shown tab: WhatsApp's input, else a reply to the latest email

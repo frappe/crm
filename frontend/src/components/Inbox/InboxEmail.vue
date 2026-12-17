@@ -1,4 +1,4 @@
-<!-- One email of the Inbox thread, a card as Suite Mail's thread draws it. Folded: avatar, sender, first words and date on one line; Reply and ⋯ take the date's place on hover; a click opens it. Open: sender and address, "to me, Mark" with the full addresses in a popover, the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. -->
+<!-- One email of the Inbox thread, a card as Suite Mail's thread draws it. Folded: avatar, sender, first words and date on one line; Reply and ⋯ take the date's place on hover; a click opens it, and a click on the open card's header folds it back. Open: sender and address, "to me, Mark" with the full addresses in a popover, the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. -->
 <template>
   <ActionContextMenu :groups="menu" :title="__('Email')">
     <div
@@ -64,12 +64,22 @@
       </div>
 
       <template v-else>
-        <div class="flex items-start gap-3 pb-5">
+        <!-- a click or Enter on the header folds the email back -->
+        <div
+          class="flex cursor-pointer items-start gap-3 pb-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
+          role="button"
+          tabindex="0"
+          :aria-label="__('Fold the email')"
+          @click="onHeaderClick"
+          @keydown.enter.self.stop="emit('fold')"
+        >
           <Avatar size="2xl" :label="senderName" :image="email.author?.image" />
           <div class="min-w-0 flex-1">
             <div class="flex h-6 min-w-0 items-center gap-1.5">
               <span class="shrink-0 truncate text-md-semibold text-ink-gray-9">
-                {{ senderName }}
+                <PersonHoverCard :user="senderUser" :person="senderPerson">
+                  {{ senderName }}
+                </PersonHoverCard>
               </span>
               <span
                 v-if="senderAddress"
@@ -169,16 +179,20 @@ import DropdownSheet from '@/components/DropdownSheet.vue'
 import { useEmailActions } from '@/components/GenericRecord/timeline/emailActions'
 import { useEmailFollowUps } from '@/components/GenericRecord/timeline/emailFollowUps'
 import InboxAttachment from '@/components/Inbox/InboxAttachment.vue'
+import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import { usersStore } from '@/stores/users'
 import { copyToClipboard, htmlToText } from '@/utils'
 import { recordRoute } from '@/utils/home'
 import {
   emailSnippet,
+  fullDateTime,
   getAddressNames,
   getRecipientSummary,
+  getSenderName,
   inboxTime,
 } from '@/utils/inbox'
 import EmailContent from '@framework/ui/components/ActivityTimeline/EmailContent.vue'
-import { Avatar, Badge, Button, Popover, Tooltip, dayjsLocal } from 'frappe-ui'
+import { Avatar, Badge, Button, Popover, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -192,10 +206,20 @@ const props = defineProps({
   folded: { type: Boolean, default: false },
 })
 
-/** `open`: the folded card was clicked; `changed`: an action changed the record's feed. */
-const emit = defineEmits(['open', 'changed'])
+/** `open`: the folded card was clicked; `fold`: the open card's header was; `changed`: an action changed the record's feed. */
+const emit = defineEmits(['open', 'fold', 'changed'])
+
+// not a click on the header's buttons, links or names, nor the end of a text
+// selection; the folded card drawn before the click reaches the card would open it again
+function onHeaderClick(event) {
+  if (event.target.closest('button, a, [data-person]')) return
+  if (window.getSelection()?.toString()) return
+  event.stopPropagation()
+  emit('fold')
+}
 
 const router = useRouter()
+const users = usersStore()
 const data = computed(() => props.email.data)
 const isScheduled = computed(() => data.value.deliveryStatus === 'Scheduled')
 const followUps = useEmailFollowUps(
@@ -257,10 +281,19 @@ function recordLink() {
 
 const sender = computed(() => getAddressNames(data.value.sender, props.user)[0])
 const senderAddress = computed(() => sender.value?.address || '')
-const senderName = computed(() => {
-  if (sender.value?.name === __('me')) return sender.value.name
-  return props.email.author?.fullname || sender.value?.name || __('Unknown')
+const senderName = computed(() => getSenderName(props.email, props.user))
+// a CRM user's card for one of ours, else the customer's
+const senderUser = computed(() => {
+  const address = senderAddress.value.toLowerCase()
+  return (
+    users.crmUsers?.find((user) => user.email?.toLowerCase() === address)
+      ?.name || ''
+  )
 })
+const senderPerson = computed(() => ({
+  label: senderName.value,
+  email: senderAddress.value,
+}))
 const recipientSummary = computed(() =>
   getRecipientSummary(data.value, props.user),
 )
@@ -280,9 +313,7 @@ const replyAction = computed(() => {
 
 const snippet = computed(() => emailSnippet(data.value.content))
 const time = computed(() => inboxTime(props.email.timestamp))
-const fullTime = computed(() =>
-  dayjsLocal(props.email.timestamp).format('ddd, MMM D, YYYY · h:mm A'),
-)
+const fullTime = computed(() => fullDateTime(props.email.timestamp))
 const details = computed(() =>
   [
     [__('From'), data.value.sender],

@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open until the item closes. -->
+<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. -->
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <div
@@ -35,7 +35,8 @@
             :record="record"
             :user="user"
             :folded="row.kind === 'folded'"
-            @open="opened.add(row.email.key)"
+            @open="open(row.email.key)"
+            @fold="fold(row.email.key)"
             @changed="emit('changed')"
           />
         </template>
@@ -71,9 +72,21 @@ const props = defineProps({
 
 const emit = defineEmits(['changed'])
 
-// email keys the user opened, and those of "N earlier" lines the user expanded
+// email keys the user opened, those they folded back (the latest too), and
+// those of "N more" lines the user expanded
 const opened = reactive(new Set())
+const folded = reactive(new Set())
 const expanded = reactive(new Set())
+
+function open(key) {
+  opened.add(key)
+  folded.delete(key)
+}
+
+function fold(key) {
+  opened.delete(key)
+  folded.add(key)
+}
 
 const latest = computed(
   () =>
@@ -93,6 +106,7 @@ const threads = computed(() =>
       latest: latest.value,
       opened,
       expanded,
+      folded,
     }),
   })),
 )

@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is one line; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. -->
+<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. A name shows its person's card on hover; an unknown number shows none. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
     <div class="flex w-full flex-col gap-2 px-5 py-5">
@@ -19,7 +19,7 @@
           @click="row.canOpen && !row.isOpen && opened.add(row.name)"
           @keydown.enter.self="row.canOpen && opened.add(row.name)"
         >
-          <div v-if="!row.isOpen" class="flex h-6 items-center gap-3">
+          <div v-if="!row.isOpen" class="flex gap-3">
             <span
               class="flex size-6 shrink-0 items-center justify-center rounded-full"
               :class="row.circle"
@@ -27,17 +27,42 @@
             >
               <span class="size-3.5" :class="row.icon" />
             </span>
-            <span class="shrink-0 text-md-semibold text-ink-gray-9">
-              {{ row.label }}
-            </span>
-            <span class="min-w-0 flex-1 truncate text-base text-ink-gray-7">
-              {{ row.detail }}
-            </span>
-            <Tooltip :text="row.fullTime">
-              <span class="shrink-0 text-xs text-ink-gray-5">{{
-                row.time
-              }}</span>
-            </Tooltip>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div class="flex h-6 items-center gap-2">
+                <span
+                  class="min-w-0 flex-1 truncate text-md-semibold text-ink-gray-9"
+                >
+                  <PersonHoverCard
+                    v-if="row.who.user || row.who.isKnown"
+                    :user="row.who.user"
+                    :person="row.who"
+                  >
+                    {{ row.who.label }}
+                  </PersonHoverCard>
+                  <template v-else>{{ row.who.label }}</template>
+                </span>
+                <Tooltip :text="row.fullTime">
+                  <span class="shrink-0 text-xs text-ink-gray-5">
+                    {{ row.time }}
+                  </span>
+                </Tooltip>
+              </div>
+              <div class="flex h-5 items-center gap-2">
+                <span class="min-w-0 flex-1 truncate text-base text-ink-gray-7">
+                  {{ row.line }}
+                </span>
+                <Button
+                  v-if="row.isMissed && row.callBack"
+                  variant="ghost"
+                  size="xs"
+                  class="-my-0.5"
+                  icon="lucide-phone"
+                  :label="__('Call back')"
+                  :tooltip="__('Call back')"
+                  @click.stop="row.callBack"
+                />
+              </div>
+            </div>
           </div>
 
           <template v-else>
@@ -53,22 +78,36 @@
                 <span class="size-5" :class="row.icon" />
               </span>
               <div class="min-w-0 flex-1">
-                <div class="flex h-6 items-center gap-1.5">
-                  <span class="text-md-semibold text-ink-gray-9">
-                    {{ row.label }}
-                  </span>
-                  <span v-if="row.duration" class="text-sm text-ink-gray-5">
-                    {{ row.duration }}
+                <div class="flex h-6 items-center">
+                  <span
+                    class="min-w-0 truncate text-md-semibold text-ink-gray-9"
+                  >
+                    <PersonHoverCard
+                      v-if="row.who.user || row.who.isKnown"
+                      :user="row.who.user"
+                      :person="row.who"
+                    >
+                      {{ row.who.label }}
+                    </PersonHoverCard>
+                    <template v-else>{{ row.who.label }}</template>
                   </span>
                 </div>
-                <div class="truncate text-sm text-ink-gray-5">
-                  {{ row.parties }}
+                <div class="flex h-5 items-center text-sm text-ink-gray-5">
+                  <span class="truncate">{{ row.line }}</span>
                 </div>
                 <div class="mt-1 text-xs text-ink-gray-5">
                   {{ row.fullTime }}
                 </div>
               </div>
-              <div class="flex h-6 shrink-0 items-center" @click.stop>
+              <div class="flex h-6 shrink-0 items-center gap-1" @click.stop>
+                <Button
+                  v-if="row.callBack"
+                  variant="ghost"
+                  icon="lucide-phone"
+                  :label="__('Call back')"
+                  :tooltip="__('Call back')"
+                  @click="row.callBack"
+                />
                 <DropdownSheet
                   :options="menuOptions(row.menu)"
                   :title="__('Call')"
@@ -112,9 +151,10 @@ import { callEnabled } from '@/composables/telephony'
 import { openActivityForm } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
 import { copyToClipboard, sanitizeHTML } from '@/utils'
-import { inboxTime } from '@/utils/inbox'
+import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import { fullDateTime, getCallLines, inboxTime } from '@/utils/inbox'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
-import { Button, ScrollArea, Tooltip, dayjsLocal } from 'frappe-ui'
+import { Button, ScrollArea, Tooltip } from 'frappe-ui'
 import { computed, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -143,20 +183,21 @@ function toRow(activity) {
   const call = activity.data
   const timestamp = activity.timestamp || call.creation
   const note = props.notes.find((row) => row.data?.name === call.note)?.data
-  const isMissed = call.status === 'No Answer'
+  const isMissed = call.type === 'Incoming' && call.status === 'No Answer'
   const canOpen = !isMissed && Boolean(call.recording_url_path || note)
+  const number = callNumber(call)
   return {
     call,
     note,
     name: call.name,
     ...callLook(call),
-    detail: callDetail(call),
-    duration: call.status === 'Completed' ? call._duration : '',
-    parties: callParties(call),
+    ...getCallLines(call),
+    isMissed,
     time: inboxTime(timestamp),
-    fullTime: dayjsLocal(timestamp).format('ddd, MMM D, YYYY · h:mm A'),
+    fullTime: fullDateTime(timestamp),
     canOpen,
     isOpen: canOpen && opened.has(call.name),
+    callBack: callEnabled.value && number ? () => makeCall(number) : null,
     menu: callMenu(call),
   }
 }
@@ -166,36 +207,22 @@ function callLook(call) {
   const isIncoming = call.type === 'Incoming'
   if (isIncoming && call.status === 'No Answer')
     return {
-      label: __('Missed call'),
       icon: 'lucide-phone-missed',
       circle: 'bg-surface-red-1 text-ink-red-4',
     }
   return {
-    label: isIncoming ? __('Incoming call') : __('Outgoing call'),
     icon: isIncoming ? 'lucide-phone-incoming' : 'lucide-phone-outgoing',
     circle: 'bg-surface-gray-2 text-ink-gray-6',
   }
 }
 
-function callParties(call) {
-  const [caller, receiver] = [call._caller?.label, call._receiver?.label]
-  if (caller && receiver) return __('{0} called {1}', [caller, receiver])
-  return caller || receiver || ''
-}
-
-// who picked up and how long it took
-function callDetail(call) {
-  if (call.status === 'No Answer') return __('No one picked up')
-  if (call.status === 'Busy') return __('Declined')
-  if (call.status !== 'Completed') return __(call.status)
-  const picker = call._receiver?.label
-  return [picker && __('{0} picked up', [picker]), call._duration]
-    .filter(Boolean)
-    .join(' · ')
+// the customer's number
+function callNumber(call) {
+  return call.type === 'Incoming' ? call.from : call.to
 }
 
 function callMenu(call) {
-  const number = call.type === 'Incoming' ? call.from : call.to
+  const number = callNumber(call)
   return [
     {
       items: [
