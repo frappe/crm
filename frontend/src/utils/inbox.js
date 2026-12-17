@@ -249,25 +249,6 @@ export function getSnoozeChoices(now = dayjsLocal()) {
   }))
 }
 
-/** WhatsApp messages by day, `[{ day, label, messages }]`; the label is Today, Yesterday or the date. */
-export function groupMessagesByDay(messages, now = dayjsLocal()) {
-  const days = []
-  for (const message of messages) {
-    const date = dayjsLocal(message.creation)
-    const day = date.format('YYYY-MM-DD')
-    if (days.at(-1)?.day !== day)
-      days.push({ day, label: dayLabel(date, now), messages: [] })
-    days.at(-1).messages.push(message)
-  }
-  return days
-}
-
-function dayLabel(date, now) {
-  if (date.isSame(now, 'day')) return __('Today')
-  if (date.isSame(now.subtract(1, 'day'), 'day')) return __('Yesterday')
-  return date.format(date.year() === now.year() ? 'ddd, MMM D' : 'MMM D, YYYY')
-}
-
 // commas inside a quoted display name do not split it
 function splitAddresses(list) {
   const parts = []

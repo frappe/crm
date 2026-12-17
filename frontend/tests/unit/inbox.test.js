@@ -11,7 +11,6 @@ import {
   getShownTab,
   getSnoozeTimes,
   groupEmailsBySubject,
-  groupMessagesByDay,
   inboxTime,
   itemRoute,
   oneRowPerRecord,
@@ -317,30 +316,5 @@ describe('email threads', () => {
     const email = { to: 'Me <me@z.com>, Mark <mark@x.com>', cc: 'bo@y.com' }
     expect(getRecipientSummary(email, 'me@z.com')).toBe('to me, Mark, bo@y.com')
     expect(getRecipientSummary({}, 'me@z.com')).toBe('')
-  })
-})
-
-describe('groupMessagesByDay', () => {
-  it('labels each day once: Today, Yesterday, then the date', () => {
-    const now = dayjsLocal('2026-12-16 15:00:00')
-    const message = (name, creation) => ({ name, creation })
-    const days = groupMessagesByDay(
-      [
-        message('a', '2025-12-31 10:00:00'),
-        message('b', '2026-12-14 10:00:00'),
-        message('c', '2026-12-15 10:00:00'),
-        message('d', '2026-12-16 09:00:00'),
-        message('e', '2026-12-16 10:00:00'),
-      ],
-      now,
-    )
-    expect(
-      days.map((d) => [d.label, d.messages.map((m) => m.name).join('')]),
-    ).toEqual([
-      ['Dec 31, 2025', 'a'],
-      ['Mon, Dec 14', 'b'],
-      ['Yesterday', 'c'],
-      ['Today', 'de'],
-    ])
   })
 })

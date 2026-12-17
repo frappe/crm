@@ -127,13 +127,19 @@
         :bottomInset="composerInset"
         @changed="timeline.reload()"
       />
-      <InboxChat
+      <!-- the record page's WhatsApp tab, on @whatsapp/ui, fed the pane's messages -->
+      <div
         v-else-if="tab === 'whatsapp'"
         key="whatsapp"
-        :messages="messages"
-        :senderName="senderName"
-        :record="record"
-      />
+        class="flex min-h-0 flex-1 flex-col px-5 pt-4"
+      >
+        <WhatsAppTab
+          :doctype="record.doctype"
+          :docname="record.name"
+          :doc="doc"
+          :messages="messages"
+        />
+      </div>
       <InboxCalls
         v-else
         key="calls"
@@ -143,38 +149,6 @@
       />
     </KeepAlive>
 
-    <!-- the chat's column -->
-    <div v-if="replyByWhatsApp" class="w-full px-5 pb-2.5">
-      <MessageInput
-        ref="messageInput"
-        v-bind="messages"
-        :sender-name="senderName"
-        :placeholder="__('Type your message here...')"
-        :you-label="__('You')"
-        :upload-document-label="__('Upload Document')"
-        :upload-image-label="__('Upload Image')"
-        :upload-video-label="__('Upload Video')"
-        :caption-placeholder="__('Add a caption...')"
-        :send-label="__('Send')"
-        :replying-to-label="__('Replying to')"
-        :dismiss-reply-label="__('Dismiss reply')"
-      >
-        <template #leading-actions>
-          <Button
-            variant="ghost"
-            :tooltip="__('Send Template')"
-            :icon="EmailTemplateIcon"
-            @click="showTemplates = true"
-          />
-        </template>
-      </MessageInput>
-    </div>
-    <p
-      v-else-if="tab === 'whatsapp' && document.doc && !doc.mobile_no"
-      class="px-5 pb-3 text-center text-base text-ink-gray-5"
-    >
-      {{ __('Add a mobile number to send WhatsApp messages.') }}
-    </p>
     <RecordComposer
       v-if="document.doc"
       ref="composer"
@@ -188,34 +162,22 @@
       :shown="isComposerShown"
       @sent="timeline.reload()"
     />
-    <WhatsAppTemplateSelectorModal
-      v-if="replyByWhatsApp"
-      v-model="showTemplates"
-      :doctype="record.doctype"
-      :docname="record.name"
-      :doc="doc"
-      :to="doc.mobile_no"
-      :account="messages.account"
-      @sent="messages.reload()"
-    />
   </div>
 </template>
 
 <script setup>
+import WhatsAppTab from '@/components/Activities/WhatsAppTab.vue'
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
-import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import InboxCalls from '@/components/Inbox/InboxCalls.vue'
-import InboxChat from '@/components/Inbox/InboxChat.vue'
 import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
 import InboxSnooze from '@/components/Inbox/InboxSnooze.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
-import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import { callEnabled } from '@/composables/telephony'
 import { useInboxActions } from '@/composables/inboxActions'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
-import { whatsappEnabled } from '@/composables/whatsapp'
+import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
 import { useRecordActivities } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
@@ -231,7 +193,7 @@ import {
 } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
 import { openEmail, replyDraft } from '@framework/ui/components/Composer'
-import { MessageInput, useMessages } from '@whatsapp/ui'
+import { useMessages } from '@whatsapp/ui'
 import { Badge, Button, Skeleton, TabList, TabTrigger, Tabs } from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -288,13 +250,6 @@ const messages = useMessages({
   to: () => doc.value.mobile_no,
   enabled: whatsappEnabled,
 })
-const senderName = computed(
-  () =>
-    [doc.value.first_name, doc.value.last_name].filter(Boolean).join(' ') ||
-    doc.value.lead_name ||
-    doc.value.mobile_no ||
-    __('Contact'),
-)
 
 // the record's rows per channel; a call's note is among the notes
 const channelRows = computed(() => {
@@ -367,7 +322,6 @@ const replyByWhatsApp = computed(
     !messages.needsAccount,
 )
 const composerInset = ref(0)
-const showTemplates = ref(false)
 
 // Done, Snooze and Assign to me each take the item out of this list
 const { acting, markDone, snooze, assignToMe } = useInboxActions(() =>
@@ -397,7 +351,6 @@ const nextStep = computed(() => {
 })
 
 // R answers on the shown tab: WhatsApp's input, else a reply to the latest email
-const messageInput = useTemplateRef('messageInput')
 const composer = useTemplateRef('composer')
 const canReply = computed(
   () =>
@@ -405,7 +358,11 @@ const canReply = computed(
     (tab.value === 'email' || !tabs.value.length || replyByWhatsApp.value),
 )
 function reply() {
-  if (replyByWhatsApp.value) return messageInput.value?.focus()
+  // the WhatsApp tab focuses its input, as Activity's WhatsApp message does
+  if (replyByWhatsApp.value) {
+    focusWhatsAppMessage.value = true
+    return
+  }
   const email = channelRows.value.email
     .filter((row) => !row.pending && row.data?.deliveryStatus !== 'Scheduled')
     .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
