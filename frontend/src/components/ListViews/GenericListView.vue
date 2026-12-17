@@ -516,6 +516,16 @@ useResizeObserver(
   measurePinned,
 )
 
+// frappe-ui's Dropdown opens on pointerdown and stops the press's click on
+// window before it reaches the trigger, so the row link under ⋯ would still
+// open the record: on window too, a click on a menu trigger never follows the row
+useEventListener(window, 'click', keepMenuClickOffRow, { capture: true })
+
+function keepMenuClickOffRow(event) {
+  const trigger = event.target.closest?.('[aria-haspopup="menu"]')
+  if (trigger && root.value?.contains(trigger)) event.preventDefault()
+}
+
 // a record opened from its row shows the row's part of its body at once
 function seedOpenedRow(event) {
   const name = rowNameAt(event.target)
