@@ -284,6 +284,7 @@ doc_events = {
 	},
 	"Communication": {
 		"after_insert": [
+			"crm.api.activity.email_match.link_to_sender_record",
 			"crm.utils.on_communication_insert",
 			"crm.api.inbox.unmatched.hooks.on_email",
 			"crm.automation.events.on_communication",
