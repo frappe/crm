@@ -14,7 +14,7 @@
       @keydown.enter.self="folded && emit('open')"
     >
       <div v-if="folded" class="flex h-6 items-center gap-3">
-        <Avatar size="md" :label="senderName" :image="email.author?.image" />
+        <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
         <span
           class="max-w-[40%] shrink-0 truncate text-md-semibold text-ink-gray-9"
         >
@@ -74,7 +74,11 @@
           @keydown.enter.self.stop="emit('fold')"
           @keydown.space.self.prevent.stop="emit('fold')"
         >
-          <Avatar size="2xl" :label="senderName" :image="email.author?.image" />
+          <Avatar
+            size="2xl"
+            :label="avatarLabel"
+            :image="email.author?.image"
+          />
           <div class="min-w-0 flex-1">
             <div class="flex h-6 min-w-0 items-center gap-1.5">
               <span class="shrink-0 truncate text-md-semibold text-ink-gray-9">
@@ -292,6 +296,13 @@ const senderUser = computed(() => {
       ?.name || ''
   )
 })
+// "me" names my emails, but my avatar takes my own name's initial
+const avatarLabel = computed(
+  () =>
+    props.email.author?.fullname ||
+    (senderUser.value && users.getUserLabel(senderUser.value)) ||
+    senderName.value,
+)
 const senderPerson = computed(() => ({
   label: senderName.value,
   email: senderAddress.value,

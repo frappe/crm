@@ -4,7 +4,7 @@
     :value="row.name"
     :route="route"
     :data-item="row.name"
-    class="data-[state=active]:bg-surface-gray-2"
+    class="group data-[state=active]:bg-surface-gray-2"
   >
     <!-- on the title's line -->
     <ListCell class="self-stretch pt-2.5">
