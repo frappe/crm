@@ -1,0 +1,534 @@
+{
+	"version": 1,
+	"about": "The page script format: one source for the frontend engine, the checker and crm.api.customize. Every record page is 'generic' (GenericRecord.vue). An app's commands, page.<app>.*, come from its crm_pages/commands.js, not from this file.",
+	"pageOf": { "*": "generic" },
+	"views": {
+		"Form": {
+			"keys": {
+				"header": {
+					"shape": "items",
+					"kind": "action",
+					"pages": {
+						"generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] }
+					}
+				},
+				"quickActions": {
+					"shape": "items",
+					"kind": "action",
+					"pages": {
+						"generic": {
+							"builtin": ["email", "comment", "find_field", "attach", "print", "copy_link"],
+							"builtinWhen": {
+								"email": "has email field, and hidden: false",
+								"find_field": "on a computer",
+								"attach": "user may edit",
+								"print": "user may print"
+							},
+							"patchable": ["hidden", "label", "icon"],
+							"builtinKeys": { "find_field": "findField", "copy_link": "copyLink" }
+						}
+					}
+				},
+				"tabs": {
+					"shape": "items",
+					"kind": "tab",
+					"pages": {
+						"generic": {
+							"builtin": ["details", "activity", "emails", "comments", "calls", "tasks", "notes", "attachments", "connections"],
+							"builtinWhen": {
+								"emails": "has email field",
+								"comments": "phone, or hidden: false",
+								"calls,tasks,notes": "has any, or in activityTabs",
+								"connections": "has any, and phone or Connections section hidden"
+							},
+							"patchable": ["hidden", "label", "icon"],
+							"layouts": { "details": "Data Fields" }
+						}
+					}
+				},
+				"panelSections": {
+					"shape": "items",
+					"kind": "section",
+					"pages": {
+						"generic": {
+							"builtin": ["people", "sla", "connections", "fields"],
+							"builtinWhen": { "sla": "has an SLA" },
+							"patchable": ["hidden", "collapsed", "sticky"],
+							"dynamic": {
+								"source": "crm.api.record.ui.get_sidepanel_sections",
+								"args": { "doctype": "<doctype>" },
+								"take": "name",
+								"note": "The doctype's Side Panel layout sections, by name. Names are not normalized."
+							}
+						}
+					}
+				},
+				"statuses": {
+					"shape": "list",
+					"pages": { "generic": {} },
+					"note": "In order; only the status field's names."
+				},
+				"activityTabs": {
+					"shape": "list",
+					"names": ["calls", "tasks", "notes"],
+					"pages": { "generic": {} }
+				},
+				"timelineRows": {
+					"shape": "value",
+					"type": "object",
+					"appOnly": true,
+					"pages": { "generic": {} },
+					"note": "Timeline rows by type: {type: component | {row, icon}}. CRM's own files only."
+				},
+				"body": {
+					"shape": "value",
+					"type": "object",
+					"appOnly": true,
+					"pages": { "generic": {} },
+					"note": "{component, skeleton, data: {url, params(name), seed(row)}, props}: a dialog record's body, drawn in place of the form until Edit, and the full page's first tab, Overview. skeleton draws while it loads; data is a GET method the page loads and caches for it. CRM's own files only."
+				},
+				"order": {
+					"shape": "order",
+					"lists": {
+						"tabs": ["generic"],
+						"panelSections": ["generic"],
+						"quickActions": ["generic"],
+						"header": ["generic"]
+					},
+					"pages": { "generic": {} },
+					"note": "{list: [names]}: these first, in order. header: script items only."
+				},
+				"fields": {
+					"shape": "items",
+					"kind": "field",
+					"pages": {
+						"generic": { "dynamic": { "source": "meta" } }
+					},
+					"note": "Keyed by fieldname or 'table.column'. A layout tab or section name takes hidden, label only."
+				}
+			},
+			"handlers": {
+				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." },
+				"beforeSave": { "args": ["page"], "note": "Throw page.fields.setError(…) or an Error to stop the save." },
+				"afterSave": { "args": ["page", "changed"] }
+			},
+			"page": {
+				"reads": ["doc", "doctype", "isNew", "isDirty", "isPhone", "user", "state"],
+				"commands": [
+					"rows",
+					"addRow",
+					"removeRow",
+					"call",
+					"toast.success",
+					"toast.error",
+					"toast.info",
+					"dialog.confirm",
+					"dialog.form",
+					"save",
+					"reload",
+					"open",
+					"create",
+					"openUrl",
+					"tabs.activate",
+					"fields.focus",
+					"fields.setError"
+				]
+			}
+		},
+		"List": {
+			"keys": {
+				"header": {
+					"shape": "items",
+					"kind": "action",
+					"runSends": ["doctype"],
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] } },
+					"note": "Buttons over the list. A run path is called with {doctype} plus the input values."
+				},
+				"rowActions": {
+					"shape": "items",
+					"kind": "rowAction",
+					"runSends": ["doctype", "name"],
+					"pages": { "generic": { "builtin": [], "patchable": ["hidden", "label", "icon", "dialogSize", "defaults", "beforeRun", "afterRun"] } },
+					"note": "A row's ⋯ and right-click menu."
+				},
+				"bulkActions": {
+					"shape": "items",
+					"kind": "bulkAction",
+					"runSends": ["doctype", "names"],
+					"pages": { "generic": { "builtin": [] } },
+					"note": "The selection bar's menu, after the built-in actions."
+				},
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how a shown column's cells draw. Columns are not added, hidden or moved."
+				},
+				"switches": {
+					"shape": "items",
+					"kind": "switch",
+					"pages": { "generic": { "builtin": [] } },
+					"note": "On/off filters in the list's ⋯ menu; each user's choice is saved."
+				},
+				"emptyState": {
+					"shape": "object",
+					"kind": "emptyState",
+					"pages": { "generic": {} },
+					"note": "What an empty list shows."
+				},
+				"create": {
+					"shape": "value",
+					"type": ["function", "object"],
+					"handler": true,
+					"args": ["page", "values"],
+					"appOnly": "object",
+					"pages": { "generic": { "patchable": ["dialogSize", "defaults", "beforeRun", "afterRun"] } },
+					"note": "What New does (action); values: where New was pressed, as a column's {status}. An object sets what takes lists; a function replaces it. {component, props}: CRM files only."
+				},
+				"fetch": {
+					"shape": "list",
+					"fieldnames": true,
+					"pages": { "generic": {} },
+					"note": "Fieldnames the rows also load, for row.<field> reads."
+				},
+				"rowTitle": {
+					"shape": "value",
+					"type": "function",
+					"args": ["row"],
+					"pages": { "generic": {} },
+					"note": "(row) => text: a row's title where the list shows one title per row, as a phone row does. Else the title field, else the name."
+				},
+				"bulkEdit": {
+					"shape": "value",
+					"type": "boolean",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "false: no bulk Edit or Assign To."
+				},
+				"import": {
+					"shape": "value",
+					"type": "boolean",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "false: no Import."
+				},
+				"pageFilterLabel": {
+					"shape": "value",
+					"type": "function",
+					"args": ["filters"],
+					"pages": { "generic": {} },
+					"note": "(filters) => text: the chip for a link's filters."
+				},
+				"autoReload": {
+					"shape": "object",
+					"kind": "autoReload",
+					"pages": { "generic": {} },
+					"note": "Reload while a shown row passes when(row)."
+				}
+			},
+			"handlers": {
+				"onOpen": { "args": ["page"], "note": "Once on open; load data into page.state." }
+			},
+			"page": {
+				"reads": ["selection", "doctype", "isPhone", "user", "state"],
+				"commands": [
+					"call",
+					"toast.success",
+					"toast.error",
+					"toast.info",
+					"dialog.confirm",
+					"dialog.form",
+					"reload",
+					"open",
+					"create",
+					"openUrl",
+					"fields.setError"
+				]
+			}
+		},
+		"Kanban": {
+			"keys": {
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how a card field draws."
+				},
+				"counts": {
+					"shape": "list",
+					"names": ["emails", "comments", "notes", "tasks"],
+					"pages": { "generic": {} },
+					"note": "The activity counts a card shows, in order."
+				},
+				"cardActions": {
+					"shape": "list",
+					"names": ["note", "task", "call"],
+					"pages": { "generic": {} },
+					"note": "What a card's + adds, in menu order."
+				}
+			},
+			"handlers": {},
+			"page": { "reads": [], "commands": [] }
+		},
+		"Cards": {
+			"keys": {
+				"title": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "The field of a card's first line. Default: the title field, else the name."
+				},
+				"subtitle": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "The field of the line under the title, left out when empty. A Link or Dynamic Link shows the linked record's title with its doctype's icon, as a link to it."
+				},
+				"body": {
+					"shape": "value",
+					"type": "string",
+					"function": false,
+					"fieldname": true,
+					"pages": { "generic": {} },
+					"note": "A Text Editor, Text, Small Text or Long Text field, shown as plain lines: list bullets and numbers stay, bold and headings do not."
+				},
+				"bodyLines": {
+					"shape": "value",
+					"type": "number",
+					"function": false,
+					"pages": { "generic": {} },
+					"note": "The body's lines before an ellipsis, 1 to 6. Default 3."
+				},
+				"footer": {
+					"shape": "list",
+					"fieldnames": true,
+					"pages": { "generic": {} },
+					"note": "Up to 2 fields on the card's bottom line, left and right, drawn as the list draws them: a user as avatar and name, a date as time ago with the exact time on hover."
+				},
+				"columns": {
+					"shape": "items",
+					"kind": "column",
+					"pages": { "generic": { "dynamic": { "source": "meta" } } },
+					"note": "Keyed by fieldname: how the title, subtitle or a footer field draws."
+				}
+			},
+			"handlers": {},
+			"page": { "reads": [], "commands": [] }
+		}
+	},
+	"kinds": {
+		"action": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean" },
+				"description": { "type": "string", "function": false },
+				"disabled": { "type": "boolean" },
+				"confirm": { "type": "string" },
+				"shortcut": { "type": "string", "function": false, "note": "\"Shift+\" and a letter" },
+				"input": { "type": "array" },
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "values"] },
+				"form": { "type": "object", "function": false, "note": "{doctype, layout, title, submitLabel, existing}: a Fields Layout dialog for run's values" },
+				"dialogSize": { "type": "string", "function": false, "values": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"], "note": "the width of the form or input dialog; xl by default, a sheet on a phone" },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"args": { "type": "function", "handler": true, "args": ["page", "values"] },
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "result"] },
+				"items": { "type": "items", "kind": "action", "function": false },
+				"tooltip": { "type": "string", "appOnly": true },
+				"primary": { "type": "boolean", "appOnly": true, "note": "header: a solid button after Save" },
+				"shortLabel": { "type": "string", "appOnly": true, "note": "quick action: the phone bar's label" },
+				"component": { "type": "object", "appOnly": true, "note": "drawn in place of a button" },
+				"props": { "type": "object", "appOnly": true, "note": "the component's props" },
+				"commands": { "type": "function", "function": false, "appOnly": true, "note": "header: (ctx) palette rows" }
+			},
+			"addsWith": [["label", "run"], ["label", "items"], ["component"]]
+		},
+		"tab": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
+				"hidden": { "type": "boolean" },
+				"linkedList": { "type": "object" },
+				"render": { "type": "function", "render": true },
+				"component": { "type": "object", "appOnly": true },
+				"props": { "type": "object", "appOnly": true },
+				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run} or {label, items}: the tab's +" },
+				"menuItem": { "type": "object", "appOnly": true, "note": "{label, icon, run}: Activity's New entry" }
+			},
+			"addsWith": [["label", "linkedList"], ["label", "render"], ["label", "component"]]
+		},
+		"section": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object" },
+				"hidden": { "type": "boolean" },
+				"opened": { "type": "boolean" },
+				"collapsed": { "type": "boolean" },
+				"sticky": { "type": "boolean", "note": "stays at the panel top; people, sla by default" },
+				"linkedList": { "type": "object" },
+				"render": { "type": "function", "render": true },
+				"title": { "type": "string", "appOnly": true, "note": "the phone sheet's title" },
+				"component": { "type": "object", "appOnly": true },
+				"props": { "type": "object", "appOnly": true },
+				"phone": { "type": "string", "appOnly": true, "note": "'glance': a row under a phone's card" },
+				"glance": { "type": "object", "appOnly": true, "note": "the phone row's component" },
+				"count": { "type": "number", "appOnly": true, "note": "a phone tab's count" },
+				"shown": { "type": "boolean", "appOnly": true, "note": "false drops a field section on this record; hidden is the fields block's" },
+				"action": { "type": "object", "appOnly": true, "note": "{label, icon, run}: a phone tab's +" },
+				"commands": { "type": "function", "function": false, "appOnly": true, "note": "(ctx) palette rows" }
+			},
+			"addsWith": [["label", "linkedList"], ["label", "render"], ["label", "component"]]
+		},
+		"field": {
+			"properties": {
+				"hidden": { "type": "boolean" },
+				"read_only": { "type": "boolean" },
+				"reqd": { "type": "boolean" },
+				"label": { "type": "string" },
+				"description": { "type": "string" },
+				"placeholder": { "type": "string" },
+				"options": { "type": ["string", "array"] },
+				"filters": { "type": ["object", "array"] },
+				"fieldtype": { "type": "string" },
+				"onChange": { "type": "function", "handler": true, "args": ["page", "value", "oldValue"], "note": "child column: (page, row, value, oldValue)" },
+				"onRowAdd": { "type": "function", "handler": true, "args": ["page", "row"] },
+				"onRowRemove": { "type": "function", "handler": true, "args": ["page", "row"] },
+				"onClick": { "type": "function", "handler": true, "args": ["page"], "note": "Button field" },
+				"create": { "type": "function", "appOnly": true, "note": "fn(page) returning (value, close) => …: Create New of a Link" },
+				"edit": { "type": "function", "appOnly": true, "note": "fn(page) returning (value) => …: open the linked record" },
+				"validate": { "type": "function", "appOnly": true, "note": "Dropdown: fn(page) returning (value) => error text" },
+				"onCreate": { "type": "function", "appOnly": true, "note": "Dropdown: fn(page) returning (value) => promise of added" },
+				"itemPlaceholder": { "type": "string", "appOnly": true, "note": "Dropdown: a new row's placeholder" }
+			},
+			"addsWith": []
+		},
+		"rowAction": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean", "perRow": true, "args": ["page", "row"] },
+				"confirm": { "type": "string" },
+				"input": { "type": "array" },
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "row", "values"], "note": "a path is called with {doctype, name}" },
+				"form": { "type": "object", "function": false },
+				"dialogSize": { "type": "string", "function": false, "values": ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"], "note": "the width of the form or input dialog; xl by default, a sheet on a phone" },
+				"defaults": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"beforeRun": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"args": { "type": "function", "handler": true, "args": ["page", "row", "values"] },
+				"afterRun": { "type": "function", "handler": true, "args": ["page", "row", "result"] }
+			},
+			"addsWith": [["label", "run"]]
+		},
+		"bulkAction": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"hidden": { "type": "boolean" },
+				"confirm": { "type": "string" },
+				"input": { "type": "array" },
+				"run": { "type": ["string", "function"], "handler": true, "args": ["page", "names", "values"], "note": "a path is called with {doctype, names}" }
+			},
+			"addsWith": [["label", "run"]]
+		},
+		"column": {
+			"properties": {
+				"format": { "type": "function", "perRow": true, "args": ["value", "row"], "note": "the cell's text" },
+				"badge": { "type": ["object", "function"], "perRow": true, "args": ["value", "row"], "note": "{value: color}, or a function that returns a color" },
+				"icon": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "an icon before the text, a lucide-* class or one of CRM's own crm-* icons: one name, {value: name}, or a function that returns one" },
+				"tooltip": { "type": ["string", "object", "function"], "perRow": true, "args": ["value", "row"], "note": "the text shown on hover: one text, {value: text}, or a function that returns one" },
+				"fieldActions": { "type": ["boolean", "function"], "perRow": true, "args": ["value", "row"], "note": "a Phone or Email cell's call or email button; false hides it on that row" },
+				"render": { "type": "function", "render": true, "note": "(h, {row, value})" },
+				"component": { "type": "object", "function": false, "appOnly": true, "note": "CRM's own files only" }
+			},
+			"addsWith": []
+		},
+		"switch": {
+			"properties": {
+				"label": { "type": "string" },
+				"icon": { "type": "string" },
+				"filters": { "type": "object", "function": false, "fieldnames": true },
+				"default": { "type": "boolean", "function": false, "note": "on until the user turns it off" }
+			},
+			"addsWith": [["label", "filters"]]
+		},
+		"autoReload": {
+			"properties": {
+				"seconds": { "type": "number", "function": false, "note": "2 to 3600" },
+				"when": { "type": "function", "perRow": true, "args": ["row"] }
+			},
+			"addsWith": []
+		},
+		"emptyState": {
+			"properties": {
+				"title": { "type": "string" },
+				"description": { "type": "string" },
+				"docsLink": { "type": "string" },
+				"icon": { "type": ["string", "object"], "appOnly": "object", "note": "an icon name; a component in CRM's own files" }
+			},
+			"addsWith": []
+		}
+	},
+	"linkedList": ["doctype", "fieldname", "label", "addExisting", "defaults", "childDoctype"],
+	"page": {
+		"signatures": {
+			"doc": "record; assign a field to change it",
+			"selection": "names of the selected rows",
+			"state": "{} kept while open; properties reading it update",
+			"user": "{name, roles}",
+			"rows": "(table) rows; assign a row field to change it",
+			"addRow": "(table, values)",
+			"removeRow": "(table, row)",
+			"call": "(method, args) promise of result",
+			"toast.success": "(text)",
+			"toast.error": "(text)",
+			"toast.info": "(text)",
+			"dialog.confirm": "({title, message}) promise of boolean",
+			"dialog.form": "({title, fields, defaults}) promise of values, null on cancel",
+			"open": "(doctype, name)",
+			"create": "(doctype, defaults) opens create dialog",
+			"openUrl": "(url) new tab",
+			"tabs.activate": "(name)",
+			"fields.focus": "(fieldname)",
+			"fields.setError": "(fieldname, message) marks field (record or action form), returns error to throw"
+		},
+		"groups": {
+			"toast": ["success", "error", "info"],
+			"dialog": ["confirm", "form"],
+			"tabs": ["activate"],
+			"fields": ["focus", "setError"]
+		}
+	},
+	"problems": {
+		"syntax": "error",
+		"no_default_export": "error",
+		"unknown_key": "error",
+		"wrong_shape": "error",
+		"unknown_item": "error",
+		"unknown_property": "error",
+		"wrong_type": "error",
+		"not_on_page": "warning",
+		"unknown_command": "error",
+		"handler_failed": "error",
+		"unknown_field": "warning",
+		"not_patchable": "warning",
+		"unknown_method": "error",
+		"dynamic_method": "warning",
+		"method_arguments": "error",
+		"unknown_tab": "error",
+		"promise_in_value": "error",
+		"stored_setting": "error",
+		"too_long": "error",
+		"checker_unavailable": "error",
+		"not_fetched": "error",
+		"app_only": "error",
+		"full_page_only": "info",
+		"unknown_option": "warning",
+		"bad_shortcut": "error",
+		"same_shortcut": "error"
+	}
+}

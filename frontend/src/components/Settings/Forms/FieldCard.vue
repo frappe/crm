@@ -85,9 +85,11 @@
         <Tooltip
           v-if="locked"
           :text="
-            __(
-              'This field is required by the record and can\'t be made optional. Remove it to move it to hidden fields.',
-            )
+            alwaysAsked
+              ? __('Every booking needs this, so the form always asks for it.')
+              : __(
+                  'This field is required by the record and can\'t be made optional. Remove it to move it to hidden fields.',
+                )
           "
         >
           <!-- shown on + non-interactive (disabled would grey it out, reading as off) -->
@@ -112,18 +114,15 @@
         :placeholder="__('Helper text under the field (optional)')"
       />
       <!-- conditional logic: show / require / lock this field based on other answers -->
-      <div class="space-y-3 border-t border-outline-gray-2 pt-3">
+      <div
+        v-if="!alwaysAsked"
+        class="space-y-3 border-t border-outline-gray-2 pt-3"
+      >
         <div class="flex items-center gap-1.5">
           <span class="text-base text-ink-gray-5">{{
             __('Conditional logic')
           }}</span>
-          <Tooltip
-            :text="
-              __(
-                'Frappe expression referencing other fields as doc.<fieldname>, e.g. eval:doc.country == \'India\'. Leave blank for no condition.',
-              )
-            "
-          >
+          <Tooltip :text="ruleHint">
             <LucideInfo class="h-3.5 w-3.5 text-ink-gray-4" />
           </Tooltip>
         </div>
@@ -191,11 +190,14 @@ import LucideChevronDown from '~icons/lucide/chevron-down'
 import LucideTriangleAlert from '~icons/lucide/triangle-alert'
 import LucideInfo from '~icons/lucide/info'
 import { fieldTypeIcon, fieldTypeLabel } from './fieldTypeIcon'
+import { usersStore } from '@/stores/users'
 
 const props = defineProps({
   field: { type: Object, required: true },
   expanded: { type: Boolean, default: false },
   locked: { type: Boolean, default: false },
+  // asked on every submission (a booking's email), so no condition may hide it
+  alwaysAsked: { type: Boolean, default: false },
   guestSelectMissing: { type: Boolean, default: false },
   granting: { type: Boolean, default: false },
 })
@@ -217,7 +219,22 @@ const descriptionModel = fieldModel('field_description')
 const dependsOnModel = fieldModel('depends_on')
 const mandatoryDependsOnModel = fieldModel('mandatory_depends_on')
 const readOnlyDependsOnModel = fieldModel('read_only_depends_on')
-const rulePlaceholder = 'eval:doc.fieldname == "value"'
+// only a Sales Manager or System Manager can save an eval: condition; the
+// computed catches up once the users list loads
+const { isManager } = usersStore()
+const canWriteEval = computed(() => isManager())
+const rulePlaceholder = computed(() =>
+  canWriteEval.value ? 'eval:doc.fieldname == "value"' : 'fieldname',
+)
+const ruleHint = computed(() =>
+  canWriteEval.value
+    ? __(
+        'A field name, true while that field has a value, or an expression such as eval:doc.country == "India". Leave blank for no condition.',
+      )
+    : __(
+        'A field name, true while that field has a value. Leave blank for no condition.',
+      ),
+)
 
 const editingLabel = ref(false)
 const labelInput = ref(null)

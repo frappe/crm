@@ -168,8 +168,8 @@ const lastLoadedQuery = ref('')
 
 if (effectiveMode.value === 'contacts') {
   filterOptions.value = createResource({
-    url: 'crm.api.contact.search_emails',
-    method: 'POST',
+    url: 'crm.api.contact.ui.search_emails',
+    method: 'GET',
     cache: ['ContactEmails'],
     params: { txt: '' },
     transform: (data) => {
@@ -210,7 +210,7 @@ const options = computed(() => {
   if (mode === 'users') {
     let list = allUsers.value || []
     list = list.map((u) => ({
-      label: u.full_name || u.name || u.email,
+      label: u.full_name || u.email,
       value: u.email,
     }))
     if (props.existingEmails?.length) {

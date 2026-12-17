@@ -9,17 +9,14 @@ from frappe.tests import IntegrationTestCase
 from frappe.tests.utils import make_test_records
 from frappe.utils import add_days, get_first_day, get_last_day, nowdate
 
-from crm.api.dashboard import (
+from crm.api.dashboard import get_chart
+from crm.api.dashboard.charts import (
 	get_average_deal_value,
 	get_average_ongoing_deal_value,
 	get_average_time_to_close_a_deal,
 	get_average_time_to_close_a_lead,
 	get_average_won_deal_value,
 	get_base_currency_symbol,
-	get_chart,
-	get_chart_options,
-	get_dashboard,
-	get_deal_status_change_counts,
 	get_deals_by_salesperson,
 	get_deals_by_source,
 	get_deals_by_stage_axis,
@@ -27,6 +24,7 @@ from crm.api.dashboard import (
 	get_deals_by_territory,
 	get_forecasted_revenue,
 	get_funnel_conversion,
+	get_funnel_stage_counts,
 	get_leads_by_source,
 	get_lost_deal_reasons,
 	get_ongoing_deals,
@@ -34,6 +32,7 @@ from crm.api.dashboard import (
 	get_total_leads,
 	get_won_deals,
 )
+from crm.api.dashboard.ui import get_chart_options, get_dashboard
 
 
 class TestDashboard(IntegrationTestCase):
@@ -437,22 +436,22 @@ class TestDashboard(IntegrationTestCase):
 		self.assertIsNotNone(result.get("error"))
 		self.assertGreater(len(result["error"]), 0)
 
-	def test_get_deal_status_change_counts(self):
-		"""Test get_deal_status_change_counts returns status transition data"""
-		result = get_deal_status_change_counts(self.from_date, self.to_date)
+	def test_funnel_stage_counts_list_every_pipeline_stage(self):
+		stages = [row["stage"] for row in get_funnel_stage_counts(self.from_date, self.to_date)]
+		expected = frappe.get_all(
+			"CRM Deal Status",
+			filters={"type": ["in", ("Open", "Ongoing", "Won")]},
+			order_by="position asc",
+			pluck="name",
+		)
+		self.assertEqual(stages, expected)
 
-		self.assertIsInstance(result, list)
-		# May be empty if no status changes recorded
-		if result:
-			for entry in result:
-				self.assertIsInstance(entry, dict)
-
-	def test_status_change_counts_deduplicate_reentered_stages(self):
+	def test_funnel_counts_a_reentered_stage_once(self):
 		"""Re-entering a stage (Won -> Negotiation -> Won) must not double-count the deal"""
-		# Baseline counts before adding the toggled deal
-		baseline = {
-			r["stage"]: r["count"] for r in get_deal_status_change_counts(self.from_date, self.to_date)
-		}
+		# the class keeps its records between tests, so the won deal must not reach the won counts
+		frappe.db.savepoint("reentered_stage")
+		self.addCleanup(frappe.db.rollback, save_point="reentered_stage")
+		baseline = {r["stage"]: r["count"] for r in get_funnel_stage_counts(self.from_date, self.to_date)}
 
 		deal = frappe.get_doc(
 			{
@@ -464,18 +463,13 @@ class TestDashboard(IntegrationTestCase):
 				"deal_owner": "Administrator",
 			}
 		).insert()
-
-		# Toggle the status back and forth: this appends multiple status change log rows,
-		# including two "Won" transitions and one "Negotiation" transition.
 		for status in ["Negotiation", "Won", "Negotiation", "Won"]:
 			deal.status = status
 			deal.save()
 
-		counts = {r["stage"]: r["count"] for r in get_deal_status_change_counts(self.from_date, self.to_date)}
-
-		# Despite reaching each stage multiple times, the single deal adds exactly one to each stage.
-		self.assertEqual(counts.get("Negotiation", 0), baseline.get("Negotiation", 0) + 1)
-		self.assertEqual(counts.get("Won", 0), baseline.get("Won", 0) + 1)
+		counts = {r["stage"]: r["count"] for r in get_funnel_stage_counts(self.from_date, self.to_date)}
+		self.assertEqual(counts["Negotiation"], baseline["Negotiation"] + 1)
+		self.assertEqual(counts["Won"], baseline["Won"] + 1)
 
 	def test_user_filtering_isolation(self):
 		"""Test that user filtering correctly isolates data across metrics"""
@@ -727,7 +721,7 @@ class TestDashboardContributedCharts(IntegrationTestCase):
 					{
 						"label": "Total Calls",
 						"value": "total_calls_made",
-						"resolver": "crm.api.dashboard.get_total_leads",
+						"resolver": "crm.api.dashboard.charts.get_total_leads",
 					},
 				],
 			}
@@ -752,7 +746,7 @@ class TestDashboardContributedCharts(IntegrationTestCase):
 						# frappe.get_attr's installed-app check is satisfied --
 						# reusing get_total_leads is enough to prove the dispatch
 						# reaches a resolver outside get_chart's own hasattr check.
-						"resolver": "crm.api.dashboard.get_total_leads",
+						"resolver": "crm.api.dashboard.charts.get_total_leads",
 					},
 				],
 			}
@@ -773,12 +767,12 @@ class TestDashboardContributedCharts(IntegrationTestCase):
 					{
 						"label": "App B Chart",
 						"value": "app_b_chart",
-						"resolver": "crm.api.dashboard.get_total_leads",
+						"resolver": "crm.api.dashboard.charts.get_total_leads",
 					},
 					{
 						"label": "App C Chart",
 						"value": "app_c_chart",
-						"resolver": "crm.api.dashboard.get_won_deals",
+						"resolver": "crm.api.dashboard.charts.get_won_deals",
 					},
 				],
 			}
@@ -800,7 +794,7 @@ class TestDashboardContributedCharts(IntegrationTestCase):
 					{
 						"label": "Hijacked",
 						"value": "total_leads",
-						"resolver": "crm.api.dashboard.get_won_deals",
+						"resolver": "crm.api.dashboard.charts.get_won_deals",
 					},
 				],
 			}
@@ -825,7 +819,7 @@ class TestDashboardContributedCharts(IntegrationTestCase):
 					{
 						"label": "Something",
 						"value": "something",
-						"resolver": "crm.api.dashboard.get_total_leads",
+						"resolver": "crm.api.dashboard.charts.get_total_leads",
 					},
 				],
 			}
@@ -841,7 +835,7 @@ class TestDashboardContributedCharts(IntegrationTestCase):
 			{
 				"number_chart": [
 					{"label": "No value or resolver"},
-					{"value": "no_label", "resolver": "crm.api.dashboard.get_total_leads"},
+					{"value": "no_label", "resolver": "crm.api.dashboard.charts.get_total_leads"},
 					{"label": "No resolver", "value": "no_resolver"},
 				],
 			}

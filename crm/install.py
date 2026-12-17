@@ -9,7 +9,7 @@ from frappe.permissions import add_permission, update_permission_property
 
 from crm.domain_enrichment.install import seed_default_rules_and_mappings
 from crm.fcrm.doctype.crm_dashboard.crm_dashboard import create_default_manager_dashboard
-from crm.fcrm.doctype.crm_products.crm_products import create_product_details_script
+from crm.fcrm.doctype.crm_view_settings.site_defaults import create_site_default_views
 from crm.permissions.data_import import CRM_IMPORT_DOCTYPES
 
 
@@ -17,11 +17,45 @@ def before_install():
 	pass
 
 
+def after_app_install(app_name: str) -> None:
+	"""WhatsApp is optional. A site that adds it after CRM already ran the patches that
+	set it up, while it was missing, so they run again here."""
+	if app_name == "insights":
+		add_insights_roles()
+	if app_name != "whatsapp":
+		return
+
+	from crm.api.whatsapp import add_roles
+	from crm.patches.v1_0.migrate_from_frappe_whatsapp import execute as migrate_from_frappe_whatsapp
+
+	add_roles()
+	migrate_from_frappe_whatsapp()
+
+
+def add_insights_roles() -> None:
+	"""The CRM dashboard reads Insights doctypes: System Managers get Insights Admin, other desk users
+	Insights User. A Role Profile decides its users' roles, so those users are left alone."""
+	from frappe.utils.user import get_system_managers
+
+	admins = {"Administrator", *get_system_managers(only_name=True)}
+	users = frappe.get_all(
+		"User",
+		filters={"enabled": 1, "user_type": "System User", "name": ["!=", "Guest"]},
+		pluck="name",
+	)
+	for name in users:
+		user = frappe.get_doc("User", name)
+		if user.get("role_profiles") or user.get("role_profile_name"):
+			continue
+		role = "Insights Admin" if name in admins else "Insights User"
+		if role not in [row.role for row in user.roles]:
+			user.add_roles(role)
+
+
 def after_install(force=False):
 	add_default_lead_statuses()
 	add_default_deal_statuses()
 	add_default_communication_statuses()
-	add_default_fields_layout(force)
 	add_property_setter()
 	add_email_template_custom_fields()
 	add_email_account_custom_field()
@@ -34,12 +68,14 @@ def after_install(force=False):
 	add_user_email_subject_fields()
 	add_default_availability_statuses()
 	add_availability_user_fields()
-	add_default_scripts()
 	create_default_manager_dashboard(force)
 	create_assignment_rule_custom_fields()
 	add_assignment_rule_property_setters()
 	add_data_import_permissions()
+	add_automation_flow_permissions()
 	seed_default_rules_and_mappings()
+	add_assignment_index()
+	create_site_default_views()
 	frappe.db.commit()  # persist seeded defaults, also run from restore_defaults  # nosemgrep
 
 
@@ -162,112 +198,6 @@ def add_default_communication_statuses():
 
 		doc = frappe.new_doc("CRM Communication Status")
 		doc.status = status
-		doc.insert()
-
-
-def add_default_fields_layout(force=False):
-	quick_entry_layouts = {
-		"CRM Lead-Quick Entry": {
-			"doctype": "CRM Lead",
-			"layout": '[{"name": "person_section", "columns": [{"name": "column_5jrk", "fields": ["salutation", "email"]}, {"name": "column_5CPV", "fields": ["first_name", "mobile_no"]}, {"name": "column_gXOy", "fields": ["last_name", "gender"]}]}, {"name": "organization_section", "columns": [{"name": "column_GHfX", "fields": ["organization", "territory"]}, {"name": "column_hXjS", "fields": ["website", "annual_revenue", "company_description"]}, {"name": "column_RDNA", "fields": ["no_of_employees", "industry", "linkedin", "twitter", "facebook"]}]}, {"name": "lead_section", "columns": [{"name": "column_EO1H", "fields": ["status"]}, {"name": "column_RWBe", "fields": ["lead_owner"]}]}]',
-		},
-		"CRM Deal-Quick Entry": {
-			"doctype": "CRM Deal",
-			"layout": '[{"name": "organization_section", "hidden": true, "editable": false, "columns": [{"name": "column_GpMP", "fields": ["organization"]}, {"name": "column_FPTn", "fields": []}]}, {"name": "organization_details_section", "editable": false, "columns": [{"name": "column_S3tQ", "fields": ["organization_name", "territory"]}, {"name": "column_KqV1", "fields": ["website", "annual_revenue", "company_description"]}, {"name": "column_1r67", "fields": ["no_of_employees", "industry", "linkedin", "twitter", "facebook"]}]}, {"name": "contact_section", "hidden": true, "editable": false, "columns": [{"name": "column_CeXr", "fields": ["contact"]}, {"name": "column_yHbk", "fields": []}]}, {"name": "contact_details_section", "editable": false, "columns": [{"name": "column_ZTWr", "fields": ["salutation", "email"]}, {"name": "column_tabr", "fields": ["first_name", "mobile_no"]}, {"name": "column_Qjdx", "fields": ["last_name", "gender"]}]}, {"name": "deal_section", "columns": [{"name": "column_mdps", "fields": ["status"]}, {"name": "column_H40H", "fields": ["deal_owner"]}]}]',
-		},
-		"Contact-Quick Entry": {
-			"doctype": "Contact",
-			"layout": '[{"name": "salutation_section", "columns": [{"name": "column_eXks", "fields": ["salutation"]}]}, {"name": "full_name_section", "hideBorder": true, "columns": [{"name": "column_cSxf", "fields": ["first_name"]}, {"name": "column_yBc7", "fields": ["last_name"]}]}, {"name": "email_section", "hideBorder": true, "columns": [{"name": "column_tH3L", "fields": ["email_id"]}]}, {"name": "mobile_gender_section", "hideBorder": true, "columns": [{"name": "column_lrfI", "fields": ["mobile_no"]}, {"name": "column_Tx3n", "fields": ["gender"]}]}, {"name": "organization_section", "hideBorder": true, "columns": [{"name": "column_S0J8", "fields": ["company_name"]}]}, {"name": "designation_section", "hideBorder": true, "columns": [{"name": "column_bsO8", "fields": ["designation"]}]}, {"name": "address_section", "hideBorder": true, "columns": [{"name": "column_W3VY", "fields": ["address"]}]}]',
-		},
-		"CRM Organization-Quick Entry": {
-			"doctype": "CRM Organization",
-			"layout": '[{"name": "organization_section", "columns": [{"name": "column_zOuv", "fields": ["organization_name"]}]}, {"name": "website_revenue_section", "hideBorder": true, "columns": [{"name": "column_I5Dy", "fields": ["website", "company_description"]}, {"name": "column_Rgss", "fields": ["annual_revenue"]}]}, {"name": "territory_section", "hideBorder": true, "columns": [{"name": "column_w6ap", "fields": ["territory"]}]}, {"name": "employee_industry_section", "hideBorder": true, "columns": [{"name": "column_u5tZ", "fields": ["no_of_employees", "linkedin", "twitter"]}, {"name": "column_FFrT", "fields": ["industry", "facebook"]}]}, {"name": "address_section", "hideBorder": true, "columns": [{"name": "column_O2dk", "fields": ["address"]}]}]',
-		},
-		"Address-Quick Entry": {
-			"doctype": "Address",
-			"layout": '[{"name": "details_section", "columns": [{"name": "column_uSSG", "fields": ["address_title", "address_type", "address_line1", "address_line2"]}]}, {"name": "location_section", "hideBorder": true, "columns": [{"name": "column_TCoZ", "fields": ["country", "city"]}, {"name": "column_PqrK", "fields": ["state", "pincode"]}]}]',
-		},
-		"CRM Call Log-Quick Entry": {
-			"doctype": "CRM Call Log",
-			"layout": '[{"name":"details_section","columns":[{"name":"column_uMSG","fields":["type","from","duration"]},{"name":"column_wiZT","fields":["to","status","caller","receiver"]}]}]',
-		},
-		"FCRM Note-Quick Entry": {
-			"doctype": "FCRM Note",
-			"layout": '[{"name":"details_section","columns":[{"name":"column_o2s9","fields":["title", "content"]}]}]',
-		},
-		"CRM Task-Quick Entry": {
-			"doctype": "CRM Task",
-			"layout": '[{"name":"first_tab","sections":[{"name":"details_section","columns":[{"name":"column_X9sG","fields":["title","description"]}]},{"name":"assignment_section","columns":[{"name":"column_9XjK","fields":["priority","due_date"]},{"name":"column_7s8n","fields":["assigned_to","status"]}],"hideBorder":true}]}]',
-		},
-	}
-
-	sidebar_fields_layouts = {
-		"CRM Lead-Side Panel": {
-			"doctype": "CRM Lead",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_kl92", "fields": ["organization", "company_description", "website", "territory", "industry", "no_of_employees", "job_title", "source", "lead_owner", "linkedin", "twitter", "facebook"]}]}, {"label": "Person", "name": "person_section", "opened": true, "columns": [{"name": "column_XmW2", "fields": ["salutation", "first_name", "last_name", "email", "mobile_no"]}]}]',
-		},
-		"CRM Deal-Side Panel": {
-			"doctype": "CRM Deal",
-			"layout": '[{"label": "Contacts", "name": "contacts_section", "opened": true, "editable": false, "contacts": []}, {"label": "Organization Details", "name": "organization_section", "opened": true, "columns": [{"name": "column_na2Q", "fields": ["organization", "company_description", "industry", "no_of_employees", "website", "territory", "annual_revenue", "closed_date", "probability", "next_step", "deal_owner", "linkedin", "twitter", "facebook"]}]}]',
-		},
-		"Contact-Side Panel": {
-			"doctype": "Contact",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_eIWl", "fields": ["salutation", "first_name", "last_name", "email_id", "mobile_no", "gender", "company_name", "designation", "address"]}]}]',
-		},
-		"CRM Organization-Side Panel": {
-			"doctype": "CRM Organization",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_IJOV", "fields": ["organization_name", "company_description", "website", "territory", "industry", "no_of_employees", "address", "linkedin", "twitter", "facebook"]}]}]',
-		},
-	}
-
-	data_fields_layouts = {
-		"CRM Lead-Data Fields": {
-			"doctype": "CRM Lead",
-			"layout": '[{"label": "Details", "name": "details_section", "opened": true, "columns": [{"name": "column_ZgLG", "fields": ["organization", "company_description", "industry", "no_of_employees"]}, {"name": "column_TbYq", "fields": ["website", "linkedin", "twitter", "facebook", "job_title"]}, {"name": "column_OKSX", "fields": ["territory", "source", "lead_owner"]}]}, {"label": "Person", "name": "person_section", "opened": true, "columns": [{"name": "column_6c5g", "fields": ["salutation", "email"]}, {"name": "column_1n7Q", "fields": ["first_name", "mobile_no"]}, {"name": "column_cT6C", "fields": ["last_name"]}]}]',
-		},
-		"CRM Deal-Data Fields": {
-			"doctype": "CRM Deal",
-			"layout": '[{"name":"first_tab","sections":[{"label":"Details","name":"details_section","opened":true,"columns":[{"name":"column_z9XL","fields":["organization","company_description","industry","no_of_employees","annual_revenue"]},{"name":"column_gM4w","fields":["website","linkedin","twitter","facebook","closed_date","next_step"]},{"name":"column_gWmE","fields":["territory","probability","deal_owner"]}]},{"label":"Products","name":"section_jHhQ","opened":true,"columns":[{"name":"column_xiNF","fields":["products"]}],"editingLabel":false,"hideLabel":true},{"label":"New Section","name":"section_WNOQ","opened":true,"columns":[{"name":"column_ziBW","fields":["total"]},{"label":"","name":"column_wuwA","fields":["net_total"]}],"hideBorder":true,"hideLabel":true}]}]',
-		},
-	}
-
-	for layout in quick_entry_layouts:
-		if frappe.db.exists("CRM Fields Layout", layout):
-			if force:
-				frappe.delete_doc("CRM Fields Layout", layout)
-			else:
-				continue
-
-		doc = frappe.new_doc("CRM Fields Layout")
-		doc.type = "Quick Entry"
-		doc.dt = quick_entry_layouts[layout]["doctype"]
-		doc.layout = quick_entry_layouts[layout]["layout"]
-		doc.insert()
-
-	for layout in sidebar_fields_layouts:
-		if frappe.db.exists("CRM Fields Layout", layout):
-			if force:
-				frappe.delete_doc("CRM Fields Layout", layout)
-			else:
-				continue
-
-		doc = frappe.new_doc("CRM Fields Layout")
-		doc.type = "Side Panel"
-		doc.dt = sidebar_fields_layouts[layout]["doctype"]
-		doc.layout = sidebar_fields_layouts[layout]["layout"]
-		doc.insert()
-
-	for layout in data_fields_layouts:
-		if frappe.db.exists("CRM Fields Layout", layout):
-			if force:
-				frappe.delete_doc("CRM Fields Layout", layout)
-			else:
-				continue
-
-		doc = frappe.new_doc("CRM Fields Layout")
-		doc.type = "Data Fields"
-		doc.dt = data_fields_layouts[layout]["doctype"]
-		doc.layout = data_fields_layouts[layout]["layout"]
 		doc.insert()
 
 
@@ -614,12 +544,9 @@ def add_availability_user_fields():
 	frappe.clear_cache(doctype="User")
 
 
-def add_default_scripts():
-	from crm.fcrm.doctype.fcrm_settings.fcrm_settings import create_forecasting_script
-
-	for doctype in ["CRM Lead", "CRM Deal"]:
-		create_product_details_script(doctype)
-	create_forecasting_script()
+def add_assignment_index():
+	# ToDo is a framework doctype, so its index for CRM's assignment lookups is added here
+	frappe.db.add_index("ToDo", ["reference_type", "status", "allocated_to", "reference_name"])
 
 
 def add_assignment_rule_property_setters():
@@ -716,3 +643,22 @@ def add_data_import_permissions():
 		customized = [dt for dt in CRM_IMPORT_DOCTYPES if frappe.db.exists("Custom DocPerm", {"parent": dt})]
 		for doctype in ("Contact", *customized):
 			update_permission_property(doctype, role, 0, "import", 1)
+
+
+AUTOMATION_PERMS = {
+	"Automation Flow": {"Sales Manager": ("write", "create", "delete", "if_owner")},
+	"Automation Run": {"Sales Manager": ()},
+}
+
+
+def add_automation_flow_permissions():
+	for doctype, roles in AUTOMATION_PERMS.items():
+		if not frappe.db.exists("DocType", doctype):
+			# the automation engine is not part of every frappe version CRM runs on
+			continue
+		for role, ptypes in roles.items():
+			if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0}):
+				continue
+			add_permission(doctype, role, 0)
+			for ptype in ptypes:
+				update_permission_property(doctype, role, 0, ptype, 1)

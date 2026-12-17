@@ -2,15 +2,24 @@
 # See license.txt
 
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, now
+from frappe.email.doctype.email_queue.email_queue import EmailQueue
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, get_user_by_email, now
 
 from crm.permissions.test_org_hierarchy import make_user
+from crm.tests import (
+	OTHER_HOST,
+	get_linked_urls,
+	get_queued_email_html,
+	make_default_outgoing_email_account,
+	request_from_other_host,
+)
 
 
-class TestCRMInvitation(FrappeTestCase):
+class TestCRMInvitation(IntegrationTestCase):
 	def make_invitation(self, email="invitee@example.com", role="Sales User"):
 		"""Create a Pending invitation without actually sending an email."""
 		with patch.object(frappe, "sendmail"):
@@ -25,6 +34,20 @@ class TestCRMInvitation(FrappeTestCase):
 		self.assertEqual(invitation.status, "Pending")
 		self.assertTrue(invitation.key)
 		self.assertEqual(invitation.invited_by, frappe.session.user)
+
+	def test_invite_email_uses_the_site_host_not_the_request_host(self):
+		make_default_outgoing_email_account("_Test Invitation", "invitations@example.com")
+		# queue the email but do not send it: sending commits
+		with request_from_other_host(), patch.object(EmailQueue, "send"):
+			invitation = frappe.get_doc(
+				doctype="CRM Invitation", email="invitee@example.com", role="Sales User"
+			)
+			invitation.insert(ignore_permissions=True)
+		html = get_queued_email_html("invitee@example.com")
+		self.assertNotIn(OTHER_HOST, html)
+		invite_links = [url for url in get_linked_urls(html) if invitation.key in url]
+		self.assertEqual(len(invite_links), 1)
+		self.assertEqual(urlparse(invite_links[0]).hostname, frappe.local.site)
 
 	def test_accept_pending_invitation(self):
 		invitation = self.make_invitation()
@@ -64,7 +87,8 @@ class TestCRMInvitation(FrappeTestCase):
 	def test_accept_reports_newly_created_user(self):
 		invitation = self.make_invitation(email="brand-new@example.com")
 
-		self.assertTrue(invitation.accept())
+		_user, is_new_user = invitation.accept()
+		self.assertTrue(is_new_user)
 		self.assertEqual(frappe.db.get_value("User", invitation.email, "default_app"), "crm")
 
 	def test_accept_reports_existing_user(self):
@@ -77,7 +101,8 @@ class TestCRMInvitation(FrappeTestCase):
 		).insert(ignore_permissions=True)
 		invitation = self.make_invitation(email="already-there@example.com")
 
-		self.assertFalse(invitation.accept())
+		_user, is_new_user = invitation.accept()
+		self.assertFalse(is_new_user)
 
 	def test_accept_invitation_sends_new_user_to_set_password(self):
 		"""A new user must set a password instead of being logged in directly."""
@@ -90,24 +115,54 @@ class TestCRMInvitation(FrappeTestCase):
 		self.assertEqual(frappe.local.response["type"], "redirect")
 		self.assertIn("/update-password?key=", frappe.local.response["location"])
 
-	def test_accept_invitation_logs_in_existing_user(self):
-		"""An existing user already has a password, so log them straight in."""
-		from crm.api import accept_invitation
-
-		frappe.get_doc(
+	def make_user(self, email, *roles):
+		user = frappe.get_doc(
 			doctype="User",
 			user_type="System User",
-			email="existing-invitee@example.com",
+			email=email,
 			send_welcome_email=0,
-			first_name="Existing Invitee",
+			first_name=email.split("@")[0],
 		).insert(ignore_permissions=True)
+		if roles:
+			user.add_roles(*roles)
+		return user
+
+	def test_accept_invitation_sends_existing_user_to_login(self):
+		"""An existing user must sign in first, the key alone does not accept or log in."""
+		from crm.api import accept_invitation
+
+		self.make_user("existing-invitee@example.com")
 		invitation = self.make_invitation(email="existing-invitee@example.com")
 
 		with patch.object(frappe.local, "login_manager", create=True) as login_manager:
 			accept_invitation(key=invitation.key)
 
-		login_manager.login_as.assert_called_once_with("existing-invitee@example.com")
+		login_manager.login_as.assert_not_called()
+		self.assertTrue(frappe.local.response["location"].startswith("/login?redirect-to="))
+		self.assertEqual(frappe.db.get_value("CRM Invitation", invitation.name, "status"), "Pending")
+
+	def test_accept_invitation_sends_signed_in_existing_user_to_crm(self):
+		from crm.api import accept_invitation
+
+		self.make_user("self-invitee@example.com")
+		invitation = self.make_invitation(email="self-invitee@example.com")
+		frappe.set_user("self-invitee@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		accept_invitation(key=invitation.key)
+
 		self.assertEqual(frappe.local.response["location"], "/crm")
+		self.assertEqual(frappe.db.get_value("CRM Invitation", invitation.name, "status"), "Accepted")
+
+	def test_sales_manager_cannot_desk_accept_for_existing_user(self):
+		self.make_user("desk-target@example.com")
+		invitation = self.make_invitation(email="desk-target@example.com")
+		self.make_user("desk-sales-manager@example.com", "Sales Manager", "Sales User")
+		frappe.set_user("desk-sales-manager@example.com")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+		with self.assertRaises(frappe.PermissionError):
+			invitation.accept_invitation()
 
 	def test_desk_accept_mails_new_user_a_set_password_link(self):
 		invitation = self.make_invitation(email="desk-invitee@example.com")
@@ -218,3 +273,88 @@ class TestCRMInvitation(FrappeTestCase):
 	def insert_as_session_user(self, email, role):
 		with patch.object(frappe, "sendmail"):
 			return frappe.get_doc(doctype="CRM Invitation", email=email, role=role).insert()
+
+	def test_invite_by_email_reinvites_after_expiry(self):
+		from crm.api import invite_by_email
+
+		expired = self.make_invitation(email="expired.invitee@example.com")
+		frappe.db.set_value("CRM Invitation", expired.name, "status", "Expired")
+		self.make_invitation(email="pending.invitee@example.com")
+
+		with patch.object(frappe, "sendmail"):
+			result = invite_by_email("expired.invitee@example.com, pending.invitee@example.com", "Sales User")
+
+		self.assertEqual(result["to_invite"], ["expired.invitee@example.com"])
+		self.assertEqual(result["existing_invites"], ["pending.invitee@example.com"])
+		self.assertTrue(
+			frappe.db.exists("CRM Invitation", {"email": "expired.invitee@example.com", "status": "Pending"})
+		)
+
+	def test_invite_by_email_reinvites_when_pending_invitation_is_past_expiry(self):
+		"""The daily expiry job may not have run yet, so a stale Pending invite must not block a new one."""
+		from crm.api.team import invite_by_email
+
+		stale = self.make_invitation(email="stale.invitee@example.com")
+		frappe.db.set_value(
+			"CRM Invitation", stale.name, "creation", add_days(now(), -4), update_modified=False
+		)
+
+		with patch.object(frappe, "sendmail"):
+			result = invite_by_email("stale.invitee@example.com", "Sales User")
+
+		self.assertEqual(result["to_invite"], ["stale.invitee@example.com"])
+		self.assertEqual(frappe.db.get_value("CRM Invitation", stale.name, "status"), "Expired")
+
+	def test_accept_finds_an_existing_user_by_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		with test_user(roles=[], generated_id=True) as user:
+			invitation = self.make_invitation(email=user.email)
+
+			accepted_user, is_new_user = invitation.accept()
+			self.assertFalse(is_new_user)
+			self.assertEqual(accepted_user.name, user.name)
+			self.assertIn("Sales User", frappe.get_roles(user.name))
+
+	def test_accept_invitation_finds_the_user_by_email(self):
+		from frappe.core.doctype.user.test_user import test_user
+
+		from crm.api import accept_invitation
+
+		with test_user(roles=[], generated_id=True) as user:
+			invitation = self.make_invitation(email=user.email)
+			# the invitee is signed in as themselves, so they aren't sent to log in again
+			frappe.set_user(user.name)
+			self.addCleanup(frappe.set_user, "Administrator")
+			accept_invitation(key=invitation.key)
+			frappe.set_user("Administrator")
+
+			self.assertEqual(frappe.local.response["location"], "/crm")
+			self.assertEqual(frappe.db.get_value("CRM Invitation", invitation.name, "status"), "Accepted")
+
+		# a new user gets a random ID too, outside tests
+		invitation = self.make_invitation(email="hashed-invitee@example.com")
+		with new_users_get_random_ids():
+			accept_invitation(key=invitation.key)
+
+		self.assertNotEqual(get_user_by_email("hashed-invitee@example.com"), "hashed-invitee@example.com")
+		self.assertIn("/update-password?key=", frappe.local.response["location"])
+
+	def test_standard_users_cannot_be_invited(self):
+		email = frappe.db.get_value("User", "Administrator", "email")
+
+		with self.assertRaises(frappe.ValidationError):
+			self.make_invitation(email=email)
+
+
+def new_users_get_random_ids():
+	"""CRM's tests keep a new user's email as their ID; give users created in the code a random ID."""
+	from frappe.core.doctype.user.user import User
+
+	autoname = User.autoname
+
+	def autoname_with_random_id(doc):
+		doc.flags.random_id = True
+		autoname(doc)
+
+	return patch.object(User, "autoname", autoname_with_random_id)

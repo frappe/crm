@@ -21,7 +21,8 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Contact",
-   "options": "Contact"
+   "options": "Contact",
+   "search_index": 1
   },
   {
    "fetch_from": "contact.full_name",
@@ -79,7 +80,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-02-23 12:25:24.755041",
+ "modified": "2026-12-01 20:10:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Contacts",

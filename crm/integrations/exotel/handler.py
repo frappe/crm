@@ -1,9 +1,17 @@
+import hmac
+
 import frappe
 import requests
 from frappe import _
 from frappe.integrations.utils import create_request_log
 
-from crm.integrations.api import find_contact_by_phone_number
+from crm.api.deprecation import moved_to
+from crm.api.integrations import telephony
+from crm.integrations.exotel.sla import enqueue_call_response
+from crm.integrations.phone_lookup import find_contact_by_phone_number
+from crm.utils.site_url import get_site_url
+
+EXOTEL_TIMEOUT = 30
 
 # Endpoints for webhook
 
@@ -16,7 +24,7 @@ from crm.integrations.api import find_contact_by_phone_number
 
 
 # Incoming Call
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)  # nosemgrep: guest-whitelisted-method  # fmt: skip
 def handle_request(**kwargs):
 	validate_request()
 	if not is_integration_enabled():
@@ -37,16 +45,19 @@ def handle_request(**kwargs):
 			return
 
 		call_payload = kwargs
+		agent_user = get_agent_user(call_payload)
 
-		if call_agent := get_call_agent(call_payload):
-			frappe.publish_realtime("exotel_call", call_payload, user=call_agent)
+		if call_agent := get_call_agent(call_payload, agent_user):
+			frappe.publish_realtime("exotel_call", get_call_ui_payload(call_payload), user=call_agent)
 
 		status = call_payload.get("Status")
 		if status == "free":
 			return
 
 		if call_log := get_call_log(call_payload):
-			update_call_log(call_payload, call_log=call_log)
+			updated = update_call_log(call_payload, call_log=call_log, agent=agent_user)
+			if updated and updated.status == "Completed":
+				enqueue_call_response(updated.name)
 		elif call_payload.get("Direction") == "incoming":
 			create_call_log(
 				call_id=call_payload.get("CallSid"),
@@ -54,7 +65,7 @@ def handle_request(**kwargs):
 				to_number=call_payload.get("DialWhomNumber"),
 				medium=call_payload.get("To"),
 				status=get_call_log_status(call_payload),
-				agent=call_payload.get("AgentEmail"),
+				agent=agent_user,
 			)
 		elif agent := frappe.request.args.get("agent"):
 			create_call_log(
@@ -78,75 +89,10 @@ def handle_request(**kwargs):
 
 
 # Outgoing Call
-@frappe.whitelist()
-def make_a_call(to_number: str, from_number: str | None = None, caller_id: str | None = None):
-	if not is_integration_enabled():
-		frappe.throw(_("Please setup Exotel integration"), title=_("Integration Not Enabled"))
-
-	endpoint = get_exotel_endpoint("Calls/connect.json?details=true")
-
-	if not from_number:
-		from_number = frappe.get_value("CRM Telephony Agent", {"user": frappe.session.user}, "mobile_no")
-
-	if not caller_id:
-		caller_id = frappe.get_value("CRM Telephony Agent", {"user": frappe.session.user}, "exotel_number")
-
-	if not caller_id:
-		frappe.throw(
-			_("You do not have Exotel Number set in your Telephony Agent"), title=_("Exotel Number Missing")
-		)
-
-	if caller_id and caller_id not in get_all_exophones():
-		frappe.throw(_("Exotel Number {0} is not valid").format(caller_id), title=_("Invalid Exotel Number"))
-
-	if not from_number:
-		frappe.throw(
-			_("You do not have mobile number set in your Telephony Agent"), title=_("Mobile Number Missing")
-		)
-
-	record_call = frappe.db.get_single_value("CRM Exotel Settings", "record_call")
-
-	call_log_creation_failed = False
-	try:
-		response = requests.post(
-			endpoint,
-			data={
-				"From": from_number,
-				"To": to_number,
-				"CallerId": caller_id,
-				"Record": "true" if record_call else "false",
-				"StatusCallback": get_status_updater_url(),
-				"StatusCallbackEvents[0]": "terminal",
-				"StatusCallbackEvents[1]": "answered",
-			},
-		)
-		response.raise_for_status()
-	except requests.exceptions.HTTPError:
-		if exc := response.json().get("RestException"):
-			frappe.throw(exc.get("Message"), title=_("Exotel Exception"))
-	else:
-		res = response.json()
-		call_payload = res.get("Call", {})
-
-		try:
-			create_call_log(
-				call_id=call_payload.get("Sid"),
-				from_number=call_payload.get("From"),
-				to_number=call_payload.get("To"),
-				medium=call_payload.get("PhoneNumberSid"),
-				call_type="Outgoing",
-				agent=frappe.session.user,
-			)
-		except Exception:
-			frappe.db.rollback()
-			frappe.log_error(title="Error while creating Exotel call log")
-			frappe.db.commit()
-			call_log_creation_failed = True
-
-	call_details = response.json().get("Call", {})
-	call_details["CallSid"] = call_details.get("Sid", "")
-	call_details["call_log_creation_failed"] = call_log_creation_failed
-	return call_details
+@frappe.whitelist(methods=["POST"])
+@moved_to(telephony.make_a_call)
+def make_a_call(to_number: str):
+	return telephony.make_a_call(to_number)
 
 
 def get_exotel_endpoint(action=None, version="v1"):
@@ -163,16 +109,14 @@ def get_exotel_endpoint(action=None, version="v1"):
 
 def get_all_exophones():
 	endpoint = get_exotel_endpoint("IncomingPhoneNumbers", "v2_beta")
-	response = requests.get(endpoint)
+	response = requests.get(endpoint, timeout=EXOTEL_TIMEOUT)
 	return [phone.get("friendly_name") for phone in response.json().get("incoming_phone_numbers", [])]
 
 
 def get_status_updater_url():
-	from frappe.utils.data import get_url
-
-	webhook_verify_token = frappe.db.get_single_value("CRM Exotel Settings", "webhook_verify_token")
-	return get_url(
-		f"api/method/crm.integrations.exotel.handler.handle_request"
+	webhook_verify_token = get_exotel_settings().get_password("webhook_verify_token", raise_exception=False)
+	return get_site_url(
+		f"/api/method/crm.integrations.exotel.handler.handle_request"
 		f"?key={webhook_verify_token}&agent={frappe.session.user}"
 	)
 
@@ -184,15 +128,16 @@ def get_exotel_settings():
 def validate_request():
 	# workaround security since exotel does not support request signature
 	# /api/method/<exotel-integration-method>?key=<exotel-webhook=verify-token>
-	webhook_verify_token = frappe.db.get_single_value("CRM Exotel Settings", "webhook_verify_token")
+	webhook_verify_token = get_exotel_settings().get_password("webhook_verify_token", raise_exception=False)
 	key = frappe.request.args.get("key")
-	is_valid = key and key == webhook_verify_token
+	is_valid = (
+		key and webhook_verify_token and hmac.compare_digest(key.encode(), webhook_verify_token.encode())
+	)
 
 	if not is_valid:
 		frappe.throw(_("Unauthorized request"), exc=frappe.PermissionError)
 
 
-@frappe.whitelist()
 def is_integration_enabled():
 	return frappe.db.get_single_value("CRM Exotel Settings", "enabled", True)
 
@@ -250,12 +195,42 @@ def get_call_log(call_payload):
 		return frappe.get_doc("CRM Call Log", call_log_id)
 
 
-def get_call_agent(call_payload):
-	if agent := call_payload.get("AgentEmail") or frappe.request.args.get("agent"):
+def get_agent_user(call_payload):
+	"""Exotel sends the agent's email; the call log and realtime room need the user ID."""
+	if email := call_payload.get("AgentEmail"):
+		user = frappe.utils.get_user_by_email(email, include_standard_users=True)
+		return user if user != "Guest" else None
+
+
+def get_call_agent(call_payload, agent_user=None):
+	if agent := agent_user or frappe.request.args.get("agent"):
 		return agent
 
 	if call_log := get_call_log(call_payload):
 		return call_log.receiver if call_log.type == "Incoming" else call_log.caller
+
+
+# Only the fields the call popup reads.
+CALL_UI_FIELDS = (
+	"CallSid",
+	"AgentEmail",
+	"EventType",
+	"Direction",
+	"Status",
+	"CallType",
+	"DialCallStatus",
+	"DialCallDuration",
+	"From",
+	"CallFrom",
+	"To",
+	"Legs[0][Status]",
+	"Legs[1][Status]",
+	"Legs[0][OnCallDuration]",
+)
+
+
+def get_call_ui_payload(call_payload):
+	return {field: call_payload[field] for field in CALL_UI_FIELDS if field in call_payload}
 
 
 # Exotel reports call status in lowercase, hyphenated form. Map it onto the
@@ -320,7 +295,7 @@ def get_call_log_status(call_payload, direction="inbound"):
 	return status
 
 
-def update_call_log(call_payload, status="Ringing", call_log=None):
+def update_call_log(call_payload, status="Ringing", call_log=None, agent=None):
 	direction = call_payload.get("Direction")
 	call_log = call_log or get_call_log(call_payload)
 	status = get_call_log_status(call_payload, direction)
@@ -341,8 +316,8 @@ def update_call_log(call_payload, status="Ringing", call_log=None):
 			call_log.start_time = call_payload.get("StartTime")
 			call_log.end_time = call_payload.get("EndTime")
 
-			if direction == "incoming" and call_payload.get("AgentEmail"):
-				call_log.receiver = call_payload.get("AgentEmail")
+			if direction == "incoming" and agent:
+				call_log.receiver = agent
 
 			call_log.save(ignore_permissions=True)
 			frappe.db.commit()

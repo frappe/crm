@@ -67,3 +67,27 @@ describe('viewsStore.getDefaultView', () => {
     expect(store.getDefaultView()).toBeNull()
   })
 })
+
+describe('viewsStore.getDoctypeDefaultView', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    setActivePinia(createPinia())
+  })
+
+  it("finds a moved built-in page's default by its old route_name", async () => {
+    const store = await storeWithViews([
+      { ...defaultView('Organizations', 'My Orgs'), dt: 'CRM Organization' },
+    ])
+
+    expect(store.getDoctypeDefaultView('CRM Organization').name).toBe('My Orgs')
+  })
+
+  it("finds a generic doctype's default by its dt", async () => {
+    const store = await storeWithViews([
+      { ...defaultView('', 'My Visits'), dt: 'Site Visit' },
+    ])
+
+    expect(store.getDoctypeDefaultView('Site Visit').name).toBe('My Visits')
+    expect(store.getDoctypeDefaultView('CRM Organization')).toBeNull()
+  })
+})

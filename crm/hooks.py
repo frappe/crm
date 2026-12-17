@@ -1,5 +1,3 @@
-import frappe
-
 app_name = "crm"
 app_title = "Frappe CRM"
 app_publisher = "Frappe Technologies Pvt. Ltd."
@@ -13,7 +11,6 @@ app_icon_route = "/crm"
 # Apps
 # ------------------
 
-required_apps = ["whatsapp"]
 add_to_apps_screen = [
 	{
 		"name": "crm",
@@ -76,6 +73,7 @@ doctype_js = {
 website_route_rules = [
 	{"from_route": "/crm/<path:app_path>", "to_route": "crm"},
 	{"from_route": "/crm-form/<route>", "to_route": "crm_form"},
+	{"from_route": "/crm-book/<route>", "to_route": "crm_book"},
 ]
 
 # Generators
@@ -88,10 +86,7 @@ website_route_rules = [
 # ----------
 
 # add methods and filters to jinja environment
-# jinja = {
-# "methods": "crm.utils.jinja_methods",
-# "filters": "crm.utils.jinja_filters"
-# }
+jinja = {"methods": ["crm.utils.site_url.get_site_url"]}
 
 # Setup wizard
 # setup_wizard_requires = "assets/crm/js/setup_wizard.js"
@@ -104,6 +99,7 @@ website_route_rules = [
 before_install = "crm.install.before_install"
 after_install = [
 	"crm.install.after_install",
+	"crm.api.connector.ensure_gateway_client",
 	"frappe.search.sqlite_search.build_index_in_background",
 ]
 
@@ -119,7 +115,7 @@ before_uninstall = "crm.uninstall.before_uninstall"
 # Name of the app being installed is passed as an argument
 
 # before_app_install = "crm.utils.before_app_install"
-# after_app_install = "crm.utils.after_app_install"
+after_app_install = "crm.install.after_app_install"
 
 # Integration Cleanup
 # -------------------
@@ -142,19 +138,27 @@ before_uninstall = "crm.uninstall.before_uninstall"
 permission_query_conditions = {
 	"CRM Lead": "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
 	"CRM Deal": "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
+	"CRM Call Log": "crm.permissions.org_hierarchy.get_call_log_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"FCRM Note": "crm.fcrm.doctype.fcrm_note.fcrm_note.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
+	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
+	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
 }
 
 has_permission = {
 	"CRM Lead": "crm.permissions.org_hierarchy.has_lead_permission",
 	"CRM Deal": "crm.permissions.org_hierarchy.has_deal_permission",
+	"CRM Call Log": "crm.permissions.org_hierarchy.has_call_log_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
 	"FCRM Note": "crm.fcrm.doctype.fcrm_note.fcrm_note.has_permission",
 	"Data Import": "crm.permissions.data_import.has_permission",
+	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
+	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
+	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
+	"CRM View Settings": "crm.permissions.view_settings.has_permission",
 }
 
 # Automation Engine
@@ -236,38 +240,49 @@ automation_events = [
 
 # DocType Class
 # ---------------
-# Override standard doctype classes
-
-override_doctype_class = {
-	"Contact": "crm.overrides.contact.CustomContact",
-	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
-}
-
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
-extend_doctype_class = {
-	"Data Import": ["crm.overrides.data_import.DataImportListView"],
-	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
-}
 
-# Frappe v15, still supported on main-hotfix, has no extend_doctype_class
-if int(frappe.__version__.split(".")[0]) < 16:
-	override_doctype_class["Data Import"] = "crm.overrides.data_import.DataImportV15"
+extend_doctype_class = {
+	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
+	"File": ["crm.extends.file.CRMFile"],
+}
 
 # Document Events
 # ---------------
 # Hook on document methods and events
 
 doc_events = {
+	"Automation Flow": {
+		"validate": ["crm.permissions.automation_flow.require_author_limits"],
+	},
+	"DocType": {
+		"on_update": ["crm.api.generic_pages.clear_doctype_slugs"],
+		"after_rename": ["crm.api.generic_pages.clear_doctype_slugs", "crm.search_sqlite.on_doctype_change"],
+		"on_trash": ["crm.search_sqlite.on_doctype_change"],
+	},
+	"Event": {
+		"before_validate": [
+			"crm.api.activity.event.hold_google_sync",
+			"crm.api.activity.event.link_participants",
+		],
+		"after_insert": ["crm.api.activity.event.push_to_google"],
+		"on_update": ["crm.api.booking.sync_booking_from_event"],
+		"on_trash": ["crm.api.booking.sync_booking_from_event"],
+	},
 	"Contact": {
-		"validate": ["crm.api.contact.validate"],
+		"validate": ["crm.api.contact.deal_sync.validate"],
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Notification Log": {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
 	"ToDo": {
-		"validate": ["crm.api.todo.validate"],
-		"after_insert": ["crm.api.todo.after_insert"],
-		"on_update": ["crm.api.todo.on_update"],
+		"validate": ["crm.api.activity.todo.validate"],
+		"after_insert": ["crm.api.activity.todo.after_insert"],
+		"on_update": [
+			"crm.api.activity.todo.on_update",
+			"crm.api.inbox.writers.on_assignment_change",
+		],
 	},
 	"Communication": {
 		"after_insert": [
@@ -275,28 +290,36 @@ doc_events = {
 			"crm.automation.events.on_communication",
 		],
 		"on_update": ["crm.utils.on_communication_update"],
-		"on_change": ["crm.api.email.stamp_send_time"],
+		"on_change": ["crm.api.activity.email.stamp_send_time"],
 	},
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
-		"on_update": ["crm.api.comment.on_update"],
+		"on_update": ["crm.api.activity.comment.on_update"],
 	},
 	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate"],
-		"on_submit": ["crm.api.whatsapp.update_reference_modified"],
-		"on_update": [
-			"crm.api.whatsapp.notify_agent",
-			"crm.automation.events.on_whatsapp_message",
+		"on_submit": [
+			"crm.api.whatsapp.update_reference_modified",
+			"crm.api.whatsapp.record_interaction",
 		],
+		"on_update": ["crm.automation.events.on_whatsapp_message"],
 	},
 	"CRM Deal": {
 		"on_update": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_in_erpnext",
 			"crm.automation.events.on_deal_update",
+			"crm.api.inbox.writers.on_owner_change",
 		],
+		"on_trash": ["crm.api.inbox.writers.delete_items"],
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"CRM Lead": {
-		"on_update": ["crm.automation.events.on_lead_update"],
+		"on_update": ["crm.automation.events.on_lead_update", "crm.api.inbox.writers.on_owner_change"],
+		"on_trash": ["crm.api.inbox.writers.delete_items"],
+		"after_rename": ["crm.record_search.on_rename"],
+	},
+	"CRM Organization": {
+		"after_rename": ["crm.record_search.on_rename"],
 	},
 	"Sales Order": {
 		"before_validate": [
@@ -333,6 +356,11 @@ doc_events = {
 		"on_update": ["crm.integrations.erpnext.doc_share.on_update"],
 		"on_trash": ["crm.integrations.erpnext.doc_share.on_trash"],
 	},
+	"Custom Sidebar": {
+		"validate": ["crm.fcrm.sidebar.validate_layer"],
+		"on_update": ["crm.search_sqlite.on_sidebar_layer_change"],
+		"on_trash": ["crm.search_sqlite.on_sidebar_layer_change"],
+	},
 	"User": {
 		"before_validate": ["crm.api.live_demo.validate_user"],
 		"validate": ["crm.api.availability.validate_user"],
@@ -345,28 +373,41 @@ doc_events = {
 # endpoints on CRM's sales roles.
 whatsapp_access_guard = ["crm.api.whatsapp.validate_access"]
 
+# CRM creates these from new senders itself; their WA Account append action rows are the
+# switch set from CRM's WhatsApp account settings.
+whatsapp_managed_doctypes = ["CRM Lead", "CRM Deal"]
+
 # Scheduled Tasks
 # ---------------
 
 scheduler_events = {
-	"all": ["crm.api.event.trigger_offset_event_notifications"],
+	"all": [
+		"crm.api.activity.event.trigger_offset_event_notifications",
+		"crm.api.booking.send_guest_reminders",
+		"crm.api.booking.cancel_bookings_closed_elsewhere",
+	],
 	"hourly": [
-		"crm.api.event.trigger_hourly_event_notifications",
+		"crm.api.activity.event.trigger_hourly_event_notifications",
 		"crm.automation.events.emit_overdue_tasks",
+		"crm.api.dashboard.digest.send_morning_digests",
 	],
 	"daily": [
-		"crm.api.event.trigger_daily_event_notifications",
-		"crm.api.event.purge_event_reminder_logs",
+		"crm.api.activity.event.trigger_daily_event_notifications",
+		"crm.api.activity.event.purge_event_reminder_logs",
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
-		"crm.fcrm.doctype.crm_view_settings.crm_view_settings.clear_old_versions",
+		"crm.api.lists.views.clear_old_versions",
 		"crm.telemetry.capture_feature_state",
 	],
-	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
+	"weekly": ["crm.api.activity.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],
 	"hourly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_hourly"],
 	"monthly_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_monthly"],
 	"cron": {
-		"*/5 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_5_minutes"],
+		"*/5 * * * *": [
+			"crm.lead_syncing.background_sync.sync_leads_from_sources_5_minutes",
+			"crm.fcrm.doctype.crm_task.reminders.send_follow_up_reminders",
+			"crm.api.inbox.writers.return_snoozed",
+		],
 		"*/10 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_10_minutes"],
 		"*/15 * * * *": ["crm.lead_syncing.background_sync.sync_leads_from_sources_15_minutes"],
 	},
@@ -376,6 +417,8 @@ scheduler_events = {
 # -------
 
 before_tests = "crm.tests.before_tests"
+# CRM tests still find users by email; Frappe 17 gives new users random IDs
+email_as_user_id_in_tests = True
 
 # Overriding Methods
 # ------------------------------
@@ -398,7 +441,8 @@ before_tests = "crm.tests.before_tests"
 # Ignore links to specified DocTypes when deleting documents
 # -----------------------------------------------------------
 
-ignore_links_on_delete = ["Failed Lead Sync Log"]
+# A CRM Notification can point at any record, so it must not block deleting one.
+ignore_links_on_delete = ["Failed Lead Sync Log", "CRM Notification", "CRM Inbox Item"]
 
 # Request Events
 # ----------------
@@ -441,17 +485,26 @@ ignore_links_on_delete = ["Failed Lead Sync Log"]
 # "crm.auth.validate"
 # ]
 
-on_session_creation = ["crm.api.onboarding.complete_setup_for_fc_site"]
+setup_wizard_auto_complete = True
 
 after_migrate = [
+	"crm.api.generic_pages.clear_doctype_slugs",
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
+	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",
 	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
-	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
+	"crm.install.add_assignment_index",
+	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
-sqlite_search = ["crm.search_sqlite.CRMSearch"]
+sqlite_search = [
+	"crm.search_sqlite.CRMSearch",
+	"crm.record_search.CRMLeadSearch",
+	"crm.record_search.CRMDealSearch",
+	"crm.record_search.CRMContactSearch",
+	"crm.record_search.CRMOrganizationSearch",
+]
 
 standard_dropdown_items = [
 	{
@@ -470,10 +523,36 @@ standard_dropdown_items = [
 		"is_standard": 1,
 	},
 	{
+		"name1": "customize_sidebar",
+		"label": "Customize sidebar",
+		"type": "Route",
+		"icon": "panel-left",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
 		"name1": "login_to_fc",
 		"label": "Login to Frappe Cloud",
 		"type": "Route",
 		"route": "#",
+		"is_standard": 1,
+	},
+	{
+		"name1": "help",
+		"label": "Help",
+		"type": "Route",
+		"icon": "circle-question-mark",
+		"route": "#",
+		"is_standard": 1,
+	},
+	{
+		"name1": "documentation",
+		"label": "Documentation",
+		"type": "Route",
+		"icon": "book-open",
+		"route": "https://docs.frappe.io/crm",
+		"open_in_new_window": 1,
+		"parent_submenu": "help",
 		"is_standard": 1,
 	},
 	{
@@ -482,20 +561,13 @@ standard_dropdown_items = [
 		"type": "Route",
 		"icon": "info",
 		"route": "#",
+		"parent_submenu": "help",
 		"is_standard": 1,
 	},
 	{
 		"name1": "separator",
 		"label": "",
 		"type": "Separator",
-		"is_standard": 1,
-	},
-	{
-		"name1": "logout",
-		"label": "Log out",
-		"type": "Route",
-		"icon": "log-out",
-		"route": "#",
 		"is_standard": 1,
 	},
 ]

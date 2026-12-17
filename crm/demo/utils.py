@@ -2,6 +2,7 @@ import json
 
 import frappe
 from frappe.query_builder import DocType
+from frappe.utils import get_user_display_id
 
 
 def resolve_owners(demo_users):
@@ -14,10 +15,15 @@ def resolve_owners(demo_users):
 
 
 def build_full_names(session_user):
-	"""Return {email: full_name} mapping for all demo users plus session_user."""
-	from crm.demo.users import DEMO_USERS
+	"""Return {user: full_name} mapping for all demo users plus session_user."""
+	from crm.demo.users import DEMO_USERS, demo_user_ids
 
-	names = {u["email"]: f"{u['first_name']} {u['last_name']}" for u in DEMO_USERS}
+	user_ids = demo_user_ids()
+	names = {
+		user_ids[u["email"]]: f"{u['first_name']} {u['last_name']}"
+		for u in DEMO_USERS
+		if u["email"] in user_ids
+	}
 	names[session_user] = frappe.utils.get_fullname(session_user)
 	return names
 
@@ -51,7 +57,7 @@ def fix_auto_records(doctype, docname, owner, ts):
 		frappe.qb.update(Comment)
 		.set(Comment.owner, owner)
 		.set(Comment.modified_by, owner)
-		.set(Comment.comment_email, owner)
+		.set(Comment.comment_email, get_user_display_id(owner))
 		.set(Comment.creation, ts)
 		.set(Comment.modified, ts)
 		.where(
@@ -72,7 +78,7 @@ def insert_comment(reference_doctype, reference_name, owner, content, full_names
 			"reference_doctype": reference_doctype,
 			"reference_name": reference_name,
 			"content": content,
-			"comment_email": owner,
+			"comment_email": get_user_display_id(owner),
 			"comment_by": full_names.get(owner, owner),
 		}
 	).insert(ignore_permissions=True)
@@ -93,9 +99,10 @@ def insert_communication(reference_doctype, reference_name, data, full_names, ts
 			"reference_name": reference_name,
 			"subject": data["subject"],
 			"content": data["content"],
-			"sender": data["sender"],
+			# demo users are passed by ID, leads by email
+			"sender": get_user_display_id(data["sender"]),
 			"sender_full_name": full_names.get(data["sender"], data["sender"]),
-			"recipients": data["recipients"],
+			"recipients": get_user_display_id(data["recipients"]),
 			"communication_date": ts,
 		}
 	).insert(ignore_permissions=True)

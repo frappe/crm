@@ -4,7 +4,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from crm.api import form as F
+from crm.api import form
+from crm.api import settings as F
+from crm.api.settings import ui as settings_ui
 
 
 def make_form(route, document_type="CRM Lead", **kw):
@@ -26,7 +28,7 @@ class TestFormAPI(IntegrationTestCase):
 	def test_get_form_fields_returns_mappable_and_excludes_breaks(self):
 		"""The picker returns collectible fields (first_name) and drops
 		layout/no-value fields (Section Break) and unsupported types (Link)."""
-		fields = F.get_form_fields("CRM Lead")
+		fields = settings_ui.get_form_fields("CRM Lead")
 		names = {f["fieldname"] for f in fields}
 		types = {f["fieldtype"] for f in fields}
 		self.assertIn("first_name", names)
@@ -37,7 +39,7 @@ class TestFormAPI(IntegrationTestCase):
 
 	def test_get_form_fields_rejects_unsupported_doctype(self):
 		with self.assertRaises(frappe.ValidationError):
-			F.get_form_fields("User")
+			settings_ui.get_form_fields("User")
 
 	# ---- create / read config + seeding ----
 
@@ -294,12 +296,12 @@ class TestFormAPI(IntegrationTestCase):
 	def test_test_submit_validates_but_creates_nothing(self):
 		name = make_form("dry-run")
 		before = frappe.db.count("CRM Lead")
-		res = F.test_submit_form(name, {"first_name": "Dry"})
+		res = form.test_submit_form(name, {"first_name": "Dry"})
 		self.assertTrue(res["test"])
 		self.assertEqual(frappe.db.count("CRM Lead"), before)
 		# still enforces required
 		with self.assertRaises(frappe.ValidationError):
-			F.test_submit_form(name, {})
+			form.test_submit_form(name, {})
 
 	# ---- scope ----
 
@@ -403,3 +405,59 @@ class TestFormAPI(IntegrationTestCase):
 			F.list_forms()
 		with self.assertRaises(frappe.PermissionError):
 			F.save_form(name=None, form={"title": "X", "route": "nope", "document_type": "CRM Lead"})
+
+	# ---- eval: conditions ----
+
+	def save_as(self, user, name, fields):
+		frappe.set_user(user)
+		try:
+			form = {
+				"title": "Test Form",
+				"route": "cond-roles",
+				"document_type": "CRM Lead",
+				"fields": fields,
+			}
+			return F.save_form(name=name, form=form)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_a_sales_manager_sets_an_eval_condition(self):
+		manager = make_user("form-sales-manager@example.com", "Sales Manager")
+		name = make_form("cond-roles", fields=[{"fieldname": "first_name"}])
+		fields = [
+			{"fieldname": "first_name"},
+			{"fieldname": "website", "depends_on": "eval:doc.first_name"},
+			{"fieldname": "organization", "mandatory_depends_on": "eval:in_list(['A'], doc.website)"},
+			{"fieldname": "last_name", "read_only_depends_on": "website"},
+		]
+		self.save_as(manager, name, fields)
+
+		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
+		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
+		self.assertEqual(by["organization"].mandatory_depends_on, "eval:in_list(['A'], doc.website)")
+		self.assertEqual(by["last_name"].read_only_depends_on, "website")
+
+	def test_a_field_name_condition_applies_on_submit(self):
+		name = make_form(
+			"cond-submit",
+			fields=[
+				{"fieldname": "first_name", "reqd": 1},
+				{"fieldname": "website"},
+				{"fieldname": "organization", "mandatory_depends_on": "website"},
+			],
+			hidden_fields=[],
+		)
+		frappe.flags.in_web_form = True
+		frappe.form_dict["web_form"] = name
+		lead = {"doctype": "CRM Lead", "first_name": "Ada", "status": "New"}
+		frappe.get_doc(lead).insert(ignore_permissions=True)
+		with self.assertRaises(frappe.ValidationError):
+			frappe.get_doc({**lead, "website": "https://ada.example"}).insert(ignore_permissions=True)
+
+
+def make_user(email, role):
+	if not frappe.db.exists("User", email):
+		frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": role, "roles": [{"role": role}]}
+		).insert(ignore_permissions=True)
+	return email

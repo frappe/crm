@@ -23,6 +23,8 @@
               :id="buttonId"
               class="relative flex h-7 w-full items-center justify-between gap-2 rounded-4 px-2 py-1 transition-colors pr-7"
               :class="inputClasses"
+              data-slot="trigger"
+              :data-state="showOptions ? 'open' : 'closed'"
               @click="() => !disabled && togglePopover()"
             >
               <div
@@ -43,6 +45,7 @@
               <span
                 v-if="!disabled"
                 class="lucide-chevron-down absolute h-4 w-4 text-ink-gray-5 right-2"
+                data-slot="chevron"
                 aria-hidden="true"
               />
             </button>
@@ -112,8 +115,21 @@
                       name="item-label"
                       v-bind="{ active, selected, option }"
                     >
-                      <div class="flex-1 truncate text-ink-gray-7">
-                        {{ option.label }}
+                      <div class="flex min-w-0 flex-1 items-center gap-2">
+                        <span
+                          class="max-w-full shrink-0 truncate text-ink-gray-7"
+                        >
+                          {{ option.label }}
+                        </span>
+                        <span
+                          v-if="
+                            option.description &&
+                            option.description !== option.label
+                          "
+                          class="min-w-0 truncate text-ink-gray-5"
+                        >
+                          {{ option.description }}
+                        </span>
                       </div>
                     </slot>
                   </li>
@@ -257,7 +273,7 @@ function filterOptions(options) {
     return options
   }
   return options.filter((option) => {
-    let searchTexts = [option.label, option.value]
+    let searchTexts = [option.label, option.value, option.description]
     return searchTexts.some((text) =>
       (text || '').toString().toLowerCase().includes(query.value.toLowerCase()),
     )

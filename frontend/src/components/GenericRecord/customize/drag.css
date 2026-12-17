@@ -1,0 +1,76 @@
+/* the dragged item where it will land: a 2px line in the gap, which takes
+   no room of its own, so nothing moves */
+.customize-drag-slot {
+  @apply rounded-full border-0 bg-surface-gray-7 p-0;
+  height: 2px !important;
+  min-height: 0 !important;
+  margin-block: -5px;
+  overflow: hidden;
+}
+.customize-drag-slot > * {
+  visibility: hidden;
+}
+
+/* in a row, as the tab chips: an upright line */
+.customize-drop-row > .customize-drag-slot {
+  width: 2px !important;
+  min-width: 0 !important;
+  height: 1.5rem !important;
+  margin-block: 0;
+  margin-inline: -4px;
+}
+
+/* alone in an empty group: in its middle, clear of the line above */
+.customize-drop-empty > .customize-drag-slot {
+  margin-block: 5px;
+}
+
+/* in a tight list, as the quick actions' rows */
+.customize-drop-tight > .customize-drag-slot {
+  margin-block: -1.5px;
+}
+
+/* the faded copy that keeps the item's place */
+.customize-drag-origin {
+  @apply opacity-40;
+  pointer-events: none;
+}
+
+/* the line while the item would land where it is: nothing to show */
+.customize-drag-slot.customize-drag-home {
+  visibility: hidden;
+}
+
+/* the image beside the pointer is the item as the page draws it, on the
+   page's own ground */
+.customize-drag-item {
+  @apply cursor-grabbing bg-surface-base;
+  opacity: 1 !important;
+}
+
+/* or one line of it, lifted: icon, name and a quiet note */
+.customize-drag-item.customize-drag-chip {
+  @apply flex h-8 items-center gap-2 rounded-4 bg-surface-elevation-2 px-2.5 text-base text-ink-gray-9 shadow-lg ring-1 ring-outline-gray-2;
+  width: max-content !important;
+}
+
+/* a card lifts off the page */
+.customize-drag-item.customize-card {
+  @apply border-outline-gray-4 shadow-lg;
+}
+
+/* while one drags, a disabled control lets the pointer's release through */
+.customize-dragging :disabled {
+  pointer-events: none;
+}
+
+/* a tooltip the pointer passes over does not open */
+.customize-dragging [data-reka-popper-content-wrapper]:has([role='tooltip']) {
+  display: none;
+}
+
+/* the pointer grabs wherever it is until the drop */
+.customize-dragging,
+.customize-dragging * {
+  cursor: grabbing !important;
+}

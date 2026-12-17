@@ -6,7 +6,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html, get_fullname
 
-from crm.api.comment import extract_mentions
+from crm.api import activity
+from crm.api.activity.comment import extract_mentions
+from crm.api.deprecation import moved_to
 from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
 
 # Notes on these doctypes are as visible as the record they belong to.
@@ -30,19 +32,6 @@ class FCRMNote(Document):
 		reference_doctype: DF.Link | None
 		title: DF.Data
 	# end: auto-generated types
-
-	@staticmethod
-	def default_list_data():
-		rows = [
-			"name",
-			"title",
-			"content",
-			"reference_doctype",
-			"reference_docname",
-			"owner",
-			"modified",
-		]
-		return {"columns": [], "rows": rows}
 
 	def on_update(self):
 		self.notify_mentions()
@@ -160,30 +149,7 @@ def can_read_reference(doctype, name, user):
 	return bool(frappe.db.exists(doctype, name)) and frappe.has_permission(doctype, "read", name, user=user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+@moved_to(activity.pin_note)
 def set_pinned(name: str, pinned: bool):
-	"""Pin or unpin a note without changing when it was last edited."""
-	note = frappe.get_doc("FCRM Note", name)
-	note.check_permission("write")
-	if bool(note.pinned) == bool(pinned):
-		return
-
-	frappe.db.set_value(
-		"FCRM Note",
-		name,
-		{
-			"pinned": int(pinned),
-			"pinned_by": frappe.session.user if pinned else None,
-			"pinned_on": frappe.utils.now() if pinned else None,
-		},
-		update_modified=False,
-	)
-	# keep a history entry (shown on the lead or deal timeline) without changing "last edited"
-	frappe.get_doc(
-		{
-			"doctype": "Version",
-			"ref_doctype": "FCRM Note",
-			"docname": name,
-			"data": frappe.as_json({"changed": [["pinned", int(note.pinned), int(pinned)]]}),
-		}
-	).insert(ignore_permissions=True)
+	activity.pin_note(name, pinned)

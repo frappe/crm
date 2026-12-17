@@ -1,35 +1,10 @@
 import frappe
-from frappe import _
+
+from crm.api.deal import ui as deal_ui
+from crm.api.deprecation import moved_to
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["GET", "POST"])
+@moved_to(deal_ui.get_deal_contacts)
 def get_deal_contacts(name: str):
-	"""Return a Deal's Contacts with their email, phone and primary flag."""
-	if not frappe.has_permission("CRM Deal", "read", name):
-		frappe.throw(_("Not permitted"), frappe.PermissionError)
-
-	contacts = frappe.get_all(
-		"CRM Contacts",
-		filters={"parenttype": "CRM Deal", "parent": name},
-		fields=["contact", "is_primary"],
-		order_by="is_primary desc, idx asc",
-		distinct=True,
-	)
-	deal_contacts = []
-	for contact in contacts:
-		if not contact.contact:
-			continue
-
-		is_primary = contact.is_primary
-		contact = frappe.get_doc("Contact", contact.contact).as_dict()
-
-		_contact = {
-			"name": contact.name,
-			"image": contact.image,
-			"full_name": contact.full_name,
-			"email": contact.email_id,
-			"mobile_no": contact.mobile_no,
-			"is_primary": is_primary,
-		}
-		deal_contacts.append(_contact)
-	return deal_contacts
+	return deal_ui.get_deal_contacts(name)

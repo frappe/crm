@@ -50,7 +50,8 @@ import { inject, provide } from 'vue'
 const updateStep = inject('updateStep')
 
 const assignmentRulesListData = createResource({
-  url: 'crm.api.assignment_rule.get_assignment_rules_list',
+  url: 'crm.api.settings.get_assignment_rules_list',
+  method: 'GET',
   cache: ['assignmentRules', 'get_assignment_rules_list'],
   auto: true,
 })

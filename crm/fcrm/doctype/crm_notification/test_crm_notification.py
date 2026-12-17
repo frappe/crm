@@ -2,7 +2,7 @@
 # See license.txt
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests import IntegrationTestCase
 
 from crm.fcrm.doctype.crm_notification.crm_notification import has_permission
 
@@ -11,7 +11,7 @@ USER1 = "crm.user1@example.com"
 USER2 = "crm.user2@example.com"
 
 
-class TestCRMNotificationPermission(FrappeTestCase):
+class TestCRMNotificationPermission(IntegrationTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 

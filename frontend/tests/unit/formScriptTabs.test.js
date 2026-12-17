@@ -3,6 +3,15 @@ import { mergeFormTabs } from '@/utils/formTabs'
 
 let listResourceOptions = null
 
+vi.mock('@/data/userLayout', () => ({
+  USER_LAYOUT: 'user-layout',
+  getUserLayout: () => ({
+    data: {},
+    fetched: true,
+    promise: Promise.resolve(),
+  }),
+  hasUserLayout: (layout) => Boolean(layout) && Object.keys(layout).length > 0,
+}))
 vi.mock('frappe-ui', () => ({
   createListResource: (options) => {
     listResourceOptions = options
@@ -24,7 +33,16 @@ vi.mock('@/stores/meta', () => ({
   getMeta: () => ({ doctypesMeta: {} }),
 }))
 
-vi.mock('@/router', () => ({ default: { push: vi.fn() } }))
+vi.mock('@/router', () => ({
+  default: {
+    push: vi.fn(),
+    beforeEach: vi.fn(),
+    afterEach: vi.fn(),
+    onError: vi.fn(),
+  },
+}))
+
+vi.mock('@/composables/settings', () => ({ openSettings: vi.fn() }))
 
 vi.mock('@/utils/renderFieldLayoutDialog', () => ({
   renderFieldLayoutDialog: vi.fn(),

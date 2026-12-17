@@ -45,6 +45,17 @@ describe('mergeFormTabs', () => {
     warn.mockRestore()
   })
 
+  it('hides a tab the page does not show without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const result = mergeFormTabs(base, [
+      { name: 'Connections', condition: false },
+      { name: 'Linked', condition: () => false },
+    ])
+    expect(result).toEqual(base)
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('requires both the built-in and the script condition', () => {
     const tabs = [
       ...base,
@@ -109,6 +120,22 @@ describe('mergeFormTabs', () => {
     expect(result.map((t) => t.name)).toEqual(['Activity'])
     expect(error).toHaveBeenCalledOnce()
     error.mockRestore()
+  })
+
+  it('draws a script tab icon before the label, not in place of it', () => {
+    const tabs = mergeFormTabs(base, [
+      { name: 'Summary', icon: 'lucide-sparkles', component },
+      { name: 'Activity', icon: 'lucide-zap' },
+    ])
+    // a name known only at runtime draws from the sprite; iconName keeps it
+    const summary = tabs.find((tab) => tab.name === 'Summary')
+    expect(typeof summary.iconLeft).toBe('function')
+    expect(summary.iconName).toBe('lucide-sparkles')
+    expect(summary).not.toHaveProperty('icon')
+    const activity = tabs.find((tab) => tab.name === 'Activity')
+    expect(typeof activity.iconLeft).toBe('function')
+    expect(activity.iconName).toBe('lucide-zap')
+    expect(activity).not.toHaveProperty('icon')
   })
 
   it('does not let a reactive tab list proxy the component', () => {

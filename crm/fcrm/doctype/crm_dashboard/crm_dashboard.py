@@ -4,6 +4,8 @@
 import frappe
 from frappe.model.document import Document
 
+MANAGER_DASHBOARD = "Manager Dashboard"
+
 
 class CRMDashboard(Document):
 	pass
@@ -20,13 +22,13 @@ def create_default_manager_dashboard(force=False):
 	"""
 	Creates the default CRM Manager Dashboard if it does not exist.
 	"""
-	if not frappe.db.exists("CRM Dashboard", "Manager Dashboard"):
+	if not frappe.db.exists("CRM Dashboard", MANAGER_DASHBOARD):
 		doc = frappe.new_doc("CRM Dashboard")
-		doc.title = "Manager Dashboard"
+		doc.title = MANAGER_DASHBOARD
 		doc.layout = default_manager_dashboard_layout()
 		doc.insert(ignore_permissions=True)
 	else:
-		doc = frappe.get_doc("CRM Dashboard", "Manager Dashboard")
+		doc = frappe.get_doc("CRM Dashboard", MANAGER_DASHBOARD)
 		if force:
 			doc.layout = default_manager_dashboard_layout()
 			doc.save(ignore_permissions=True)

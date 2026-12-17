@@ -1,10 +1,11 @@
 import { createResource } from 'frappe-ui'
 import { noValueFieldTypes, standardFieldsMeta } from '@/utils/model.js'
 import { formatCurrency, formatNumber } from '@/utils/numberFormat.js'
-import { computed, reactive } from 'vue'
+import { computed, effectScope, reactive, watch } from 'vue'
 
 const doctypesMeta = reactive({})
 const userSettings = reactive({})
+const watchedDoctypes = new Set()
 
 export function getMeta(doctype) {
   const meta = createResource({
@@ -15,15 +16,8 @@ export function getMeta(doctype) {
       cached_timestamp: null,
     },
     cache: ['Meta', doctype],
-    onSuccess: (res) => {
-      let dtMetas = res.docs
-      for (let dtMeta of dtMetas) {
-        doctypesMeta[dtMeta.name] = dtMeta
-      }
-
-      userSettings[doctype] = JSON.parse(res.user_settings)
-    },
   })
+  watchMeta(doctype, meta)
 
   const doctypeMeta = computed(() => doctypesMeta[doctype] || null)
 
@@ -86,7 +80,7 @@ export function getMeta(doctype) {
       dt = doctype,
       withStandardFields = false,
       restrictNoValueFields = true,
-      restrictedFieldTypes = [],
+      fieldtypes = null,
     } = options
 
     let fieldsMeta =
@@ -96,8 +90,7 @@ export function getMeta(doctype) {
             !f.hidden &&
             (!restrictNoValueFields ||
               !noValueFieldTypes.includes(f.fieldtype)) &&
-            (!restrictedFieldTypes.length ||
-              !restrictedFieldTypes.includes(f.fieldtype)),
+            (!fieldtypes || fieldtypes.includes(f.fieldtype)),
         )
         .map((f) => {
           if (f.fieldtype === 'Select' && typeof f.options === 'string') {
@@ -178,4 +171,27 @@ export function getMeta(doctype) {
     getFormattedCurrency,
     isTranslatable,
   }
+}
+
+/**
+ * Keeps doctypesMeta filled from the doctype's meta resource, its IndexedDB
+ * copy included. The kit's useDoctypeMeta shares the `['Meta', doctype]` cache
+ * key: when it loads a meta first, createResource hands back its resource and
+ * drops our options, so an onData here would never run. Watched once per
+ * doctype, outside any component, so it outlives the page that asked first.
+ */
+function watchMeta(doctype, meta) {
+  if (watchedDoctypes.has(doctype)) return
+  watchedDoctypes.add(doctype)
+  effectScope(true).run(() => {
+    watch(
+      () => meta.data,
+      (res) => {
+        if (!res?.docs) return
+        for (const dtMeta of res.docs) doctypesMeta[dtMeta.name] = dtMeta
+        userSettings[doctype] = JSON.parse(res.user_settings || '{}')
+      },
+      { immediate: true },
+    )
+  })
 }

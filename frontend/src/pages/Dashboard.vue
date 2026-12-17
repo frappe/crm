@@ -1,10 +1,12 @@
 <template>
-  <div class="flex flex-col h-full overflow-hidden">
+  <InsightsDashboard v-if="isInsightsInstalled" />
+  <div v-else class="flex flex-col h-full overflow-hidden">
     <LayoutHeader>
       <template #left-header>
         <ViewBreadcrumbs routeName="Dashboard" />
       </template>
       <template #right-header>
+        <InstallInsightsButton v-if="!editing" />
         <Button
           v-if="!editing"
           :label="__('Refresh')"
@@ -42,21 +44,20 @@
     </LayoutHeader>
 
     <div class="p-5 pb-2 flex items-center gap-4">
-      <Dropdown
+      <DropdownSheet
         v-if="!showDatePicker"
-        v-model="preset"
         :options="options"
         class="form-control"
-        :placeholder="__('Select Range')"
-        :button="{
-          label: __(preset),
-          class:
-            '!w-full justify-start [&>span]:mr-auto [&>svg]:text-ink-gray-5',
-          variant: 'outline',
-          iconRight: 'lucide-chevron-down',
-          iconLeft: 'lucide-calendar',
-        }"
-      />
+        :title="__('Period')"
+      >
+        <Button
+          :label="__(preset)"
+          class="!w-full justify-start [&>span]:mr-auto [&>svg]:text-ink-gray-5"
+          variant="outline"
+          iconRight="lucide-chevron-down"
+          iconLeft="lucide-calendar"
+        />
+      </DropdownSheet>
       <DateRangePicker
         v-else
         ref="datePickerRef"
@@ -86,10 +87,10 @@
         v-if="isAdmin() || isManager()"
         class="form-control w-48"
         variant="outline"
-        :value="filters.user && getUser(filters.user).full_name"
+        :value="filters.user"
         doctype="User"
         :filters="{
-          name: ['in', users.data.crmUsers?.map((u) => u.name)],
+          name: ['in', pickableUsers],
           ignore_user_type: 1,
         }"
         :placeholder="__('Sales User')"
@@ -108,7 +109,7 @@
           <UserAvatar class="mr-2" :user="option.value" size="sm" />
         </template>
         <template #item-label="{ option }">
-          <Tooltip :text="option.value">
+          <Tooltip :text="getUser(option.value).email || option.value">
             <div class="cursor-pointer text-ink-gray-9">
               {{ getUser(option.value).full_name }}
             </div>
@@ -117,14 +118,14 @@
       </Link>
     </div>
 
-    <div class="w-full overflow-y-scroll">
+    <ScrollArea class="min-h-0 w-full flex-1">
       <DashboardGrid
         v-if="!dashboardItems.loading && dashboardItems.data"
         v-model="dashboardItems.data"
         class="pt-1"
         :editing="editing"
       />
-    </div>
+    </ScrollArea>
   </div>
   <AddChartModal
     v-if="showAddChartModal"
@@ -139,10 +140,15 @@ import LucideRefreshCcw from '~icons/lucide/refresh-ccw'
 import LucideUndo2 from '~icons/lucide/undo-2'
 import LucidePenLine from '~icons/lucide/pen-line'
 import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import InsightsDashboard from '@/components/Dashboard/InsightsDashboard.vue'
+import InstallInsightsButton from '@/components/Dashboard/InstallInsightsButton.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import Link from '@/components/Controls/Link.vue'
+import { withoutEmpty } from '@/composables/homeWidget'
+import { providePhonePickers } from '@/composables/phone'
 import { usersStore } from '@/stores/users'
 import { getSettings } from '@/stores/settings'
 import { copy } from '@/utils'
@@ -156,10 +162,15 @@ import {
   usePageMeta,
   createResource,
   DateRangePicker,
-  Dropdown,
   Tooltip,
+  ScrollArea,
 } from 'frappe-ui'
 import { ref, reactive, computed, provide } from 'vue'
+
+const isInsightsInstalled = Boolean(window.is_insights_installed)
+
+// the Sales User picker opens as a sheet on a phone
+providePhonePickers()
 
 const { users, getUser, isManager, isAdmin } = usersStore()
 const { brand } = getSettings()
@@ -174,6 +185,18 @@ const showAddChartModal = ref(false)
 const filters = reactive({
   period: getLastXDays(),
   user: null,
+})
+
+// with the sales hierarchy on, a manager picks only from their own team
+const dashboardUsers = createResource({
+  url: 'crm.api.dashboard.ui.get_dashboard_users',
+  method: 'GET',
+  auto: true,
+})
+
+const pickableUsers = computed(() => {
+  if (!dashboardUsers.fetched) return []
+  return dashboardUsers.data ?? users.data.crmUsers?.map((u) => u.name) ?? []
 })
 
 const fromDate = computed(() => {
@@ -230,26 +253,33 @@ const options = computed(() => [
     ],
   },
   {
-    label: __('Custom Range'),
-    onClick: () => {
-      showDatePicker.value = true
-      setTimeout(() => datePickerRef.value?.open(), 0)
-      preset.value = 'Custom Range'
-      filters.period = null // Reset period to allow custom date selection
-    },
+    group: 'Custom',
+    hideLabel: true,
+    options: [
+      {
+        label: __('Custom Range'),
+        onClick: () => {
+          showDatePicker.value = true
+          setTimeout(() => datePickerRef.value?.open(), 0)
+          preset.value = 'Custom Range'
+          filters.period = null // Reset period to allow custom date selection
+        },
+      },
+    ],
   },
 ])
 
 const dashboardItems = createResource({
-  url: 'crm.api.dashboard.get_dashboard',
+  url: 'crm.api.dashboard.ui.get_dashboard',
+  method: 'GET',
   makeParams() {
-    return {
+    return withoutEmpty({
       from_date: fromDate.value,
       to_date: toDate.value,
       user: filters.user,
-    }
+    })
   },
-  auto: true,
+  auto: !isInsightsInstalled,
 })
 
 const dirty = computed(() => {
@@ -299,7 +329,7 @@ function save() {
 
 function resetToDefault() {
   createResource({
-    url: 'crm.api.dashboard.reset_to_default',
+    url: 'crm.api.dashboard.ui.reset_to_default',
     auto: true,
     onSuccess: () => {
       dashboardItems.reload()

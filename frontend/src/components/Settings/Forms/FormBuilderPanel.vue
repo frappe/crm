@@ -1,7 +1,10 @@
 <template>
   <div class="flex h-full flex-col text-ink-gray-8">
     <!-- header -->
-    <div class="flex items-center justify-between px-6 pt-8 pb-4">
+    <div
+      v-if="!embedded"
+      class="flex items-center justify-between px-6 pt-8 pb-4"
+    >
       <div class="flex items-center gap-2">
         <Button
           variant="ghost"
@@ -47,15 +50,22 @@
       </div>
     </div>
 
-    <div v-if="loaded" class="flex-1 overflow-y-auto px-6 pb-6">
+    <div
+      v-if="loaded"
+      :class="embedded ? '' : 'flex-1 overflow-y-auto px-6 pb-6'"
+    >
       <!-- EDIT MODE -->
-      <div v-if="mode === 'edit'" class="wf-tabs">
-        <Tabs v-model="activeTab" as="div" :tabs="tabs">
+      <div
+        v-if="mode === 'edit'"
+        class="wf-tabs"
+        :class="{ 'wf-embedded': embedded }"
+      >
+        <Tabs v-model="activeTab" as="div" :tabs="visibleTabs">
           <template #tab-panel="{ tab }">
             <!-- EDITOR TAB -->
-            <div v-if="tab.value === 'editor'" class="pt-5">
+            <div v-if="tab.value === 'editor'" :class="{ 'pt-5': !embedded }">
               <!-- form masthead (title + description) — typed right on the canvas -->
-              <div class="mb-5 px-1">
+              <div v-if="!embedded" class="mb-5 px-1">
                 <input
                   v-model="form.title"
                   :placeholder="__('Form title')"
@@ -175,6 +185,9 @@
                                 :field="f"
                                 :expanded="expanded === f.fieldname"
                                 :locked="isMandatory(f.fieldname)"
+                                :always-asked="
+                                  lockedFields.includes(f.fieldname)
+                                "
                                 :guest-select-missing="
                                   f.fieldtype === 'Link' &&
                                   guestSelect[f.options] === false
@@ -523,7 +536,7 @@
             class="flex flex-col items-center gap-3 py-10 text-center"
           >
             <div
-              class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-green-2 text-ink-green-2"
+              class="flex h-12 w-12 items-center justify-center rounded-full bg-surface-green-2 text-ink-green-6"
             >
               <LucideCheck class="h-6 w-6" />
             </div>
@@ -670,12 +683,14 @@ import {
   Dropdown,
   ErrorMessage,
   call,
+  frappeRequest,
   toast,
   createResource,
+  useCall,
 } from 'frappe-ui'
 import FieldCard from '@/components/Settings/Forms/FieldCard.vue'
 import { fieldTypeIcon } from '@/components/Settings/Forms/fieldTypeIcon'
-import { evaluateDependsOnValue } from '@/utils/expressions'
+import { truthy } from '@/utils/formConditions'
 import DragVerticalIcon from '@/components/Icons/DragVerticalIcon.vue'
 import LucideCopy from '~icons/lucide/copy'
 import Draggable from 'vuedraggable'
@@ -697,7 +712,14 @@ const { capture } = useTelemetry()
 
 const BREAK_TYPES = ['Section Break', 'Column Break']
 
-const props = defineProps({ name: { type: String, required: true } })
+const props = defineProps({
+  name: { type: String, required: true },
+  // just the field editor, for a page that holds its own form (booking pages):
+  // no header, title, settings or share; the host page calls save()
+  embedded: { type: Boolean, default: false },
+  // fields that can't be removed or made optional beyond the doctype's own
+  lockedFields: { type: Array, default: () => [] },
+})
 const emit = defineEmits(['back', 'saved'])
 
 const targetOptions = [
@@ -718,6 +740,7 @@ const tabs = [
   { value: 'settings', label: __('Settings'), iconLeft: LucideSettings },
   { value: 'share', label: __('Share'), iconLeft: LucideShare2 },
 ]
+const visibleTabs = computed(() => (props.embedded ? tabs.slice(0, 1) : tabs))
 const expanded = ref(null) // fieldname of the expanded field editor
 const descInput = ref(null)
 // while a draft still has an auto-generated route, keep it in sync with the
@@ -789,7 +812,9 @@ const mandatorySet = computed(
     ),
 )
 function isMandatory(fieldname) {
-  return mandatorySet.value.has(fieldname)
+  return (
+    mandatorySet.value.has(fieldname) || props.lockedFields.includes(fieldname)
+  )
 }
 function catalogDefault(fieldname) {
   const c = (availableFields.data || []).find((f) => f.fieldname === fieldname)
@@ -815,18 +840,23 @@ function hiddenSelectOptions(h) {
 }
 
 // cache of Link option lists (e.g. CRM Lead Status names) for hidden Link fields
+const LINK_OPTIONS_LIMIT = 500
 const linkOptions = reactive({})
 async function ensureLinkOptions(doctype) {
   if (!doctype || linkOptions[doctype]) return
   linkOptions[doctype] = []
   try {
-    const rows = await call('frappe.client.get_list', {
-      doctype,
-      fields: ['name'],
-      limit_page_length: 0,
-      order_by: 'name asc',
+    const read = useCall({
+      url: `/api/v2/document/${doctype}`,
+      method: 'GET',
+      params: {
+        fields: ['name'],
+        order_by: 'name asc',
+        limit: LINK_OPTIONS_LIMIT,
+      },
+      immediate: false,
     })
-    linkOptions[doctype] = (rows || []).map((r) => r.name)
+    linkOptions[doctype] = ((await read.submit()) || []).map((r) => r.name)
   } catch {
     linkOptions[doctype] = []
   }
@@ -840,7 +870,11 @@ async function ensureGuestSelect(doctype) {
   if (!doctype || doctype in guestSelect) return
   guestSelect[doctype] = true
   try {
-    const res = await call('crm.api.form.link_field_guest_access', { doctype })
+    const res = await frappeRequest({
+      url: 'crm.api.settings.ui.link_field_guest_access',
+      method: 'GET',
+      params: { doctype },
+    })
     guestSelect[doctype] = !!res?.guest_can_select
   } catch {
     guestSelect[doctype] = true
@@ -851,7 +885,9 @@ async function grantGuestSelect(doctype) {
   if (!doctype || grantingSelect[doctype]) return
   grantingSelect[doctype] = true
   try {
-    const res = await call('crm.api.form.grant_guest_link_access', { doctype })
+    const res = await call('crm.api.settings.ui.grant_guest_link_access', {
+      doctype,
+    })
     guestSelect[doctype] = !!res?.guest_can_select
     if (guestSelect[doctype]) {
       // records are now guest-visible — refresh the preview dropdown
@@ -947,9 +983,8 @@ const sectionKey = (sec) => sec.secField?.fieldname || 'sec'
 const columnKey = (col) => col.colField?.fieldname || 'col0'
 const previewModel = reactive({}) // throwaway values so the preview is interactive
 
-// preview honours the same conditional-logic rules, reusing the app's evaluator
-const evalRule = (expr, fallback) =>
-  expr ? evaluateDependsOnValue(expr, previewModel) : fallback
+// preview reads conditions as the public page does: parsed, never run
+const evalRule = (expr, fallback) => truthy(expr, previewModel, fallback)
 const fieldVisible = (f) => evalRule(f.depends_on, true)
 const fieldRequired = (f) =>
   f.reqd ? true : evalRule(f.mandatory_depends_on, false)
@@ -1251,7 +1286,8 @@ function addBreak(fieldtype) {
 
 // load
 createResource({
-  url: 'crm.api.form.get_form_config',
+  url: 'crm.api.settings.get_form_config',
+  method: 'GET',
   params: { name: props.name },
   auto: true,
   onSuccess: (doc) => {
@@ -1301,7 +1337,8 @@ createResource({
 })
 
 const availableFields = createResource({
-  url: 'crm.api.form.get_form_fields',
+  url: 'crm.api.settings.ui.get_form_fields',
+  method: 'GET',
   makeParams: () => ({ document_type: form.document_type }),
 })
 
@@ -1322,6 +1359,10 @@ function updateField(f, patch) {
 }
 
 function removeField(f) {
+  if (props.lockedFields.includes(f.fieldname)) {
+    toast.info(__('{0} is always asked on this form', [f.label || f.fieldname]))
+    return
+  }
   form.fields = form.fields.filter((x) => x !== f)
   if (expanded.value === f.fieldname) expanded.value = null
   // a mandatory field isn't deleted — it moves to the hidden section so its
@@ -1365,8 +1406,10 @@ const doctypeModel = computed({
 
 async function requestDoctypeChange(newDt) {
   if (!newDt || newDt === form.document_type) return
-  const fields = await call('crm.api.form.get_form_fields', {
-    document_type: newDt,
+  const fields = await frappeRequest({
+    url: 'crm.api.settings.ui.get_form_fields',
+    method: 'GET',
+    params: { document_type: newDt },
   })
   const valid = new Set((fields || []).map((f) => f.fieldname))
   const wouldDrop = form.fields.filter(
@@ -1422,8 +1465,10 @@ async function commitDoctype(newDt, valid) {
   // rebuild hidden fields for the new doctype: its system-hidden fields (Status,
   // with the right options + default), plus any hidden fillable-mandatory field
   // that's still mandatory here (keeping the author's default)
-  const newHidden = await call('crm.api.form.get_hidden_seed', {
-    document_type: newDt,
+  const newHidden = await frappeRequest({
+    url: 'crm.api.settings.ui.get_hidden_seed',
+    method: 'GET',
+    params: { document_type: newDt },
   })
   const stillMandatory = hiddenFields.value.filter(
     (h) => catalog.has(h.fieldname) && mandatorySet.value.has(h.fieldname),
@@ -1475,7 +1520,7 @@ async function save({ silent = false } = {}) {
   // normalise from the model so every section break (incl. the first) persists
   form.fields = flattenModel()
   try {
-    const doc = await call('crm.api.form.save_form', {
+    const doc = await call('crm.api.settings.save_form', {
       name: form.name,
       form: {
         title: form.title,
@@ -1535,6 +1580,8 @@ function togglePublish() {
   form.published = form.published ? 0 : 1
   markDirty()
 }
+
+defineExpose({ save, dirty })
 </script>
 
 <style>
@@ -1547,6 +1594,10 @@ function togglePublish() {
 
 /* The frappe-ui Tabs root is overflow-hidden, which would trap a sticky child;
    relax it so the tab list can stick to the outer scroll container. */
+.wf-embedded [role='tablist'] {
+  display: none;
+}
+
 .wf-tabs > div {
   overflow: visible;
 }

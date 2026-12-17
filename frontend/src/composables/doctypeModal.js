@@ -4,20 +4,18 @@ const show = ref(false)
 const doctype = ref('')
 const name = ref('')
 const title = ref('')
-const defaults = ref({})
 const callbacks = ref({})
 
+/** Open a saved record's dialog to edit it; `callbacks.afterUpdate(doc)` runs once it saves. */
 function showModal({
-  name: _name = null,
+  name: _name,
   doctype: _doctype,
   title: _title = '',
-  defaults: _defaults = {},
   callbacks: _callbacks = {},
 }) {
   name.value = _name
   doctype.value = _doctype
   title.value = _title
-  defaults.value = _defaults
   callbacks.value = _callbacks
   show.value = true
 }
@@ -32,7 +30,6 @@ export function useDoctypeModal() {
     doctype,
     name,
     title,
-    defaults,
     showModal,
     triggerCallback,
   }

@@ -1,0 +1,29 @@
+{
+	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
+	"bundle": "3519d73b6e6e1ba4535c81066da8c158779f521a3006b480e89b3812ffe3cdfb",
+	"sources": {
+		"crm/crm_pages/doctypes/contact/views.json": "ee7283686bb4608ac7d45ca23ae62b82846c2f6c0f146becd6835056bac9cb0e",
+		"crm/crm_pages/doctypes/crm_call_log/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
+		"crm/crm_pages/doctypes/crm_deal/views.json": "caccb7cb47975a4c1ef455df3912d166093d178d95821c075df6483fc4c60911",
+		"crm/crm_pages/doctypes/crm_lead/views.json": "5001ef961bb0bca8a2caa80a593d573e7273373c4382d3a058cbcffdaf26f97d",
+		"crm/crm_pages/doctypes/crm_organization/views.json": "8bca2a951e233389f9670179079c362da8bfc28957abbce74b7fb7ae0dd33bbf",
+		"crm/crm_pages/doctypes/crm_task/views.json": "0394bba268d3e33e3cebb0f56a1e5b37a0ab224b3d2591b18051ba75e235a5ab",
+		"crm/crm_pages/doctypes/data_import/views.json": "8973944ef7c0e9a992bb171224eec3f550b0ef4f632d3c92a8eb907ff766868b",
+		"crm/crm_pages/doctypes/doctype/views.json": "b1f31394943928835d6e5e93655c099e17f4bc09a308f2af1e81ad5cae5a49a0",
+		"crm/crm_pages/doctypes/fcrm_note/views.json": "877f827915242999282ddb30767ff6eb9c2862083b355d07b3c9f28840e7eb14",
+		"frontend/src/pageFiles/layers.js": "dd0dfa13a6980d9f89e9a096cfad33dc2f890c938ba208c9044cb7ea88eed29a",
+		"frontend/src/pageFiles/views.js": "9ba22c7bc1947380bb73a991387784c1c97dc47f507a3562cd8262b958071d96",
+		"frontend/src/pageScripts/cardRules.js": "a935b6e12cd2d52c211d012c19a818ada5f2db9aa0be3ee696041b0b9a955e22",
+		"frontend/src/pageScripts/checker/access.js": "af1ed318182bb590ab3a30e6604ba9edc041ee3a93df6594f1f31834fb4c4c2b",
+		"frontend/src/pageScripts/checker/check.js": "fffcd7bf177bedb71f5e9bfdc3c0d97cebdb3f3a2b743c679fafd394a8cb9ef8",
+		"frontend/src/pageScripts/checker/definition.js": "b7e554ecd240005ba34a065c17e146c4d61b0a0f870803155baeb62dd8015426",
+		"frontend/src/pageScripts/checker/values.js": "d6ba0d2b745ae1593a2829c858c65b1153990f2dab7a6ad6599f0d9fe5f62210",
+		"frontend/src/pageScripts/core/schema.js": "e8f3031e073e2bd7ccd1eef66fda0e5606f8541c03a48e7a32326a82f4145eef",
+		"frontend/src/pageScripts/core/validate.js": "0e9bccc2d535d98c31e7019684bf4a446a7099229fcfe52fa108c2f74614a6a6",
+		"frontend/src/pageScripts/shortcutRules.js": "0d36335671fe52e152197067b7cbc7d3d945c3c76391205e8ad28f2d42aaa1e8",
+		"frontend/src/utils/shortcuts.js": "4966f885c0de58d4f5af7c4ca5d745257045d926c0c049d057982f131b619ee7"
+	},
+	"packages": {
+		"acorn": "8.16.0"
+	}
+}

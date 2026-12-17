@@ -1,0 +1,68 @@
+/* a panel row in the hand: in the panel it stays, faded; over a column of
+   the editing area it is the 2px landing line, as the Arrange page's slot */
+.customize-panel-list > .customize-panel-dragged {
+  @apply opacity-40;
+}
+.customize-fields-list > .customize-panel-dragged {
+  @apply rounded-full border-0 bg-surface-gray-7 p-0;
+  height: 2px !important;
+  min-height: 0 !important;
+  margin-block: -1px;
+  overflow: hidden;
+  opacity: 1;
+}
+.customize-fields-list > .customize-panel-dragged > * {
+  visibility: hidden;
+}
+
+/* while something is in the hand, only the landing line marks a place: no
+   ring, hover border or column grip lights up under the pointer */
+.customize-dragging .customize-editor :is([data-section], [data-column]) {
+  box-shadow: none !important;
+}
+.customize-dragging .customize-editor [data-field] {
+  border-color: transparent !important;
+}
+.customize-dragging
+  .customize-editor
+  [data-field]:not(.customize-drag-slot):hover {
+  background-color: transparent;
+}
+.customize-dragging .customize-editor [data-column-handle] {
+  visibility: hidden !important;
+}
+
+/* carried into another tab: its faded copy stays with its own, closed tab,
+   and the line shows, as the drop moves it to the open tab */
+.customize-carried > .customize-drag-origin {
+  display: none;
+}
+.customize-carried > .customize-drag-slot.customize-drag-home {
+  visibility: visible;
+}
+
+/* a section or field held over a tab's name lands in that tab, not in the
+   list: no landing line */
+.customize-over-tab .customize-drag-slot:is([data-section], [data-field]) {
+  visibility: hidden;
+}
+
+/* the tab row's upright line stands in the middle of the row */
+.customize-drop-row[role='tablist'] > .customize-drag-slot {
+  align-self: center;
+}
+
+/* a column lands between columns: an upright line the columns' height, in
+   the middle of the gap, taking no room of its own */
+.customize-drop-columns > .customize-drag-slot {
+  flex: none !important;
+  width: 2px !important;
+  min-width: 0 !important;
+  height: auto !important;
+  align-self: stretch;
+  margin-block: 0;
+  margin-inline: -13px;
+}
+.customize-drop-columns > .customize-drag-slot > * {
+  display: none;
+}
