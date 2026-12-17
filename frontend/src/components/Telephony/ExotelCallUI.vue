@@ -2,7 +2,7 @@
   <div>
     <div
       v-show="showSmallCallPopup"
-      class="ml-2 flex cursor-pointer select-none items-center justify-between gap-1 rounded-full bg-surface-gray-10 px-2 py-[7px] text-base text-ink-gray-2"
+      class="ml-2 flex min-w-0 cursor-pointer select-none items-center justify-between gap-1 whitespace-nowrap rounded-full bg-surface-gray-10 px-2 py-[7px] text-base text-ink-gray-2"
       @click="toggleCallPopup"
     >
       <div
@@ -16,8 +16,10 @@
         />
         <AvatarIcon v-else class="size-3" />
       </div>
-      <span>{{ contact?.full_name ?? contact?.mobile_no }}</span>
-      <span>·</span>
+      <span class="max-w-[120px] truncate" data-call-name>
+        {{ contact?.full_name ?? contact?.mobile_no }}
+      </span>
+      <span data-call-name>·</span>
       <div v-if="callStatus == 'In progress'">
         {{ counterUp?.updatedTime }}
       </div>

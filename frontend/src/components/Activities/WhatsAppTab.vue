@@ -188,6 +188,8 @@ const props = defineProps({
   doc: { type: Object, default: null },
   /** The tab it fills, as a page gives a script tab's component. */
   tab: { type: Object, default: null },
+  /** The record's `useMessages` controller, when the page already loads it (the Inbox counts the messages for its tab). */
+  messages: { type: Object, default: null },
 })
 
 const { capture } = useTelemetry()
@@ -230,11 +232,13 @@ const senderName = computed(
     __('Contact'),
 )
 
-const messages = useMessages({
-  references,
-  to: () => props.doc?.mobile_no,
-  enabled: whatsappEnabled,
-})
+const messages =
+  props.messages ||
+  useMessages({
+    references,
+    to: () => props.doc?.mobile_no,
+    enabled: whatsappEnabled,
+  })
 
 const accountChooserProps = computed(() => ({
   accounts: messages.accounts,

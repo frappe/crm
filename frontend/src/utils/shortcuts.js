@@ -58,6 +58,12 @@ export const SHORTCUTS = {
   },
   backToList: { key: 'Escape', scope: 'record' },
   submitDialog: { key: 'Enter', mod: true },
+  // the Inbox's open item
+  inboxDone: { key: 'e', scope: 'inbox' },
+  inboxSnooze: { key: 'h', scope: 'inbox' },
+  inboxReply: { key: 'r', scope: 'inbox' },
+  inboxNext: { key: 'j', scope: 'inbox' },
+  inboxPrevious: { key: 'k', scope: 'inbox' },
 }
 
 /** Where a key works, as the shortcuts list names the group; `page`: a page script's action. */
@@ -65,6 +71,7 @@ export const SCOPE_GROUPS = {
   anywhere: 'Anywhere',
   list: 'Lists',
   record: 'Records',
+  inbox: 'Inbox',
   page: 'This page',
 }
 

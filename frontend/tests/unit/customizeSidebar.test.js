@@ -278,6 +278,7 @@ describe('Sidebar layout', () => {
     const { main, sections } = getSidebarLayout(today)
     expect(main.map((entry) => entry.key)).toEqual([
       'Home',
+      'Inbox',
       'Leads',
       'Deals',
       'Contacts',
@@ -287,7 +288,7 @@ describe('Sidebar layout', () => {
       'Calendar',
       'Call Logs',
     ])
-    expect(main[1].icon).toBe(navigationItems[2].icon)
+    expect(main[2].icon).toBe(navigationItems[3].icon)
     expect(sections.map((entry) => [entry.key, entry.fillsFrom])).toEqual([
       ['public_views', 'public_views'],
       ['pinned_views', 'pinned_views'],
