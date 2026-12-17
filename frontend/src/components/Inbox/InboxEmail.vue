@@ -1,6 +1,10 @@
 <!-- One email of the Inbox thread, a card as Suite Mail's thread draws it. Folded: avatar, sender, first words and date on one line; Reply and ⋯ take the date's place on hover; a click opens it, and a click on the open card's header folds it back. Open: sender and address, "to me, Mark" with the full addresses in a popover, the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. On a phone a folded card is two lines (sender and date, then the first words), a long-press on the card's head opens the menu, and the address details open in a sheet. -->
 <template>
-  <ActionContextMenu v-model:open="menuOpen" :groups="menu" :title="__('Email')">
+  <ActionContextMenu
+    v-model:open="menuOpen"
+    :groups="menu"
+    :title="__('Email')"
+  >
     <div
       class="group/card w-full min-w-0 rounded-6 border border-outline-gray-2 px-4 py-3"
       :class="{
@@ -241,14 +245,7 @@ import {
   inboxTime,
 } from '@/utils/inbox'
 import EmailContent from '@framework/ui/components/ActivityTimeline/EmailContent.vue'
-import {
-  Avatar,
-  Badge,
-  BottomSheet,
-  Button,
-  Popover,
-  Tooltip,
-} from 'frappe-ui'
+import { Avatar, Badge, BottomSheet, Button, Popover, Tooltip } from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 

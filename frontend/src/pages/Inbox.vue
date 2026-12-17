@@ -4,11 +4,7 @@
     :class="isPhone ? 'min-h-0 flex-1 flex-col' : 'h-full'"
   >
     <!-- on a phone an open item is its own screen, with its own header -->
-    <InboxHeader
-      v-if="!isPhoneItem"
-      :filters="filters"
-      :toRoute="inboxRoute"
-    />
+    <InboxHeader v-if="!isPhoneItem" :filters="filters" :toRoute="inboxRoute" />
 
     <!-- the list pane, under the app header; an empty list takes the whole
          width, with no pane beside it; a phone keeps it (and its scroll) behind an open item -->

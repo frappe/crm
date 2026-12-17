@@ -37,7 +37,10 @@ export function usePhoneSelection(area, rows, listKey) {
     const names = new Set(rows.value.map((row) => row.name))
     selection.value = selection.value.filter((name) => names.has(name))
   })
-  watch(selection, (names) => selecting.value && !names.length && stopSelecting())
+  watch(
+    selection,
+    (names) => selecting.value && !names.length && stopSelecting(),
+  )
   watch(listKey, stopSelecting)
 
   return { selecting, selection, stopSelecting }
