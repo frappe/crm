@@ -12,6 +12,7 @@
         >
           <Button
             variant="ghost"
+            class="min-w-0 !shrink [&>span]:truncate"
             :label="scopeLabel"
             iconRight="lucide-chevron-down"
           />
