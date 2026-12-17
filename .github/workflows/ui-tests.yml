@@ -134,6 +134,7 @@ jobs:
       - name: Install CRM
         working-directory: /home/runner/frappe-bench
         run: |
+          bench get-app whatsapp
           bench get-app crm $GITHUB_WORKSPACE
           bench setup requirements --dev
           bench new-site --db-root-password root --admin-password admin crm.test

@@ -29,6 +29,7 @@
     "@vue-flow/core": "^1.48.2",
     "@vueuse/core": "^14.1.0",
     "@vueuse/integrations": "^14.1.0",
+    "@whatsapp/ui": "link:../../whatsapp/ui",
     "cropperjs": "^2.1.1",
     "dompurify": "^3.3.3",
     "frappe-ui": "1.0.0-rc.2",

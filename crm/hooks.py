@@ -13,7 +13,6 @@ app_icon_route = "/crm"
 # Apps
 # ------------------
 
-# required_apps = []
 add_to_apps_screen = [
 	{
 		"name": "crm",
@@ -282,12 +281,16 @@ doc_events = {
 		"after_insert": ["crm.utils.on_comment_insert"],
 		"on_update": ["crm.api.comment.on_update"],
 	},
-	"WhatsApp Message": {
+	"WA Profile": {
+		"validate": ["crm.api.whatsapp_conversation.refuse_second_holder"],
+	},
+	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate"],
-		"on_update": [
-			"crm.api.whatsapp.on_update",
-			"crm.automation.events.on_whatsapp_message",
+		"on_submit": [
+			"crm.api.whatsapp.update_reference_modified",
+			"crm.api.whatsapp.record_interaction",
 		],
+		"on_update": ["crm.automation.events.on_whatsapp_message"],
 	},
 	"CRM Deal": {
 		"on_update": [
@@ -340,6 +343,14 @@ doc_events = {
 		"validate_reset_password": ["crm.api.live_demo.validate_reset_password"],
 	},
 }
+
+# The whatsapp app has no role model of its own; this gates its whitelisted
+# endpoints on CRM's sales roles.
+whatsapp_access_guard = ["crm.api.whatsapp.validate_access"]
+
+# CRM creates these from new senders itself; their WA Account append action rows are the
+# switch set from CRM's WhatsApp account settings.
+whatsapp_managed_doctypes = ["CRM Lead", "CRM Deal"]
 
 # Scheduled Tasks
 # ---------------

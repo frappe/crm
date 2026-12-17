@@ -4,6 +4,8 @@ import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import { VitePWA } from 'vite-plugin-pwa'
 import frappeui from 'frappe-ui/vite'
+import { whatsappUISource } from './whatsapp-ui.js'
+import { frameworkUIExportAliases } from './framework-ui.js'
 
 // https://vitejs.dev/config/
 export default defineConfig(() => {
@@ -56,26 +58,33 @@ export default defineConfig(() => {
       }),
     ],
     resolve: {
-      alias: {
-        '@': path.resolve(import.meta.dirname, 'src'),
+      alias: [
+        { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+        // ahead of '@framework/ui': the exact subpaths its package.json exports
+        ...frameworkUIExportAliases(),
         // ahead of '@framework/ui': the island lives outside ui/src
-        '@framework/ui/island': path.resolve(
-          import.meta.dirname,
-          '../../frappe/ui/island',
-        ),
+        {
+          find: '@framework/ui/island',
+          replacement: path.resolve(
+            import.meta.dirname,
+            '../../frappe/ui/island',
+          ),
+        },
         // point at the package src dir (not index.ts) so subpath imports like
-        // `@framework/ui/components/Notifications` resolve. Importing subpaths avoids the
-        // barrel, which `export *`s components (Grid/Phone/FormLayout) that need a newer
-        // frappe-ui (`frappe-ui/internals`) than this app pins.
-        '@framework/ui': path.resolve(
-          import.meta.dirname,
-          '../../frappe/ui/src',
-        ),
-      },
-      // ensure the linked framework package reuses the host app's single copy of each peer.
-      // `dompurify` is an implicit dep of @framework/ui's sanitize util (not declared in its
-      // package.json); dedupe resolves it to the host's copy since the symlinked source has
-      // no node_modules of its own.
+        // `@whatsapp/ui/components/Messages` resolve to a real file
+        { find: '@whatsapp/ui', replacement: whatsappUISource() },
+        // same shape for @framework/ui: its account form pieces (Grid, Link) are
+        // what @whatsapp/ui's AccountForm is built on
+        {
+          find: '@framework/ui',
+          replacement: path.resolve(import.meta.dirname, '../../frappe/ui/src'),
+        },
+      ],
+      // ensure the linked @whatsapp/ui package reuses the host app's single copy of each peer:
+      // the symlinked source has no node_modules of its own, so dedupe resolves its imports
+      // (`dompurify`, and the peers below) to the host's copy.
+      // `reka-ui` is what frappe-ui builds on and it passes state through provide/inject,
+      // so a second copy silently breaks context across a linked package's components.
       // the editor packages must resolve to one copy each: tiptap imports
       // `@tiptap/pm/model` while prosemirror-state/transform/tables import bare
       // `prosemirror-model`, so a nested install of either throws "multiple
@@ -93,6 +102,10 @@ export default defineConfig(() => {
         // frappe's own node_modules has an old @vueuse/core without the exports frappe-ui needs
         '@vueuse/core',
         'dompurify',
+        'cropperjs',
+        'leaflet',
+        'leaflet-draw',
+        'leaflet.locatecontrol',
         // the Barcode field's bars, loaded on its first use
         'jsbarcode',
         // ConditionBuilder's drag handles; resolved from the host for the same reason
@@ -104,8 +117,15 @@ export default defineConfig(() => {
         'prosemirror-state',
         'prosemirror-view',
         'prosemirror-transform',
+        '@codemirror/state',
         '@codemirror/view',
+        '@codemirror/autocomplete',
+        '@codemirror/commands',
+        '@codemirror/language',
+        '@codemirror/search',
         'marked',
+        // the kit's Text Editor read view highlights code blocks with it (lazy)
+        'lowlight',
       ],
     },
     optimizeDeps: {
@@ -119,6 +139,14 @@ export default defineConfig(() => {
         'prosemirror-view',
         'lowlight',
         'interactjs',
+        // frappe-ui's code editor imports these as source; bundled together they
+        // share one @codemirror/state, which CodeMirror checks with instanceof
+        '@codemirror/state',
+        '@codemirror/view',
+        '@codemirror/autocomplete',
+        '@codemirror/commands',
+        '@codemirror/language',
+        '@codemirror/search',
       ],
       // frappe-ui ships source: pre-bundling it bundles the editor's scripts but
       // leaves its .vue files outside, so the editor code loads twice
@@ -127,7 +155,7 @@ export default defineConfig(() => {
     server: {
       fs: {
         // allow the bench `apps/` dir so Vite can serve linked local packages
-        // (@framework/ui) that live in sibling app repos
+        // (frappe-ui, @whatsapp/ui, @framework/ui) that live in sibling app repos
         allow: [path.resolve(import.meta.dirname, '../..')],
       },
     },

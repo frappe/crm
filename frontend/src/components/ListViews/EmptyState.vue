@@ -11,13 +11,14 @@
           {{ computedTitle }}
         </span>
         <span class="text-center text-p-base text-ink-gray-6">
-          {{ computedDescription }}
+          <slot name="description">{{ computedDescription }}</slot>
         </span>
       </div>
       <div
-        v-if="onCreate || importDoctype || docsLink"
+        v-if="onCreate || importDoctype || docsLink || $slots.actions"
         class="mt-2 flex flex-wrap items-center justify-center gap-2"
       >
+        <slot name="actions" />
         <Button
           v-if="onCreate"
           variant="solid"

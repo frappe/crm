@@ -1,12 +1,10 @@
 <template>
   <ActivityHeader
     v-model="activeTab"
-    v-model:showWhatsappTemplates="showWhatsappTemplates"
     v-model:showFilesUploader="showFilesUploader"
     v-model:emailBox="emailBox"
     :title="title"
     :doc="doc"
-    :whatsappBox="whatsappBox"
     :modalRef="modalRef"
   />
   <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
@@ -20,18 +18,53 @@
     </div>
     <div
       v-else-if="
-        activities?.length ||
-        (whatsappMessages.data?.length && title == 'WhatsApp')
+        activities?.length || (messages.messages.length && title == 'WhatsApp')
       "
       class="activities"
     >
-      <div v-if="title == 'WhatsApp' && whatsappMessages.data?.length">
-        <WhatsAppArea
-          v-model="whatsappMessages"
-          v-model:reply="replyMessage"
-          class="px-3 sm:px-10"
-          :messages="whatsappMessages.data"
-        />
+      <div v-if="title == 'WhatsApp' && messages.messages.length">
+        <!-- `['{0}']` keeps the placeholder for MessageList: `__` throws on a placeholder without values -->
+        <MessageList
+          class="px-3 pb-4 sm:px-10"
+          :messages="messages.messages"
+          :loading="messages.loading"
+          :sender-name="senderName"
+          row-class="activity"
+          :you-label="__('You')"
+          :reacted-by-label="__('Reacted by')"
+          :reply-label="__('Reply')"
+          :replying-to-label="__('Replying to')"
+          :react-label="__('React')"
+          :failed-message-label="__('Failed to send message')"
+          :today-label="__('Today')"
+          :yesterday-label="__('Yesterday')"
+          :flow-submitted-label="__('Form submitted')"
+          :flow-sensitive-label="
+            __('Hidden: the form marks this answer as sensitive')
+          "
+          :flow-yes-label="__('Yes')"
+          :flow-no-label="__('No')"
+          :flow-one-file-label="__('1 file')"
+          :flow-files-label="__('{0} files', ['{0}'])"
+          @reply="messages.setReplyTo"
+          @react="
+            ({ messageName, emoji }) => messages.react(messageName, emoji)
+          "
+        >
+          <!--
+            Incoming only. WhatsApp sends from one shared business number and the message
+            carries no owner, so an outgoing avatar could only be a guess at which agent
+            sent it.
+          -->
+          <template #avatar="{ message }">
+            <Avatar
+              v-if="message.direction === 'Incoming'"
+              size="lg"
+              :label="senderName"
+              :image="doc.image"
+            />
+          </template>
+        </MessageList>
       </div>
       <div
         v-else-if="title == 'Notes'"
@@ -462,13 +495,85 @@
         @afterSave="(data) => emit('afterSave', data)"
       />
     </div>
+    <div
+      v-else-if="title == 'WhatsApp' && messages.needsAccount && !holder"
+      class="flex flex-1 flex-col px-3 sm:px-10"
+    >
+      <div class="min-h-12 grow" />
+      <AccountChooser
+        v-bind="accountChooserProps"
+        v-on="accountChooserEvents"
+      />
+      <div class="min-h-12 grow-[2]" />
+    </div>
+    <EmptyState
+      v-else-if="title == 'WhatsApp' && holder && !messages.loading"
+      :name="__('WhatsApp')"
+      :title="
+        holder.readable
+          ? __('Conversation continued on another {0}', [holderKind])
+          : __('Conversation continued on another record')
+      "
+      :description="
+        holder.readable
+          ? ''
+          : __('Replies to this number arrive on a record you cannot open.')
+      "
+      :icon="WhatsAppIcon"
+      :top="top"
+    >
+      <template v-if="holder.readable" #description>
+        {{ chatEmptyText[0]
+        }}<router-link
+          :to="holderRoute"
+          class="text-p-base-medium text-ink-gray-8 hover:underline"
+          >{{ holder.title }}</router-link
+        >{{ chatEmptyText[1] }}
+      </template>
+      <template v-if="holder.readable" #actions>
+        <Button
+          v-if="doctype === 'CRM Lead'"
+          :label="__('Change mobile number')"
+          @click="showChangeMobileNumber = true"
+        />
+        <Button
+          variant="solid"
+          :label="__('Move chat to this {0}', [recordKind])"
+          @click="moveHere"
+        />
+      </template>
+    </EmptyState>
     <EmptyState
       v-else
       :title="emptyText"
       :description="emptyTextDescription"
       :icon="emptyTextIcon"
       :top="top"
-    />
+    >
+      <template v-if="title == 'WhatsApp'" #actions>
+        <Button
+          v-if="!hasMobileNumber && canAddMobileNumber"
+          variant="solid"
+          icon-left="lucide-plus"
+          :label="__('Add mobile number')"
+          @click="showAddMobileNumber = true"
+        />
+        <!-- a conversation can only start with a template, so an empty one has no composer -->
+        <template v-else-if="hasMobileNumber && messages.account">
+          <Button
+            v-if="messages.chosenAccount"
+            :label="__('Change number')"
+            @click="messages.clearAccount"
+          />
+          <Button variant="solid" @click="showWhatsAppTemplates = true">
+            <template #prefix>
+              <EmailTemplateIcon class="h-4 w-4" />
+            </template>
+            <span>{{ __('Send Template') }}</span>
+          </Button>
+        </template>
+      </template>
+    </EmptyState>
   </FadedScrollableDiv>
   <div>
     <CommunicationArea
@@ -479,21 +584,105 @@
       :doctype="doctype"
       @scroll="scroll"
     />
-    <WhatsAppBox
-      v-if="title == 'WhatsApp'"
-      ref="whatsappBox"
-      v-model="doc"
-      v-model:reply="replyMessage"
-      v-model:whatsapp="whatsappMessages"
-      :doctype="doctype"
-      @scroll="scroll"
+    <div
+      v-if="title == 'WhatsApp' && !hasMobileNumber && messages.messages.length"
+      class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-10"
+    >
+      <span
+        class="lucide-info size-4 shrink-0 text-ink-amber-5"
+        aria-hidden="true"
+      />
+      {{ __('Add a mobile number to send WhatsApp messages.') }}
+    </div>
+    <div
+      v-else-if="title == 'WhatsApp' && holder && messages.messages.length"
+      class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-10"
+    >
+      <span
+        class="lucide-info size-4 shrink-0 text-ink-amber-5"
+        aria-hidden="true"
+      />
+      <p v-if="holder.readable" class="min-w-0 flex-1 text-p-sm">
+        {{ holderText[0]
+        }}<router-link
+          :to="holderRoute"
+          class="text-p-sm-medium text-ink-gray-8 hover:underline"
+          >{{ holder.title }}</router-link
+        >{{ holderText[1] }}
+      </p>
+      <p v-else class="min-w-0 flex-1 text-p-sm">
+        {{
+          __(
+            'This number is already in a chat on a record you cannot open, so its replies arrive there.',
+          )
+        }}
+      </p>
+      <Button
+        v-if="holder.readable"
+        size="sm"
+        :label="__('Move chat to this {0}', [recordKind])"
+        @click="moveHere"
+      />
+    </div>
+    <MessageInput
+      v-else-if="
+        title == 'WhatsApp' &&
+        chatChecked &&
+        messages.messages.length &&
+        !messages.needsAccount
+      "
+      v-bind="messages"
+      class="mx-3 mb-2.5 sm:mx-10"
+      :sender-name="senderName"
+      :placeholder="__('Type your message here...')"
+      :you-label="__('You')"
+      :upload-document-label="__('Upload Document')"
+      :upload-image-label="__('Upload Image')"
+      :upload-video-label="__('Upload Video')"
+      :caption-placeholder="__('Add a caption...')"
+      :send-label="__('Send')"
+      :replying-to-label="__('Replying to')"
+      :dismiss-reply-label="__('Dismiss reply')"
+      @send="onWhatsAppSent"
+    >
+      <template #leading-actions>
+        <Button
+          variant="ghost"
+          :tooltip="__('Send Template')"
+          :icon="EmailTemplateIcon"
+          @click="showWhatsAppTemplates = true"
+        />
+      </template>
+    </MessageInput>
+    <AccountChooser
+      v-else-if="title == 'WhatsApp' && messages.messages.length"
+      class="mx-3 mb-2.5 border-t border-outline-gray-1 sm:mx-10"
+      v-bind="accountChooserProps"
+      v-on="accountChooserEvents"
     />
   </div>
-  <WhatsappTemplateSelectorModal
+  <WhatsAppTemplateSelectorModal
     v-if="whatsappEnabled"
-    v-model="showWhatsappTemplates"
+    v-model="showWhatsAppTemplates"
     :doctype="doctype"
-    @send="(t) => sendTemplate(t)"
+    :docname="docname"
+    :doc="doc"
+    :to="doc.mobile_no"
+    :account="messages.account"
+    @sent="onTemplateSent"
+  />
+  <AddMobileNumberModal
+    v-if="whatsappEnabled && doctype === 'CRM Lead'"
+    v-model="showChangeMobileNumber"
+    :document="_document"
+    :title="__('Change mobile number')"
+  />
+  <AddMobileNumberModal
+    v-if="whatsappEnabled"
+    v-model="showAddMobileNumber"
+    :document="_document"
+    :contact="primaryContact"
+    @saved="onMobileNumberAdded"
   />
   <AllModals
     ref="modalRef"
@@ -533,8 +722,7 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
-import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
-import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
+import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
@@ -548,7 +736,8 @@ import InboundCallIcon from '@/components/Icons/InboundCallIcon.vue'
 import OutboundCallIcon from '@/components/Icons/OutboundCallIcon.vue'
 import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
 import CommunicationArea from '@/components/CommunicationArea.vue'
-import WhatsappTemplateSelectorModal from '@/components/Modals/WhatsappTemplateSelectorModal.vue'
+import AddMobileNumberModal from '@/components/Modals/AddMobileNumberModal.vue'
+import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import AllModals from '@/components/Activities/AllModals.vue'
 import FilesUploader from '@/components/FilesUploader/FilesUploader.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
@@ -558,9 +747,17 @@ import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { useTimelinePreferences } from '@/composables/useTimelinePreferences'
 import { whatsappEnabled } from '@/composables/whatsapp'
+import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
 import { useDocument } from '@/data/document'
+import {
+  AccountChooser,
+  MessageInput,
+  MessageList,
+  useMessages,
+} from '@whatsapp/ui'
+import { subscribeToDoc } from '@framework/ui/socket'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { Button, createResource, toast } from 'frappe-ui'
+import { Avatar, Button, createResource, toast } from 'frappe-ui'
 import { useElementVisibility } from '@vueuse/core'
 import {
   ref,
@@ -648,45 +845,119 @@ const all_activities = createResource({
   },
 })
 
-const showWhatsappTemplates = ref(false)
+const showWhatsAppTemplates = ref(false)
+const showAddMobileNumber = ref(false)
+const showChangeMobileNumber = ref(false)
+const hasMobileNumber = computed(() => Boolean(doc.value?.mobile_no))
 
-const whatsappMessages = createResource({
-  url: 'crm.api.whatsapp.get_whatsapp_messages',
-  cache: ['whatsapp_messages', props.docname],
-  params: {
-    reference_doctype: props.doctype,
-    reference_name: props.docname,
-  },
-  auto: false,
-  transform: (data) => sortByCreation(data),
-  onSuccess: () => nextTick(() => scroll()),
-})
-
-watch(
-  whatsappEnabled,
-  (enabled) => {
-    if (enabled) whatsappMessages.fetch()
-  },
-  { immediate: true },
+// shares Deal.vue's cache, so it is the list the deal's side panel shows
+const dealContacts =
+  props.doctype === 'CRM Deal'
+    ? createResource({
+        url: 'crm.fcrm.doctype.crm_deal.api.get_deal_contacts',
+        params: { name: props.docname },
+        cache: ['deal_contacts', props.docname],
+        auto: true,
+      })
+    : null
+// a deal copies its number from the primary contact, so the number is added there
+const primaryContact = computed(
+  () => dealContacts?.data?.find((contact) => contact.is_primary)?.name || '',
+)
+const canAddMobileNumber = computed(
+  () => props.doctype === 'CRM Lead' || Boolean(primaryContact.value),
 )
 
+function onMobileNumberAdded() {
+  if (!dealContacts) return
+  dealContacts.reload()
+  if (!_document.isDirty) _document.reload()
+}
+
+const references = computed(() => {
+  const list = [[props.doctype, props.docname]]
+  // a Deal also shows the messages logged against the Lead it was converted from
+  if (props.doctype === 'CRM Deal' && doc.value?.lead)
+    list.push(['CRM Lead', doc.value.lead])
+  return list
+})
+
+const senderName = computed(
+  () =>
+    [doc.value?.first_name, doc.value?.last_name].filter(Boolean).join(' ') ||
+    doc.value?.lead_name ||
+    doc.value?.mobile_no ||
+    __('Contact'),
+)
+
+const messages = useMessages({
+  references,
+  to: () => doc.value?.mobile_no,
+  enabled: whatsappEnabled,
+})
+
+// the server looks up the chat of the saved number, not the one being edited
+const savedNumber = computed(() =>
+  whatsappEnabled.value
+    ? (_document.originalDoc ?? _document.doc)?.mobile_no || ''
+    : '',
+)
+const {
+  holder,
+  holderKind,
+  holderRoute,
+  holderText,
+  emptyText: chatEmptyText,
+  recordKind,
+  checked: chatChecked,
+  moveHere,
+} = useChatElsewhere({
+  doctype: props.doctype,
+  docname: props.docname,
+  number: savedNumber,
+  onMoved: () => messages.reload(),
+})
+
+const accountChooserProps = computed(() => ({
+  accounts: messages.accounts,
+  recipientName: senderName.value,
+  titleLabel: __('Message {0} on WhatsApp', ['{0}']),
+  descriptionLabel: __(
+    'Choose the number to send from. Replies come back to the same number.',
+  ),
+  defaultAccount: messages.defaultAccount,
+  canSetDefault: messages.canSetDefault,
+  defaultLabel: __('Default'),
+  setDefaultLabel: __('Use this number by default'),
+}))
+const accountChooserEvents = {
+  setDefault: (name) => messages.setDefaultAccount(name),
+  choose: (name) => messages.chooseAccount(name),
+}
+
+watch(
+  () => messages.error,
+  (error) => {
+    if (error) toast.error(error.messages?.[0] || error.message || __('Error'))
+  },
+)
+
+watch(
+  () => messages.messages.length,
+  () => nextTick(() => scroll()),
+)
+
+// counted, so leaving here does not drop the WhatsApp thread sharing this room out of it
+let leaveRoom = () => {}
+
 onBeforeUnmount(() => {
-  $socket.off('whatsapp_message')
   $socket.off('docinfo_update', handleDocinfoUpdate)
-  $socket.emit('doc_unsubscribe', props.doctype, props.docname)
+  leaveRoom()
 })
 
 onMounted(() => {
-  $socket.emit('doc_subscribe', props.doctype, props.docname)
+  leaveRoom = subscribeToDoc($socket, props.doctype, props.docname)
   $socket.on('docinfo_update', handleDocinfoUpdate)
-  $socket.on('whatsapp_message', (data) => {
-    if (
-      data.reference_doctype === props.doctype &&
-      data.reference_name === props.docname
-    ) {
-      whatsappMessages.reload()
-    }
-  })
 
   nextTick(() => {
     const hash = route.hash.slice(1) || null
@@ -730,26 +1001,15 @@ function handleDocinfoUpdate({ doc, key }) {
   _document.reload()
 }
 
-function sendTemplate(template) {
-  showWhatsappTemplates.value = false
+function onTemplateSent() {
   capture('send_whatsapp_template', { doctype: props.doctype })
-  createResource({
-    url: 'crm.api.whatsapp.send_whatsapp_template',
-    params: {
-      reference_doctype: props.doctype,
-      reference_name: props.docname,
-      to: doc.value.mobile_no,
-      template,
-    },
-    auto: true,
-    onError: (error) => {
-      toast.error(error.messages?.[0] || __('Failed to send WhatsApp template'))
-    },
-    onSuccess: () => whatsappMessages.reload(),
-  })
+  messages.reload()
 }
 
-const replyMessage = ref({})
+function onWhatsAppSent(payload) {
+  capture(payload.attach ? 'whatsapp_upload_file' : 'whatsapp_send_message')
+  scroll()
+}
 
 function get_activities() {
   if (!all_activities.data?.versions) return []
@@ -872,7 +1132,9 @@ const emptyText = computed(() => {
   } else if (title.value == 'Attachments') {
     text = __('No Attachments Found')
   } else if (title.value == 'WhatsApp') {
-    text = __('No WhatsApp Messages Found')
+    text = hasMobileNumber.value
+      ? __('No WhatsApp messages yet')
+      : __('No mobile number')
   }
   return text
 })
@@ -906,7 +1168,15 @@ const emptyTextDescription = computed(() => {
       'No files have been attached yet. Upload files to see them here.',
     )
   } else if (title.value == 'WhatsApp') {
-    description = __('Start a conversation now!')
+    if (hasMobileNumber.value) {
+      description = __('Send a template to start the conversation.')
+    } else if (canAddMobileNumber.value) {
+      description = __('Add a mobile number to start a WhatsApp conversation.')
+    } else {
+      description = __(
+        'Add a primary contact to this deal to message them on WhatsApp.',
+      )
+    }
   }
   return description
 })
@@ -965,7 +1235,6 @@ function timelineIcon(activity_type, is_lead) {
 }
 
 const emailBox = ref(null)
-const whatsappBox = ref(null)
 
 watch([reload, reload_email], ([reload_value, reload_email_value]) => {
   if (reload_value || reload_email_value) {
