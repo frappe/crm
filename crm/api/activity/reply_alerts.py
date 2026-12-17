@@ -20,12 +20,15 @@ from crm.utils import is_unattended
 
 @dataclass(frozen=True)
 class Reply:
+	"""An inbound message: `sender` is its address or number, `sender_name` the person's name if known."""
+
 	channel: str
 	source_doctype: str
 	source_name: str
-	sender_name: str
+	sender_name: str | None
 	preview: str | None = None
 	sender_user: str | None = None
+	sender: str | None = None
 
 
 def alert_assignees(doctype: str, docname: str, reply: Reply):
@@ -34,7 +37,7 @@ def alert_assignees(doctype: str, docname: str, reply: Reply):
 
 	text = notification_html(
 		channel_text(reply.channel).format(
-			highlight(reply.sender_name),
+			highlight(reply.sender_name or reply.sender or _("A customer")),
 			record_label(doctype),
 			highlight(get_record_title(doctype, docname)),
 		)

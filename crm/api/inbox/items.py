@@ -19,6 +19,8 @@ ITEM_FIELDS = (
 	"last_preview",
 	"last_source_doctype",
 	"last_source_name",
+	"sender",
+	"sender_name",
 )
 MAX_PAGE_LENGTH = 100
 

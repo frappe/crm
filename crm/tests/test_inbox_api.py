@@ -26,6 +26,8 @@ ITEM_KEYS = {
 	"last_preview",
 	"last_source_doctype",
 	"last_source_name",
+	"sender",
+	"sender_name",
 	"title",
 }
 
@@ -81,6 +83,7 @@ class TestGetItems(InboxApiTestCase):
 		self.assertEqual([row["reference_name"] for row in rows], [newer, older])
 		self.assertEqual(set(rows[0]), ITEM_KEYS)
 		self.assertEqual(rows[1]["title"], "Interactions")
+		self.assertEqual(rows[1]["sender"], "customer@example.com")
 
 	def test_folders_scope_and_channel(self):
 		lead = self.inbound(AGENT)
@@ -139,6 +142,7 @@ class TestGetItem(InboxApiTestCase):
 		row = get_item(done)
 		self.assertEqual(set(row), ITEM_KEYS)
 		self.assertEqual(row["status"], "Done")
+		self.assertEqual((row["sender"], row["sender_name"]), ("customer@example.com", None))
 		self.assertEqual(get_item(self.item(lead, MANAGER))["user"], MANAGER)
 
 	def test_an_unassigned_deal_item(self):

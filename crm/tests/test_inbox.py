@@ -8,6 +8,7 @@ from frappe.utils import add_days, add_to_date, now_datetime
 from crm.api.activity.interactions import record
 from crm.api.inbox.writers import return_snoozed
 from crm.api.lead.conversion import convert
+from crm.patches.v1_0.backfill_inbox_item_senders import execute as backfill_senders
 from crm.patches.v1_0.backfill_inbox_items import execute as backfill
 from crm.tests import requires_whatsapp
 from crm.tests.test_home import AGENT, MANAGER, make_user
@@ -18,6 +19,7 @@ from crm.tests.test_interactions import (
 	make_deal,
 	make_lead,
 	make_whatsapp_message,
+	make_whatsapp_recipient,
 )
 from crm.tests.test_reply_alerts import assign_to
 
@@ -41,6 +43,8 @@ def items(**filters) -> list:
 			"last_source_name",
 			"snoozed_until",
 			"until_reply",
+			"sender",
+			"sender_name",
 		],
 		order_by="user",
 	)
@@ -242,6 +246,26 @@ class TestInboxWriters(InboxTestCase):
 		make_communication("CRM Lead", self.lead, "Received", at(0))
 		self.assertEqual(self.items(), [])
 
+	def test_item_keeps_who_wrote_the_latest_message(self):
+		make_communication("CRM Lead", self.lead, "Received", at(0))
+		self.assertEqual(
+			(self.items()[0].sender, self.items()[0].sender_name), ("customer@example.com", None)
+		)
+
+		email = make_communication("CRM Lead", self.lead, "Received", at(5), sender_full_name="Ana Silva")
+		row = self.items()[0]
+		self.assertEqual((row.last_source_name, row.sender_name), (email.name, "Ana Silva"))
+
+	def test_a_new_holder_gets_the_sender_too(self):
+		make_communication("CRM Lead", self.lead, "Received", at(0), sender_full_name="Ana Silva")
+		assign_to("CRM Lead", self.lead, AGENT)
+		self.assertEqual([(row.user, row.sender_name) for row in self.items()], [(AGENT, "Ana Silva")])
+
+	def test_missed_call_names_the_records_person(self):
+		make_call_log(self.lead, status="No Answer", call_type="Incoming")
+		row = self.items()[0]
+		self.assertEqual((row.sender, row.sender_name), ("+15550000001", "Interactions"))
+
 
 @requires_whatsapp
 class TestWhatsAppInbox(InboxTestCase):
@@ -254,6 +278,19 @@ class TestWhatsAppInbox(InboxTestCase):
 
 		make_whatsapp_message(self.lead, "Outgoing", at(5))
 		self.assertEqual(self.items()[0].status, "Done")
+
+	def test_incoming_message_keeps_the_whatsapp_name_and_number(self):
+		recipient = make_whatsapp_recipient()
+		frappe.db.set_value("WA Profile", recipient["to"], "profile_name", "Ana Silva")
+		make_whatsapp_message(self.lead, "Incoming", at(0), recipient=recipient)
+		row = self.items()[0]
+		self.assertEqual((row.sender, row.sender_name), ("+15550009999", "Ana Silva"))
+
+		# WhatsApp gave no name: the profile holds the number as its name
+		frappe.db.set_value("WA Profile", recipient["to"], "profile_name", "+15550009999")
+		make_whatsapp_message(self.lead, "Incoming", at(5), recipient=recipient)
+		row = self.items()[0]
+		self.assertEqual((row.sender, row.sender_name), ("+15550009999", None))
 
 
 class TestInboxBackfill(InboxTestCase):
@@ -274,3 +311,15 @@ class TestInboxBackfill(InboxTestCase):
 
 		backfill()
 		self.assertEqual(len(self.items()), 1)
+
+	def test_open_items_get_the_sender_of_their_latest_message(self):
+		make_communication("CRM Lead", self.lead, "Received", at(0), sender_full_name="Ana Silva")
+		call = make_call_log(make_lead(), status="No Answer", call_type="Incoming")
+		frappe.db.set_value(ITEM, {"name": ("is", "set")}, {"sender": None, "sender_name": None})
+
+		backfill_senders()
+
+		row = self.items()[0]
+		self.assertEqual((row.sender, row.sender_name), ("customer@example.com", "Ana Silva"))
+		call_row = items(last_source_name=call.name)[0]
+		self.assertEqual((call_row.sender, call_row.sender_name), ("+15550000001", "Interactions"))
