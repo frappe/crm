@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 
@@ -62,3 +63,21 @@ def load_crm_user_test_records():
 			if not frappe.db.exists("User", record.get("email")):
 				doc = frappe.get_doc(record)
 				doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
+
+
+OTHER_HOST = "elsewhere.invalid"
+
+
+@contextlib.contextmanager
+def request_from_other_host(scheme="http", headers=None):
+	"""Run as a request whose Host header names another domain, on a site without host_name."""
+	from frappe.utils import set_request
+
+	conf = frappe.local.conf
+	saved = conf.get("host_name"), conf.get("hostname"), getattr(frappe.local, "request", None)
+	conf.host_name = conf.hostname = None
+	set_request(method="POST", path="/", base_url=f"{scheme}://{OTHER_HOST}", headers=headers)
+	try:
+		yield
+	finally:
+		conf.host_name, conf.hostname, frappe.local.request = saved

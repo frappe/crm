@@ -1,8 +1,8 @@
-from frappe.utils import get_url
+from crm.utils.site_url import get_site_url
 
 
 def get_public_url(path: str | None = None):
-	return get_url().split(":8", 1)[0] + path
+	return get_site_url().split(":8", 1)[0] + path
 
 
 def merge_dicts(d1: dict, d2: dict):

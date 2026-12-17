@@ -168,10 +168,10 @@ def get_all_exophones():
 
 
 def get_status_updater_url():
-	from frappe.utils.data import get_url
+	from crm.utils.site_url import get_site_url
 
 	webhook_verify_token = frappe.db.get_single_value("CRM Exotel Settings", "webhook_verify_token")
-	return get_url(
+	return get_site_url(
 		f"api/method/crm.integrations.exotel.handler.handle_request"
 		f"?key={webhook_verify_token}&agent={frappe.session.user}"
 	)
