@@ -235,6 +235,7 @@ automation_events = [
 # Override standard doctype classes
 
 override_doctype_class = {
+	"File": "crm.overrides.file.CRMFile",
 	"Contact": "crm.overrides.contact.CustomContact",
 	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
 }
