@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
 from crm.api import inbox as inbox_api
-from crm.api.inbox import get_counts, get_items, mark_done, mark_read, mark_unread, snooze
+from crm.api.inbox import get_counts, get_item, get_items, mark_done, mark_read, mark_unread, snooze
 from crm.tests.test_home import AGENT, MANAGER, make_user
 from crm.tests.test_inbox import ITEM, items
 from crm.tests.test_interactions import at, make_communication, make_deal, make_lead
@@ -35,6 +35,7 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 	methods = frozenset(
 		{
 			"get_items",
+			"get_item",
 			"get_counts",
 			"mark_done",
 			"snooze",
@@ -45,7 +46,7 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 			"discard",
 		}
 	)
-	reads = frozenset({"get_items", "get_counts", "get_sender_messages"})
+	reads = frozenset({"get_items", "get_item", "get_counts", "get_sender_messages"})
 
 
 class InboxApiTestCase(IntegrationTestCase):
@@ -127,6 +128,25 @@ class TestGetItems(InboxApiTestCase):
 	def test_page_length_is_bounded(self):
 		with self.assertRaises(frappe.ValidationError):
 			get_items(page_length=101)
+
+
+class TestGetItem(InboxApiTestCase):
+	def test_any_folder_or_holder_the_user_can_see_as_a_get_items_row(self):
+		lead = self.inbound(AGENT, MANAGER)
+		done = self.item(lead, AGENT)
+		frappe.db.set_value(ITEM, done, "status", "Done")
+		frappe.set_user(AGENT)
+		row = get_item(done)
+		self.assertEqual(set(row), ITEM_KEYS)
+		self.assertEqual(row["status"], "Done")
+		self.assertEqual(get_item(self.item(lead, MANAGER))["user"], MANAGER)
+
+	def test_missing_and_unreadable_items_look_the_same(self):
+		hidden = self.item(self.inbound(OUTSIDER), OUTSIDER)
+		frappe.set_user(AGENT)
+		for name in (hidden, "no-such-item"):
+			with self.assertRaises(frappe.DoesNotExistError):
+				get_item(name)
 
 
 class TestItemActions(InboxApiTestCase):

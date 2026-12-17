@@ -46,6 +46,16 @@ def get_items(
 
 
 @frappe.whitelist(methods=["GET"])
+def get_item(name: str) -> dict:
+	"""One Inbox item as a `get_items` row, in any folder, of any holder.
+
+	The user must be able to read the item's lead or deal. Fails with DoesNotExistError when the item is missing or the user cannot read its lead or deal.
+	name: the CRM Inbox Item name, as in an /crm/inbox/<name> link.
+	"""
+	return InboxQuery().get_row(name)
+
+
+@frappe.whitelist(methods=["GET"])
 def get_counts() -> dict:
 	"""The current user's open Inbox, snoozed and Unmatched counts.
 
