@@ -88,7 +88,7 @@ def apply_outcome(deal: str, source_type: str, source_name: str, quotations: lis
 		return
 	if source_type == "Sales Order":
 		order = frappe.get_doc("Sales Order", source_name)
-		if order.docstatus == 1 and has_ordered_quotation(deal, quotations):
+		if order.docstatus == 1:
 			close_deal(record, settings.won_deal_status, "Won", order)
 	elif lost := final_lost_quotation(deal):
 		close_deal(record, settings.lost_deal_status, "Lost", lost, settings.default_deal_loss_reason)
@@ -107,21 +107,6 @@ def final_lost_quotation(deal: str) -> Document | None:
 def status_type(status: str | None) -> str | None:
 	"""Resolve a Deal stage's type, including custom stage names."""
 	return frappe.get_cached_value("CRM Deal Status", status, "type") if status else None
-
-
-def has_ordered_quotation(deal: str, quotations: list[str]) -> bool:
-	"""Check submitted order coverage using the status that ERPNext computes."""
-	return bool(
-		frappe.db.exists(
-			"Quotation",
-			{
-				"crm_deal": deal,
-				"name": ("in", quotations),
-				"docstatus": 1,
-				"status": "Ordered",
-			},
-		)
-	)
 
 
 def has_viable_quotation(deal: str) -> bool:
