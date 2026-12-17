@@ -2,18 +2,26 @@ import router from '@/router'
 import {
   channelTab,
   emailSnippet,
+  findPerson,
   foldEmails,
+  fullDateTime,
   getAddressNames,
+  getCallLines,
   getInboxFilters,
   getPaneTabs,
   getRecipientSummary,
+  getRecordHolders,
+  getSenderName,
   getSnoozeChoices,
+  getSnoozeLabel,
+  getSnoozedTime,
   getShownTab,
   getSnoozeTimes,
   groupEmailsBySubject,
   inboxTime,
   itemRoute,
   oneRowPerRecord,
+  recordKey,
   threadSubject,
 } from '@/utils/inbox'
 import { dayjs, dayjsLocal, setConfig } from 'frappe-ui'
@@ -103,6 +111,23 @@ describe('oneRowPerRecord', () => {
     const lead = { ...row('e', 'ana', 'X'), reference_doctype: 'CRM Lead' }
     expect(oneRowPerRecord([row('f', 'ana', 'X'), lead], 'ana')).toHaveLength(2)
   })
+
+  it("collects each record's holders, the session user first, unassigned left out", () => {
+    const rows = [
+      row('a', 'rohit'),
+      row('b', 'ana'),
+      row('c', 'rohit'),
+      row('d', null),
+      row('e', 'priya', 'CRM-DEAL-2'),
+      row('f', null, 'CRM-DEAL-3'),
+    ]
+    const copy = JSON.parse(JSON.stringify(rows))
+    const holders = getRecordHolders(rows, 'ana')
+    expect(holders.get(recordKey(rows[0]))).toEqual(['ana', 'rohit'])
+    expect(holders.get(recordKey(rows[4]))).toEqual(['priya'])
+    expect(holders.get(recordKey(rows[5]))).toBeUndefined()
+    expect(rows).toEqual(copy)
+  })
 })
 
 describe('itemRoute', () => {
@@ -148,6 +173,33 @@ describe('inboxTime', () => {
       setConfig('systemTimezone', null)
       setConfig('localTimezone', null)
     }
+  })
+})
+
+describe('snoozed times', () => {
+  const now = dayjsLocal('2026-12-16 15:00:00')
+  it('reads Until and when the row comes back, or Until reply', () => {
+    window.sysdefaults.time_format = 'HH:mm:ss'
+    const at = (snoozed_until) => getSnoozedTime({ snoozed_until }, now)
+    expect(at('2026-12-16 18:00:00')).toBe('Until 18:00')
+    expect(at('2026-12-17 09:00:00')).toBe('Until Tomorrow')
+    expect(getSnoozedTime({ until_reply: 1 }, now)).toBe('Until reply')
+  })
+  it("labels the pane's Snooze button with the time, the day when not today", () => {
+    window.sysdefaults.time_format = 'hh:mm:ss a'
+    const at = (snoozed_until) => getSnoozeLabel({ snoozed_until }, now)
+    expect(at('2026-12-16 18:00:00')).toBe('Until 06:00 pm')
+    window.sysdefaults.time_format = 'HH:mm:ss'
+    expect(at('2026-12-16 18:00:00')).toBe('Until 18:00')
+    expect(at('2026-12-18 09:00:00')).toBe('Until Fri 09:00')
+    expect(at('2027-01-04 09:00:00')).toBe('Until Jan 4 09:00')
+    expect(getSnoozeLabel({ until_reply: 1 }, now)).toBe('Until reply')
+  })
+  it('writes a full date in the system time format', () => {
+    window.sysdefaults.time_format = 'HH:mm:ss'
+    expect(fullDateTime('2026-12-16 16:40:00')).toBe(
+      'Wed, Dec 16, 2026 · 16:40',
+    )
   })
 })
 
@@ -238,11 +290,12 @@ describe('email threads', () => {
   const emails = ['a', 'b', 'c', 'd', 'e', 'f'].map((key, i) =>
     email(key, `2026-12-0${i + 1}`),
   )
-  const fold = (opened = [], expanded = []) =>
+  const fold = (opened = [], expanded = [], folded = []) =>
     foldEmails(emails, {
       latest: 'f',
       opened: new Set(opened),
       expanded: new Set(expanded),
+      folded: new Set(folded),
     }).map((row) =>
       row.kind === 'more'
         ? `${row.emails.length} more`
@@ -275,6 +328,15 @@ describe('email threads', () => {
       'folded d',
       'folded e',
       'open f',
+    ])
+  })
+
+  it('folds back an email the user closed, the latest too', () => {
+    expect(fold(['b'], [], ['b', 'f'])).toEqual([
+      'folded a',
+      '3 more',
+      'folded e',
+      'folded f',
     ])
   })
 
@@ -316,5 +378,81 @@ describe('email threads', () => {
     const email = { to: 'Me <me@z.com>, Mark <mark@x.com>', cc: 'bo@y.com' }
     expect(getRecipientSummary(email, 'me@z.com')).toBe('to me, Mark, bo@y.com')
     expect(getRecipientSummary({}, 'me@z.com')).toBe('')
+  })
+})
+
+describe('call cards', () => {
+  const incoming = {
+    type: 'Incoming',
+    from: '+2348031234567',
+    receiver: 'u-ana',
+    _caller: { label: 'Daniel Okafor' },
+    _receiver: { label: 'Ana Silva' },
+  }
+  it('names the caller and the user a missed call rang', () => {
+    expect(getCallLines({ ...incoming, status: 'No Answer' })).toEqual({
+      who: { label: 'Daniel Okafor', phone: '+2348031234567', isKnown: true },
+      line: 'Missed call · rang Ana Silva',
+    })
+    const rangNoOne = {
+      ...incoming,
+      receiver: null,
+      _receiver: { label: null },
+    }
+    expect(getCallLines({ ...rangNoOne, status: 'No Answer' }).line).toBe(
+      'Missed call',
+    )
+  })
+  it('says who picked up and for how long', () => {
+    const answered = { ...incoming, status: 'Completed', _duration: '5m 12s' }
+    expect(getCallLines(answered).line).toBe(
+      'Incoming call · Ana Silva picked up · 5m 12s',
+    )
+    const outgoing = {
+      type: 'Outgoing',
+      status: 'Completed',
+      to: '+2348031234567',
+      caller: 'u-ana',
+      _caller: { label: 'Ana Silva' },
+      _receiver: { label: 'Daniel Okafor' },
+      _duration: '3m 34s',
+    }
+    expect(getCallLines(outgoing)).toEqual({
+      who: { label: 'Ana Silva', user: 'u-ana' },
+      line: 'Outgoing call · Daniel Okafor picked up · 3m 34s',
+    })
+  })
+  it('names an unknown caller by the number', () => {
+    const unknown = {
+      ...incoming,
+      status: 'No Answer',
+      _caller: { label: 'Unknown' },
+    }
+    expect(getCallLines(unknown).who).toEqual({
+      label: '+2348031234567',
+      phone: '+2348031234567',
+      isKnown: false,
+    })
+  })
+})
+
+describe('people', () => {
+  const people = [
+    { full_name: 'Priya Raman', emails: ['Priya@acme.example'], phones: [] },
+    { full_name: 'Meera Shah', emails: [], phones: ['+91 98200 41123'] },
+  ]
+  it('finds the person by email, phone or name', () => {
+    expect(findPerson(people, { email: 'priya@acme.example' })).toBe(people[0])
+    expect(findPerson(people, { phone: '9820041123' })).toBe(people[1])
+    expect(findPerson(people, { label: 'Meera Shah' })).toBe(people[1])
+    expect(findPerson(people, { email: 'x@y.com', label: 'Bo' })).toBe(null)
+  })
+  it("names an email's sender, the user as me", () => {
+    const email = (sender, author) => ({ data: { sender }, author })
+    expect(getSenderName(email('Priya <p@x.com>'), 'me@z.com')).toBe('Priya')
+    expect(
+      getSenderName(email('p@x.com', { fullname: 'Priya Raman' }), 'me@z.com'),
+    ).toBe('Priya Raman')
+    expect(getSenderName(email('Me <me@z.com>'), 'me@z.com')).toBe('me')
   })
 })

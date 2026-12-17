@@ -1,42 +1,6 @@
 <template>
   <div class="flex h-full overflow-hidden">
-    <LayoutHeader>
-      <template #left-header>
-        <ViewBreadcrumbs routeName="Inbox" />
-      </template>
-      <template #right-header>
-        <DropdownSheet
-          align="end"
-          :options="scopeOptions"
-          :title="__('Whose inbox')"
-        >
-          <Button
-            variant="ghost"
-            class="min-w-0 !shrink [&>span]:truncate"
-            :label="scopeLabel"
-            iconRight="lucide-chevron-down"
-          />
-        </DropdownSheet>
-        <DropdownSheet
-          align="end"
-          :options="channelOptions"
-          :title="__('Channel')"
-        >
-          <Button
-            v-if="filters.channel"
-            variant="ghost"
-            :label="channelLabels[filters.channel]"
-            :iconLeft="channelIcon(filters.channel)"
-          />
-          <Button
-            v-else
-            variant="ghost"
-            icon="lucide-list-filter"
-            :tooltip="__('Filter by channel')"
-          />
-        </DropdownSheet>
-      </template>
-    </LayoutHeader>
+    <InboxHeader :filters="filters" :toRoute="inboxRoute" />
 
     <!-- the list pane, under the app header; an empty list takes the whole
          width, with no pane beside it -->
@@ -77,7 +41,7 @@
       >
         <ActionContextMenu v-if="rows.length" :groups="rowMenuGroups" ownsLinks>
           <div
-            class="py-2"
+            class="w-full py-2"
             @pointerdown.capture="aim.onPointerdown"
             @contextmenu.capture="aim.onContextmenu"
           >
@@ -86,7 +50,7 @@
               v-model:active="openName"
               class="px-3 list-row-px-2"
               :columns="LIST_COLUMNS"
-              :rowHeight="40"
+              :rowHeight="60"
             >
               <ListRows v-slot="{ item }" :items="rows">
                 <InboxRow
@@ -96,6 +60,7 @@
                     replace: true,
                   }"
                   :folder="filters.folder"
+                  :holders="showsHolders ? getHolders(item) : []"
                 />
               </ListRows>
             </List>
@@ -143,12 +108,10 @@
 <script setup>
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { useMenuAim } from '@/components/ContextMenu/recordMenu'
-import DropdownSheet from '@/components/DropdownSheet.vue'
+import InboxHeader from '@/components/Inbox/InboxHeader.vue'
 import InboxPane from '@/components/Inbox/InboxPane.vue'
 import InboxRow from '@/components/Inbox/InboxRow.vue'
-import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
-import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { useAppHeaderHost } from '@/composables/appHeaderHost'
 import { toSystemTime } from '@/composables/event'
 import { useInboxActions } from '@/composables/inboxActions'
@@ -156,16 +119,8 @@ import { useInboxItems } from '@/composables/inboxItems'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { inboxStore } from '@/stores/inbox'
 import { getSettings } from '@/stores/settings'
-import { sessionStore } from '@/stores/session'
-import { usersStore } from '@/stores/users'
 import { copyToClipboard } from '@/utils'
-import {
-  CHANNELS,
-  channelIcon,
-  getInboxFilters,
-  getSnoozeChoices,
-  itemRoute,
-} from '@/utils/inbox'
+import { getInboxFilters, getSnoozeChoices, itemRoute } from '@/utils/inbox'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
@@ -177,8 +132,6 @@ const route = useRoute()
 const router = useRouter()
 const { brand } = getSettings()
 const inbox = inboxStore()
-const users = usersStore()
-const { user: sessionUser } = sessionStore()
 
 usePageMeta(() => ({ title: __('Inbox'), icon: brand.favicon }))
 
@@ -187,11 +140,23 @@ const headerHost = useTemplateRef('headerHost')
 useAppHeaderHost(headerHost)
 
 const filters = computed(() => getInboxFilters(route))
-const { items, rows, hasMore, loadMore, setRead, removeRows, isOwn } =
-  useInboxItems(filters)
+const {
+  items,
+  rows,
+  hasMore,
+  loadMore,
+  setRead,
+  removeRows,
+  isOwn,
+  getHolders,
+} = useInboxItems(filters)
+// a list of others' items says whose each one is
+const showsHolders = computed(() =>
+  ['all', 'user'].includes(filters.value.scope),
+)
 
-// channel icon, record and message, time
-const LIST_COLUMNS = ['1rem', 'minmax(0,1fr)', 'auto']
+// channel icon; record and time over the message and its holders
+const LIST_COLUMNS = ['1rem', 'minmax(0,1fr)']
 
 // the open item, in the path; opening one replaces the history entry, so Back
 // leaves the Inbox instead of walking items; one not in the loaded rows leaves the pane empty
@@ -266,12 +231,6 @@ useShortcut({
   action: () => openSibling(-1),
 })
 
-const channelLabels = {
-  Email: __('Email'),
-  WhatsApp: __('WhatsApp'),
-  Call: __('Missed call'),
-}
-
 // a folder or filter change keeps the others; with no item, none is open;
 // another item opens on its own channel's tab, so the pane's tab is dropped
 function inboxRoute({ folder = route.params.folder, item, ...query }) {
@@ -307,73 +266,6 @@ const folders = computed(() => {
     route: inboxRoute({ folder: folder.value === 'inbox' ? '' : folder.value }),
   }))
 })
-
-const teammates = computed(() =>
-  (users.crmUsers || [])
-    .filter((user) => user.name !== sessionUser && user.enabled !== 0)
-    .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
-)
-
-const scopeLabel = computed(() => {
-  const { scope, user } = filters.value
-  if (scope === 'user') return users.getUser(user).full_name || __('Teammate')
-  return {
-    me: __('Assigned to me'),
-    unassigned: __('Unassigned'),
-    all: __('Everyone I can see'),
-  }[scope]
-})
-
-function scopeOption(label, scope, user = null) {
-  const { scope: current, user: currentUser } = filters.value
-  return {
-    label,
-    selected: scope === current && user === currentUser,
-    onClick: () =>
-      router.replace(inboxRoute({ scope: scope === 'me' ? '' : scope, user })),
-  }
-}
-
-const scopeOptions = computed(() =>
-  [
-    {
-      group: '',
-      hideLabel: true,
-      options: [
-        scopeOption(__('Assigned to me'), 'me'),
-        scopeOption(__('Unassigned'), 'unassigned'),
-        scopeOption(__('Everyone I can see'), 'all'),
-      ],
-    },
-    teammatesGroup.value,
-  ].filter(Boolean),
-)
-
-// a short team is listed in the menu; a longer one in a submenu, so the menu fits
-const MENU_TEAMMATES = 8
-const teammatesGroup = computed(() => {
-  const options = teammates.value.map((t) =>
-    scopeOption(t.full_name, 'user', t.name),
-  )
-  if (!options.length) return null
-  if (options.length <= MENU_TEAMMATES)
-    return { group: __('Teammates'), options }
-  const label = __('Teammates')
-  return {
-    group: label,
-    hideLabel: true,
-    options: [{ label, icon: 'lucide-users', submenu: options }],
-  }
-})
-
-const channelOptions = computed(() =>
-  [null, ...CHANNELS].map((channel) => ({
-    label: channel ? channelLabels[channel] : __('All channels'),
-    icon: channel ? channelIcon(channel) : 'lucide-layers',
-    selected: filters.value.channel === channel,
-    onClick: () => router.replace(inboxRoute({ channel })),
-  })),
-)
 
 const emptyState = computed(() => {
   const { folder, scope, channel } = filters.value

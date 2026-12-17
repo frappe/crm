@@ -1,4 +1,4 @@
-<!-- One Inbox item on one line: channel, record and latest message, time. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
+<!-- One Inbox item on two lines: channel, record and time, then the latest message and, in a list of others' items, who holds it. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
 <template>
   <ListRow
     :value="row.name"
@@ -6,36 +6,45 @@
     :data-item="row.name"
     class="data-[state=active]:bg-surface-gray-2"
   >
-    <ListCell>
-      <Icon
-        :icon="channelIcon(row.last_channel)"
-        class="size-4 text-ink-gray-6"
-        :aria-label="row.last_channel"
-      />
-    </ListCell>
-    <ListCell class="gap-2 text-base">
-      <span
-        class="max-w-[55%] shrink-0 truncate"
-        :class="unread ? 'font-medium text-ink-gray-9' : 'text-ink-gray-7'"
-      >
-        {{ row.title || row.reference_name }}
-      </span>
-      <span class="min-w-0 flex-1 truncate text-ink-gray-6">
-        {{ preview }}
+    <!-- on the title's line -->
+    <ListCell class="self-stretch pt-2.5">
+      <span class="flex h-5 items-center self-start">
+        <Icon
+          :icon="channelIcon(row.last_channel)"
+          class="size-4 text-ink-gray-6"
+          :aria-label="row.last_channel"
+        />
       </span>
     </ListCell>
-    <ListCell
-      class="justify-end whitespace-nowrap text-base tabular-nums"
-      :class="unread ? 'text-ink-gray-9' : 'text-ink-gray-6'"
-    >
-      {{ time }}
+    <ListCell class="flex-col items-stretch text-base">
+      <div class="flex h-5 items-center gap-2">
+        <span
+          class="min-w-0 flex-1 truncate"
+          :class="unread ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8'"
+        >
+          {{ row.title || row.reference_name }}
+        </span>
+        <span
+          class="shrink-0 whitespace-nowrap text-sm tabular-nums"
+          :class="unread ? 'text-ink-gray-8' : 'text-ink-gray-5'"
+        >
+          {{ time }}
+        </span>
+      </div>
+      <div class="flex h-5 items-center gap-2">
+        <span class="min-w-0 flex-1 truncate text-ink-gray-6">
+          {{ preview }}
+        </span>
+        <InboxHolders v-if="holders.length" :users="holders" />
+      </div>
     </ListCell>
   </ListRow>
 </template>
 
 <script setup>
 import Icon from '@/components/Icon.vue'
-import { channelIcon, inboxTime } from '@/utils/inbox'
+import InboxHolders from '@/components/Inbox/InboxHolders.vue'
+import { channelIcon, getSnoozedTime, inboxTime } from '@/utils/inbox'
 import { ListCell, ListRow } from 'frappe-ui/list'
 import { computed } from 'vue'
 
@@ -46,6 +55,8 @@ const props = defineProps({
   route: { type: Object, required: true },
   /** The folder the row is listed in: a snoozed row shows when it comes back. */
   folder: { type: String, default: 'Inbox' },
+  /** The users holding the row's record, shown in a list of others' items. */
+  holders: { type: Array, default: () => [] },
 })
 
 const unread = computed(() => !props.row.is_read)
@@ -57,9 +68,9 @@ const preview = computed(
     (props.row.last_channel === 'Call' ? __('Missed call') : ''),
 )
 
-const time = computed(() => {
-  const { row } = props
-  if (props.folder !== 'Snoozed') return inboxTime(row.last_message_at)
-  return row.until_reply ? __('Until reply') : inboxTime(row.snoozed_until)
-})
+const time = computed(() =>
+  props.folder === 'Snoozed'
+    ? getSnoozedTime(props.row)
+    : inboxTime(props.row.last_message_at),
+)
 </script>

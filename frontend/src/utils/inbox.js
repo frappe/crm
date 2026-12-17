@@ -39,12 +39,36 @@ export function getInboxFilters(route) {
 export function oneRowPerRecord(rows, sessionUser) {
   const byRecord = new Map()
   for (const row of rows) {
-    const key = `${row.reference_doctype}\u0000${row.reference_name}`
+    const key = recordKey(row)
     const kept = byRecord.get(key)
     if (!kept || (row.user === sessionUser && kept.user !== sessionUser))
       byRecord.set(key, row)
   }
   return [...byRecord.values()]
+}
+
+/**
+ * The users holding each record, by `recordKey`: those of every row
+ * oneRowPerRecord merged into the record's one row, the session user first,
+ * then in row order. Unassigned rows hold no one.
+ */
+export function getRecordHolders(rows, sessionUser) {
+  const holders = new Map()
+  for (const row of rows) {
+    if (!row.user) continue
+    const key = recordKey(row)
+    const users = holders.get(key) || []
+    if (users.includes(row.user)) continue
+    if (row.user === sessionUser) users.unshift(row.user)
+    else users.push(row.user)
+    holders.set(key, users)
+  }
+  return holders
+}
+
+/** A row's lead or deal, as one key: the same name can be a lead and a deal. */
+export function recordKey(row) {
+  return `${row.reference_doctype}\u0000${row.reference_name}`
 }
 
 export function channelIcon(channel) {
@@ -79,10 +103,38 @@ export function inboxTime(datetime, now = dayjsLocal()) {
   return date.format(date.year() === now.year() ? 'MMM D' : 'MMM D, YYYY')
 }
 
-// the system's time format without seconds
-function timeFormat() {
+/** The system's time format without seconds, "HH:mm" or "hh:mm a". */
+export function timeFormat() {
   const format = window.sysdefaults?.time_format || 'HH:mm:ss'
-  return format.replace(/:ss$/, '')
+  return format.replace(':ss', '')
+}
+
+/** A snoozed row's time: "Until reply", or "Until" and when it comes back as inboxTime puts it. */
+export function getSnoozedTime(row, now = dayjsLocal()) {
+  if (row.until_reply) return __('Until reply')
+  return __('Until {0}', [inboxTime(row.snoozed_until, now)])
+}
+
+/**
+ * The pane's Snooze button on a snoozed item: "Until reply", "Until 09:00"
+ * today, else with the day, "Until Fri 09:00", or the date past a week.
+ */
+export function getSnoozeLabel(item, now = dayjsLocal()) {
+  if (item.until_reply) return __('Until reply')
+  if (!item.snoozed_until) return ''
+  const until = dayjsLocal(item.snoozed_until)
+  const days = Math.round(
+    until.startOf('day').diff(now.startOf('day'), 'day', true),
+  )
+  const time = until.format(timeFormat())
+  if (days === 0) return __('Until {0}', [time])
+  const day = until.format(days > 0 && days < 7 ? 'ddd' : 'MMM D')
+  return __('Until {0} {1}', [day, time])
+}
+
+/** A full date and time, "Wed, Dec 16, 2026 · 16:40", in the system time format. */
+export function fullDateTime(datetime) {
+  return dayjsLocal(datetime).format(`ddd, MMM D, YYYY · ${timeFormat()}`)
 }
 
 const DATETIME = 'YYYY-MM-DD HH:mm:ss'
@@ -166,12 +218,15 @@ export function groupEmailsBySubject(emails) {
 
 /**
  * A thread's emails as the cards it shows: `open` for the latest email and
- * those in `opened`, `folded` (one line) for the rest. More than three folded
- * in a row keep the first and the last two, with a `more` row for the ones
- * between, unless one of the run is in `expanded`. `opened` and `expanded`
- * are Sets of email keys.
+ * those in `opened`, unless the user folded them back (`folded`), `folded`
+ * (one line) for the rest. More than three folded in a row keep the first and
+ * the last two, with a `more` row for the ones between, unless one of the run
+ * is in `expanded`. `opened`, `folded` and `expanded` are Sets of email keys.
  */
-export function foldEmails(emails, { latest, opened, expanded }) {
+export function foldEmails(
+  emails,
+  { latest, opened, expanded, folded: closed = new Set() },
+) {
   const rows = []
   let run = []
   const folded = (email) => ({ kind: 'folded', key: email.key, email })
@@ -189,7 +244,9 @@ export function foldEmails(emails, { latest, opened, expanded }) {
     run = []
   }
   for (const email of emails) {
-    if (email.key !== latest && !opened.has(email.key)) {
+    const isOpen =
+      (email.key === latest || opened.has(email.key)) && !closed.has(email.key)
+    if (!isOpen) {
       run.push(email)
       continue
     }
@@ -267,4 +324,76 @@ function splitAddresses(list) {
 
 function byTimestamp(a, b) {
   return (a.timestamp || '').localeCompare(b.timestamp || '')
+}
+
+/** Who sent an email, by name: the user as "me", else the author's or the address's name. */
+export function getSenderName(email, user) {
+  const sender = getAddressNames(email.data?.sender, user)[0]
+  if (sender?.name === __('me')) return sender.name
+  return email.author?.fullname || sender?.name || __('Unknown')
+}
+
+/**
+ * A call card's two lines from its CRM Call Log row. `who` is the caller, our
+ * user on an outgoing call: `{ label, user }` for a user, `{ label, phone,
+ * isKnown }` for the customer, the number as the label when no lead or
+ * contact has it. `line` is what happened: "Missed call · rang Ana Silva",
+ * "Incoming call · Ana Silva picked up · 5m 12s".
+ */
+export function getCallLines(call) {
+  const isIncoming = call.type === 'Incoming'
+  const ours = (isIncoming ? call._receiver : call._caller)?.label || ''
+  const theirs = (isIncoming ? call._caller : call._receiver)?.label
+  // the server names an unmatched number "Unknown"
+  const contact = theirs && theirs !== 'Unknown' ? theirs : ''
+  const phone = isIncoming ? call.from : call.to
+  const customer = {
+    label: contact || phone || __('Unknown'),
+    phone,
+    isKnown: Boolean(contact),
+  }
+  const user = { label: ours, user: isIncoming ? call.receiver : call.caller }
+  return {
+    who: isIncoming || !ours ? customer : user,
+    line: getCallLine(call, isIncoming ? ours : customer.label),
+  }
+}
+
+// the user a call rang, or the one who picked it up
+function getCallLine(call, picker) {
+  const isIncoming = call.type === 'Incoming'
+  if (isIncoming && call.status === 'No Answer')
+    return picker ? __('Missed call · rang {0}', [picker]) : __('Missed call')
+  const details = {
+    Completed: [picker && __('{0} picked up', [picker]), call._duration],
+    'No Answer': [__('No one picked up')],
+    Busy: [__('Declined')],
+  }[call.status] || [call.status && __(call.status)]
+  const kind = isIncoming ? __('Incoming call') : __('Outgoing call')
+  return [kind, ...details].filter(Boolean).join(' · ')
+}
+
+/**
+ * The person of a record a name in the Inbox stands for: the one with its
+ * email, else its phone, else its name, or null. Each of `people` has
+ * `full_name`, `emails` and `phones`.
+ */
+export function findPerson(people, { email, phone, label }) {
+  const address = (email || '').toLowerCase()
+  const number = phoneDigits(phone)
+  const byEmail = (person) =>
+    person.emails.some((one) => (one || '').toLowerCase() === address)
+  const byPhone = (person) =>
+    person.phones.some((one) => phoneDigits(one) === number)
+  return (
+    (address && people.find(byEmail)) ||
+    (number && people.find(byPhone)) ||
+    (label && people.find((person) => person.full_name === label)) ||
+    null
+  )
+}
+
+// a number's last ten digits: the same number with or without its country code
+function phoneDigits(phone) {
+  return (phone || '').replace(/\D/g, '').slice(-10)
 }

@@ -1,6 +1,6 @@
 import { inboxStore } from '@/stores/inbox'
 import { sessionStore } from '@/stores/session'
-import { oneRowPerRecord } from '@/utils/inbox'
+import { getRecordHolders, oneRowPerRecord, recordKey } from '@/utils/inbox'
 import { call, createResource, frappeRequest } from 'frappe-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -61,6 +61,7 @@ export function useInboxItems(filters) {
   )
 
   const rows = computed(() => oneRowPerRecord(items.value.data || [], user))
+  const holders = computed(() => getRecordHolders(items.value.data || [], user))
   const hasMore = computed(
     () =>
       !ended.value &&
@@ -160,5 +161,7 @@ export function useInboxItems(filters) {
     setRead,
     removeRows,
     isOwn: (row) => row.user === user,
+    /** The users holding a row's record, the session user first. */
+    getHolders: (row) => holders.value.get(recordKey(row)) || [],
   }
 }
