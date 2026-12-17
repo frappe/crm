@@ -80,9 +80,9 @@ def set_primary_email_or_phone(contact: str, field: ContactField, value: str) ->
 	"""Make one of a contact's emails or phone numbers the primary one; return True.
 
 	A deal with this contact as its primary contact takes the new email and mobile number.
-	Needs write access to the contact. When that would move a deal's WhatsApp conversation
-	to another number, it fails unless the request also has
-	`confirm_whatsapp_recipient_change=1`.
+	Needs write access to the contact. When such a deal has WhatsApp messages with the old
+	number, or the new number's chat is on another lead or deal, it fails unless the request
+	also has `confirm_whatsapp_recipient_change=1`.
 	contact: the Contact's name.
 	field: "email" for the primary email, "mobile_no" for the primary mobile number,
 	"phone" for the primary phone number.

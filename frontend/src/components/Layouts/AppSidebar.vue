@@ -99,6 +99,7 @@
                 :key="link.key"
                 :link="link"
                 :active="activeItem === link.key"
+                :count="linkCounts[link.key]"
                 @select="selectItem"
               />
               <template v-if="isCollapsed">
@@ -200,6 +201,7 @@ import LucideMessageSquare from '~icons/lucide/message-square'
 import { openCommandPalette } from '@/composables/useCommandPalette'
 import Settings from '@/components/Settings/Settings.vue'
 import { viewsStore } from '@/stores/views'
+import { inboxStore } from '@/stores/inbox'
 import {
   notifications,
   unreadNotificationsCount,
@@ -218,6 +220,7 @@ import { ref, computed, provide, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
+const inbox = inboxStore()
 
 const views = viewsStore()
 const { toggle: toggleNotificationPanel, markAllAsRead } = notificationsStore()
@@ -246,6 +249,9 @@ const notificationsGroups = computed(() =>
     customizeItem(),
   ),
 )
+
+// the page links that show a count: Inbox's items to act on, a number with no dot
+const linkCounts = computed(() => ({ Inbox: inbox.inboxCount }))
 
 const canSendFeedback = useCanSendTrialFeedback()
 const openFeedback = () => (showTrialFeedbackModal.value = true)

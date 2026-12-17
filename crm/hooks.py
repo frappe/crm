@@ -284,21 +284,27 @@ doc_events = {
 	},
 	"Communication": {
 		"after_insert": [
+			"crm.api.activity.email_match.link_to_sender_record",
 			"crm.utils.on_communication_insert",
+			"crm.api.inbox.unmatched.hooks.on_email",
 			"crm.automation.events.on_communication",
 		],
-		"on_update": ["crm.utils.on_communication_update"],
+		"on_update": ["crm.utils.on_communication_update", "crm.api.inbox.unmatched.hooks.on_email_update"],
 		"on_change": ["crm.api.activity.email.stamp_send_time"],
 	},
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
 		"on_update": ["crm.api.activity.comment.on_update"],
 	},
+	"WA Profile": {
+		"validate": ["crm.api.whatsapp_conversation.refuse_second_holder"],
+	},
 	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate"],
 		"on_submit": [
 			"crm.api.whatsapp.update_reference_modified",
 			"crm.api.whatsapp.record_interaction",
+			"crm.api.inbox.unmatched.hooks.on_whatsapp_message",
 		],
 		"on_update": ["crm.automation.events.on_whatsapp_message"],
 	},
@@ -395,6 +401,7 @@ scheduler_events = {
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
 		"crm.api.lists.views.clear_old_versions",
 		"crm.telemetry.capture_feature_state",
+		"crm.api.inbox.unmatched.rows.delete_expired",
 	],
 	"weekly": ["crm.api.activity.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],

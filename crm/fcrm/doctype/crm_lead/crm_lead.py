@@ -25,7 +25,7 @@ from crm.api.record.additional_activities import (
 	get_call_note_and_task_rows,
 	get_sla_rows,
 )
-from crm.api.whatsapp import guard_doc_recipient_change
+from crm.api.whatsapp_number_change import apply_number_change, check_number_change
 from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import (
@@ -129,7 +129,7 @@ class CRMLead(Document):
 		self.validate_unique_fields()
 		self.validate_lost_reason()
 		set_product_totals(self)
-		guard_doc_recipient_change(self)
+		check_number_change(self)
 		set_status_source_by_hand(self)
 		if not self.is_new() and self.has_value_changed("lead_owner") and self.lead_owner:
 			self.share_with_agent(self.lead_owner)
@@ -150,6 +150,9 @@ class CRMLead(Document):
 
 	def before_save(self):
 		self.apply_sla()
+
+	def on_update(self):
+		apply_number_change(self)
 
 	def validate_status(self):
 		if self.is_new() and not self.status:

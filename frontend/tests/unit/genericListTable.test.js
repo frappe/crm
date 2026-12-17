@@ -287,6 +287,29 @@ describe('generic list table', () => {
     expect(cells[2].querySelector('[data-row-actions]')).not.toBeNull()
   })
 
+  it("opens ⋯'s menu, not the row, when the press's click is stopped on window", async () => {
+    await mountList({ rowActions: [{ label: 'Copy' }] })
+    const trigger = rowEl('T-1').querySelector('[aria-haspopup=menu]')
+    // as frappe-ui's Dropdown swallows the click of the press that opened it
+    const swallow = (event) => event.stopPropagation()
+    window.addEventListener('click', swallow, { capture: true, once: true })
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    })
+    trigger.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+  })
+
+  it('leaves clicks outside a menu trigger to the row link', async () => {
+    await mountList({ rowActions: [{ label: 'Copy' }] })
+    const cell = rowEl('T-1').querySelector('[data-row-name]')
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    cell.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(false)
+  })
+
   it('asks for the exact count from a capped total', async () => {
     await mountList({ totalCapped: true })
     const total = [...root.querySelectorAll('button')].find((b) =>

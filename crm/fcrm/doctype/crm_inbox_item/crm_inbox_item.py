@@ -6,7 +6,10 @@ from frappe.model.document import Document
 
 
 class CRMInboxItem(Document):
-	"""One lead or deal in one user's Inbox; no user is Unassigned. `crm.api.inbox.writers` writes it."""
+	"""One lead or deal in one user's Inbox (no user is Unassigned), or one Unmatched sender (no reference).
+
+	`crm.api.inbox.writers` and `crm.api.inbox.unmatched` write it.
+	"""
 
 	# begin: auto-generated types
 	# This code is auto-generated. Do not modify anything in this block.
@@ -41,3 +44,5 @@ def on_doctype_update():
 	frappe.db.add_index("CRM Inbox Item", ["reference_doctype", "reference_name"])
 	# the "all" scope and the snooze job read one status across users, newest first
 	frappe.db.add_index("CRM Inbox Item", ["status", "last_message_at"])
+	# Unmatched: a link or a late-linked call rebuilds one sender's rows
+	frappe.db.add_index("CRM Inbox Item", ["sender"])

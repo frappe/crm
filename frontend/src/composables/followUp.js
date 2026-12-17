@@ -18,11 +18,12 @@ export function createFollowUp({ doctype, docname, title, dueDate }) {
 
 // Each place that adds a follow-up shows the same toast and records it the same way.
 export function useAddFollowUp(source) {
-  const { completeStep } = useCrmOnboarding()
   const { capture } = useTelemetry()
 
+  // the onboarding status loads only when a follow-up is made: a feed of
+  // emails would otherwise ask for it once per email
   function recordCreated(doctype) {
-    completeStep('create_first_task')
+    useCrmOnboarding().completeStep('create_first_task')
     capture('follow_up_created', { doctype, ...(source && { source }) })
   }
 

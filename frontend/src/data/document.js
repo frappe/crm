@@ -295,7 +295,8 @@ export function useDocument(
     onSaved(Object.keys(sent?.params?.fieldname || {}), { quiet })
   }
 
-  async function saveWithModified({ onSuccess, onError, quiet } = {}) {
+  async function saveWithModified(options = {}, confirm = {}) {
+    const { onSuccess, onError, quiet } = options
     const resource = documentsCache[doctype][docname]
     const values = getWritableChanges(
       meta.doctypeMeta.value,
@@ -316,6 +317,7 @@ export function useDocument(
             resource.originalDoc[field] ?? null,
           ]),
         ),
+        ...confirm,
       })
       resource.conflict = null
       await resource.reload()
@@ -323,7 +325,12 @@ export function useDocument(
       onSuccess?.(resource.doc)
       return resource.doc
     } catch (err) {
-      if (err.exc_type === 'TimestampMismatchError') {
+      if (isRecipientChangeRefusal(err)) {
+        if (await confirmRecipientChange(err)) {
+          return saveWithModified(options, CONFIRM_RECIPIENT_CHANGE)
+        }
+        restoreSavedValues(resource, Object.keys(values))
+      } else if (err.exc_type === 'TimestampMismatchError') {
         resource.conflict = { values }
       } else {
         triggerOnError(err)

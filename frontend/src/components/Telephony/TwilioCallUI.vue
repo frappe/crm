@@ -114,7 +114,7 @@
         :label="contact.full_name"
         class="relative flex !h-5 !w-5 items-center justify-center"
       />
-      <div class="max-w-[120px] truncate">
+      <div class="max-w-[120px] truncate" data-call-name>
         {{ contact?.full_name ?? __('Unknown') }}
       </div>
     </div>

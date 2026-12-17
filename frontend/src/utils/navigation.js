@@ -8,6 +8,7 @@ import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import PinIcon from '@/components/Icons/PinIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideHouse from '~icons/lucide/house'
+import LucideInbox from '~icons/lucide/inbox'
 import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
 import router from '@/router'
 import { BUILT_IN_PAGES, getDoctypeRoute } from '@/utils/doctypeRoutes'
@@ -27,6 +28,12 @@ export const navigationItems = [
     label: 'Dashboard',
     icon: LucideLayoutDashboard,
     route: 'Dashboard',
+  },
+  {
+    key: 'inbox',
+    label: 'Inbox',
+    icon: LucideInbox,
+    route: 'Inbox',
   },
   { key: 'leads', label: 'Leads', icon: LeadsIcon, route: 'Leads', goTo: 'L' },
   { key: 'deals', label: 'Deals', icon: DealsIcon, route: 'Deals', goTo: 'D' },

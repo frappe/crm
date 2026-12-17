@@ -1,4 +1,4 @@
-<!-- The collapsed composer: Reply to the record (or Add a comment) and a Comment button; a waiting draft shows its opening words, as Gameplan's minimized comment box does. -->
+<!-- The collapsed composer: Reply to the record (or Add a comment) and, unless the page leaves it out, a Comment button; a waiting draft shows its opening words, as Gameplan's minimized comment box does. -->
 <template>
   <div
     class="flex items-center gap-1 rounded-6 bg-surface-elevation-2 py-1.5 pl-2 pr-1.5 shadow-md"
@@ -41,7 +41,7 @@
     />
     <!-- named and filled, so Comment reads as the second way to write -->
     <ShortcutTooltip
-      v-if="canEmail"
+      v-if="canEmail && canComment"
       :label="__('Comment')"
       :combo="getShortcutCombo(SHORTCUTS.comment)"
     >
@@ -67,6 +67,8 @@ const props = defineProps({
   /** The record's title as the header shows it. */
   title: { type: String, required: true },
   canEmail: { type: Boolean, default: false },
+  /** Shows the Comment button beside Reply. */
+  canComment: { type: Boolean, default: true },
   /** The closed writer an unsent draft waits in: 'email', 'comment' or null. */
   draft: { type: String, default: null },
   /** The draft's opening words. */

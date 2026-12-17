@@ -3,10 +3,13 @@ from typing import Literal
 import frappe
 
 from crm.api.inbox import actions
-from crm.api.inbox.items import InboxQuery
+from crm.api.inbox.items import InboxQuery, check_page_length
 from crm.api.inbox.realtime import get_counts as get_user_counts
+from crm.api.inbox.unmatched import link as unmatched
+from crm.api.inbox.unmatched.pane import get_sender_messages as get_unmatched_messages
+from crm.api.inbox.unmatched.rows import get_rows as get_unmatched_rows
 
-Folder = Literal["Inbox", "Snoozed", "Done"]
+Folder = Literal["Inbox", "Snoozed", "Done", "Unmatched"]
 Scope = Literal["me", "unassigned", "all", "user"]
 Channel = Literal["Email", "WhatsApp", "Call"]
 
@@ -26,21 +29,27 @@ def get_items(
 	the item fields (`name`, `user`, `reference_doctype`, `reference_name`, `status`,
 	`snoozed_until`, `until_reply`, `is_read`, `last_message_at`, `last_channel`, `last_preview`,
 	`last_source_doctype`, `last_source_name`) and the record's `title`.
-	folder: "Inbox" (open), "Snoozed" or "Done".
+	The "Unmatched" folder lists the user's own rows for senders that match no lead or deal, from
+	the last 30 days: no reference and no `title`, but `sender` (an email address or an E.164
+	phone number) and `sender_name`; `scope`, `user` and `channel` do not apply.
+	folder: "Inbox" (open), "Snoozed", "Done" or "Unmatched".
 	scope: "me" (the default), "unassigned", "all" (every item the user can see) or "user".
 	user: the teammate whose items to list, with scope "user".
 	channel: only items whose latest message is "Email", "WhatsApp" or "Call".
 	start: rows to skip, for paging.
 	page_length: rows to return, 1 to 100.
 	"""
+	if folder == "Unmatched":
+		check_page_length(page_length)
+		return get_unmatched_rows(frappe.session.user, start, page_length)
 	return InboxQuery(folder, scope, user, channel).get_rows(start, page_length)
 
 
 @frappe.whitelist(methods=["GET"])
 def get_counts() -> dict:
-	"""The current user's open Inbox count (read or unread) and snoozed count.
+	"""The current user's open Inbox, snoozed and Unmatched counts.
 
-	Returns {"inbox": int, "snoozed": int}.
+	The Inbox count is open items, read or unread. Returns {"inbox": int, "snoozed": int, "unmatched": int}.
 	"""
 	return get_user_counts(frappe.session.user)
 
@@ -83,3 +92,49 @@ def mark_unread(items: list[str]) -> None:
 	items: CRM Inbox Item names, at most 100.
 	"""
 	actions.set_read(items, False)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_sender_messages(item: str, channel: Channel) -> list[dict]:
+	"""An Unmatched row's sender's messages on one channel, newest first, at most 50.
+
+	Only the messages on no lead or deal that the user can see: emails on their email accounts,
+	WhatsApp for Sales Managers, calls they received (all missed calls for a manager).
+	Email and Call rows have the record timeline's row shape (type, key, timestamp, author, data);
+	WhatsApp rows are WA Message fields (name, direction, from, to, creation, message, mime_type,
+	media_url, status, message_id, context_message_id, reply_to_message).
+	item: the user's own Unmatched CRM Inbox Item.
+	channel: "Email", "WhatsApp" or "Call".
+	"""
+	return get_unmatched_messages(item, channel)
+
+
+@frappe.whitelist(methods=["POST"])
+def link(
+	items: list[str],
+	reference_doctype: Literal["CRM Lead", "CRM Deal"],
+	reference_name: str,
+	add_to_record: bool = True,
+) -> dict:
+	"""Move Unmatched senders' messages onto a lead or deal.
+
+	Moves each sender's messages that are on no lead or deal and that the user can see, then
+	rebuilds the sender's rows: a row stays only for a user who still sees an unlinked message.
+	The record's normal Inbox item follows. Needs write access to the record.
+	Returns {"moved": int (messages moved), "added_to_record": int (addresses or numbers added)}.
+	items: the user's own Unmatched CRM Inbox Item names, at most 100.
+	reference_doctype: "CRM Lead" or "CRM Deal".
+	reference_name: the lead or deal.
+	add_to_record: add each address or number to the record (the lead's empty email or phone, else the deal's primary contact), so new messages match by themselves.
+	"""
+	return unmatched.link(items, reference_doctype, reference_name, add_to_record)
+
+
+@frappe.whitelist(methods=["POST"])
+def discard(items: list[str]) -> None:
+	"""Hide Unmatched rows for the user only.
+
+	The messages stay, and a new message from the sender brings its row back.
+	items: the user's own Unmatched CRM Inbox Item names, at most 100.
+	"""
+	unmatched.discard(items)

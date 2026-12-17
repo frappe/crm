@@ -20,6 +20,8 @@ MESSAGE_FIELDS = (
 	"last_source_name",
 )
 OWNER_FIELDS = {"CRM Lead": "lead_owner", "CRM Deal": "deal_owner"}
+# an incoming call that asks for a call back
+MISSED_CALL_STATUSES = ("No Answer", "Busy", "Failed", "Canceled")
 
 
 @dataclass(frozen=True)
