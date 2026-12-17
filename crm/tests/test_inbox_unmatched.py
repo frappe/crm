@@ -4,7 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
-from crm.api.inbox import discard, get_counts, get_items, get_sender_messages, link
+from crm.api.inbox import discard, get_counts, get_item, get_items, get_sender_messages, link
 from crm.api.inbox.unmatched.rows import add, delete_expired, rebuild
 from crm.api.inbox.unmatched.senders import from_email
 from crm.extends.file import can_read_email_record
@@ -311,6 +311,14 @@ class TestUnmatchedApi(UnmatchedTestCase):
 		frappe.set_user(AGENT)
 		found = get_sender_messages(self.row(sender=NUMBER), "Call")
 		self.assertEqual([row["type"] for row in found], ["call"])
+
+	def test_get_item_gives_the_own_row_with_its_sender(self):
+		receive_email(self.account)
+		frappe.set_user(AGENT)
+		row = get_item(self.row())
+		self.assertEqual((row["sender"], row["sender_name"], row["user"]), (SENDER, "Ana Silva", AGENT))
+		with self.assertRaises(frappe.DoesNotExistError):
+			get_item(self.row(MANAGER))
 
 	def test_only_own_rows(self):
 		receive_email(self.account)
