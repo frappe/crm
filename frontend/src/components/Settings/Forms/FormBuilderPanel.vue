@@ -188,6 +188,7 @@
                                 :always-asked="
                                   lockedFields.includes(f.fieldname)
                                 "
+                                :link-blocked="isBlockedLink(f)"
                                 :guest-select-missing="
                                   f.fieldtype === 'Link' &&
                                   guestSelect[f.options] === false
@@ -209,6 +210,23 @@
                               (e) => addFieldToColumn(col, e)
                             "
                           >
+                            <template #item-label="{ item }">
+                              <Tooltip
+                                v-if="item.disabled"
+                                :text="
+                                  __('Guests can\'t select {0} records', [
+                                    item.af.options,
+                                  ])
+                                "
+                              >
+                                <span class="block truncate">{{
+                                  item.label
+                                }}</span>
+                              </Tooltip>
+                              <span v-else class="block truncate">{{
+                                item.label
+                              }}</span>
+                            </template>
                             <template #trigger="{ open, setOpen }">
                               <Button
                                 class="!h-8 w-full !bg-surface-elevation-2"
@@ -687,6 +705,7 @@ import {
   toast,
   createResource,
   useCall,
+  Tooltip,
 } from 'frappe-ui'
 import FieldCard from '@/components/Settings/Forms/FieldCard.vue'
 import { fieldTypeIcon } from '@/components/Settings/Forms/fieldTypeIcon'
@@ -1349,8 +1368,19 @@ const availableFieldOptions = computed(() => {
   const used = new Set(form.fields.map((f) => f.fieldname))
   return (availableFields.data || [])
     .filter((f) => !used.has(f.fieldname))
-    .map((af) => ({ label: af.label, value: af.fieldname, af }))
+    .map((af) => ({
+      label: af.label,
+      value: af.fieldname,
+      af,
+      disabled: isBlockedLink(af, af.guest_can_select),
+    }))
 })
+
+// published forms accept Link fields only for records guests may select
+function isBlockedLink(f, guestCanSelect = true) {
+  if (!form.published || f.fieldtype !== 'Link') return false
+  return !(guestSelect[f.options] ?? guestCanSelect)
+}
 
 // apply an edit emitted by a FieldCard to the parent-owned field object
 function updateField(f, patch) {
@@ -1510,6 +1540,16 @@ async function save({ silent = false } = {}) {
         toast.error(
           __('Set a default value for hidden required field(s): {0}', [
             missing.map((h) => h.label || h.fieldname).join(', '),
+          ]),
+        )
+      return false
+    }
+    const links = form.fields.filter((f) => isBlockedLink(f))
+    if (links.length) {
+      if (!silent)
+        toast.error(
+          __('Grant guest access or remove before publishing: {0}', [
+            links.map((f) => f.label || f.fieldname).join(', '),
           ]),
         )
       return false

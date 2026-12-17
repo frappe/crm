@@ -32,8 +32,9 @@ def ensure_form_source() -> str:
 
 
 # Fieldtypes a form can render/collect. A `Link` renders as a server-populated,
-# pick-only dropdown (see crm_form.py); excludes types needing a live widget or file
-# upload (Dynamic Link, Table, Attach, …).
+# pick-only dropdown (see crm_form.py); a published form only for doctypes guests may
+# select (see assert_guest_selectable_links). Excludes types needing a live widget or
+# file upload (Dynamic Link, Table, Attach, …).
 SUPPORTED_FIELDTYPES = (
 	"Data",
 	"Small Text",
@@ -148,6 +149,7 @@ def _mappable_fields(document_type: str) -> list[dict]:
 				"options": df.options,
 				"reqd": df.reqd,
 				"default": df.default,
+				"guest_can_select": guest_can_select(df.options) if df.fieldtype == "Link" else None,
 			}
 		)
 	return fields
@@ -380,6 +382,19 @@ def _assert_hidden_defaults_set(hidden: list[dict]):
 		frappe.throw(_("Set a default value before publishing for: {0}").format(", ".join(missing)))
 
 
+def assert_guest_selectable_links(fields: list) -> None:
+	"""Published forms accept Link fields only for doctypes guests may select."""
+	blocked = [
+		f.label or f.fieldname for f in fields if f.fieldtype == "Link" and not guest_can_select(f.options)
+	]
+	if blocked:
+		frappe.throw(
+			_("Published forms accept Link fields only for records guests may select. Remove: {0}").format(
+				", ".join(blocked)
+			)
+		)
+
+
 def _validated_visible_fields(document_type: str, fields: list[dict]) -> list[dict]:
 	"""Re-apply the catalog the picker filters by: `accept()` lets a public visitor
 	write anything listed in `web_form_fields`."""
@@ -428,6 +443,7 @@ def set_published(name: str, published: bool):
 	doc = get_crm_form(name)
 	if published:
 		_assert_hidden_defaults_set(_load_hidden_fields(doc))
+		assert_guest_selectable_links(doc.web_form_fields)
 	doc.crm_published = 1 if published else 0
 	doc.published = doc.crm_published  # mirror onto the native flag (see save_crm_form)
 	doc.save(ignore_permissions=True)
@@ -528,6 +544,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	hidden = _validated_hidden_fields(form["document_type"], hidden or [])
 	if doc.crm_published:
 		_assert_hidden_defaults_set(hidden)
+		assert_guest_selectable_links(doc.web_form_fields)
 	doc.crm_hidden_defaults = json.dumps(hidden) if hidden else ""
 
 	doc.save(ignore_permissions=True)
