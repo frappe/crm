@@ -144,6 +144,7 @@
         :description="__('Pick one from the list to read and reply.')"
       />
     </template>
+    <InboxSnoozePicker v-model:open="showPicker" @snooze="snoozePickedRows" />
   </div>
 </template>
 
@@ -154,6 +155,7 @@ import { useMenuAim } from '@/components/ContextMenu/recordMenu'
 import InboxHeader from '@/components/Inbox/InboxHeader.vue'
 import InboxPane from '@/components/Inbox/InboxPane.vue'
 import InboxRow from '@/components/Inbox/InboxRow.vue'
+import InboxSnoozePicker from '@/components/Inbox/InboxSnoozePicker.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
@@ -389,7 +391,7 @@ const emptyState = computed(() => {
   }
 })
 
-// right-click on a row: Done, Snooze and Assign to me where the user may,
+// right-click on a row: Done, Snooze, Move back to Inbox and Assign to me where the user may,
 // mark it read or unread, open its lead or deal, copy its link
 const aim = useMenuAim((target) => {
   const name = target.closest?.('[data-item]')?.dataset.item
@@ -433,7 +435,7 @@ function getRowMenuGroups(row) {
 }
 
 // Done on the user's own or unassigned items not done yet, Snooze on their
-// own, Assign to me on one of anyone else's
+// own, Move back to Inbox on their own snoozed ones, Assign to me on one of anyone else's
 function itemActions(picked) {
   const own = picked.every(isOwn)
   const canDone = picked.every(
@@ -460,8 +462,19 @@ function itemActions(picked) {
           icon: 'lucide-reply',
           onClick: () => rowActions.snooze(picked, { untilReply: true }),
         },
+        {
+          label: __('Pick date and time'),
+          icon: 'lucide-calendar',
+          onClick: () => (pickerRows.value = picked),
+        },
       ],
     },
+    own &&
+      picked.every((row) => row.status === 'Snoozed') && {
+        label: __('Move back to Inbox'),
+        icon: 'lucide-inbox',
+        onClick: () => rowActions.unsnooze(picked),
+      },
     picked.length === 1 &&
       !own && {
         label: __('Assign to me'),
@@ -469,6 +482,18 @@ function itemActions(picked) {
         onClick: () => rowActions.assignToMe(picked[0]),
       },
   ].filter(Boolean)
+}
+
+// the rows whose Snooze menu chose "Pick date and time", while the picker is open
+const pickerRows = shallowRef(null)
+const showPicker = computed({
+  get: () => Boolean(pickerRows.value),
+  set: (show) => show || (pickerRows.value = null),
+})
+function snoozePickedRows(choice) {
+  const picked = pickerRows.value
+  pickerRows.value = null
+  if (picked) rowActions.snooze(picked, choice)
 }
 
 // the user's own items: Mark as read on unread ones, Mark as unread on read ones
