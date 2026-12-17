@@ -196,6 +196,7 @@ import {
   getPhoneTitle,
 } from '@/utils/genericListPhone'
 import { endsSelect, getOneRecordSheet } from '@/utils/phoneSelection'
+import { getStandardRecordOpener } from '@/pageFiles/standardPage'
 import { Skeleton } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -321,6 +322,11 @@ const sheetActions = computed(() => {
     },
   })
   return getOneRecordSheet({
+    openStandard: getStandardRecordOpener(
+      router,
+      props.view.doctype,
+      getRecordRoute(props.view.doctype, record.name),
+    ),
     copyLink: () => copyLink(record),
     rowOptions: getPhoneRowActions(props.rowActions, record),
     bulkOptions: selectionActions.value,

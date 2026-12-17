@@ -9,6 +9,7 @@
       view: route.query.view || null,
       query: route.query,
     }"
+    :standardRoute="getStandardPage(route)?.route"
   />
   <GenericList v-else :doctype="doctype" />
 </template>
@@ -18,6 +19,7 @@ import GenericList from '@/pages/GenericList.vue'
 import ReplacedPage from '@/components/ReplacedPage.vue'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getReplacement, isStandardRoute } from '@/pageFiles/pages'
+import { getStandardPage } from '@/pageFiles/standardPage'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'

@@ -1,6 +1,8 @@
-// A generic list row's right-click menu: Open, Open in new tab and Copy link,
+// A generic list row's right-click menu: Open, Open in new tab, Open standard
+// page (where an app's page replaces the record page) and Copy link,
 // the list script's row actions, then the bulk actions for that record with
 // Delete last; inside a multi-selection, the selection's bulk actions.
+import { standardPageItem } from '@/pageFiles/standardPage'
 import { getBulkOptions } from '@/utils/bulkLayout'
 
 const FIELD_SELECTOR =
@@ -24,6 +26,7 @@ export function isSelectionMenu(name, selection) {
 /**
  * The menu's option groups. `bulk` is the bulk layout for the records the
  * menu acts on; `selectionCount` is set when that is a multi-selection.
+ * `openStandard` opens the standard record page; null where none replaces it.
  */
 export function getRowContextMenu({
   selectionCount = 0,
@@ -31,6 +34,7 @@ export function getRowContextMenu({
   bulk,
   open,
   openInNewTab,
+  openStandard = null,
   copyLink,
 }) {
   const bulkGroups = [
@@ -57,8 +61,9 @@ export function getRowContextMenu({
         icon: 'lucide-external-link',
         onClick: openInNewTab,
       },
+      standardPageItem(openStandard),
       { label: __('Copy link'), icon: 'lucide-link', onClick: copyLink },
-    ],
+    ].filter(Boolean),
   }
   const rowGroup = { group: '', hideLabel: true, options: rowOptions }
   return [openGroup, rowGroup, ...bulkGroups].filter(

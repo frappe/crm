@@ -1,5 +1,6 @@
 // The Cards view's card: what a doctype's cards.js says it shows, with the
 // defaults, as GenericCardsView draws it.
+import { standardPageItem } from '@/pageFiles/standardPage'
 import {
   BODY_LINES,
   MAX_FOOTER_FIELDS,
@@ -82,11 +83,13 @@ export function getCardBody(row, layout, meta = null) {
 
 /**
  * A card's ⋯ and right-click menu: Open, Open full page (a record that opens
- * in a dialog) and Copy link, then the list script's row actions, then Delete.
+ * in a dialog), Open standard page (where an app's page replaces the record
+ * page) and Copy link, then the list script's row actions, then Delete.
  */
 export function getCardMenu({
   open,
   openFullPage = null,
+  openStandard = null,
   copyLink,
   rowOptions = [],
   remove = null,
@@ -97,6 +100,7 @@ export function getCardMenu({
       option('Open', 'lucide-arrow-up-right', open),
       openFullPage &&
         option('Open full page', 'lucide-maximize-2', openFullPage),
+      standardPageItem(openStandard),
       option('Copy link', 'lucide-link', copyLink),
     ],
     rowOptions,

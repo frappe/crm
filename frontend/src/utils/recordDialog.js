@@ -2,6 +2,8 @@
 // dialog over the page it was opened on. Over its own list its address is its
 // own, such as /tasks/<name>. Over any other page that page keeps its URL and
 // the dialog lives in its hash, "#tasks/<name>", so a reload reopens both.
+// `?standard=1` on the address, or after the hash, draws the dialog's standard
+// body where an app's page replaces it (views.json "body").
 import { toast } from 'frappe-ui'
 import pageRoutes from '../../../crm/api/page_routes.json'
 import {
@@ -10,13 +12,17 @@ import {
   getDoctypeRoute,
   getFullPageRoute,
   getRouteRecord,
+  getStandardRoute,
+  STANDARD_PAGE_QUERY,
 } from '@/utils/doctypeRoutes'
+import { isStandardRoute } from '@/pageFiles/pages'
 import { isDialogRecord } from '@/pageFiles/views'
 import { shallowRef, watch } from 'vue'
 import { START_LOCATION } from 'vue-router'
 
 /**
- * The record open in the dialog: `{ doctype, name, path, under, pageLoad }`.
+ * The record open in the dialog: `{ doctype, name, standard, path, under, pageLoad }`.
+ * `standard`: the address asks for the standard body (`?standard=1`).
  * `path` is the URL that holds it open; `under` is the list under a record
  * address, and null for a hash, whose route is the page under it. `pageLoad`:
  * the page was loaded at that URL, so the page under it shows its own
@@ -37,9 +43,13 @@ export function getDialogRecord(route) {
   return record && isDialogRecord(record.doctype) ? record : null
 }
 
-/** The dialog record a hash such as "#tasks/<name>" opens, as `{ doctype, name }`, or null. */
+/**
+ * The dialog record a hash such as "#tasks/<name>" opens, as `{ doctype,
+ * name, standard }`, or null. "#tasks/<name>?standard=1" asks for the standard body.
+ */
 export function parseRecordDialogHash(hash) {
-  const [word, ...rest] = (hash || '').replace(/^#/, '').split('/')
+  const [address, search = ''] = (hash || '').replace(/^#/, '').split('?')
+  const [word, ...rest] = address.split('/')
   const doctype = Object.keys(pageRoutes.built_in_pages).find(
     (doctype) =>
       pageRoutes.built_in_pages[doctype].form === word &&
@@ -47,16 +57,20 @@ export function parseRecordDialogHash(hash) {
   )
   if (!doctype || !rest.length || !rest.join('/')) return null
   try {
-    return { doctype, name: decodeURIComponent(rest.join('/')) }
+    const name = decodeURIComponent(rest.join('/'))
+    const standard =
+      new URLSearchParams(search).get(STANDARD_PAGE_QUERY) === '1'
+    return { doctype, name, standard }
   } catch {
     return null
   }
 }
 
-/** The hash that opens a record's dialog over any page: its address's words. */
-export function getRecordDialogHash(doctype, name) {
+/** The hash that opens a record's dialog over any page: its address's words; `standard` adds `?standard=1`. */
+export function getRecordDialogHash(doctype, name, standard = false) {
   const word = pageRoutes.built_in_pages[doctype].form
-  return `#${word}/${encodeURIComponent(name)}`
+  const search = standard ? `?${STANDARD_PAGE_QUERY}=1` : ''
+  return `#${word}/${encodeURIComponent(name)}${search}`
 }
 
 /** The dialog record a route holds open, by its address or its hash, or null. */
@@ -80,7 +94,11 @@ export function getRecordDialogRedirect(to, from) {
   }
   const page = getDialogRecord(from) ? recordDialog.value?.under : from
   if (!page || page.name === BUILT_IN_PAGES[record.doctype].list) return null
-  const hash = getRecordDialogHash(record.doctype, record.name)
+  const hash = getRecordDialogHash(
+    record.doctype,
+    record.name,
+    isStandardRoute(to),
+  )
   return { path: page.path, query: page.query, hash }
 }
 
@@ -110,7 +128,14 @@ export function afterRecordDialogNavigation(router, to, from, failure) {
       ? recordDialog.value?.under ||
         router.resolve(getDoctypeRoute(record.doctype))
       : withoutDialogHash(router, from)
-    recordDialog.value = { ...record, path: to.fullPath, under, pageLoad }
+    const standard = isStandardRoute(to)
+    recordDialog.value = {
+      ...record,
+      standard,
+      path: to.fullPath,
+      under,
+      pageLoad,
+    }
     return
   }
   const hashed = parseRecordDialogHash(to.hash)
@@ -140,6 +165,17 @@ export function closeRecordDialog(router, request) {
     !parseRecordDialogHash(backHash && `#${backHash}`)
   if (isPageBefore) router.back()
   else router.replace({ path, query, hash: '' })
+}
+
+/** Draw `request`'s dialog with its standard body: the same address with `?standard=1`, in place of this one. */
+export function openStandardRecordDialog(router, request) {
+  if (request.under) {
+    const route = router.resolve(request.path)
+    return router.replace(getStandardRoute(route))
+  }
+  const { path, query } = router.currentRoute.value
+  const hash = getRecordDialogHash(request.doctype, request.name, true)
+  return router.replace({ path, query, hash })
 }
 
 /**

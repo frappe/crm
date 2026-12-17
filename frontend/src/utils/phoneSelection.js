@@ -1,5 +1,6 @@
 // The phone list's Select mode: a long-press on a row or card turns it on with
 // that record picked, and its Actions sheet is the record's menu when one is picked.
+import { standardPageItem } from '@/pageFiles/standardPage'
 import { toggleName } from '@/utils/genericListKeys'
 
 /** Select mode after a long-press on `name`: on, with it picked; while selecting, it toggles as a tap does. */
@@ -26,16 +27,23 @@ export function endsSelect(before = [], after = []) {
 }
 
 /**
- * The Actions sheet's groups for one picked record: Copy link and the list
- * script's row actions, then the bulk actions, then Delete (`theme: 'red'`).
+ * The Actions sheet's groups for one picked record: Open standard page (where
+ * an app's page replaces the record page), Copy link and the list script's row
+ * actions, then the bulk actions, then Delete (`theme: 'red'`).
  */
-export function getOneRecordSheet({ copyLink, rowOptions = [], bulkOptions }) {
+export function getOneRecordSheet({
+  openStandard = null,
+  copyLink,
+  rowOptions = [],
+  bulkOptions,
+}) {
   const isRed = (option) => option.theme === 'red'
   return [
     [
+      standardPageItem(openStandard),
       { label: __('Copy link'), icon: 'lucide-link', onClick: copyLink },
       ...rowOptions,
-    ],
+    ].filter(Boolean),
     bulkOptions.filter((option) => !isRed(option)),
     bulkOptions.filter(isRed),
   ]

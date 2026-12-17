@@ -93,7 +93,11 @@ export function getDoctypeRoute(
   { viewType, view, standard = false } = {},
 ) {
   const route = getPageRoute(doctype, name, { viewType, view })
-  if (!route || !standard) return route
+  return route && standard ? getStandardRoute(route) : route
+}
+
+/** `route` with `?standard=1`: its standard page, though an app's page replaces it. */
+export function getStandardRoute(route) {
   return { ...route, query: { ...route.query, [STANDARD_PAGE_QUERY]: '1' } }
 }
 
