@@ -9,7 +9,6 @@ from crm.api.inbox.unmatched.senders import SenderMessage
 from crm.api.inbox.unmatched.sources import UnlinkedMessages
 from crm.api.inbox.writers import ITEM, REOPENED
 
-
 ROW_FIELDS = list(dict.fromkeys((*ITEM_FIELDS, "sender", "sender_name")))
 
 
