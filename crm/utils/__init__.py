@@ -191,7 +191,7 @@ def create_lead_from_incoming_email(doc: Communication, method: str | None = Non
 	if frappe.db.exists("CRM Lead", {"email": doc.sender}):
 		return
 
-	if _is_automated_email_sender(doc.sender):
+	if is_automated_email_sender(doc.sender):
 		return
 
 	lead = frappe.new_doc("CRM Lead")
@@ -230,7 +230,7 @@ _AUTOMATED_SENDER_LOCAL_PARTS = frozenset(
 )
 
 
-def _is_automated_email_sender(sender: str | None) -> bool:
+def is_automated_email_sender(sender: str | None) -> bool:
 	"""Newsletters and machine mail should not become CRM Leads.
 
 	Communication does not store the raw headers, so Auto-Submitted and

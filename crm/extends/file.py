@@ -34,16 +34,31 @@ def has_readable_email_file(file_url: str) -> bool:
 
 
 def can_read_email_record(communication: str | None) -> bool:
-	"""True if the email is on a lead or deal the user can read, by CRM's rules and hierarchy."""
+	"""True if the email is on a lead or deal the user can read, by CRM's rules and hierarchy,
+	or is on no record and came in on one of the user's email accounts (Unmatched)."""
 	if not communication:
 		return False
 	email = frappe.db.get_value(
-		"Communication", communication, ["reference_doctype", "reference_name"], as_dict=True
+		"Communication",
+		communication,
+		["reference_doctype", "reference_name", "email_account", "sent_or_received"],
+		as_dict=True,
 	)
-	if not email or email.reference_doctype not in EMAIL_RECORD_DOCTYPES or not email.reference_name:
+	if not email:
+		return False
+	if not email.reference_doctype and not email.reference_name:
+		return is_unmatched_email_reader(email)
+	if email.reference_doctype not in EMAIL_RECORD_DOCTYPES or not email.reference_name:
 		return False
 	try:
 		return frappe.has_permission(email.reference_doctype, "read", doc=email.reference_name)
 	except frappe.DoesNotExistError:
 		frappe.clear_last_message()
 		return False
+
+
+def is_unmatched_email_reader(email) -> bool:
+	if email.sent_or_received != "Received" or not email.email_account:
+		return False
+	filters = {"parent": frappe.session.user, "parenttype": "User", "email_account": email.email_account}
+	return bool(frappe.db.exists("User Email", filters))

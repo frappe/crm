@@ -10,7 +10,8 @@ from crm.api import activity
 from crm.api import lead as lead_api
 from crm.api.activity.interactions import get_routed_record, record
 from crm.api.deprecation import moved_to
-from crm.api.inbox.writers import Message, add_inbound, clear
+from crm.api.inbox.unmatched.hooks import on_call as on_unmatched_call
+from crm.api.inbox.writers import MISSED_CALL_STATUSES, Message, add_inbound, clear
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 from crm.integrations.phone_lookup import find_contact_by_phone_number
 from crm.utils import seconds_to_duration
@@ -33,7 +34,6 @@ CALL_LOG_FIELDS = (
 	"creation",
 	"recording_url",
 )
-MISSED_CALL_STATUSES = ("No Answer", "Busy", "Failed", "Canceled")
 # get_call_log lists at most this many notes and tasks
 LINKED_LIMIT = 50
 NOTE_TEXT_LENGTH = 300
@@ -99,6 +99,7 @@ class CRMCallLog(Document):
 		"""A missed incoming call asks for a call back; an answered one clears the record's items."""
 		if self.type != "Incoming":
 			return
+		on_unmatched_call(self)
 		references = set(self.get_crm_references().items())
 		before = self.get_doc_before_save()
 		# telephony integrations link the record in a later save than the one that sets the status

@@ -34,8 +34,7 @@ class InboxQuery:
 		self.table = frappe.qb.DocType(ITEM)
 
 	def get_rows(self, start: int, page_length: int) -> list[dict]:
-		if page_length < 1 or page_length > MAX_PAGE_LENGTH:
-			frappe.throw(_("page_length must be between 1 and {0}").format(MAX_PAGE_LENGTH))
+		check_page_length(page_length)
 		query = (
 			frappe.qb.from_(self.table)
 			.select(*(self.table[field] for field in ITEM_FIELDS))
@@ -78,6 +77,11 @@ class InboxQuery:
 		for other in conditions[1:]:
 			condition |= other
 		return condition
+
+
+def check_page_length(page_length: int):
+	if page_length < 1 or page_length > MAX_PAGE_LENGTH:
+		frappe.throw(_("page_length must be between 1 and {0}").format(MAX_PAGE_LENGTH))
 
 
 def readable_names(doctype: str):
