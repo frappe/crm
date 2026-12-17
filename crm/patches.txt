@@ -51,3 +51,5 @@ crm.patches.v1_0.credit_past_call_sla_responses
 crm.patches.v1_0.encrypt_exotel_webhook_verify_token
 crm.patches.v1_0.move_default_views_to_user_defaults
 crm.patches.v1_0.add_insights_roles
+crm.patches.v1_0.encrypt_facebook_page_tokens
+crm.patches.v1_0.encrypt_twilio_api_secret
