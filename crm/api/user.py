@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.auth import LoginAttemptTracker
 from frappe.rate_limiter import rate_limit
+from frappe.utils import cint
 from frappe.utils.password import check_password, update_password
 
 from crm.fcrm.doctype.crm_dashboard.home_scope import SALES_ROLES
@@ -38,7 +39,8 @@ def change_password(old_password: str, new_password: str):
 		tracker.add_success_attempt()
 
 	validate_password_strength(new_password)
-	update_password(user=user, pwd=new_password, logout_all_sessions=False)
+	logout_others = cint(frappe.get_system_settings("logout_on_password_reset"))
+	update_password(user=user, pwd=new_password, logout_all_sessions=logout_others)
 	return _("Password Updated Successfully")
 
 
