@@ -49,6 +49,7 @@ def stored_grouping(name):
 
 class TestCRMViewSettings(FrappeTestCase):
 	def setUp(self):
+		self.addCleanup(frappe.set_user, frappe.session.user)
 		frappe.set_user(AGENT)
 		frappe.db.delete("CRM View Settings", {"user": AGENT})
 
