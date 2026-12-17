@@ -47,7 +47,16 @@ class SenderLink:
 			latest = frappe.get_doc("WA Message", names[0])
 			update_reference_modified(latest)
 			record_interaction(latest)
+			self.take_whatsapp_chats(names)
 		return len(names)
+
+	def take_whatsapp_chats(self, names: list[str]) -> None:
+		"""The sender's next replies follow to the record, even when its number is not added there."""
+		from crm.api.whatsapp_conversation import holder, move
+
+		for profile in set(frappe.get_all("WA Message", filters={"name": ("in", names)}, pluck="to")):
+			if not holder(profile):
+				move(profile, self.doctype, self.docname)
 
 	def move_calls(self) -> int:
 		calls = self.messages.get_calls(fields=("name",))

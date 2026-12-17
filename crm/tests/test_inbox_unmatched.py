@@ -7,6 +7,7 @@ from frappe.utils import add_days, now_datetime
 from crm.api.inbox import discard, get_counts, get_items, get_sender_messages, link
 from crm.api.inbox.unmatched.rows import add, delete_expired, rebuild
 from crm.api.inbox.unmatched.senders import from_email
+from crm.api.whatsapp_conversation import holder
 from crm.extends.file import can_read_email_record
 from crm.patches.v1_0.backfill_unmatched_inbox_items import execute as backfill
 from crm.tests import requires_whatsapp
@@ -70,14 +71,14 @@ def miss_call(receiver=None, number=NUMBER, status="No Answer"):
 	).insert(ignore_permissions=True)
 
 
-def receive_whatsapp():
+def receive_whatsapp(**recipient):
 	message = frappe.get_doc(
 		{
 			"doctype": "WA Message",
 			"direction": "Incoming",
 			"status": "Sent",
 			"message": "Hi, is this still available?",
-			**make_whatsapp_recipient(),
+			**(recipient or make_whatsapp_recipient()),
 		}
 	)
 	message.flags.ignore_permissions = True
@@ -262,6 +263,17 @@ class TestUnmatchedApi(UnmatchedTestCase):
 		frappe.set_user(MANAGER)
 		link([self.row(MANAGER)], "CRM Lead", lead, add_to_record=False)
 		self.assertFalse(frappe.db.get_value("CRM Lead", lead, "email"))
+
+	@requires_whatsapp
+	def test_link_puts_the_whatsapp_chat_on_the_record_so_replies_follow(self):
+		message = receive_whatsapp()
+		lead = make_lead()
+		frappe.set_user(MANAGER)
+		link([self.row(MANAGER, sender=NUMBER)], "CRM Lead", lead, add_to_record=False)
+		frappe.set_user("Administrator")
+		self.assertEqual(holder(message.to), ("CRM Lead", lead))
+		reply = receive_whatsapp(whatsapp_account=message.whatsapp_account, to=message.to)
+		self.assertEqual(reply.reference_docname, lead)
 
 	def test_link_adds_a_number_to_the_deals_primary_contact(self):
 		miss_call(receiver=MANAGER)

@@ -1,6 +1,6 @@
 import frappe
 
-from crm.api.whatsapp import guard_recipient_change
+from crm.api.whatsapp_number_change import NumberChange
 
 
 def validate(doc, method):
@@ -24,10 +24,12 @@ def update_deals_email_mobile_no(doc):
 		if not changed:
 			continue
 
-		guard_recipient_change("CRM Deal", linked_deal.parent, deal.mobile_no, doc.mobile_no)
+		number_change = NumberChange.agreed("CRM Deal", linked_deal.parent, deal.mobile_no, doc.mobile_no)
 		frappe.db.set_value(
 			"CRM Deal", linked_deal.parent, {fieldname: new for fieldname, _old, new in changed}
 		)
+		if number_change:
+			number_change.apply()
 		add_deal_version(linked_deal.parent, changed)
 
 
