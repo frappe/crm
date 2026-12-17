@@ -2,7 +2,8 @@
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <div
-      class="flex w-full flex-col gap-6 px-5 pt-5"
+      class="flex w-full flex-col gap-6 pt-5"
+      :class="isPhone ? 'px-3' : 'px-5'"
       :style="{ paddingBottom: `${bottomInset || 24}px` }"
     >
       <section v-for="thread in threads" :key="thread.key" class="space-y-2">
@@ -47,6 +48,7 @@
 
 <script setup>
 import InboxEmail from '@/components/Inbox/InboxEmail.vue'
+import { isPhone } from '@/composables/phone'
 import { foldEmails, groupEmailsBySubject } from '@/utils/inbox'
 import { Button, ScrollArea } from 'frappe-ui'
 import {

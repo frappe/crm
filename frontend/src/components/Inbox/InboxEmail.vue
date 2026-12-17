@@ -1,6 +1,6 @@
-<!-- One email of the Inbox thread, a card as Suite Mail's thread draws it. Folded: avatar, sender, first words and date on one line; Reply and ⋯ take the date's place on hover; a click opens it, and a click on the open card's header folds it back. Open: sender and address, "to me, Mark" with the full addresses in a popover, the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. -->
+<!-- One email of the Inbox thread, a card as Suite Mail's thread draws it. Folded: avatar, sender, first words and date on one line; Reply and ⋯ take the date's place on hover; a click opens it, and a click on the open card's header folds it back. Open: sender and address, "to me, Mark" with the full addresses in a popover, the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. On a phone a folded card is two lines (sender and date, then the first words), a long-press on the card's head opens the menu, and the address details open in a sheet. -->
 <template>
-  <ActionContextMenu :groups="menu" :title="__('Email')">
+  <ActionContextMenu v-model:open="menuOpen" :groups="menu" :title="__('Email')">
     <div
       class="group/card w-full min-w-0 rounded-6 border border-outline-gray-2 px-4 py-3"
       :class="{
@@ -13,7 +13,21 @@
       @click="folded && emit('open')"
       @keydown.enter.self="folded && emit('open')"
     >
-      <div v-if="folded" class="flex h-6 items-center gap-3">
+      <div v-if="folded && isPhone" ref="head" class="flex gap-3">
+        <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
+        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div class="flex h-5 items-center gap-2">
+            <span
+              class="min-w-0 flex-1 truncate text-md-semibold text-ink-gray-9"
+            >
+              {{ senderName }}
+            </span>
+            <span class="shrink-0 text-xs text-ink-gray-5">{{ time }}</span>
+          </div>
+          <span class="truncate text-base text-ink-gray-7">{{ snippet }}</span>
+        </div>
+      </div>
+      <div v-else-if="folded" class="flex h-6 items-center gap-3">
         <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
         <span
           class="max-w-[40%] shrink-0 truncate text-md-semibold text-ink-gray-9"
@@ -66,6 +80,7 @@
       <template v-else>
         <!-- a click or Enter on the header folds the email back -->
         <div
+          ref="head"
           class="flex cursor-pointer items-start gap-3 pb-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
           role="button"
           tabindex="0"
@@ -75,7 +90,7 @@
           @keydown.space.self.prevent.stop="emit('fold')"
         >
           <Avatar
-            size="2xl"
+            :size="isPhone ? 'xl' : '2xl'"
             :label="avatarLabel"
             :image="email.author?.image"
           />
@@ -104,7 +119,15 @@
               class="flex h-5 min-w-0 items-center gap-1 text-sm text-ink-gray-5"
             >
               <span class="truncate">{{ recipientSummary }}</span>
-              <Popover>
+              <Button
+                v-if="isPhone"
+                variant="ghost"
+                size="xs"
+                icon="lucide-chevron-down"
+                :label="__('Email details')"
+                @click="showDetails = true"
+              />
+              <Popover v-else>
                 <template #trigger>
                   <Button
                     variant="ghost"
@@ -129,6 +152,25 @@
                   </div>
                 </template>
               </Popover>
+              <BottomSheet
+                v-if="isPhone"
+                v-model:open="showDetails"
+                :title="__('Email details')"
+              >
+                <div
+                  class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2.5 px-4 pb-8 text-p-base"
+                  @click.stop
+                >
+                  <template v-for="line in details" :key="line.label">
+                    <span class="whitespace-nowrap text-ink-gray-5">
+                      {{ line.label }}
+                    </span>
+                    <span class="break-words text-ink-gray-8">
+                      {{ line.value }}
+                    </span>
+                  </template>
+                </div>
+              </BottomSheet>
             </div>
             <div class="mt-1 text-xs text-ink-gray-5">{{ fullTime }}</div>
           </div>
@@ -185,6 +227,8 @@ import { useEmailActions } from '@/components/GenericRecord/timeline/emailAction
 import { useEmailFollowUps } from '@/components/GenericRecord/timeline/emailFollowUps'
 import InboxAttachment from '@/components/Inbox/InboxAttachment.vue'
 import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import { isPhone, useBackClose } from '@/composables/phone'
+import { useLongPress } from '@/composables/useLongPress'
 import { usersStore } from '@/stores/users'
 import { copyToClipboard, htmlToText } from '@/utils'
 import { recordRoute } from '@/utils/home'
@@ -197,8 +241,15 @@ import {
   inboxTime,
 } from '@/utils/inbox'
 import EmailContent from '@framework/ui/components/ActivityTimeline/EmailContent.vue'
-import { Avatar, Badge, Button, Popover, Tooltip } from 'frappe-ui'
-import { computed } from 'vue'
+import {
+  Avatar,
+  Badge,
+  BottomSheet,
+  Button,
+  Popover,
+  Tooltip,
+} from 'frappe-ui'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -222,6 +273,17 @@ function onHeaderClick(event) {
   event.stopPropagation()
   emit('fold')
 }
+
+// a phone opens the menu with a long-press on the card's head (the body keeps text selection)
+const menuOpen = ref(false)
+useLongPress(useTemplateRef('head'), () => {
+  if (isPhone.value) menuOpen.value = true
+})
+const showDetails = ref(false)
+useBackClose(
+  () => showDetails.value,
+  () => (showDetails.value = false),
+)
 
 const router = useRouter()
 const users = usersStore()

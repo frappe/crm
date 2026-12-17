@@ -1,12 +1,18 @@
-<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. A name shows its person's card on hover; an unknown number shows none. -->
+<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. A name shows its person's card on hover; an unknown number shows none. On a phone a long-press on a card's head opens its menu. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
-    <div class="flex w-full flex-col gap-2 px-5 py-5">
+    <div
+      ref="cards"
+      class="flex w-full flex-col gap-2 py-5"
+      :class="isPhone ? 'px-3' : 'px-5'"
+    >
       <ActionContextMenu
         v-for="row in rows"
         :key="row.name"
+        :open="pressed === row.name"
         :groups="row.menu"
         :title="__('Call')"
+        @update:open="(open) => (pressed = open ? row.name : null)"
       >
         <div
           class="w-full min-w-0 rounded-6 border border-outline-gray-2 px-4 py-3"
@@ -19,7 +25,7 @@
           @click="row.canOpen && !row.isOpen && opened.add(row.name)"
           @keydown.enter.self="row.canOpen && opened.add(row.name)"
         >
-          <div v-if="!row.isOpen" class="flex gap-3">
+          <div v-if="!row.isOpen" class="flex gap-3" :data-call-head="row.name">
             <span
               class="flex size-6 shrink-0 items-center justify-center rounded-full"
               :class="row.circle"
@@ -68,6 +74,7 @@
           <template v-else>
             <div
               class="flex cursor-pointer items-start gap-3 pb-4"
+              :data-call-head="row.name"
               @click="opened.delete(row.name)"
             >
               <span
@@ -147,7 +154,9 @@ import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import { isPhone } from '@/composables/phone'
 import { callEnabled } from '@/composables/telephony'
+import { useLongPress } from '@/composables/useLongPress'
 import { openActivityForm } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
 import { copyToClipboard, sanitizeHTML } from '@/utils'
@@ -155,7 +164,7 @@ import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
 import { fullDateTime, getCallLines, inboxTime } from '@/utils/inbox'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { Button, ScrollArea, Tooltip } from 'frappe-ui'
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -172,6 +181,13 @@ const { makeCall } = globalStore()
 
 // calls the user opened, until the item closes
 const opened = reactive(new Set())
+
+// the call whose menu a phone's long-press opened
+const pressed = ref(null)
+useLongPress(useTemplateRef('cards'), (event) => {
+  const name = event.target.closest?.('[data-call-head]')?.dataset.callHead
+  if (name && isPhone.value) pressed.value = name
+})
 
 const rows = computed(() =>
   [...props.calls]

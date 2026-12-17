@@ -4,7 +4,8 @@ import { ref } from 'vue'
 
 /**
  * Done, Snooze and Assign to me on Inbox items, the pane's buttons and a list
- * row's menu. Each takes the item out of the list: `removed(name)` runs once
+ * row's menu; Done and Snooze also take several rows (a phone's selection).
+ * Each takes the items out of the list: `removed(name)` runs for each once
  * the server has it (Assign to me only on an Unassigned item: a teammate keeps
  * theirs). `acting` is true while one runs.
  */
@@ -12,12 +13,12 @@ export function useInboxActions(removed) {
   const { user } = sessionStore()
   const acting = ref(false)
 
-  async function act(method, params, item, { remove = true } = {}) {
+  async function act(method, params, items, { remove = true } = {}) {
     if (acting.value) return false
     acting.value = true
     try {
       await call(method, params)
-      if (remove) removed(item.name)
+      if (remove) [].concat(items).forEach((item) => removed(item.name))
       return true
     } catch (error) {
       toast.error(error.messages?.[0] || error.message || __('Error'))
@@ -27,15 +28,18 @@ export function useInboxActions(removed) {
     }
   }
 
-  const markDone = (item) =>
-    act('crm.api.inbox.mark_done', { items: [item.name] }, item)
+  const names = (items) => [].concat(items).map((item) => item.name)
 
-  /** `until` in the system's time zone, or `untilReply`. */
-  const snooze = (item, { until, untilReply }) =>
+  /** One item or several. */
+  const markDone = (items) =>
+    act('crm.api.inbox.mark_done', { items: names(items) }, items)
+
+  /** One item or several; `until` in the system's time zone, or `untilReply`. */
+  const snooze = (items, { until, untilReply }) =>
     act(
       'crm.api.inbox.snooze',
-      { items: [item.name], until, until_reply: untilReply },
-      item,
+      { items: names(items), until, until_reply: untilReply },
+      items,
     )
 
   // the assignment gives the user an item of their own for the record

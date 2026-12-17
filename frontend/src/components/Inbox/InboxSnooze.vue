@@ -1,15 +1,21 @@
-<!-- The reading pane's Snooze menu: a time, until the customer replies, or a picked date and time. On a snoozed item the button says when it comes back. -->
+<!-- The reading pane's Snooze menu: a time, until the customer replies, or a picked date and time. On a snoozed item the button says when it comes back. On a phone the menu and the date picker are bottom sheets. -->
 <template>
-  <Dropdown v-model:open="open" :options="options" align="end">
+  <DropdownSheet
+    v-model:open="open"
+    :options="options"
+    :title="__('Snooze until')"
+    align="end"
+  >
     <ShortcutTooltip
       :label="__('Snooze')"
       :combo="getShortcutCombo(SHORTCUTS.inboxSnooze)"
     >
+      <!-- a phone's action bar names the button -->
       <Button
-        v-if="label"
+        v-if="label || isPhone"
         variant="ghost"
         iconLeft="lucide-alarm-clock"
-        :label="label"
+        :label="label || __('Snooze')"
       />
       <Button
         v-else
@@ -19,12 +25,21 @@
       />
     </ShortcutTooltip>
     <template #item-suffix="{ item }">
-      <span v-if="item.time" class="text-sm tabular-nums text-ink-gray-5">
-        {{ item.time }}
+      <span v-if="item.suffix" class="text-sm tabular-nums text-ink-gray-5">
+        {{ item.suffix }}
       </span>
     </template>
-  </Dropdown>
+  </DropdownSheet>
+  <DatePickerSheet
+    v-if="isPhone"
+    v-model:open="showPicker"
+    :title="__('Snooze until')"
+    withTime
+    required
+    @update:modelValue="snoozeUntilTyped"
+  />
   <Dialog
+    v-else
     v-model="showPicker"
     :options="{
       title: __('Snooze until'),
@@ -49,11 +64,21 @@
 </template>
 
 <script setup>
+import DatePickerSheet from '@/components/Controls/DatePickerSheet.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import { toSystemTime } from '@/composables/event'
+import { isPhone } from '@/composables/phone'
 import { getSnoozeChoices, timeFormat } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
-import { DateTimePicker, Dialog, Dropdown, dayjs, dayjsLocal } from 'frappe-ui'
+import {
+  Button,
+  DateTimePicker,
+  Dialog,
+  dayjs,
+  dayjsLocal,
+  toast,
+} from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
 
 defineProps({
@@ -89,7 +114,7 @@ const options = computed(() => [
       label,
       icon: 'lucide-clock',
       // already the user's time: dayjsLocal would shift it again
-      time: dayjs(until).format(DAY_FORMAT[key] + timeFormat()),
+      suffix: dayjs(until).format(DAY_FORMAT[key] + timeFormat()),
       onClick: () => emit('snooze', { until: toSystemTime(until) }),
     })),
   },
@@ -114,6 +139,13 @@ const options = computed(() => [
 function snoozeUntilPicked() {
   showPicker.value = false
   emit('snooze', { until: picked.value })
+}
+
+// the phone's sheet gives the typed time, in the user's time zone
+function snoozeUntilTyped(value) {
+  if (value <= dayjsLocal().format('YYYY-MM-DD HH:mm:ss'))
+    return toast.error(__('Pick a time in the future'))
+  emit('snooze', { until: toSystemTime(value) })
 }
 
 /** Opens the menu (the H key). */

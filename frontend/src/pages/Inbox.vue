@@ -1,13 +1,24 @@
 <template>
-  <div class="flex h-full overflow-hidden">
-    <InboxHeader :filters="filters" :toRoute="inboxRoute" />
+  <div
+    class="flex overflow-hidden"
+    :class="isPhone ? 'min-h-0 flex-1 flex-col' : 'h-full'"
+  >
+    <!-- on a phone an open item is its own screen, with its own header -->
+    <InboxHeader
+      v-if="!isPhoneItem"
+      :filters="filters"
+      :toRoute="inboxRoute"
+    />
 
     <!-- the list pane, under the app header; an empty list takes the whole
-         width, with no pane beside it -->
+         width, with no pane beside it; a phone keeps it (and its scroll) behind an open item -->
     <div
+      v-show="!isPhoneItem"
       class="flex min-h-0 flex-col"
       :class="
-        hasPane ? 'w-[400px] shrink-0 border-r border-outline-gray-1' : 'flex-1'
+        hasPane && !isPhone
+          ? 'w-[400px] shrink-0 border-r border-outline-gray-1'
+          : 'flex-1'
       "
     >
       <div ref="headerHost" class="shrink-0" />
@@ -34,30 +45,44 @@
         </TabList>
       </Tabs>
 
-      <ScrollArea
+      <!-- a phone pulls the list down to refresh it -->
+      <component
+        :is="isPhone ? PullToRefresh : ScrollArea"
         ref="scrollArea"
         class="min-h-0 flex-1"
-        viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+        v-bind="
+          isPhone
+            ? { onRefresh: refresh }
+            : {
+                viewportClass:
+                  '[&>div]:flex [&>div]:min-h-full [&>div]:flex-col',
+              }
+        "
       >
         <ActionContextMenu v-if="rows.length" :groups="rowMenuGroups" ownsLinks>
           <div
+            ref="rowsArea"
             class="w-full py-2"
             @pointerdown.capture="aim.onPointerdown"
             @contextmenu.capture="aim.onContextmenu"
           >
-            <!-- the Leads list's row height and insets -->
+            <!-- the Leads list's row height and insets; a phone's Select
+                 mode ticks rows instead of opening them -->
             <List
               v-model:active="openName"
+              v-model:selection="selection"
               class="px-3 list-row-px-2"
               :columns="LIST_COLUMNS"
               :rowHeight="60"
+              :selectable="selecting"
             >
               <ListRows v-slot="{ item }" :items="rows">
+                <!-- a phone opens an item as a new screen, so Back returns to the list -->
                 <InboxRow
                   :row="item"
                   :route="{
                     ...inboxRoute({ item: item.name }),
-                    replace: true,
+                    replace: !isPhone,
                   }"
                   :folder="filters.folder"
                   :holders="showsHolders ? getHolders(item) : []"
@@ -82,15 +107,25 @@
           :title="emptyState.title"
           :description="emptyState.description"
         />
-      </ScrollArea>
+      </component>
+      <PhoneSelectionBar
+        v-if="selecting"
+        v-model:selection="selection"
+        :actions="selectionActions"
+        :title="selectionTitle"
+        :total="rows.length"
+        @selectAll="selection = rows.map((row) => row.name)"
+        @done="stopSelecting"
+      />
     </div>
 
-    <template v-if="hasPane">
+    <template v-if="isPhone ? isPhoneItem : hasPane">
       <InboxPane
         v-if="openRow"
         :key="openRow.name"
         :item="openRow"
         @removed="onRemoved"
+        @back="backToList"
       />
       <EmptyState
         v-else
@@ -107,15 +142,21 @@
 
 <script setup>
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { useMenuAim } from '@/components/ContextMenu/recordMenu'
 import InboxHeader from '@/components/Inbox/InboxHeader.vue'
 import InboxPane from '@/components/Inbox/InboxPane.vue'
 import InboxRow from '@/components/Inbox/InboxRow.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
+import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
+import PullToRefresh from '@/components/PullToRefresh.vue'
 import { useAppHeaderHost } from '@/composables/appHeaderHost'
 import { toSystemTime } from '@/composables/event'
 import { useInboxActions } from '@/composables/inboxActions'
 import { useInboxItems } from '@/composables/inboxItems'
+import { usePhoneSelection } from '@/composables/inboxSelection'
+import { isPhone } from '@/composables/phone'
+import { useHidePhoneBar } from '@/composables/phoneShell'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { inboxStore } from '@/stores/inbox'
 import { getSettings } from '@/stores/settings'
@@ -145,6 +186,7 @@ const {
   rows,
   hasMore,
   loadMore,
+  refresh,
   setRead,
   removeRows,
   isOwn,
@@ -175,6 +217,9 @@ const openRow = computed(() => {
 })
 watch(openRow, (row) => (lastOpen.value = row))
 const hasPane = computed(() => rows.value.length > 0 || Boolean(openRow.value))
+// a phone shows the open item in place of the list, with its own action bar
+const isPhoneItem = computed(() => isPhone.value && Boolean(openRow.value))
+useHidePhoneBar(() => isPhoneItem.value)
 
 // opening the user's own unread item reads it
 watch(openRow, (row) => row && setRead(row, true), { immediate: true })
@@ -182,6 +227,12 @@ watch(openRow, (row) => row && setRead(row, true), { immediate: true })
 // a done or snoozed item leaves the list, and the next record's row opens
 // (in Everyone I can see, a teammate's row of the same record takes its place)
 function onRemoved(name) {
+  // a phone goes back to the list, where the next item waits
+  if (isPhone.value) {
+    removeRows([name])
+    lastOpen.value = null
+    return backToList()
+  }
   const removed = rows.value.find((row) => row.name === name)
   const index = rows.value.indexOf(removed)
   removeRows([name])
@@ -241,6 +292,14 @@ function inboxRoute({ folder = route.params.folder, item, ...query }) {
     params: { folder: folder || '', item: item || '' },
     query: merged,
   }
+}
+
+// the phone's back arrow: back to the list it came from, else to the list in its place
+function backToList() {
+  const list = inboxRoute({ item: '' })
+  if (window.history.state?.back === router.resolve(list).fullPath)
+    return router.back()
+  router.replace(list)
 }
 
 const folders = computed(() => {
@@ -306,32 +365,19 @@ const aim = useMenuAim((target) => {
 const rowActions = useInboxActions((name) =>
   name === openName.value ? onRemoved(name) : removeRows([name]),
 )
-const rowMenuGroups = computed(() => {
-  const row = aim.aimed.value
-  if (!row) return []
+const rowMenuGroups = computed(() =>
+  aim.aimed.value ? getRowMenuGroups(aim.aimed.value) : [],
+)
+
+function getRowMenuGroups(row) {
   const href = () =>
     new URL(
       router.resolve(inboxRoute({ item: row.name })).href,
       window.location.origin,
     ).href
-  const own = isOwn(row)
   return [
-    { items: itemActions(row, own) },
-    own && {
-      items: [
-        row.is_read
-          ? {
-              label: __('Mark as unread'),
-              icon: 'lucide-mail',
-              onClick: () => setRead(row, false),
-            }
-          : {
-              label: __('Mark as read'),
-              icon: 'lucide-mail-open',
-              onClick: () => setRead(row, true),
-            },
-      ],
-    },
+    { items: itemActions([row]) },
+    readActions([row]),
     {
       items: [
         {
@@ -350,18 +396,21 @@ const rowMenuGroups = computed(() => {
       ],
     },
   ].filter(Boolean)
-})
+}
 
-// Done on the user's own or an unassigned item not done yet, Snooze on their own, Assign to me on any other
-function itemActions(row, own) {
-  const unassigned = !row.user
+// Done on the user's own or unassigned items not done yet, Snooze on their
+// own, Assign to me on one of anyone else's
+function itemActions(picked) {
+  const own = picked.every(isOwn)
+  const canDone = picked.every(
+    (row) => (isOwn(row) || !row.user) && row.status !== 'Done',
+  )
   return [
-    (own || unassigned) &&
-      row.status !== 'Done' && {
-        label: __('Done'),
-        icon: 'lucide-check',
-        onClick: () => rowActions.markDone(row),
-      },
+    canDone && {
+      label: __('Done'),
+      icon: 'lucide-check',
+      onClick: () => rowActions.markDone(picked),
+    },
     own && {
       label: __('Snooze'),
       icon: 'lucide-alarm-clock',
@@ -369,27 +418,73 @@ function itemActions(row, own) {
         ...getSnoozeChoices().map(({ label, until }) => ({
           label,
           icon: 'lucide-clock',
-          onClick: () => rowActions.snooze(row, { until: toSystemTime(until) }),
+          onClick: () =>
+            rowActions.snooze(picked, { until: toSystemTime(until) }),
         })),
         {
           label: __('Until they reply'),
           icon: 'lucide-reply',
-          onClick: () => rowActions.snooze(row, { untilReply: true }),
+          onClick: () => rowActions.snooze(picked, { untilReply: true }),
         },
       ],
     },
-    !own && {
-      label: __('Assign to me'),
-      icon: 'lucide-user-plus',
-      onClick: () => rowActions.assignToMe(row),
-    },
+    picked.length === 1 &&
+      !own && {
+        label: __('Assign to me'),
+        icon: 'lucide-user-plus',
+        onClick: () => rowActions.assignToMe(picked[0]),
+      },
   ].filter(Boolean)
 }
+
+// the user's own items: Mark as read on unread ones, Mark as unread on read ones
+function readActions(picked) {
+  const own = picked.filter(isOwn)
+  const items = [
+    own.some((row) => row.is_read) && {
+      label: __('Mark as unread'),
+      icon: 'lucide-mail',
+      onClick: () => setRead(own, false),
+    },
+    own.some((row) => !row.is_read) && {
+      label: __('Mark as read'),
+      icon: 'lucide-mail-open',
+      onClick: () => setRead(own, true),
+    },
+  ].filter(Boolean)
+  return items.length ? { items } : null
+}
+
+// a phone's long-press on a row starts Select with it picked
+const { selecting, selection, stopSelecting } = usePhoneSelection(
+  useTemplateRef('rowsArea'),
+  rows,
+  () => JSON.stringify(filters.value),
+)
+
+const selectedRows = computed(() =>
+  rows.value.filter((row) => selection.value.includes(row.name)),
+)
+// one row: its own menu; several: what they all allow
+const selectionActions = computed(() => {
+  const picked = selectedRows.value
+  if (picked.length === 1) return menuOptions(getRowMenuGroups(picked[0]))
+  return menuOptions(
+    [{ items: itemActions(picked) }, readActions(picked)].filter(Boolean),
+  )
+})
+const selectionTitle = computed(() => {
+  const [row, ...more] = selectedRows.value
+  if (!row) return ''
+  if (more.length) return __('{0} selected', [selectedRows.value.length])
+  return row.title || row.reference_name
+})
 
 // the next page loads as the list nears its end
 const scrollArea = ref(null)
 useInfiniteScroll(
-  computed(() => scrollArea.value?.viewportElement),
+  // ScrollArea's viewport, or the phone's PullToRefresh
+  computed(() => scrollArea.value?.viewportElement ?? scrollArea.value?.$el),
   loadMore,
   { distance: 200, canLoadMore: () => hasMore.value },
 )
