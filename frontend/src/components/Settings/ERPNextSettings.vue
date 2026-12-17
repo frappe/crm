@@ -347,7 +347,7 @@
                     <div class="text-p-sm text-ink-gray-5">
                       {{
                         __(
-                          'Close deals when a linked quotation is fully ordered, or is lost or cancelled with no open quotation left.',
+                          'Close deals when a linked quotation is converted to a sales order, or is lost or cancelled with no open quotation left.',
                         )
                       }}
                     </div>
