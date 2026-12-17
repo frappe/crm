@@ -12,6 +12,7 @@ from frappe.model.document import Document
 
 from crm.api.deprecation import moved_to
 from crm.api.integrations import erpnext, ui
+from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
 
 
 def _is_erpnext_installed():
@@ -62,6 +63,7 @@ class ERPNextCRMSettings(Document):
 		was_active = bool(old and old.enabled and not old.is_erpnext_in_different_site)
 		if self.enabled:
 			self.validate_if_erpnext_installed()
+			self.validate_deal_closure()
 			self.add_quotation_to_option()
 			self.create_custom_fields()
 			self.grant_item_access_to_sales_roles()
@@ -69,6 +71,17 @@ class ERPNextCRMSettings(Document):
 				from crm.fcrm.doctype.crm_product.reconcile_job import enqueue_reconciliation
 
 				enqueue_reconciliation()
+
+	def validate_deal_closure(self):
+		"""Require an outcome mapping before enabling automatic Deal closure."""
+		if not sync_enabled(self):
+			return
+		if status_type(self.won_deal_status) != "Won" or status_type(self.lost_deal_status) != "Lost":
+			frappe.throw(_("Select a Won stage and a Lost stage for automatic Deal closure."))
+		if not self.default_deal_loss_reason or not frappe.db.exists(
+			"CRM Lost Reason", self.default_deal_loss_reason
+		):
+			frappe.throw(_("Select a default loss reason for automatic Deal closure."))
 
 	def validate_if_erpnext_installed(self):
 		if not self.is_erpnext_in_different_site:
