@@ -639,7 +639,8 @@ def _get_address_details(address):
 def create_customer_in_erpnext(doc, method):
 	erpnext_crm_settings = frappe.get_single("ERPNext CRM Settings")
 	if (
-		not erpnext_crm_settings.enabled
+		doc.flags.skip_erpnext_customer
+		or not erpnext_crm_settings.enabled
 		or not erpnext_crm_settings.create_customer_on_status_change
 		or doc.status != erpnext_crm_settings.deal_status
 	):
