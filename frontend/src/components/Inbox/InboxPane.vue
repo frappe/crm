@@ -1,8 +1,9 @@
 <!-- The Inbox's reading pane: the open item's record, a tab per channel it has messages on (Email, WhatsApp, Calls), and the reply on the shown tab's channel. It opens on the item's latest channel; another tab is in the query as `tab`. -->
 <template>
   <div class="relative flex min-w-0 flex-1 flex-col">
+    <!-- the app header's height, beside it over the list, so their lines meet -->
     <div
-      class="flex min-h-[45px] shrink-0 items-center gap-2 border-b border-outline-gray-1 px-5"
+      class="box-content flex h-10.5 shrink-0 items-center gap-2 border-b border-outline-gray-1 px-5"
     >
       <h2 class="min-w-0 truncate text-lg font-semibold text-ink-gray-9">
         {{ item.title || item.reference_name }}

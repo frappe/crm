@@ -1,5 +1,5 @@
 <template>
-  <div class="flex h-full flex-col overflow-hidden">
+  <div class="flex h-full overflow-hidden">
     <LayoutHeader>
       <template #left-header>
         <ViewBreadcrumbs routeName="Inbox" />
@@ -37,111 +37,105 @@
       </template>
     </LayoutHeader>
 
-    <div class="flex min-h-0 flex-1">
-      <!-- the list pane; an empty list takes the whole width, with no pane beside it -->
-      <div
-        class="flex min-h-0 flex-col"
-        :class="
-          hasPane
-            ? 'w-[400px] shrink-0 border-r border-outline-gray-1'
-            : 'flex-1'
-        "
-      >
-        <Tabs>
-          <!-- the record page tab bar's height and spacing (RecordTabBar) -->
-          <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
-            <TabTrigger
-              v-for="folder in folders"
-              :key="folder.value"
-              :value="folder.value"
-              :route="folder.route"
-              :iconLeft="folder.icon"
-            >
-              {{ folder.label }}
-              <template v-if="folder.count" #suffix="{ active }">
-                <span
-                  class="tabular-nums"
-                  :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
-                >
-                  {{ folder.count }}
-                </span>
-              </template>
-            </TabTrigger>
-          </TabList>
-        </Tabs>
-
-        <ScrollArea
-          ref="scrollArea"
-          class="min-h-0 flex-1"
-          viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
-        >
-          <ActionContextMenu
-            v-if="rows.length"
-            :groups="rowMenuGroups"
-            ownsLinks
+    <!-- the list pane, under the app header; an empty list takes the whole
+         width, with no pane beside it -->
+    <div
+      class="flex min-h-0 flex-col"
+      :class="
+        hasPane ? 'w-[400px] shrink-0 border-r border-outline-gray-1' : 'flex-1'
+      "
+    >
+      <div ref="headerHost" class="shrink-0" />
+      <Tabs>
+        <!-- the record page tab bar's height and spacing (RecordTabBar) -->
+        <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
+          <TabTrigger
+            v-for="folder in folders"
+            :key="folder.value"
+            :value="folder.value"
+            :route="folder.route"
+            :iconLeft="folder.icon"
           >
-            <div
-              class="py-2"
-              @pointerdown.capture="aim.onPointerdown"
-              @contextmenu.capture="aim.onContextmenu"
-            >
-              <!-- the Leads list's row height and insets -->
-              <List
-                v-model:active="openName"
-                class="px-3 list-row-px-2"
-                :columns="LIST_COLUMNS"
-                :rowHeight="40"
+            {{ folder.label }}
+            <template v-if="folder.count" #suffix="{ active }">
+              <span
+                class="tabular-nums"
+                :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
               >
-                <ListRows v-slot="{ item }" :items="rows">
-                  <InboxRow
-                    :row="item"
-                    :route="{
-                      ...inboxRoute({ item: item.name }),
-                      replace: true,
-                    }"
-                    :folder="filters.folder"
-                  />
-                </ListRows>
-              </List>
-            </div>
-          </ActionContextMenu>
-          <EmptyState
-            v-else-if="items.error"
-            inline
-            centered
-            icon="lucide-circle-alert"
-            :title="__('Could not load the Inbox')"
-            :description="items.error.messages?.[0] || items.error.message"
-          />
-          <EmptyState
-            v-else-if="items.fetched"
-            inline
-            centered
-            :icon="emptyState.icon"
-            :title="emptyState.title"
-            :description="emptyState.description"
-          />
-        </ScrollArea>
-      </div>
+                {{ folder.count }}
+              </span>
+            </template>
+          </TabTrigger>
+        </TabList>
+      </Tabs>
 
-      <template v-if="hasPane">
-        <InboxPane
-          v-if="openRow"
-          :key="openRow.name"
-          :item="openRow"
-          @removed="onRemoved"
-        />
+      <ScrollArea
+        ref="scrollArea"
+        class="min-h-0 flex-1"
+        viewportClass="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+      >
+        <ActionContextMenu v-if="rows.length" :groups="rowMenuGroups" ownsLinks>
+          <div
+            class="py-2"
+            @pointerdown.capture="aim.onPointerdown"
+            @contextmenu.capture="aim.onContextmenu"
+          >
+            <!-- the Leads list's row height and insets -->
+            <List
+              v-model:active="openName"
+              class="px-3 list-row-px-2"
+              :columns="LIST_COLUMNS"
+              :rowHeight="40"
+            >
+              <ListRows v-slot="{ item }" :items="rows">
+                <InboxRow
+                  :row="item"
+                  :route="{
+                    ...inboxRoute({ item: item.name }),
+                    replace: true,
+                  }"
+                  :folder="filters.folder"
+                />
+              </ListRows>
+            </List>
+          </div>
+        </ActionContextMenu>
         <EmptyState
-          v-else
+          v-else-if="items.error"
           inline
           centered
-          class="flex-1"
-          icon="lucide-mail-open"
-          :title="__('No conversation open')"
-          :description="__('Pick one from the list to read and reply.')"
+          icon="lucide-circle-alert"
+          :title="__('Could not load the Inbox')"
+          :description="items.error.messages?.[0] || items.error.message"
         />
-      </template>
+        <EmptyState
+          v-else-if="items.fetched"
+          inline
+          centered
+          :icon="emptyState.icon"
+          :title="emptyState.title"
+          :description="emptyState.description"
+        />
+      </ScrollArea>
     </div>
+
+    <template v-if="hasPane">
+      <InboxPane
+        v-if="openRow"
+        :key="openRow.name"
+        :item="openRow"
+        @removed="onRemoved"
+      />
+      <EmptyState
+        v-else
+        inline
+        centered
+        class="flex-1"
+        icon="lucide-mail-open"
+        :title="__('No conversation open')"
+        :description="__('Pick one from the list to read and reply.')"
+      />
+    </template>
   </div>
 </template>
 
@@ -154,6 +148,7 @@ import InboxRow from '@/components/Inbox/InboxRow.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+import { useAppHeaderHost } from '@/composables/appHeaderHost'
 import { toSystemTime } from '@/composables/event'
 import { useInboxActions } from '@/composables/inboxActions'
 import { useInboxItems } from '@/composables/inboxItems'
@@ -174,7 +169,7 @@ import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
 import { List, ListRows } from 'frappe-ui/list'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -185,6 +180,10 @@ const users = usersStore()
 const { user: sessionUser } = sessionStore()
 
 usePageMeta(() => ({ title: __('Inbox'), icon: brand.favicon }))
+
+// the app header sits over the list only; the reading pane runs the full height
+const headerHost = useTemplateRef('headerHost')
+useAppHeaderHost(headerHost)
 
 const filters = computed(() => getInboxFilters(route))
 const { items, rows, hasMore, loadMore, setRead, removeRows, isOwn } =
