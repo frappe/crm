@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Frappe CRM VERSION\n"
 "Report-Msgid-Bugs-To: shariq@frappe.io\n"
-"POT-Creation-Date: 2026-12-06 18:05+0000\n"
-"PO-Revision-Date: 2026-12-06 18:05+0000\n"
+"POT-Creation-Date: 2026-12-14 01:14+0000\n"
+"PO-Revision-Date: 2026-12-14 01:14+0000\n"
 "Last-Translator: shariq@frappe.io\n"
 "Language-Team: shariq@frappe.io\n"
 "MIME-Version: 1.0\n"
@@ -155,7 +155,7 @@ msgstr ""
 msgid "@John, can you please check this?"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:142
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:144
 msgid "A Lead requires either a person's name or an organization's name"
 msgstr ""
 
@@ -1672,7 +1672,7 @@ msgstr ""
 msgid "Cannot change role of user with Admin access"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:570
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:572
 #, python-brace-format
 msgid "Cannot convert a lead with status {0}"
 msgstr ""
@@ -2215,7 +2215,7 @@ msgstr ""
 msgid "Contact Already Added"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:352
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:354
 msgid "Contact Already Exists"
 msgstr ""
 
@@ -2240,7 +2240,7 @@ msgstr ""
 msgid "Contact added to {0}"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:351
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:353
 #, python-brace-format
 msgid "Contact already exists with {0}"
 msgstr ""
@@ -5633,7 +5633,7 @@ msgstr ""
 msgid "Lead Owner"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:159
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:161
 msgid "Lead Owner cannot be same as the Lead Email Address"
 msgstr ""
 
@@ -5720,7 +5720,7 @@ msgstr ""
 msgid "Lead to deal conversion pipeline"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:600
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:602
 #, python-brace-format
 msgid "Lead {0} is already converted to Deal {1}"
 msgstr ""
@@ -6838,7 +6838,7 @@ msgstr ""
 msgid "Not allowed to add contact to Deal"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:584
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:586
 msgid "Not allowed to convert Lead to Deal"
 msgstr ""
 
@@ -7113,7 +7113,7 @@ msgstr ""
 msgid "Only image files are allowed"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:148
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:150
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py:68
 #, python-brace-format
 msgid "Only one {0} can be set as primary."
@@ -7616,7 +7616,7 @@ msgstr ""
 msgid "Please specify a reason for losing the deal."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:177
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:179
 msgid "Please specify a reason for losing the lead."
 msgstr ""
 
@@ -7624,7 +7624,7 @@ msgstr ""
 msgid "Please specify the reason for losing the deal."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:179
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:181
 msgid "Please specify the reason for losing the lead."
 msgstr ""
 
@@ -11995,7 +11995,7 @@ msgstr ""
 msgid "{0} years ago"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:167
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:169
 #, python-brace-format
 msgid "{0} {1} already exists"
 msgstr ""

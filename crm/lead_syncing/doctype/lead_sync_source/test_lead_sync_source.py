@@ -141,3 +141,11 @@ def meta_lead(lead_id):
 		"created_time": "2026-09-16T01:08:36+0500",
 		"field_data": [{"name": "full_name", "values": [f"Meta Lead {lead_id}"]}],
 	}
+
+
+class TestFacebookHelperAccess(FrappeTestCase):
+	def test_page_helpers_are_internal(self):
+		from crm.lead_syncing.doctype.lead_sync_source import facebook
+
+		for helper in (facebook.fetch_and_store_pages_from_facebook, facebook.get_pages_with_forms):
+			self.assertNotIn(helper, frappe.whitelisted)

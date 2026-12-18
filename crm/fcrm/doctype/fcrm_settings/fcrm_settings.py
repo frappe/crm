@@ -43,12 +43,16 @@ class FCRMSettings(Document):
 		update_timestamp_on_new_communication: DF.Check
 	# end: auto-generated types
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def restore_defaults(self, force: bool = False):
+		"""Restore the site's CRM defaults as a System Manager."""
+		frappe.only_for("System Manager")
 		after_install(force)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def restore_demo_data(self):
+		"""Allow only a System Manager to recreate demo records."""
+		frappe.only_for("System Manager")
 		create_demo_data()
 
 	def validate(self):

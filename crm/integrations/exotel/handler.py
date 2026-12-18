@@ -40,7 +40,7 @@ def handle_request(**kwargs):
 		call_payload = kwargs
 
 		if call_agent := get_call_agent(call_payload):
-			frappe.publish_realtime("exotel_call", call_payload, user=call_agent)
+			frappe.publish_realtime("exotel_call", get_call_ui_payload(call_payload), user=call_agent)
 
 		status = call_payload.get("Status")
 		if status == "free":
@@ -168,10 +168,10 @@ def get_all_exophones():
 
 
 def get_status_updater_url():
-	from frappe.utils.data import get_url
+	from crm.utils.site_url import get_site_url
 
 	webhook_verify_token = frappe.db.get_single_value("CRM Exotel Settings", "webhook_verify_token")
-	return get_url(
+	return get_site_url(
 		f"api/method/crm.integrations.exotel.handler.handle_request"
 		f"?key={webhook_verify_token}&agent={frappe.session.user}"
 	)
@@ -256,6 +256,30 @@ def get_call_agent(call_payload):
 
 	if call_log := get_call_log(call_payload):
 		return call_log.receiver if call_log.type == "Incoming" else call_log.caller
+
+
+# Only the fields the call popup reads.
+CALL_UI_FIELDS = (
+	"CallSid",
+	"AgentEmail",
+	"EventType",
+	"Direction",
+	"Status",
+	"CallType",
+	"DialCallStatus",
+	"DialCallDuration",
+	"From",
+	"CallFrom",
+	"To",
+	"Legs[0][Status]",
+	"Legs[1][Status]",
+	"Legs[0][OnCallDuration]",
+)
+
+
+def get_call_ui_payload(call_payload: dict) -> dict:
+	"""Expose only fields used by the call popup."""
+	return {field: call_payload[field] for field in CALL_UI_FIELDS if field in call_payload}
 
 
 # Exotel reports call status in lowercase, hyphenated form. Map it onto the

@@ -142,6 +142,8 @@ before_uninstall = "crm.uninstall.before_uninstall"
 permission_query_conditions = {
 	"CRM Lead": "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
 	"CRM Deal": "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
+	"FCRM Note": "crm.permissions.reference_records.get_note_permission_query_conditions",
+	"CRM Task": "crm.permissions.reference_records.get_task_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 }
@@ -149,6 +151,8 @@ permission_query_conditions = {
 has_permission = {
 	"CRM Lead": "crm.permissions.org_hierarchy.has_lead_permission",
 	"CRM Deal": "crm.permissions.org_hierarchy.has_deal_permission",
+	"FCRM Note": "crm.permissions.reference_records.has_note_permission",
+	"CRM Task": "crm.permissions.reference_records.has_task_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
 }
@@ -241,12 +245,14 @@ override_doctype_class = {
 
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 extend_doctype_class = {
+	"File": ["crm.overrides.file.CRMFile"],
 	"Data Import": ["crm.overrides.data_import.DataImportListView"],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
 
 # Frappe v15 has no extend_doctype_class
 if int(frappe.__version__.split(".")[0]) < 16:
+	override_doctype_class["File"] = "crm.overrides.file.CRMFileV15"
 	override_doctype_class["Data Import"] = "crm.overrides.data_import.DataImportV15"
 	override_doctype_class["Assignment Rule"] = "crm.overrides.assignment_rule.CRMAssignmentRuleV15"
 
@@ -277,6 +283,12 @@ doc_events = {
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
 		"on_update": ["crm.api.comment.on_update"],
+	},
+	"FCRM Note": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
+	},
+	"CRM Task": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
 	},
 	"WhatsApp Message": {
 		"validate": ["crm.api.whatsapp.validate"],

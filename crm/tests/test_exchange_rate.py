@@ -181,3 +181,23 @@ class TestGetExchangeRate(FrappeTestCase):
 
 		with self.assertRaises(frappe.exceptions.ValidationError):
 			get_exchange_rate("USD", "XYZ")
+
+	@patch("crm.api.exchange_rate._fetch_exchange_rate")
+	def test_invalid_inputs_stop_before_lookup(self, fetch):
+		with patch("crm.api.exchange_rate.frappe.cache") as cache:
+			for args in (
+				("US D", "INR"),
+				("USD", "I/R"),
+				("USD", "INR", "2025-02-29"),
+				("USD", "INR", "today"),
+			):
+				with self.subTest(args=args), self.assertRaises(frappe.ValidationError):
+					get_exchange_rate(*args)
+			cache.assert_not_called()
+		fetch.assert_not_called()
+
+	@patch("crm.api.exchange_rate._fetch_exchange_rate", return_value=(83.5, "frankfurter"))
+	def test_historical_rate_accepts_leap_day(self, fetch):
+		frappe.cache().delete_value("exchange_rate_USD_INR_2024-02-29")
+		self.assertEqual(get_exchange_rate("USD", "INR", "2024-02-29"), 83.5)
+		fetch.assert_called_once_with("USD", "INR", "2024-02-29")

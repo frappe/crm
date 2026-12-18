@@ -8,7 +8,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.translate import get_all_translations
 from frappe.utils import cstr, split_emails, validate_email_address
 
-from crm.utils import is_frappe_version
+from crm.utils import is_frappe_version, sales_user_only
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
@@ -55,9 +55,14 @@ def get_user_signature():
 
 
 @frappe.whitelist()
+@sales_user_only
 def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[str]:
 	"""Mirror the filter in frappe's QueueBuilder, which drops these recipients without an error."""
+	if doctype not in ("CRM Lead", "CRM Deal") or not name:
+		frappe.throw(_("Select a CRM lead or deal"), frappe.PermissionError)
 	frappe.has_permission(doctype, "read", name, throw=True)
+	if len(emails) > 200:
+		frappe.throw(_("Check at most 200 email addresses at a time"))
 	if not emails:
 		return []
 
@@ -132,7 +137,7 @@ def accept_invitation(key: str | None = None):
 
 @frappe.whitelist()
 def invite_by_email(emails: str, role: str):
-	from crm.fcrm.doctype.crm_invitation.crm_invitation import validate_can_invite
+	from crm.fcrm.doctype.crm_invitation.crm_invitation import expire_invitations, validate_can_invite
 
 	frappe.only_for(["Sales Manager", "System Manager"], True)
 	validate_can_invite(role)
@@ -143,12 +148,15 @@ def invite_by_email(emails: str, role: str):
 	email_list = split_emails(email_string)
 	if not email_list:
 		return
+	# the daily job may not have expired them yet
+	expire_invitations(email_list)
 	existing_members = frappe.db.get_all("User", filters={"email": ["in", email_list]}, pluck="email")
 	existing_invites = frappe.db.get_all(
 		"CRM Invitation",
 		filters={
 			"email": ["in", email_list],
 			"role": ["in", ["System Manager", "Sales Manager", "Sales User"]],
+			"status": "Pending",
 		},
 		pluck="email",
 	)

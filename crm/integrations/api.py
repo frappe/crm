@@ -7,6 +7,7 @@ import requests
 from frappe import _
 from frappe.query_builder import Order
 from pypika.functions import Replace
+from werkzeug.http import parse_options_header
 from werkzeug.wrappers import Response
 
 from crm.utils import are_same_phone_number, parse_phone_number
@@ -129,6 +130,7 @@ def add_task_to_call_log(call_sid: str, task: dict):
 		).insert(ignore_permissions=True)
 	else:
 		_task = frappe.get_doc("CRM Task", task.get("name"))
+		_task.check_permission("write")
 		_task.update(
 			{
 				"title": task.get("title"),
@@ -139,7 +141,7 @@ def add_task_to_call_log(call_sid: str, task: dict):
 				"priority": task.get("priority"),
 			}
 		)
-		_task.save(ignore_permissions=True)
+		_task.save()
 
 	call_log = frappe.get_doc("CRM Call Log", call_sid)
 	call_log.link_with_reference_doc("CRM Task", _task.name)
@@ -314,16 +316,48 @@ def get_recording_url(call_log_name: str):
 			if session is not None:
 				session.close()
 
-	response = Response(
-		_stream(),
-		status=upstream.status_code,
-		mimetype=upstream.headers.get("Content-Type") or "audio/mpeg",
-	)
+	response = Response(_stream(), status=upstream.status_code)
+	set_recording_type(response, upstream.headers.get("Content-Type") or "audio/mpeg")
 	response.headers["Accept-Ranges"] = "bytes"
 	for header in ("Content-Length", "Content-Range"):
 		if upstream.headers.get(header):
 			response.headers[header] = upstream.headers[header]
 	return response
+
+
+PLAYABLE_TYPES = frozenset(
+	{
+		"audio/mpeg",
+		"audio/wav",
+		"audio/x-wav",
+		"audio/mp4",
+		"audio/ogg",
+		"audio/webm",
+		"video/mp4",
+		"video/webm",
+	}
+)
+
+
+def set_recording_type(response: Response, content_type: str):
+	"""Serve a playable type inline. Anything else is a download, so the site never
+	renders a page that the recording URL's host chose."""
+	if mimetype := get_playable_type(content_type):
+		response.content_type = mimetype
+	else:
+		response.content_type = "application/octet-stream"
+		response.headers["Content-Disposition"] = "attachment"
+	response.headers["X-Content-Type-Options"] = "nosniff"
+	response.headers["Content-Security-Policy"] = "sandbox"
+
+
+def get_playable_type(content_type: str) -> str | None:
+	"""The bare media type when the audio player can play it, else None."""
+	# repeated upstream headers arrive joined with commas
+	if "," in content_type:
+		return None
+	mimetype = parse_options_header(content_type)[0].lower()
+	return mimetype if mimetype in PLAYABLE_TYPES else None
 
 
 def get_contact(
