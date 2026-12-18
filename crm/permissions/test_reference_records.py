@@ -229,6 +229,20 @@ class TestTaskPermissions(ReferenceRecordTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			self.run_as(OUTSIDER, insert_call, OUTSIDER, {"links": links})
 
+	def test_hidden_task_cannot_be_changed_through_a_call(self):
+		from crm.integrations.api import add_task_to_call_log
+
+		hidden = make_task(reference=("CRM Deal", make_deal(REP).name))
+		call = make_call_log(caller=OUTSIDER)
+		values = {"name": hidden.name, "title": "changed"}
+		with self.assertRaises(frappe.PermissionError):
+			self.run_as(OUTSIDER, add_task_to_call_log, call.name, values)
+		self.assertEqual(frappe.db.get_value("CRM Task", hidden.name, "title"), "Task")
+
+		own = self.run_as(OUTSIDER, add_task_to_call_log, call.name, {"title": "Mine"})
+		self.run_as(OUTSIDER, add_task_to_call_log, call.name, {"name": own.name, "title": "changed"})
+		self.assertEqual(frappe.db.get_value("CRM Task", own.name, "title"), "changed")
+
 	def test_outsider_cannot_delete_a_task_on_a_hidden_deal(self):
 		task = make_task(reference=("CRM Deal", make_deal(REP).name))
 		with self.assertRaises(frappe.PermissionError):
