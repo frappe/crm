@@ -46,9 +46,10 @@ def execute():
 
 	templates = {t.name: _copy_template(t) for t in frappe.get_all(OLD_TEMPLATE, fields=["*"])}
 
+	default_accounts = _default_accounts()
 	for message in _old_messages():
 		if not frappe.db.exists("WA Message", message.name):
-			_copy_message(message, templates)
+			_copy_message(message, templates, default_accounts)
 
 	for doctype, fieldname in MESSAGE_LINK_FIELDS:
 		frappe.db.set_value(doctype, {fieldname: OLD_MESSAGE}, fieldname, "WA Message", update_modified=False)
@@ -64,7 +65,7 @@ def _copy_account(old) -> None:
 		doctype="WA Account",
 		account_name=old.account_name,
 		app="crm",
-		status=old.status,
+		disabled=old.status == "Inactive",
 		app_id=old.app_id,
 		business_id=old.business_id,
 		phone_id=old.phone_id,
@@ -168,17 +169,30 @@ def _old_messages():
 		start += len(batch)
 
 
-def _copy_message(old, templates: dict) -> None:
+def _default_accounts() -> dict[str, str | None]:
+	"""The account for messages from before frappe_whatsapp had several, which it left without one."""
+	any_account = frappe.db.get_value(OLD_ACCOUNT, {}, "name", order_by="creation asc")
+	return {
+		direction: frappe.db.get_single_value(OLD_SETTINGS, fieldname) or any_account
+		for direction, fieldname in (
+			("Incoming", "default_incoming_account"),
+			("Outgoing", "default_outgoing_account"),
+		)
+	}
+
+
+def _copy_message(old, templates: dict, default_accounts: dict[str, str | None]) -> None:
 	from whatsapp.whatsapp.doctype.wa_profile.wa_profile import get_or_create_profile
 
+	account = old.whatsapp_account or default_accounts.get(old.type)
 	if old.type == "Incoming":
 		wa_id = old.get("from")
-		profile = get_or_create_profile(f"+{wa_id}", old.whatsapp_account, old.profile_name, wa_id)
+		profile = get_or_create_profile(f"+{wa_id}", account, old.profile_name, wa_id)
 		sender = None
 		status = "Sent"
 	else:
-		profile = get_or_create_profile(old.to, old.whatsapp_account)
-		sender = frappe.db.get_value("WA Account", old.whatsapp_account, "phone_id")
+		profile = get_or_create_profile(old.to, account)
+		sender = frappe.db.get_value("WA Account", account, "phone_id")
 		status = OUTGOING_STATUS.get((old.status or "").lower(), "Sent")
 
 	is_reaction = old.content_type == "reaction"
@@ -196,7 +210,7 @@ def _copy_message(old, templates: dict) -> None:
 			"direction": old.type,
 			"to": profile,
 			"from": sender,
-			"whatsapp_account": old.whatsapp_account,
+			"whatsapp_account": account,
 			"message": strip_html_tags(old.message or ""),
 			"status": status,
 			"message_id": old.message_id,
