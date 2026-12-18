@@ -478,6 +478,22 @@ class TestCountConversation(FrappeTestCase):
 
 		self.assertEqual(count_conversation("CRM Lead", self.lead, OLD), 4)
 
+	def test_linked_conversation_counts_what_the_user_can_read(self):
+		linked = self._profile(OLD)
+		self._link(linked, "CRM Lead", self.lead)
+		readable, hidden = (self._lead() for _ in range(2))
+		self._messages(2, linked, "CRM Lead", hidden)
+		self._messages(1, linked, "CRM Lead", readable)
+		self._messages(1, linked, "CRM Lead", f"LEAD-{frappe.generate_hash(length=6)}")
+
+		with patch("frappe.has_permission", side_effect=lambda doctype, ptype, name: name != hidden):
+			self.assertEqual(count_conversation("CRM Lead", self.lead, OLD), 5)
+
+	def _lead(self) -> str:
+		lead = frappe.get_doc({"doctype": "CRM Lead", "name": f"LEAD-{frappe.generate_hash(length=6)}"})
+		lead.db_insert()
+		return lead.name
+
 	def test_linked_conversation_with_another_number_is_not_counted(self):
 		other = self._profile("+91 98765 43299")
 		self._link(other, "CRM Lead", self.lead)

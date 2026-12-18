@@ -142,6 +142,9 @@ after_app_install = "crm.install.after_app_install"
 permission_query_conditions = {
 	"CRM Lead": "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
 	"CRM Deal": "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
+	"FCRM Note": "crm.permissions.reference_records.get_note_permission_query_conditions",
+	"CRM Task": "crm.permissions.reference_records.get_task_permission_query_conditions",
+	"WA Message": "crm.permissions.reference_records.get_whatsapp_message_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
@@ -150,6 +153,9 @@ permission_query_conditions = {
 has_permission = {
 	"CRM Lead": "crm.permissions.org_hierarchy.has_lead_permission",
 	"CRM Deal": "crm.permissions.org_hierarchy.has_deal_permission",
+	"FCRM Note": "crm.permissions.reference_records.has_note_permission",
+	"CRM Task": "crm.permissions.reference_records.has_task_permission",
+	"WA Message": "crm.permissions.reference_records.has_whatsapp_message_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
 	"Data Import": "crm.permissions.data_import.has_permission",
@@ -283,15 +289,24 @@ doc_events = {
 		"on_update": ["crm.api.comment.on_update"],
 	},
 	"WA Profile": {
-		"validate": ["crm.api.whatsapp_conversation.refuse_second_holder"],
+		"validate": [
+			"crm.permissions.reference_records.validate_profile_links",
+			"crm.api.whatsapp_conversation.refuse_second_holder",
+		],
 	},
 	"WA Message": {
-		"validate": ["crm.api.whatsapp.validate"],
+		"validate": ["crm.api.whatsapp.validate", "crm.permissions.reference_records.validate_reference"],
 		"on_submit": [
 			"crm.api.whatsapp.update_reference_modified",
 			"crm.api.whatsapp.record_interaction",
 		],
 		"on_update": ["crm.automation.events.on_whatsapp_message"],
+	},
+	"FCRM Note": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
+	},
+	"CRM Task": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
 	},
 	"CRM Deal": {
 		"on_update": [

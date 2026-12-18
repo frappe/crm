@@ -443,6 +443,13 @@ def parse_grouped_versions(versions: list):
 	return version
 
 
+def get_readable_rows(doctype: str, filters: dict, fields: list[str]) -> list[dict]:
+	"""Apply the record permissions to notes and tasks in the timeline."""
+	if not frappe.has_permission(doctype, "read"):
+		return []
+	return frappe.get_list(doctype, filters=filters, fields=fields, limit_page_length=0)
+
+
 def get_linked_calls(name: str):
 	calls = frappe.db.get_all(
 		"CRM Call Log",
@@ -514,7 +521,7 @@ def get_linked_calls(name: str):
 			calls = calls + _calls
 
 	if notes:
-		notes = frappe.db.get_all(
+		notes = get_readable_rows(
 			"FCRM Note",
 			filters={"name": ("in", notes)},
 			fields=[
@@ -531,7 +538,7 @@ def get_linked_calls(name: str):
 		)
 
 	if tasks:
-		tasks = frappe.db.get_all(
+		tasks = get_readable_rows(
 			"CRM Task",
 			filters={"name": ("in", tasks)},
 			fields=[
@@ -553,7 +560,7 @@ def get_linked_calls(name: str):
 
 
 def get_linked_notes(name: str):
-	notes = frappe.db.get_all(
+	notes = get_readable_rows(
 		"FCRM Note",
 		filters={"reference_docname": name},
 		fields=[
@@ -618,7 +625,7 @@ def get_note_activities(notes: list, is_lead: bool):
 
 
 def get_linked_tasks(name: str):
-	tasks = frappe.db.get_all(
+	tasks = get_readable_rows(
 		"CRM Task",
 		filters={"reference_docname": name},
 		fields=[
