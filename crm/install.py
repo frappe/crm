@@ -26,10 +26,18 @@ def after_app_install(app_name: str) -> None:
 		return
 
 	from crm.api.whatsapp import add_roles
+	from crm.patches.v1_0.backfill_whatsapp_interaction_timestamps import (
+		execute as backfill_whatsapp_interaction_timestamps,
+	)
+	from crm.patches.v1_0.keep_whatsapp_chats_on_one_record import (
+		execute as keep_whatsapp_chats_on_one_record,
+	)
 	from crm.patches.v1_0.migrate_from_frappe_whatsapp import execute as migrate_from_frappe_whatsapp
 
 	add_roles()
 	migrate_from_frappe_whatsapp()
+	backfill_whatsapp_interaction_timestamps()
+	keep_whatsapp_chats_on_one_record()
 
 
 def add_insights_roles() -> None:
