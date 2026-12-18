@@ -45,7 +45,7 @@ class ReferenceRecordTestCase(CRMTestCase):
 		cls.hierarchy_was_enabled = frappe.db.get_single_value("FCRM Settings", "enable_sales_hierarchy")
 		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
 		# on version-15 inserting a lead or deal commits, so tests clean up instead of rolling back
-		frappe.db.commit()  # nosemgrep: fixtures must persist across the committing after_insert hooks
+		frappe.db.commit()  # fixtures must persist across the committing after_insert hooks  # nosemgrep
 
 	@classmethod
 	def tearDownClass(cls):
@@ -54,7 +54,7 @@ class ReferenceRecordTestCase(CRMTestCase):
 		for user in users:
 			frappe.delete_doc("User", user, force=True, ignore_permissions=True)
 		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", cls.hierarchy_was_enabled)
-		frappe.db.commit()  # nosemgrep: persist teardown cleanup of committed fixtures
+		frappe.db.commit()  # persist teardown cleanup of committed fixtures  # nosemgrep
 		super().tearDownClass()
 
 	def setUp(self):
@@ -66,7 +66,7 @@ class ReferenceRecordTestCase(CRMTestCase):
 		for doctype in CREATED_DOCTYPES:
 			frappe.db.delete(doctype, {"creation": (">=", self.started_at)})
 		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
-		frappe.db.commit()  # nosemgrep: persist per-test cleanup of committed fixtures
+		frappe.db.commit()  # persist per-test cleanup of committed fixtures  # nosemgrep
 
 	def assertReaders(self, doc, allowed, denied):
 		for user in allowed:
