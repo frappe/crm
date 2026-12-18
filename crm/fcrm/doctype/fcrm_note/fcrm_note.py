@@ -129,3 +129,7 @@ def set_pinned(name: str, pinned: bool):
 			"data": frappe.as_json({"changed": [["pinned", int(note.pinned), int(pinned)]]}),
 		}
 	).insert(ignore_permissions=True)
+
+
+def on_doctype_update():
+	frappe.db.add_index("FCRM Note", ["reference_doctype", "reference_docname"])

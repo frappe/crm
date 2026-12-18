@@ -130,6 +130,7 @@ def add_task_to_call_log(call_sid: str, task: dict):
 		).insert(ignore_permissions=True)
 	else:
 		_task = frappe.get_doc("CRM Task", task.get("name"))
+		_task.check_permission("write")
 		_task.update(
 			{
 				"title": task.get("title"),
@@ -140,7 +141,7 @@ def add_task_to_call_log(call_sid: str, task: dict):
 				"priority": task.get("priority"),
 			}
 		)
-		_task.save(ignore_permissions=True)
+		_task.save()
 
 	call_log = frappe.get_doc("CRM Call Log", call_sid)
 	call_log.link_with_reference_doc("CRM Task", _task.name)
