@@ -4,6 +4,7 @@
     v-else-if="replacement"
     :replacement="replacement"
     :pageProps="{ doctype, name, query: route.query }"
+    :standardRoute="getStandardPage(route)?.route"
   />
   <RecordPage v-else :doctype="doctype" :name="name" />
 </template>
@@ -13,6 +14,7 @@ import RecordPage from '@/components/GenericRecord/RecordPage.vue'
 import ReplacedPage from '@/components/ReplacedPage.vue'
 import InvalidPage from '@/pages/InvalidPage.vue'
 import { getReplacement, isStandardRoute } from '@/pageFiles/pages'
+import { getStandardPage } from '@/pageFiles/standardPage'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'

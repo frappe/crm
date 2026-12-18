@@ -7,7 +7,9 @@ const DIALOG_TABS = { 'call-logs': 'calls' }
 // A layer's hash ("#settings/<page>", "#search") names neither.
 export function parseActivityHash(hash) {
   if (isLayerHash(hash)) return { tab: '', anchor: '' }
-  const [word, anchor = word] = (hash || '').replace(/^#/, '').split('/')
+  // a record dialog's hash may end in ?standard=1 (utils/recordDialog)
+  const address = (hash || '').replace(/^#/, '').split('?')[0]
+  const [word, anchor = word] = address.split('/')
   return { tab: DIALOG_TABS[word] || word, anchor }
 }
 

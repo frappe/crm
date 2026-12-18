@@ -81,27 +81,26 @@ def _copy_settings() -> None:
 		OLD_ACCOUNT, default_account, ["url", "version", "webhook_verify_token"], as_dict=True
 	)
 	settings = frappe.get_single("WA Settings")
+	settings.whatsapp_api_url = _api_url(account.url) or settings.whatsapp_api_url
 	settings.whatsapp_api_version = account.version or settings.whatsapp_api_version
 	settings.webhook_verify_token = account.webhook_verify_token
-	save_settings_with_url(settings, account.url or settings.whatsapp_api_url)
-
-
-def save_settings_with_url(settings, url: str) -> None:
-	"""Newer whatsapp releases accept only a public https API URL. When WA Settings refuses the
-	old URL, keep the default one and log the old one, so the migration still completes."""
-	default = settings.meta.get_field("whatsapp_api_url").default
-	settings.whatsapp_api_url = url
-	if url != default:
-		# validate before saving: a save that fails cannot be retried on the same document
-		try:
-			settings.run_method("validate")
-		except frappe.ValidationError:
-			frappe.log_error(
-				title="WhatsApp API URL not copied",
-				message=f"WA Settings refused the API URL {url} from frappe_whatsapp, so it keeps {default}.",
-			)
-			settings.whatsapp_api_url = default
 	settings.save(ignore_permissions=True)
+
+
+def _api_url(url: str | None) -> str | None:
+	"""The old account's API URL, when WA Settings accepts it. A refused URL would stop the
+	migration, so it is skipped and the settings keep Meta's."""
+	from whatsapp.whatsapp.api.outbound_url import validate_api_url
+
+	if not url:
+		return None
+	try:
+		validate_api_url(url, "WhatsApp API URL")
+	except frappe.ValidationError:
+		frappe.clear_last_message()
+		print(f"Skipped the WhatsApp API URL {url}: it is not a public https URL.")
+		return None
+	return url
 
 
 def _copy_template(old) -> str:

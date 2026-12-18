@@ -11,6 +11,7 @@ import {
   getPaneTabs,
   getRecipientSummary,
   getRecordHolders,
+  getRowSenderName,
   getSenderName,
   getSnoozeChoices,
   getSnoozeLabel,
@@ -459,5 +460,21 @@ describe('people', () => {
       getSenderName(email('p@x.com', { fullname: 'Priya Raman' }), 'me@z.com'),
     ).toBe('Priya Raman')
     expect(getSenderName(email('Me <me@z.com>'), 'me@z.com')).toBe('me')
+  })
+})
+
+describe('getRowSenderName', () => {
+  it('names another person, not the row itself', () => {
+    const row = { title: 'Acme Logistics', sender_name: 'Priya Raman' }
+    expect(getRowSenderName(row)).toBe('Priya Raman')
+    expect(
+      getRowSenderName({
+        title: 'Lucas Moreau',
+        sender_name: ' lucas moreau ',
+      }),
+    ).toBe('')
+    expect(
+      getRowSenderName({ title: 'Ravi Kulkarni', sender_name: null }),
+    ).toBe('')
   })
 })

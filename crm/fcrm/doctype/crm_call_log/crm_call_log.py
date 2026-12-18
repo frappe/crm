@@ -109,9 +109,15 @@ class CRMCallLog(Document):
 		records = {get_routed_record(doctype, docname) for doctype, docname in references}
 		for doctype, docname in records:
 			if self.status in MISSED_CALL_STATUSES:
-				add_inbound(doctype, docname, Message("Call", self.doctype, self.name, get_datetime(at)))
+				add_inbound(doctype, docname, self.get_inbox_message(doctype, docname, at))
 			elif self.status == "Completed":
 				clear(doctype, docname, self.end_time or at)
+
+	def get_inbox_message(self, doctype: str, docname: str, at) -> Message:
+		"""A missed call on the record: the caller is the record's person (its lead, else its contact)."""
+		person = get_reference_contact(doctype, docname) or {}
+		sender = (self.get("from"), person.get("full_name") or None)
+		return Message("Call", self.doctype, self.name, get_datetime(at), None, *sender)
 
 	@staticmethod
 	def get_additional_list_data(calls):

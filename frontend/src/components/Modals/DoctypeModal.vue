@@ -4,7 +4,8 @@
      script's header buttons sit in the footer, its menus, quick actions and Delete in ⋯
      (utils/recordDialogActions). A script `body` draws in place of the form until Edit,
      and may set the header (utils/recordBody). An app's page in views.json `body`
-     (pageFiles/pages.js) draws there in place of both, with `doctype` and `name`. -->
+     (pageFiles/pages.js) draws there in place of both, with `doctype` and `name`,
+     unless `standard`; a right-click on it offers Open standard page (`openStandard`). -->
 <template>
   <FormSheet
     v-if="isPhone"
@@ -27,7 +28,9 @@
         <Button icon="lucide-ellipsis" :aria-label="__('More actions')" />
       </DropdownSheet>
     </template>
-    <component :is="body.component" v-if="showBody" v-bind="bodyProps" />
+    <StandardPageMenu v-if="showBody" :open="openStandardBody">
+      <component :is="body.component" v-bind="bodyProps" />
+    </StandardPageMenu>
     <component
       :is="skeleton.component"
       v-else-if="content === 'skeleton'"
@@ -129,11 +132,9 @@
                 </Dialog.Close>
               </div>
             </div>
-            <component
-              :is="body.component"
-              v-if="showBody"
-              v-bind="bodyProps"
-            />
+            <StandardPageMenu v-if="showBody" :open="openStandardBody">
+              <component :is="body.component" v-bind="bodyProps" />
+            </StandardPageMenu>
             <component
               :is="skeleton.component"
               v-else-if="content === 'skeleton'"
@@ -206,6 +207,7 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { fromMenuOptions } from '@/components/ContextMenu/recordMenu'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import RecordBodySkeleton from '@/components/GenericRecord/RecordBodySkeleton.vue'
+import StandardPageMenu from '@/components/StandardPageMenu.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import FormSheet from '@/components/FormSheet.vue'
 import { useDocument } from '@/data/document'
@@ -257,6 +259,10 @@ const props = defineProps({
   routed: { type: Boolean, default: false },
   /** The page was loaded at the record's address: the page under it draws its own skeleton. */
   pageLoad: { type: Boolean, default: false },
+  /** The address asks for the standard body (`?standard=1`): no app's page in place of it. */
+  standard: { type: Boolean, default: false },
+  /** Opens the standard body, from a right-click on an app's page in place of it. */
+  openStandard: { type: Function, default: null },
 })
 
 const show = defineModel({ type: Boolean })
@@ -317,7 +323,13 @@ const subtitle = computed(() =>
 // header one primary action through setHeader. Until the scripts set it, a
 // doctype whose record.js has a body shows its skeleton, never the form.
 const pageBody = computed(() =>
-  editMode.value ? getReplacement(props.doctype, 'body') : null,
+  editMode.value && !props.standard
+    ? getReplacement(props.doctype, 'body')
+    : null,
+)
+// a right-click on an app's page body opens the standard one
+const openStandardBody = computed(() =>
+  pageBody.value ? props.openStandard : null,
 )
 const body = computed(
   () =>
