@@ -53,6 +53,21 @@ class CRMCallLog(Document):
 		if not self.telephony_medium:
 			self.telephony_medium = "Manual"
 
+	def validate(self):
+		self.validate_linked_records()
+
+	def validate_linked_records(self):
+		"""Those who can read the call also read its notes and tasks, so a user links only notes and tasks they can read."""
+		if self.flags.ignore_permissions:
+			return
+		before = self.get_doc_before_save()
+		for doctype, name in get_linked_records_set(self) - get_linked_records_set(before):
+			if not frappe.has_permission(doctype, "read", name):
+				frappe.throw(
+					_("You cannot link {0} {1}, which you cannot open.").format(_(doctype), name),
+					frappe.PermissionError,
+				)
+
 	@staticmethod
 	def default_list_data():
 		columns = [
@@ -280,6 +295,20 @@ def get_call_log(name: str):
 		call["_deal"] = deal
 
 	return call
+
+
+def get_linked_records_set(call) -> set[tuple[str, str]]:
+	"""The (doctype, name) of each note and task the call links to, or none for no call."""
+	if not call:
+		return set()
+	linked = {
+		(link.link_doctype, str(link.link_name))
+		for link in call.links
+		if link.link_doctype in ("FCRM Note", "CRM Task")
+	}
+	if call.note:
+		linked.add(("FCRM Note", call.note))
+	return linked
 
 
 def get_permitted_docs(doctype: str, names: list[str]) -> list[dict]:
