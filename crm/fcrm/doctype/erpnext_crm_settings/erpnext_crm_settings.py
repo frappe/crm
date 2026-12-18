@@ -10,14 +10,9 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
-<<<<<<< HEAD
 from frappe.utils import get_url_to_form, get_url_to_list
-=======
 
-from crm.api.deprecation import moved_to
-from crm.api.integrations import erpnext, ui
 from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
->>>>>>> da8c6f8 (feat: validate ERPNext Deal closure mappings)
 
 
 def _is_erpnext_installed():
