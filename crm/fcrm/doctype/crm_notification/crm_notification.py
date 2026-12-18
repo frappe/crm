@@ -6,6 +6,14 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html
 
+# What a notification points at; the server sets them, as titles and senders are read from them
+REFERENCE_FIELDS = (
+	"reference_doctype",
+	"reference_name",
+	"notification_type_doctype",
+	"notification_type_doc",
+)
+
 
 class CRMNotification(Document):
 	# begin: auto-generated types
@@ -29,16 +37,39 @@ class CRMNotification(Document):
 		type: DF.Literal["Mention", "Task", "Assignment", "WhatsApp", "Automation", "Reply", "Reminder"]
 	# end: auto-generated types
 
+	def validate(self):
+		self.validate_references_unchanged()
+
+	def validate_references_unchanged(self):
+		"""Only the server, System Managers and Sales Managers move a notification to another record."""
+		if self.is_new() or self.flags.ignore_permissions or can_change_references(frappe.session.user):
+			return
+		changed = [field for field in REFERENCE_FIELDS if self.has_value_changed(field)]
+		if changed:
+			frappe.throw(
+				_("You cannot change {0} of a notification").format(", ".join(changed)),
+				frappe.PermissionError,
+			)
+
 	def on_update(self):
 		if self.to_user:
 			frappe.publish_realtime("crm_notification", user=self.to_user, after_commit=True)
+
+
+def is_system_manager(user: str) -> bool:
+	return user == "Administrator" or "System Manager" in frappe.get_roles(user)
+
+
+def can_change_references(user: str) -> bool:
+	# Sales Manager is CRM's top role and keeps full access
+	return is_system_manager(user) or "Sales Manager" in frappe.get_roles(user)
 
 
 def get_permission_query_conditions(user=None):
 	if not user:
 		user = frappe.session.user
 
-	if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+	if is_system_manager(user):
 		return ""
 
 	return f"`tabCRM Notification`.`to_user` = {frappe.db.escape(user)}"
@@ -48,7 +79,7 @@ def has_permission(doc, ptype, user):
 	if not user:
 		user = frappe.session.user
 
-	if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+	if is_system_manager(user):
 		return True
 
 	if ptype == "create":

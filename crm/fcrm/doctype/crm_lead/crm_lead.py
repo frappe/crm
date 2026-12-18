@@ -9,6 +9,9 @@ from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import validate_email_address
 
+from crm.api.whatsapp import is_whatsapp_installed
+from crm.api.whatsapp_conversation import move_conversations
+from crm.api.whatsapp_number_change import apply_number_change, check_number_change
 from crm.automation.events import emit_lead_converted
 from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
@@ -100,6 +103,7 @@ class CRMLead(Document):
 		self.validate_unique_fields()
 		self.validate_lost_reason()
 		set_product_totals(self)
+		check_number_change(self)
 		if not self.is_new() and self.has_value_changed("lead_owner") and self.lead_owner:
 			self.share_with_agent(self.lead_owner)
 			self.assign_agent(self.lead_owner)
@@ -119,6 +123,9 @@ class CRMLead(Document):
 
 	def before_save(self):
 		self.apply_sla()
+
+	def on_update(self):
+		apply_number_change(self)
 
 	def validate_status(self):
 		if self.is_new() and not self.status:
@@ -578,6 +585,8 @@ def convert_to_deal(
 	organization = lead.create_organization(existing_organization)
 	new_deal = lead.create_deal(contact, organization, deal)
 	mark_converted(lead)
+	if is_whatsapp_installed():
+		move_conversations("CRM Lead", lead.name, "CRM Deal", new_deal)
 	emit_lead_converted(lead, new_deal, contact, organization)
 	return new_deal
 

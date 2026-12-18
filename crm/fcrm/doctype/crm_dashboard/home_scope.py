@@ -33,7 +33,7 @@ class Mine:
 
 
 class Team:
-	"""CRM Task has no permission hook, so tasks are scoped to the team's members instead."""
+	"""The team's records follow the hierarchy rules; the team's tasks are those assigned to its members."""
 
 	def __init__(self, user: str):
 		self.user = user

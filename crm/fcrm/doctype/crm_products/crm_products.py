@@ -47,6 +47,10 @@ def set_product_totals(doc: Document):
 
 @frappe.whitelist()
 def get_product_rate_details(product_code: str, deal: str | None = None) -> dict:
+	"""Return a selectable product's rate, using only a deal the caller can read."""
+	frappe.has_permission("CRM Product", "select", throw=True)
+	if deal and frappe.db.exists("CRM Deal", deal):
+		frappe.has_permission("CRM Deal", "read", deal, throw=True)
 	product = (
 		frappe.db.get_value("CRM Product", product_code, ["product_name", "standard_rate"], as_dict=True)
 		or {}

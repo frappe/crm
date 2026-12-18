@@ -49,10 +49,23 @@ def normalize_phone(phone_number: str | None, region: str | None = None) -> str:
 	return f"+{digits}"
 
 
-def parse_phone_number(phone_number: str, default_country: str = "IN"):
+def phone_search_digits(phone_number: str, region: str | None = None) -> str:
+	"""Digits to prefilter phone columns with SQL LIKE before comparing normalized values:
+	the national number when the number is valid, otherwise every digit."""
+	region = region or get_default_region()
+	try:
+		parsed = phonenumbers.parse(phone_number, region)
+		if phonenumbers.is_valid_number(parsed):
+			return str(parsed.national_number)
+	except NumberParseException:
+		pass
+	return re.sub(r"\D", "", phone_number or "")
+
+
+def parse_phone_number(phone_number: str, default_country: str | None = None):
 	try:
 		# Parse the number
-		number = phonenumbers.parse(phone_number, default_country)
+		number = phonenumbers.parse(phone_number, default_country or get_default_region())
 
 		# Get various information about the number
 		result = {
@@ -75,7 +88,9 @@ def parse_phone_number(phone_number: str, default_country: str = "IN"):
 		return {"success": False, "error": str(e)}
 
 
-def are_same_phone_number(number1: str, number2: str, default_region: str = "IN", validate: bool = True):
+def are_same_phone_number(
+	number1: str, number2: str, default_region: str | None = None, validate: bool = True
+):
 	"""
 	Check if two phone numbers are the same, regardless of their format.
 
@@ -87,6 +102,7 @@ def are_same_phone_number(number1: str, number2: str, default_region: str = "IN"
 	Returns:
 	    bool: True if numbers are same, False otherwise
 	"""
+	default_region = default_region or get_default_region()
 	try:
 		# Parse both numbers
 		parsed1 = phonenumbers.parse(number1, default_region)

@@ -342,9 +342,11 @@ def create_or_update_standard_view(view: dict):
 	return doc
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def fetch_and_update_kanban_columns(name: str | int):
+	"""Sync columns only for a view the caller may edit."""
 	doc = frappe.get_doc("CRM View Settings", name)
+	check_permission(doc)
 	if doc.type != "kanban":
 		return
 

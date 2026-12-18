@@ -1,3 +1,4 @@
+from collections import defaultdict
 from html import unescape
 
 import frappe
@@ -41,14 +42,15 @@ def get_notifications():
 		)
 	)
 
-	senders = get_reply_senders(notifications)
+	readable = get_readable_records(notifications)
+	senders = get_reply_senders(notifications, readable)
 	titles = {}
 
 	_notifications = []
 	for notification in notifications:
 		record = (notification.reference_doctype, notification.reference_name)
 		if notification.reference_name and record not in titles:
-			titles[record] = get_record_title(*record)
+			titles[record] = get_record_title(*record) if record in readable else notification.reference_name
 		_notifications.append(
 			{
 				"creation": notification.creation,
@@ -66,7 +68,9 @@ def get_notifications():
 				"reference_doctype": ("deal" if notification.reference_doctype == "CRM Deal" else "lead"),
 				"reference_name": notification.reference_name,
 				"title": titles.get(record),
-				"sender": senders.get(notification.notification_type_doc)
+				"sender": senders.get(
+					(notification.notification_type_doctype, notification.notification_type_doc, record)
+				)
 				or (notification.type == "Mention" and full_names.get(notification.from_user))
 				or None,
 				"preview": get_preview(notification),
@@ -77,33 +81,67 @@ def get_notifications():
 	return _notifications
 
 
-def get_reply_senders(notifications) -> dict:
-	# Customers are rarely users, so the name comes from the email or WhatsApp message.
+def get_readable_records(notifications) -> set[tuple[str, str]]:
+	"""The (doctype, name) records the notifications point at that the user can read."""
+	names = defaultdict(set)
+	for n in notifications:
+		if n.reference_doctype in ("CRM Lead", "CRM Deal") and n.reference_name:
+			names[n.reference_doctype].add(n.reference_name)
+
+	readable = set()
+	for doctype, doctype_names in names.items():
+		if not frappe.has_permission(doctype, "read"):
+			continue
+		readable.update(
+			(doctype, name)
+			for name in frappe.get_list(
+				doctype, filters={"name": ["in", list(doctype_names)]}, pluck="name", limit_page_length=0
+			)
+		)
+	return readable
+
+
+def get_reply_senders(notifications, readable=None) -> dict:
+	"""Resolve senders only for messages attached to the same readable record."""
+	if readable is None:
+		readable = get_readable_records(notifications)
 	docs = {"Communication": [], "WA Message": []}
 	for n in notifications:
 		if n.type == "Reply" and n.notification_type_doctype in docs:
-			docs[n.notification_type_doctype].append(n.notification_type_doc)
+			if (n.reference_doctype, n.reference_name) in readable:
+				docs[n.notification_type_doctype].append(n.notification_type_doc)
 
 	senders = {}
-	if docs["Communication"]:
-		for c in frappe.get_all(
-			"Communication",
-			filters={"name": ["in", docs["Communication"]]},
-			fields=["name", "sender_full_name", "sender"],
-		):
-			senders[c.name] = c.sender_full_name or c.sender
-	if docs["WA Message"]:
-		profiles = frappe.qb.DocType("WA Profile")
-		messages = frappe.qb.DocType("WA Message")
-		for m in (
-			frappe.qb.from_(messages)
-			.left_join(profiles)
-			.on(profiles.name == messages.to)
-			.select(messages.name, profiles.profile_name, profiles.phone_number)
-			.where(messages.name.isin(docs["WA Message"]))
-		).run(as_dict=True):
-			senders[m.name] = m.profile_name or m.phone_number
+	for kind, names in docs.items():
+		if not names:
+			continue
+		for row in _reply_rows(kind, names):
+			record = (row.reference_doctype, row.reference_name)
+			if record in readable:
+				senders[(kind, row.name, record)] = row.full_name or row.address
 	return senders
+
+
+def _reply_rows(kind, names):
+	message = frappe.qb.DocType(kind)
+	query = frappe.qb.from_(message).where(message.name.isin(names))
+	if kind == "Communication":
+		reference = message.reference_name
+		full_name, address = message.sender_full_name, message.sender
+	else:
+		if not frappe.db.table_exists("WA Message") or not frappe.db.table_exists("WA Profile"):
+			return []
+		profile = frappe.qb.DocType("WA Profile")
+		query = query.left_join(profile).on(profile.name == message.to)
+		reference = message.reference_docname
+		full_name, address = profile.profile_name, profile.phone_number
+	return query.select(
+		message.name,
+		message.reference_doctype,
+		reference.as_("reference_name"),
+		full_name.as_("full_name"),
+		address.as_("address"),
+	).run(as_dict=True)
 
 
 def get_preview(notification) -> str:

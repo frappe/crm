@@ -1,5 +1,8 @@
+import contextlib
+import functools
 import json
 import os
+import unittest
 
 import frappe
 
@@ -62,3 +65,48 @@ def load_crm_user_test_records():
 			if not frappe.db.exists("User", record.get("email")):
 				doc = frappe.get_doc(record)
 				doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
+
+
+OTHER_HOST = "elsewhere.invalid"
+
+
+@contextlib.contextmanager
+def request_from_other_host(scheme="http", headers=None):
+	"""Run as a request whose Host header names another domain, on a site without host_name."""
+	from frappe.utils import set_request
+
+	conf = frappe.local.conf
+	saved = conf.get("host_name"), conf.get("hostname"), getattr(frappe.local, "request", None)
+	conf.host_name = conf.hostname = None
+	set_request(method="POST", path="/", base_url=f"{scheme}://{OTHER_HOST}", headers=headers)
+	try:
+		yield
+	finally:
+		conf.host_name, conf.hostname, frappe.local.request = saved
+
+
+def requires_whatsapp(test):
+	"""Skip a test case or a test on a site without the optional whatsapp app."""
+	if isinstance(test, type):
+		test.setUp = requires_whatsapp(test.setUp)
+		return test
+
+	@functools.wraps(test)
+	def run_with_whatsapp(*args, **kwargs):
+		if "whatsapp" not in frappe.get_installed_apps():
+			raise unittest.SkipTest("WhatsApp is not installed")
+		return test(*args, **kwargs)
+
+	return run_with_whatsapp
+
+
+@contextlib.contextmanager
+def confirmed():
+	"""The request carries the user's yes to a WhatsApp recipient change."""
+	from crm.api.whatsapp import CONFIRM_PARAM
+
+	frappe.form_dict[CONFIRM_PARAM] = 1
+	try:
+		yield
+	finally:
+		frappe.form_dict.pop(CONFIRM_PARAM, None)

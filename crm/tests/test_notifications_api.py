@@ -103,37 +103,76 @@ class TestNotificationsAPI(IntegrationTestCase):
 		self.assertEqual(get_unread_count(), 1)
 
 	def test_row_carries_record_title_sender_and_plain_preview(self):
-		deal = frappe.get_doc({"doctype": "CRM Deal", "organization_name": "Pratham Tech"})
-		deal.flags.ignore_mandatory = True
-		deal.insert(ignore_permissions=True)
+		deal = make_deal(USER1, "Pratham Tech")
 		organization = frappe.db.get_value("CRM Deal", deal.name, "organization")
-		email = frappe.get_doc(
-			{
-				"doctype": "Communication",
-				"communication_type": "Communication",
-				"sent_or_received": "Received",
-				"subject": "Re: Pricing",
-				"sender": "asha@example.com",
-				"sender_full_name": "Asha Rao",
-			}
-		).insert(ignore_permissions=True)
-		make_notification(
-			USER1,
-			type="Reply",
-			from_user=None,
-			message="Re: Pricing &amp; <b>seats</b>",
-			notification_type_doctype="Communication",
-			notification_type_doc=email.name,
-			reference_doctype="CRM Deal",
-			reference_name=deal.name,
-		)
+		email = make_email(deal, "Asha Rao")
+		make_reply_notification(USER1, email, deal, message="Re: Pricing &amp; <b>seats</b>")
 
 		frappe.set_user(USER1)
 		row = get_notifications()[0]
 
-		self.assertEqual(row["title"], organization or deal.name)
+		self.assertEqual(row["title"], organization or "Pratham Tech")
 		self.assertEqual(row["sender"], "Asha Rao")
 		self.assertEqual(row["preview"], "Re: Pricing & seats")
+
+	def test_row_hides_title_and_sender_of_a_record_the_user_cannot_read(self):
+		hidden = make_deal(USER2, "Hidden Corp")
+		email = make_email(hidden, "Hidden Customer")
+		make_reply_notification(USER1, email, hidden)
+
+		frappe.set_user(USER1)
+		self.assertFalse(frappe.has_permission("CRM Deal", "read", hidden.name))
+		row = get_notifications()[0]
+
+		self.assertEqual(row["title"], hidden.name)
+		self.assertIsNone(row["sender"])
+
+	def test_row_hides_sender_of_an_email_on_another_record(self):
+		mine = make_deal(USER1, "Mine Ltd")
+		email = make_email(make_deal(USER2, "Hidden Corp"), "Hidden Customer")
+		make_reply_notification(USER1, email, mine)
+
+		frappe.set_user(USER1)
+		row = get_notifications()[0]
+
+		self.assertEqual(
+			row["title"], frappe.db.get_value("CRM Deal", mine.name, "organization") or "Mine Ltd"
+		)
+		self.assertIsNone(row["sender"])
+
+	def test_user_cannot_point_own_notification_at_another_record(self):
+		mine = make_deal(USER1, "Mine Ltd")
+		hidden = make_deal(USER2, "Hidden Corp")
+		notification = make_reply_notification(USER1, make_email(mine, "Asha Rao"), mine)
+
+		frappe.set_user(USER1)
+		for field, value in (
+			("reference_name", hidden.name),
+			("notification_type_doc", make_email(hidden, "Hidden Customer").name),
+		):
+			doc = frappe.get_doc("CRM Notification", notification.name)
+			doc.set(field, value)
+			with self.assertRaises(frappe.PermissionError):
+				doc.save()
+		# marking it read is still the user's to do
+		doc = frappe.get_doc("CRM Notification", notification.name)
+		doc.read = 1
+		doc.save()
+
+	def test_system_manager_and_server_can_change_references(self):
+		mine = make_deal(USER1, "Mine Ltd")
+		other = make_deal(USER2, "Other Ltd")
+		notification = make_reply_notification(USER1, make_email(mine, "Asha Rao"), mine)
+
+		doc = frappe.get_doc("CRM Notification", notification.name)
+		doc.reference_name = other.name
+		doc.save(ignore_permissions=True)
+
+		frappe.set_user("crm.admin@example.com")
+		doc = frappe.get_doc("CRM Notification", notification.name)
+		doc.reference_name = mine.name
+		doc.save()
+		self.assertEqual(frappe.db.get_value("CRM Notification", doc.name, "reference_name"), mine.name)
 
 	def test_preview_falls_back_to_notification_text(self):
 		make_notification(
@@ -169,3 +208,47 @@ class TestNotificationsAPI(IntegrationTestCase):
 		hashes = {n["notification_type_doc"]: n["hash"] for n in get_notifications()}
 
 		self.assertEqual(hashes, {"COMMENT-1": "#comments/COMMENT-1", "NOTE-1": "#notes/NOTE-1"})
+
+
+def make_deal(owner, organization):
+	deal = frappe.get_doc(
+		{
+			"doctype": "CRM Deal",
+			"organization_name": organization,
+			"lead_name": organization,
+			"deal_owner": owner,
+		}
+	)
+	deal.flags.ignore_mandatory = True
+	return deal.insert(ignore_permissions=True)
+
+
+def make_email(deal, sender_name):
+	email = frappe.get_doc(
+		{
+			"doctype": "Communication",
+			"communication_type": "Communication",
+			"sent_or_received": "Received",
+			"subject": "Re: Pricing",
+			"sender": "asha@example.com",
+			"sender_full_name": sender_name,
+			"reference_doctype": "CRM Deal",
+			"reference_name": deal.name,
+		}
+	).insert(ignore_permissions=True)
+	# a received email alerts the deal's owner; the tests make their own notification
+	frappe.db.delete("CRM Notification", {"notification_type_doc": email.name})
+	return email
+
+
+def make_reply_notification(to_user, email, deal, message="Re: Pricing"):
+	return make_notification(
+		to_user,
+		type="Reply",
+		from_user=None,
+		message=message,
+		notification_type_doctype="Communication",
+		notification_type_doc=email.name,
+		reference_doctype="CRM Deal",
+		reference_name=deal.name,
+	)

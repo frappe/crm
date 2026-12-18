@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from crm.api.user import add_flow_role_on_joining, validate_no_role_profile
+from crm.utils.site_url import get_site_url
 
 
 class CRMInvitation(Document):
@@ -43,7 +44,7 @@ class CRMInvitation(Document):
 		self.invite_via_email()
 
 	def invite_via_email(self):
-		invite_link = frappe.utils.get_url(f"/api/method/crm.api.accept_invitation?key={self.key}")
+		invite_link = get_site_url(f"/api/method/crm.api.accept_invitation?key={self.key}")
 		if frappe.local.dev_server:
 			print(f"Invite link for {self.email}: {invite_link}")  # nosemgrep
 
@@ -131,14 +132,15 @@ def validate_can_invite(role: str):
 		frappe.throw(_("You are not allowed to invite {0}").format(_(role)), frappe.PermissionError)
 
 
-def expire_invitations():
+def expire_invitations(emails: list[str] | None = None):
 	"""expire invitations after 3 days"""
 	from frappe.utils import add_days, now
 
 	days = 3
-	invitations_to_expire = frappe.db.get_all(
-		"CRM Invitation", filters={"status": "Pending", "creation": ["<", add_days(now(), -days)]}
-	)
+	filters = {"status": "Pending", "creation": ["<", add_days(now(), -days)]}
+	if emails:
+		filters["email"] = ["in", emails]
+	invitations_to_expire = frappe.db.get_all("CRM Invitation", filters=filters)
 	for invitation in invitations_to_expire:
 		invitation = frappe.get_doc("CRM Invitation", invitation.name)
 		invitation.status = "Expired"

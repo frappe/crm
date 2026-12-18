@@ -13,7 +13,6 @@ app_icon_route = "/crm"
 # Apps
 # ------------------
 
-# required_apps = []
 add_to_apps_screen = [
 	{
 		"name": "crm",
@@ -143,6 +142,9 @@ after_app_install = "crm.install.after_app_install"
 permission_query_conditions = {
 	"CRM Lead": "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
 	"CRM Deal": "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
+	"FCRM Note": "crm.permissions.reference_records.get_note_permission_query_conditions",
+	"CRM Task": "crm.permissions.reference_records.get_task_permission_query_conditions",
+	"WA Message": "crm.permissions.reference_records.get_whatsapp_message_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
@@ -151,6 +153,9 @@ permission_query_conditions = {
 has_permission = {
 	"CRM Lead": "crm.permissions.org_hierarchy.has_lead_permission",
 	"CRM Deal": "crm.permissions.org_hierarchy.has_deal_permission",
+	"FCRM Note": "crm.permissions.reference_records.has_note_permission",
+	"CRM Task": "crm.permissions.reference_records.has_task_permission",
+	"WA Message": "crm.permissions.reference_records.has_whatsapp_message_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
 	"Data Import": "crm.permissions.data_import.has_permission",
@@ -245,6 +250,7 @@ override_doctype_class = {
 
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 extend_doctype_class = {
+	"File": ["crm.overrides.file.CRMFile"],
 	"Data Import": ["crm.overrides.data_import.DataImportListView"],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
@@ -282,12 +288,25 @@ doc_events = {
 		"after_insert": ["crm.utils.on_comment_insert"],
 		"on_update": ["crm.api.comment.on_update"],
 	},
-	"WhatsApp Message": {
-		"validate": ["crm.api.whatsapp.validate"],
-		"on_update": [
-			"crm.api.whatsapp.on_update",
-			"crm.automation.events.on_whatsapp_message",
+	"WA Profile": {
+		"validate": [
+			"crm.permissions.reference_records.validate_profile_links",
+			"crm.api.whatsapp_conversation.refuse_second_holder",
 		],
+	},
+	"WA Message": {
+		"validate": ["crm.api.whatsapp.validate", "crm.permissions.reference_records.validate_reference"],
+		"on_submit": [
+			"crm.api.whatsapp.update_reference_modified",
+			"crm.api.whatsapp.record_interaction",
+		],
+		"on_update": ["crm.automation.events.on_whatsapp_message"],
+	},
+	"FCRM Note": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
+	},
+	"CRM Task": {
+		"validate": ["crm.permissions.reference_records.validate_reference"],
 	},
 	"CRM Deal": {
 		"on_update": [
@@ -299,11 +318,13 @@ doc_events = {
 		"on_update": ["crm.automation.events.on_lead_update"],
 	},
 	"Sales Order": {
+		"on_submit": ["crm.integrations.erpnext.deal_outcomes.sales_order_submitted"],
 		"before_validate": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_on_sales_order"
 		],
 	},
 	"Quotation": {
+		"on_change": ["crm.integrations.erpnext.deal_outcomes.quotation_changed"],
 		"after_insert": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
 		],
@@ -341,6 +362,14 @@ doc_events = {
 	},
 }
 
+# The whatsapp app has no role model of its own; this gates its whitelisted
+# endpoints on CRM's sales roles.
+whatsapp_access_guard = ["crm.api.whatsapp.validate_access"]
+
+# CRM creates these from new senders itself; their WA Account append action rows are the
+# switch set from CRM's WhatsApp account settings.
+whatsapp_managed_doctypes = ["CRM Lead", "CRM Deal"]
+
 # Scheduled Tasks
 # ---------------
 
@@ -348,7 +377,6 @@ scheduler_events = {
 	"hourly": [
 		"crm.automation.events.emit_overdue_tasks",
 		"crm.api.digest.send_morning_digests",
-		"crm.integrations.trial_feedback.retry_pending_feedback",
 	],
 	"daily": [
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",

@@ -12,6 +12,8 @@ from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
 from frappe.utils import get_url_to_form, get_url_to_list
 
+from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
+
 
 def _is_erpnext_installed():
 	return "erpnext" in frappe.get_installed_apps()
@@ -61,6 +63,7 @@ class ERPNextCRMSettings(Document):
 		was_active = bool(old and old.enabled and not old.is_erpnext_in_different_site)
 		if self.enabled:
 			self.validate_if_erpnext_installed()
+			self.validate_deal_closure()
 			self.add_quotation_to_option()
 			self.create_custom_fields()
 			self.create_crm_form_script()
@@ -69,6 +72,17 @@ class ERPNextCRMSettings(Document):
 				from crm.fcrm.doctype.crm_product.reconcile_job import enqueue_reconciliation
 
 				enqueue_reconciliation()
+
+	def validate_deal_closure(self):
+		"""Require an outcome mapping before enabling automatic Deal closure."""
+		if not sync_enabled(self):
+			return
+		if status_type(self.won_deal_status) != "Won" or status_type(self.lost_deal_status) != "Lost":
+			frappe.throw(_("Select a Won stage and a Lost stage for automatic Deal closure."))
+		if not self.default_deal_loss_reason or not frappe.db.exists(
+			"CRM Lost Reason", self.default_deal_loss_reason
+		):
+			frappe.throw(_("Select a default loss reason for automatic Deal closure."))
 
 	def validate_if_erpnext_installed(self):
 		if not self.is_erpnext_in_different_site:
@@ -197,8 +211,11 @@ class ERPNextCRMSettings(Document):
 				}
 			).insert()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def reset_erpnext_form_script(self):
+		"""Restore the quotation script only for users allowed to edit form scripts."""
+		frappe.only_for("System Manager")
+		frappe.has_permission("CRM Form Script", "write", throw=True)
 		try:
 			if frappe.db.exists("CRM Form Script", "Create Quotation from CRM Deal"):
 				script = get_crm_form_script()
@@ -617,7 +634,8 @@ def _get_address_details(address):
 def create_customer_in_erpnext(doc, method):
 	erpnext_crm_settings = frappe.get_single("ERPNext CRM Settings")
 	if (
-		not erpnext_crm_settings.enabled
+		doc.flags.skip_erpnext_customer
+		or not erpnext_crm_settings.enabled
 		or not erpnext_crm_settings.create_customer_on_status_change
 		or doc.status != erpnext_crm_settings.deal_status
 	):
