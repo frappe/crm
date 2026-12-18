@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.realtime import get_site_room
 from frappe.utils import escape_html
 
 from crm.page_scripts.check import ScriptCheck
@@ -69,6 +70,21 @@ class CRMFormScript(Document):
 			messages = "<br>".join(escape_html(message) for message in check.error_messages)
 			frappe.throw(messages, title=_("This page script has problems"))
 		self.summary = check.summary
+
+	def on_update(self):
+		self.publish_change()
+
+	def on_trash(self):
+		self.publish_change()
+
+	def publish_change(self):
+		"""Tell open tabs that this doctype's page scripts changed, so their pages load them again."""
+		frappe.publish_realtime(
+			"crm_form_script_updated",
+			{"dt": self.dt, "view": self.view},
+			room=get_site_room(),
+			after_commit=True,
+		)
 
 
 def get_form_script(dt, view="Form"):
