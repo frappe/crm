@@ -1,12 +1,14 @@
 <template>
   <iframe
     ref="iframeRef"
+    sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
     :srcdoc="htmlContent"
     class="prose-f block h-10 max-h-[500px] w-full"
   />
 </template>
 
 <script setup>
+import DOMPurify from 'dompurify'
 import { ref, watch } from 'vue'
 import { useColorScheme } from 'frappe-ui'
 import {
@@ -24,7 +26,12 @@ const props = defineProps({
 })
 
 const iframeRef = ref(null)
-const _content = ref(props.content)
+const _content = ref(
+  DOMPurify.sanitize(props.content, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ['target'],
+  }),
+)
 
 const parser = new DOMParser()
 const doc = parser.parseFromString(_content.value, 'text/html')
@@ -86,7 +93,11 @@ function replaceReplyToContent(replyToContentElement, forGmail) {
     const replyToContentIndex = allSiblings.indexOf(replyToContentElement)
     const followingSiblings = allSiblings.slice(replyToContentIndex + 1)
 
-    if (followingSiblings.length === 0) return
+    if (followingSiblings.length === 0) {
+      replyToContentElement.removeAttribute('id')
+      replyToContentElement.classList.remove('reply-to-content')
+      return
+    }
 
     let clonedFollowingSiblings = followingSiblings.map((sibling) =>
       sibling.cloneNode(true),
@@ -113,6 +124,7 @@ const htmlContent = `
 <!DOCTYPE html>
 <html>
 <head>
+  <meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <style>${emailContentStyles}</style>
 </head>
 <body>

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_to_date
+from frappe.utils.password import set_encrypted_password
 
 from crm.integrations.api import (
 	add_note_to_call_log,
@@ -569,7 +570,9 @@ class TestExotelCallStatus(FrappeTestCase):
 		call_sid = "test-exotel-no-status"
 		frappe.db.delete("CRM Call Log", {"id": call_sid})
 		frappe.db.set_single_value("CRM Exotel Settings", "enabled", 1)
-		frappe.db.set_single_value("CRM Exotel Settings", "webhook_verify_token", "test-token")
+		set_encrypted_password(
+			"CRM Exotel Settings", "CRM Exotel Settings", "test-token", "webhook_verify_token"
+		)
 		self.addCleanup(frappe.db.delete, "CRM Call Log", {"id": call_sid})
 
 		request = frappe._dict(args={"key": "test-token"}, headers={})
@@ -670,17 +673,52 @@ def create_test_call_log(**kwargs):
 class TestExotelRealtimeRouting(FrappeTestCase):
 	def setUp(self):
 		frappe.db.set_single_value("CRM Exotel Settings", "enabled", 1)
-		frappe.db.set_single_value("CRM Exotel Settings", "webhook_verify_token", "test-token")
+		set_encrypted_password(
+			"CRM Exotel Settings", "CRM Exotel Settings", "test-token", "webhook_verify_token"
+		)
 
-	def _exotel_call_recipients(self, args=None, **payload):
-		request = frappe._dict(args={"key": "test-token", **(args or {})}, headers={})
+	def _exotel_call_events(self, args=None, **payload):
+		args = {"key": "test-token", **(args or {})}
+		request = frappe._dict(args=args, headers={})
 		with (
 			patch.object(frappe.local, "request", request, create=True),
 			patch("frappe.publish_realtime") as publish,
 			patch.object(frappe.db, "commit"),
 		):
-			handle_request(**payload)
-		return [call.kwargs.get("user") for call in publish.call_args_list if call.args[0] == "exotel_call"]
+			# frappe puts the query string into the method's kwargs, as for a real webhook
+			handle_request(**args, **payload)
+		return [call for call in publish.call_args_list if call.args[0] == "exotel_call"]
+
+	def _exotel_call_recipients(self, args=None, **payload):
+		return [call.kwargs.get("user") for call in self._exotel_call_events(args, **payload)]
+
+	def test_call_event_has_the_call_fields_and_no_webhook_token(self):
+		(event,) = self._exotel_call_events(
+			args={"agent": "crm.user1@example.com"},
+			CallSid="test-routing-payload",
+			Status="free",
+			EventType="answered",
+			Direction="outbound-api",
+			To="+1234567890",
+			DialCallDuration="12",
+			**{"Legs[1][Status]": "in-progress"},
+		)
+		payload = event.args[1]
+
+		self.assertNotIn("key", payload)
+		self.assertNotIn("test-token", payload.values())
+		self.assertEqual(
+			payload,
+			{
+				"CallSid": "test-routing-payload",
+				"Status": "free",
+				"EventType": "answered",
+				"Direction": "outbound-api",
+				"To": "+1234567890",
+				"DialCallDuration": "12",
+				"Legs[1][Status]": "in-progress",
+			},
+		)
 
 	def test_call_event_goes_only_to_the_agent_email(self):
 		recipients = self._exotel_call_recipients(

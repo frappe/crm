@@ -133,3 +133,38 @@ class TestProductDetailsScript(unittest.TestCase):
 		self.assertIn("row.rate = a.rate ?? 0", script)
 		self.assertNotIn("!row.rate", script)
 		self.assertIn("row.product_code !== productCode", script)
+
+
+class TestProductRateAccess(FrappeTestCase):
+	def setUp(self):
+		self.addCleanup(frappe.set_user, frappe.session.user)
+		frappe.set_user("crm.user1@example.com")
+
+	def test_sales_user_can_price_a_new_deal(self):
+		from crm.fcrm.doctype.crm_products.crm_products import get_product_rate_details
+
+		product = frappe.get_doc(
+			doctype="CRM Product", product_code=frappe.generate_hash(), product_name="Test", standard_rate=12
+		).insert(ignore_permissions=True)
+		result = get_product_rate_details(product.name, "new-crm-deal")
+		self.assertEqual(result, {"product_name": "Test", "rate": 12})
+
+	def test_product_permission_is_required(self):
+		from crm.fcrm.doctype.crm_products.crm_products import get_product_rate_details
+
+		frappe.set_user("Guest")
+		with self.assertRaises(frappe.PermissionError):
+			get_product_rate_details("unavailable")
+
+	def test_existing_deal_needs_read_permission(self):
+		from unittest.mock import patch
+
+		from crm.fcrm.doctype.crm_products.crm_products import get_product_rate_details
+
+		with (
+			patch.object(frappe.db, "exists", return_value=True),
+			patch("frappe.has_permission", side_effect=[True, frappe.PermissionError]) as permission,
+			self.assertRaises(frappe.PermissionError),
+		):
+			get_product_rate_details("product", "deal")
+		permission.assert_called_with("CRM Deal", "read", "deal", throw=True)
