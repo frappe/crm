@@ -9,13 +9,19 @@
     :doctype="request.doctype"
     :docname="request.name"
     :doctypeTitle="getDoctypeNoun(request.doctype)"
+    :standard="Boolean(request.standard)"
+    :openStandard="() => openStandardRecordDialog(router, request)"
   />
 </template>
 
 <script setup>
 import DoctypeModal from '@/components/Modals/DoctypeModal.vue'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
-import { closeRecordDialog, recordDialog } from '@/utils/recordDialog'
+import {
+  closeRecordDialog,
+  openStandardRecordDialog,
+  recordDialog,
+} from '@/utils/recordDialog'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 

@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.auth import LoginAttemptTracker
 from frappe.rate_limiter import rate_limit
+from frappe.utils import cint
 from frappe.utils.password import check_password, update_password
 
 
@@ -11,6 +12,7 @@ def change_password(old_password: str, new_password: str) -> str:
 	"""Change the current user's password; returns a success message.
 
 	Failed attempts count towards Frappe's login lockout, and the endpoint is rate limited.
+	Other sessions of the user end when System Settings "logout_on_password_reset" is on.
 	old_password: the current password.
 	new_password: the new password; it must differ and pass the password policy.
 	"""
@@ -36,7 +38,9 @@ def change_password(old_password: str, new_password: str) -> str:
 		tracker.add_success_attempt()
 
 	validate_password_strength(new_password)
-	update_password(user=user, pwd=new_password, logout_all_sessions=False)
+	# the current session stays logged in; others end when System Settings ask for it
+	logout_others = cint(frappe.get_system_settings("logout_on_password_reset"))
+	update_password(user=user, pwd=new_password, logout_all_sessions=logout_others)
 	return _("Password Updated Successfully")
 
 

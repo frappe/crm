@@ -25,8 +25,9 @@
 						{#- the business's brand from CRM Settings → Brand, else Frappe CRM -#}
 						{%- set crm_logo = frappe.db.get_single_value("FCRM Settings", "brand_logo") -%}
 						{%- set crm_name = frappe.db.get_single_value("FCRM Settings", "brand_name") -%}
-						<a href="{{ site_url or '/' }}">
-							<img class="email-brand-logo" src="{{ crm_logo or '/assets/crm/images/logo.png' }}" alt="{{ crm_name or 'Frappe CRM' }}" />
+						{#- absolute URLs on the site's own host, so Frappe does not expand them from the request -#}
+						<a href="{{ get_site_url() }}">
+							<img class="email-brand-logo" src="{{ get_site_url(crm_logo or '/assets/crm/images/logo.png') }}" alt="{{ crm_name or 'Frappe CRM' }}" />
 							<span class="email-brand-name">&nbsp;{{ (crm_name or ('' if crm_logo else 'Frappe CRM'))|e }}</span>
 						</a>
 					</div>

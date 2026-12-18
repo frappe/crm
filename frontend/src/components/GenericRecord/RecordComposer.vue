@@ -14,9 +14,13 @@
     @keydown.esc.capture="onEscape"
   >
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs;
-         a pill reaches 10px out so its avatar sits on the feed's icon line -->
+         in the feed's column a pill reaches 10px out so its avatar sits on the feed's icon line -->
     <div
-      class="mx-auto flex min-h-0 w-full max-w-3xl flex-col px-5 [&_[data-composer-pill]]:-ml-2.5 [&_[data-email-pill]]:-ml-2.5"
+      class="flex min-h-0 w-full flex-col px-5"
+      :class="
+        !fullWidth &&
+        'mx-auto max-w-3xl [&_[data-composer-pill]]:-ml-2.5 [&_[data-email-pill]]:-ml-2.5'
+      "
     >
       <RecordEmailDock
         v-if="canEmail"
@@ -25,7 +29,7 @@
         :name="doc.name"
       >
         <!-- the minimized email's pill keeps the comment button of CRM's pill -->
-        <template #pill-actions>
+        <template v-if="canComment" #pill-actions>
           <Button
             iconLeft="lucide-message-square"
             size="sm"
@@ -108,6 +112,7 @@
         class="pointer-events-auto"
         :title="title"
         :canEmail="canEmail && !commentOnly"
+        :canComment="canComment"
         :draft="draft"
         :draftText="draftText"
         @open="open"
@@ -139,6 +144,10 @@ const props = defineProps({
   canEmail: { type: Boolean, default: false },
   /** On the Comments tab the pill adds a comment, not an email. */
   commentOnly: { type: Boolean, default: false },
+  /** Beside Reply the pills offer Comment; the Inbox replies to customers only. */
+  canComment: { type: Boolean, default: true },
+  /** The band spans its pane on the pane's own lane, as the Inbox's; else the feed's centered column. */
+  fullWidth: { type: Boolean, default: false },
   /** The band shows on the tabs that hold the feed. */
   shown: { type: Boolean, default: false },
 })
@@ -172,11 +181,13 @@ const isCommentDocked = computed(() => isCommentOpen.value && isDocked.value)
 const isPillShown = computed(
   () => !isEmailDocked.value && !isCommentDocked.value,
 )
-// the draft that waits behind the pill: the email's first, as before
+// the draft that waits behind the pill: the email's first, as before; a
+// comment draft from the record page stays stored but out of a Comment-less pill
 const draft = computed(() => {
   if (!isEmailOpen.value && hasEmailDraft(props.doctype, doc.value.name))
     return 'email'
-  return !isCommentOpen.value && area.value?.hasDraft ? 'comment' : null
+  const hasCommentDraft = !isCommentOpen.value && area.value?.hasDraft
+  return props.canComment && hasCommentDraft ? 'comment' : null
 })
 const draftText = computed(() =>
   draft.value === 'email'

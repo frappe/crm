@@ -86,10 +86,7 @@ website_route_rules = [
 # ----------
 
 # add methods and filters to jinja environment
-# jinja = {
-# "methods": "crm.utils.jinja_methods",
-# "filters": "crm.utils.jinja_filters"
-# }
+jinja = {"methods": ["crm.utils.site_url.get_site_url"]}
 
 # Setup wizard
 # setup_wizard_requires = "assets/crm/js/setup_wizard.js"
@@ -250,7 +247,8 @@ automation_events = [
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 
 extend_doctype_class = {
-	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
+	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
+	"File": ["crm.extends.file.CRMFile"],
 }
 
 # Document Events
@@ -292,26 +290,32 @@ doc_events = {
 	},
 	"Communication": {
 		"after_insert": [
+			"crm.api.activity.email_match.link_to_sender_record",
 			"crm.utils.on_communication_insert",
+			"crm.api.inbox.unmatched.hooks.on_email",
 			"crm.automation.events.on_communication",
 		],
-		"on_update": ["crm.utils.on_communication_update"],
+		"on_update": ["crm.utils.on_communication_update", "crm.api.inbox.unmatched.hooks.on_email_update"],
 		"on_change": ["crm.api.activity.email.stamp_send_time"],
 	},
 	"Comment": {
 		"after_insert": ["crm.utils.on_comment_insert"],
 		"on_update": ["crm.api.activity.comment.on_update"],
 	},
+	"WA Profile": {
+		"validate": [
+			"crm.permissions.reference_records.validate_profile_links",
+			"crm.api.whatsapp_conversation.refuse_second_holder",
+		],
+	},
 	"WA Message": {
 		"validate": ["crm.api.whatsapp.validate", "crm.permissions.reference_records.validate_reference"],
 		"on_submit": [
 			"crm.api.whatsapp.update_reference_modified",
 			"crm.api.whatsapp.record_interaction",
+			"crm.api.inbox.unmatched.hooks.on_whatsapp_message",
 		],
 		"on_update": ["crm.automation.events.on_whatsapp_message"],
-	},
-	"WA Profile": {
-		"validate": ["crm.permissions.reference_records.validate_profile_links"],
 	},
 	"FCRM Note": {
 		"validate": ["crm.permissions.reference_records.validate_reference"],
@@ -412,6 +416,7 @@ scheduler_events = {
 		"crm.fcrm.doctype.crm_invitation.crm_invitation.expire_invitations",
 		"crm.api.lists.views.clear_old_versions",
 		"crm.telemetry.capture_feature_state",
+		"crm.api.inbox.unmatched.rows.delete_expired",
 	],
 	"weekly": ["crm.api.activity.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],

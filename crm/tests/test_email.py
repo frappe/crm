@@ -203,6 +203,31 @@ class TestUnsubscribedEmails(IntegrationTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			get_unsubscribed_emails([self.record], "CRM Lead", self.lead.name)
 
+	def test_users_without_a_sales_role_cannot_check_addresses(self):
+		for user_type, roles in (("Website User", []), ("System User", [{"role": "Desk User"}])):
+			user = make_user(user_type, roles)
+			frappe.set_user(user.name)
+			contact = frappe.get_doc(
+				{"doctype": "Contact", "first_name": "Own", "email_ids": [{"email_id": self.everything}]}
+			).insert()
+			with self.assertRaises(frappe.PermissionError):
+				get_unsubscribed_emails([self.everything], "Contact", contact.name)
+			frappe.set_user("Administrator")
+
+	def test_sales_user_checks_addresses_on_their_lead(self):
+		user = make_user("System User", [{"role": "Sales User"}])
+		frappe.db.set_value("CRM Lead", self.lead.name, "lead_owner", user.name)
+		frappe.set_user(user.name)
+		emails = [self.record, self.everything, self.ok]
+		self.assertEqual(
+			sorted(get_unsubscribed_emails(emails, "CRM Lead", self.lead.name)),
+			sorted([self.record, self.everything]),
+		)
+
+	def test_only_doctypes_that_open_in_crm(self):
+		with self.assertRaises(frappe.DoesNotExistError):
+			get_unsubscribed_emails([self.everything], "System Settings", "System Settings")
+
 	def test_checks_at_most_200_addresses(self):
 		emails = [f"{index}@example.com" for index in range(MAX_UNSUBSCRIBED_CHECK)]
 		self.assertEqual(get_unsubscribed_emails(emails, "CRM Lead", self.lead.name), [])
@@ -214,6 +239,19 @@ class TestUnsubscribedEmails(IntegrationTestCase):
 		for item in (1, {"email": self.record}, None):
 			with self.assertRaises(FrappeTypeError):
 				get_unsubscribed_emails(emails=[self.record, item], doctype="CRM Lead", name=self.lead.name)
+
+
+def make_user(user_type, roles):
+	return frappe.get_doc(
+		{
+			"doctype": "User",
+			"email": f"unsubscribed-{frappe.generate_hash(length=6)}@example.com",
+			"first_name": "Checker",
+			"user_type": user_type,
+			"send_welcome_email": 0,
+			"roles": roles,
+		}
+	).insert(ignore_permissions=True)
 
 
 def create_lead(first_name):

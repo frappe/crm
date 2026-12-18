@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
 from crm.api import inbox as inbox_api
-from crm.api.inbox import get_counts, get_items, mark_done, mark_read, mark_unread, snooze
+from crm.api.inbox import get_counts, get_item, get_items, mark_done, mark_read, mark_unread, snooze
 from crm.tests.test_home import AGENT, MANAGER, make_user
 from crm.tests.test_inbox import ITEM, items
 from crm.tests.test_interactions import at, make_communication, make_deal, make_lead
@@ -26,14 +26,29 @@ ITEM_KEYS = {
 	"last_preview",
 	"last_source_doctype",
 	"last_source_name",
+	"sender",
+	"sender_name",
 	"title",
 }
 
 
 class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = inbox_api
-	methods = frozenset({"get_items", "get_counts", "mark_done", "snooze", "mark_read", "mark_unread"})
-	reads = frozenset({"get_items", "get_counts"})
+	methods = frozenset(
+		{
+			"get_items",
+			"get_item",
+			"get_counts",
+			"mark_done",
+			"snooze",
+			"mark_read",
+			"mark_unread",
+			"get_sender_messages",
+			"link",
+			"discard",
+		}
+	)
+	reads = frozenset({"get_items", "get_item", "get_counts", "get_sender_messages"})
 
 
 class InboxApiTestCase(IntegrationTestCase):
@@ -68,6 +83,7 @@ class TestGetItems(InboxApiTestCase):
 		self.assertEqual([row["reference_name"] for row in rows], [newer, older])
 		self.assertEqual(set(rows[0]), ITEM_KEYS)
 		self.assertEqual(rows[1]["title"], "Interactions")
+		self.assertEqual(rows[1]["sender"], "customer@example.com")
 
 	def test_folders_scope_and_channel(self):
 		lead = self.inbound(AGENT)
@@ -105,9 +121,42 @@ class TestGetItems(InboxApiTestCase):
 		self.assertEqual(self.names(scope="user", user=OUTSIDER), [])
 		self.assertNotIn(outside, self.names(scope="all"))
 
+	def test_pages_on_one_time_neither_skip_nor_repeat_an_item(self):
+		records = [self.inbound(AGENT) for _ in range(4)]
+		frappe.set_user(AGENT)
+		paged = [self.names(start=start, page_length=1)[0] for start in range(4)]
+		self.assertCountEqual(paged, records)
+		self.assertEqual(paged, self.names())
+
 	def test_page_length_is_bounded(self):
 		with self.assertRaises(frappe.ValidationError):
 			get_items(page_length=101)
+
+
+class TestGetItem(InboxApiTestCase):
+	def test_any_folder_or_holder_the_user_can_see_as_a_get_items_row(self):
+		lead = self.inbound(AGENT, MANAGER)
+		done = self.item(lead, AGENT)
+		frappe.db.set_value(ITEM, done, "status", "Done")
+		frappe.set_user(AGENT)
+		row = get_item(done)
+		self.assertEqual(set(row), ITEM_KEYS)
+		self.assertEqual(row["status"], "Done")
+		self.assertEqual((row["sender"], row["sender_name"]), ("customer@example.com", None))
+		self.assertEqual(get_item(self.item(lead, MANAGER))["user"], MANAGER)
+
+	def test_an_unassigned_deal_item(self):
+		deal = self.inbound(doctype="CRM Deal")
+		frappe.set_user(MANAGER)
+		row = get_item(self.item(deal, None))
+		self.assertEqual((row["reference_doctype"], row["user"]), ("CRM Deal", None))
+
+	def test_missing_and_unreadable_items_look_the_same(self):
+		hidden = self.item(self.inbound(OUTSIDER), OUTSIDER)
+		frappe.set_user(AGENT)
+		for name in (hidden, "no-such-item"):
+			with self.assertRaises(frappe.DoesNotExistError):
+				get_item(name)
 
 
 class TestItemActions(InboxApiTestCase):
@@ -124,14 +173,14 @@ class TestItemActions(InboxApiTestCase):
 		until = add_days(now_datetime(), 1)
 		snooze([name], until=str(until))
 		self.assertEqual(frappe.db.get_value(ITEM, name, ["status", "until_reply"]), ("Snoozed", 0))
-		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 1})
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 1, "unmatched": 0})
 
 		snooze([name], until_reply=True)
 		self.assertEqual(frappe.db.get_value(ITEM, name, ["snoozed_until", "until_reply"]), (None, 1))
 
 		mark_done([name])
 		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
-		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 0})
+		self.assertEqual(get_counts(), {"inbox": 0, "snoozed": 0, "unmatched": 0})
 
 	def test_snooze_needs_a_future_time_or_until_reply(self):
 		name = self.item(self.inbound(AGENT), AGENT)

@@ -131,6 +131,7 @@ describe('the shortcuts list', () => {
       'Anywhere',
       'Lists',
       'Records',
+      'Inbox',
       'Search',
       'Writing',
       'Calendar',

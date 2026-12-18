@@ -10,8 +10,8 @@ const DEAL_API = 'crm.api.deal'
 
 /**
  * A deal's contacts, primary first (get_deal_contacts), and the changes to
- * them, each saved at once. Remove and Set as primary ask first when they
- * would move the deal's WhatsApp conversation to another number.
+ * them, each saved at once. Each asks first when it would move a WhatsApp
+ * chat onto or off the deal.
  */
 export function useDealContacts(dealId) {
   const contacts = createResource({
@@ -36,9 +36,12 @@ export function useDealContacts(dealId) {
       return
     }
     const added = await run(() =>
-      call(`${DEAL_API}.add_contact`, { deal: dealId, contact }),
+      withRecipientConfirmation((confirm) =>
+        call(`${DEAL_API}.add_contact`, { deal: dealId, contact, ...confirm }),
+      ),
     )
     if (added) toast.success(__('Contact Added'))
+    return added
   }
 
   async function remove(contact) {
@@ -65,6 +68,12 @@ export function useDealContacts(dealId) {
       ),
     )
     if (set) toast.success(__('Primary Contact Set'))
+    return set
+  }
+
+  async function makePrimary(contact) {
+    const onDeal = contacts.data?.some((row) => row.name === contact)
+    if (onDeal || (await add(contact))) return setPrimary(contact)
   }
 
   // the contact form, with the typed name and the deal's organization filled
@@ -98,7 +107,16 @@ export function useDealContacts(dealId) {
     return result
   }
 
-  return { contacts, reload, add, remove, setPrimary, create, getPickerFilters }
+  return {
+    contacts,
+    reload,
+    add,
+    remove,
+    setPrimary,
+    makePrimary,
+    create,
+    getPickerFilters,
+  }
 }
 
 /**

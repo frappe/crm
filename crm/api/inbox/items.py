@@ -19,14 +19,22 @@ ITEM_FIELDS = (
 	"last_preview",
 	"last_source_doctype",
 	"last_source_name",
+	"sender",
+	"sender_name",
 )
 MAX_PAGE_LENGTH = 100
 
 
 class InboxQuery:
-	"""Matched items in one folder that the session user can read, newest message first."""
+	"""Matched items that the session user can read, newest message first, then by name."""
 
-	def __init__(self, folder: str, scope: str, user: str | None, channel: str | None):
+	def __init__(
+		self,
+		folder: str | None = None,
+		scope: str = "all",
+		user: str | None = None,
+		channel: str | None = None,
+	):
 		self.folder = folder
 		self.scope = scope
 		self.user = user
@@ -34,24 +42,40 @@ class InboxQuery:
 		self.table = frappe.qb.DocType(ITEM)
 
 	def get_rows(self, start: int, page_length: int) -> list[dict]:
-		if page_length < 1 or page_length > MAX_PAGE_LENGTH:
-			frappe.throw(_("page_length must be between 1 and {0}").format(MAX_PAGE_LENGTH))
+		check_page_length(page_length)
 		query = (
-			frappe.qb.from_(self.table)
-			.select(*(self.table[field] for field in ITEM_FIELDS))
-			.where(self.table.status == FOLDER_STATUS[self.folder])
-			.where(self.get_readable_condition())
+			self.get_query()
+			# name breaks ties, so a page never skips or repeats an item with the same time
 			.orderby(self.table.last_message_at, order=Order.desc)
+			.orderby(self.table.name, order=Order.desc)
 			.limit(page_length)
 			.offset(max(start, 0))
 		)
+		rows = query.run(as_dict=True)
+		add_titles(rows)
+		return rows
+
+	def get_row(self, name: str) -> dict:
+		"""One item; missing and unreadable look the same, so a name tells nothing."""
+		rows = self.get_query().where(self.table.name == name).run(as_dict=True)
+		if not rows:
+			frappe.throw(_("Inbox item {0} not found").format(name), frappe.DoesNotExistError)
+		add_titles(rows)
+		return rows[0]
+
+	def get_query(self):
+		query = (
+			frappe.qb.from_(self.table)
+			.select(*(self.table[field] for field in ITEM_FIELDS))
+			.where(self.get_readable_condition())
+		)
+		if self.folder:
+			query = query.where(self.table.status == FOLDER_STATUS[self.folder])
 		if (scope := self.get_scope_condition()) is not None:
 			query = query.where(scope)
 		if self.channel:
 			query = query.where(self.table.last_channel == self.channel)
-		rows = query.run(as_dict=True)
-		add_titles(rows)
-		return rows
+		return query
 
 	def get_scope_condition(self):
 		if self.scope == "me":
@@ -78,6 +102,11 @@ class InboxQuery:
 		for other in conditions[1:]:
 			condition |= other
 		return condition
+
+
+def check_page_length(page_length: int):
+	if page_length < 1 or page_length > MAX_PAGE_LENGTH:
+		frappe.throw(_("page_length must be between 1 and {0}").format(MAX_PAGE_LENGTH))
 
 
 def readable_names(doctype: str):

@@ -284,7 +284,9 @@ def make_deal(lead: str) -> str:
 	return deal.insert().name
 
 
-def make_communication(doctype, name, sent_or_received, date, communication_type="Communication"):
+def make_communication(
+	doctype, name, sent_or_received, date, communication_type="Communication", sender_full_name=None
+):
 	return frappe.get_doc(
 		{
 			"doctype": "Communication",
@@ -295,6 +297,7 @@ def make_communication(doctype, name, sent_or_received, date, communication_type
 			"subject": "Interactions",
 			"content": "Hello",
 			"sender": "customer@example.com",
+			"sender_full_name": sender_full_name,
 			"reference_doctype": doctype,
 			"reference_name": name,
 		}
@@ -307,7 +310,9 @@ def get_state(doctype: str, name: str):
 	)
 
 
-def make_whatsapp_message(lead: str, direction: str, received_at, reaction=None, submit=True, timestamp=None):
+def make_whatsapp_message(
+	lead: str, direction: str, received_at, reaction=None, submit=True, timestamp=None, recipient=None
+):
 	message = frappe.get_doc(
 		{
 			"doctype": "WA Message",
@@ -318,7 +323,7 @@ def make_whatsapp_message(lead: str, direction: str, received_at, reaction=None,
 			"timestamp": timestamp or received_at,
 			"reference_doctype": "CRM Lead",
 			"reference_docname": lead,
-			**make_whatsapp_recipient(),
+			**(recipient or make_whatsapp_recipient()),
 		}
 	)
 	message.flags.ignore_permissions = True

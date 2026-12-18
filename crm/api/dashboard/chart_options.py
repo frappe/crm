@@ -106,7 +106,10 @@ def get_all_chart_options() -> dict:
 
 
 def get_chart_resolver(name: str):
-	"""The get_<name>(from_date, to_date, user) function of a chart, or None."""
+	"""The get_<name>(from_date, to_date, user, owners) function of a chart, or None.
+
+	Charts other apps add may leave out `owners`; a placed manager's team then can't see them.
+	"""
 	if resolver := getattr(charts, f"get_{name}", None):
 		return resolver
 	for options in get_contributed_charts().values():

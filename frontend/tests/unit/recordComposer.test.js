@@ -137,7 +137,12 @@ const Button = defineComponent({
 
 let root, app, composer, sent
 
-async function mountComposer({ canEmail = true, shown = true } = {}) {
+async function mountComposer({
+  canEmail = true,
+  canComment = true,
+  fullWidth = false,
+  shown = true,
+} = {}) {
   root = document.createElement('div')
   document.body.appendChild(root)
   const instance = ref(null)
@@ -150,6 +155,8 @@ async function mountComposer({ canEmail = true, shown = true } = {}) {
         doctype: 'ToDo',
         title: 'Call Ada',
         canEmail,
+        canComment,
+        fullWidth,
         shown,
         onSent: sent,
       }),
@@ -204,6 +211,8 @@ describe('RecordComposer', () => {
     )
     expect(pill().textContent).toContain('Reply to Call Ada')
     expect(buttons().map((b) => b.textContent.trim())).toContain('Comment')
+    await emailOpens()
+    expect(emailPill().textContent).toContain('Comment')
   })
 
   it('hides the band off the feed tabs without dropping its layout', async () => {
@@ -214,11 +223,47 @@ describe('RecordComposer', () => {
     expect(band.style.display).not.toBe('none')
   })
 
+  it("keeps the feed's column, the pill on its icon line, unless full width", async () => {
+    const column = () => root.querySelector('[data-record-composer] > div')
+    await mountComposer()
+    expect(column().className).toContain('max-w-3xl')
+    expect(column().className).toContain('-ml-2.5')
+    app.unmount()
+    root.remove()
+    await mountComposer({ fullWidth: true })
+    expect(column().className).not.toContain('max-w-3xl')
+    expect(column().className).not.toContain('-ml-2.5')
+  })
+
   it('offers only a comment when the doctype takes no email', async () => {
     await mountComposer({ canEmail: false })
     expect(root.querySelector('[data-email-dock]')).toBeNull()
     expect(pill().textContent).toContain('Add a comment...')
     expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
+  })
+
+  it('leaves Comment out of both pills when the page takes no comments', async () => {
+    await mountComposer({ canComment: false })
+    expect(pill().textContent).toContain('Reply to Call Ada')
+    expect(buttons().map((b) => b.textContent.trim())).not.toContain('Comment')
+    await emailOpens()
+    expect(emailPill().textContent).not.toContain('Comment')
+  })
+
+  it("keeps the record page's comment draft off a Comment-less pill", async () => {
+    localStorage.setItem(
+      'commentBoxContent-jane@example.com-ToDo-TODO-0001',
+      '<p>Quote by Friday</p>',
+    )
+    await mountComposer({ canComment: false })
+    expect(pill().textContent).toContain('Reply to Call Ada')
+    expect(pill().textContent).not.toContain('Quote by Friday')
+    expect(buttons().map((b) => b.textContent.trim())).not.toContain(
+      'Open comment draft',
+    )
+    expect(
+      localStorage.getItem('commentBoxContent-jane@example.com-ToDo-TODO-0001'),
+    ).toBe('<p>Quote by Friday</p>')
   })
 
   it('names the E and M keys in the pill tooltips', async () => {

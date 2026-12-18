@@ -3,6 +3,8 @@ from frappe import _
 from frappe.model.document import Document
 
 from crm.api.inbox.writers import move_to_deal
+from crm.api.integrations.ui import is_whatsapp_installed
+from crm.api.whatsapp_conversation import move_conversations
 from crm.automation.events import emit_lead_converted
 
 
@@ -34,6 +36,8 @@ def convert(
 	new_deal = lead.create_deal(contact, organization, deal)
 	mark_converted(lead)
 	move_to_deal(lead.name, new_deal)
+	if is_whatsapp_installed():
+		move_conversations("CRM Lead", lead.name, "CRM Deal", new_deal)
 	emit_lead_converted(lead, new_deal, contact, organization)
 	return new_deal
 

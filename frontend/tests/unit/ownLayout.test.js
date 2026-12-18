@@ -5,6 +5,7 @@ import {
   readOwnList,
   readTeamLayout,
 } from '@/components/GenericRecord/customize/ownLayout'
+import { readLayout } from '@/pageScripts/layoutSource'
 
 const list = (values = {}) => ({
   order: null,
@@ -72,6 +73,32 @@ describe('readTeamLayout', () => {
     expect(team.tabs.order).toEqual(['emails'])
     expect(team.tabs.items).toEqual({ calls: { hidden: false } })
     expect(team.tabs.codeItems).toEqual(['sms'])
+  })
+
+  it('leaves out a script that does not parse, so it locks nothing', () => {
+    const team = readTeamLayout(
+      [
+        row(
+          "export default { header: { score: { label: 'Score' run: 'x' } } }",
+        ),
+        row('export default { tabs: { calls: { hidden: true } } }', 1),
+      ],
+      readLayout,
+    )
+    for (const name of ['tabs', 'panelSections', 'quickActions']) {
+      expect(team[name].isOrderCode).toBe(false)
+      expect(team[name].isItemsCode).toBe(false)
+    }
+    expect(team.tabs.items).toEqual({ calls: { hidden: true } })
+  })
+
+  it('keeps a script whose default export is code locking the lists', () => {
+    const team = readTeamLayout(
+      [row('export default makeScript()')],
+      readLayout,
+    )
+    expect(team.tabs.isOrderCode).toBe(true)
+    expect(team.panelSections.isItemsCode).toBe(true)
   })
 })
 

@@ -166,6 +166,23 @@ class TestNotePermissions(ReferenceRecordTestCase):
 		call.save(ignore_permissions=True)
 		self.assertReaders(note, allowed=[REP], denied=[OUTSIDER])
 
+	def test_legacy_timeline_respects_filing_permissions(self):
+		from crm.api.activities import get_activities
+
+		lead = make_lead(OUTSIDER)
+		reference = ("CRM Deal", make_deal(REP).name)
+		note, task = make_note(reference), make_task(reference)
+		call = make_call_log(caller=OUTSIDER, link=("CRM Lead", lead.name))
+		for doc in (note, task):
+			call.link_with_reference_doc(doc.doctype, doc.name)
+		call.save(ignore_permissions=True)
+		own = make_note(("CRM Lead", lead.name))
+
+		_, _, notes, tasks, _ = self.run_as(OUTSIDER, get_activities, lead.name)
+		self.assertIn(own.name, [row.name for row in notes])
+		self.assertNotIn(note.name, [row.name for row in notes])
+		self.assertNotIn(str(task.name), [str(row.name) for row in tasks])
+
 	def test_call_cannot_link_a_note_the_user_cannot_read(self):
 		hidden = make_note(reference=("CRM Deal", make_deal(REP).name))
 		own = make_note(owner=OUTSIDER)
@@ -273,11 +290,14 @@ class TestWhatsAppMessagePermissions(ReferenceRecordTestCase):
 		self.assertReaders(unfiled, allowed=[REP, MANAGER], denied=[PEER, OUTSIDER])
 
 	def test_own_lead_in_the_conversation_does_not_open_the_messages_of_a_hidden_deal(self):
-		hidden = make_message(reference=("CRM Deal", make_deal(REP).name))
-		unfiled = make_message(profile=hidden.to)
+		from crm.api.whatsapp_conversation import move
+
+		unfiled = make_message()
+		hidden = make_message(reference=("CRM Deal", make_deal(REP).name), profile=unfiled.to)
 		lead = make_lead(OUTSIDER)
-		mine = make_message(reference=("CRM Lead", lead.name), profile=hidden.to, owner=OUTSIDER)
-		link_profile(hidden.to, "CRM Lead", lead.name)
+		move(unfiled.to, "CRM Lead", lead.name)
+		mine = make_message(reference=("CRM Lead", lead.name), profile=unfiled.to, owner=OUTSIDER)
+		self.assertFalse(unfiled.reload().reference_docname)
 
 		names = self.list_names("WA Message", OUTSIDER)
 		self.assertIn(mine.name, names)

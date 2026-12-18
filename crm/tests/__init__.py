@@ -1,6 +1,8 @@
+import contextlib
 import functools
 import json
 import os
+import re
 import unittest
 
 import frappe
@@ -45,6 +47,45 @@ def make_default_outgoing_email_account(name, email_id):
 	frappe.db.set_value("Email Account", account.name, "default_outgoing", 1)
 
 
+OTHER_HOST = "elsewhere.invalid"
+
+
+@contextlib.contextmanager
+def request_from_other_host(scheme="http", headers=None):
+	"""Run as a request whose Host header names another domain, on a site without host_name."""
+	from frappe.utils import set_request
+
+	conf = frappe.local.conf
+	saved = conf.get("host_name"), conf.get("hostname"), getattr(frappe.local, "request", None)
+	conf.host_name = conf.hostname = None
+	set_request(method="POST", path="/", base_url=f"{scheme}://{OTHER_HOST}", headers=headers)
+	try:
+		yield
+	finally:
+		conf.host_name, conf.hostname, frappe.local.request = saved
+
+
+def get_queued_email_html(recipient: str) -> str:
+	"""The HTML part of the last email queued for `recipient`."""
+	from email import message_from_string
+
+	queue = frappe.get_all(
+		"Email Queue Recipient",
+		filters={"recipient": recipient},
+		pluck="parent",
+		order_by="creation desc",
+		limit=1,
+	)
+	message = message_from_string(frappe.db.get_value("Email Queue", queue[0], "message"))
+	html = next(part for part in message.walk() if part.get_content_type() == "text/html")
+	return html.get_payload(decode=True).decode()
+
+
+def get_linked_urls(html: str) -> list[str]:
+	"""Every href and src in `html`."""
+	return re.findall(r'(?:href|src)="([^"]+)"', html)
+
+
 def requires_whatsapp(test):
 	"""Skip a test case or a test on a site without the optional whatsapp app."""
 	if isinstance(test, type):
@@ -58,3 +99,15 @@ def requires_whatsapp(test):
 		return test(*args, **kwargs)
 
 	return run_with_whatsapp
+
+
+@contextlib.contextmanager
+def confirmed():
+	"""The request carries the user's yes to a WhatsApp recipient change."""
+	from crm.api.whatsapp import CONFIRM_PARAM
+
+	frappe.form_dict[CONFIRM_PARAM] = 1
+	try:
+		yield
+	finally:
+		frappe.form_dict.pop(CONFIRM_PARAM, None)

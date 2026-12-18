@@ -6529,6 +6529,26 @@ var SHORTCUTS = {
 	submitDialog: {
 		key: "Enter",
 		mod: true
+	},
+	inboxDone: {
+		key: "e",
+		scope: "inbox"
+	},
+	inboxSnooze: {
+		key: "h",
+		scope: "inbox"
+	},
+	inboxReply: {
+		key: "r",
+		scope: "inbox"
+	},
+	inboxNext: {
+		key: "j",
+		scope: "inbox"
+	},
+	inboxPrevious: {
+		key: "k",
+		scope: "inbox"
 	}
 };
 var LETTER = /^[a-z]$/i;

@@ -27,8 +27,11 @@
           <span v-if="computedTitle" class="text-lg-medium text-ink-gray-8">
             {{ computedTitle }}
           </span>
-          <span v-if="computedDescription" class="text-p-base text-ink-gray-6">
-            {{ computedDescription }}
+          <span
+            v-if="computedDescription || $slots.description"
+            class="text-p-base text-ink-gray-6"
+          >
+            <slot name="description">{{ computedDescription }}</slot>
           </span>
         </div>
         <div

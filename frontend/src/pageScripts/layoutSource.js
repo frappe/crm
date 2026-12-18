@@ -28,10 +28,17 @@ const LINE_WIDTH = 80
  * each named item's literal LIST_KEYS, as `{ hidden: true, label: 'Calls' }`;
  * `codeItems` the names whose item or one of those keys is code.
  * `isCode` is true when the default export is not an object literal, or the
- * script does not parse.
+ * script does not parse; `hasSyntaxError` is true for the latter, a script
+ * the page skips when it runs.
  */
 export function readLayout(source) {
-  const root = source ? getRootOrNull(source) : null
+  let root
+  try {
+    root = source ? getRoot(source) : null
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    return { isCode: true, hasSyntaxError: true, ...emptyLists(true) }
+  }
   if (source && !root) return { isCode: true, ...emptyLists(true) }
   const layout = { isCode: false }
   for (const list of LAYOUT_LISTS) layout[list] = readList(root, list)
@@ -60,9 +67,12 @@ export function patchLayout(source, changes) {
   return text
 }
 
-/** The script without the tabs' and quick actions' label and icon this page reads. */
+/**
+ * The script without the tabs' and quick actions' label and icon this page
+ * reads; one that does not parse as it is, since the page skips it.
+ */
 export function resetNames(source) {
-  if (!source) return source
+  if (!source || readLayout(source).hasSyntaxError) return source
   let text = source
   for (const list of ['tabs', 'quickActions']) {
     for (const [name, values] of Object.entries(
@@ -331,16 +341,6 @@ function getRoot(source) {
     (statement) => statement.type === 'ExportDefaultDeclaration',
   )?.declaration
   return isObject(exported) ? exported : null
-}
-
-// a script that does not parse is code here too: the page reports its error
-function getRootOrNull(source) {
-  try {
-    return getRoot(source)
-  } catch (error) {
-    if (error instanceof SyntaxError) return null
-    throw error
-  }
 }
 
 function findPath(object, keys) {

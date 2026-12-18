@@ -58,6 +58,7 @@ import ScriptCell from '@/components/ListViews/ScriptCell.vue'
 import { useGenericKanbanActions } from '@/composables/genericKanbanView'
 import { useRecordRoute } from '@/composables/listRecordRoute'
 import { useKanbanScript } from '@/data/listScript'
+import { getStandardRecordOpener } from '@/pageFiles/standardPage'
 import { copyToClipboard } from '@/utils'
 import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
@@ -150,6 +151,7 @@ function getCardMenu(record) {
     ),
     open: () => router.push(route),
     openInNewTab: () => window.open(href, '_blank', 'noopener'),
+    openStandard: getStandardRecordOpener(router, doctype, route),
     copyLink: () => copyToClipboard(new URL(href, window.location.origin).href),
   })
 }

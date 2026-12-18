@@ -10,6 +10,7 @@ import {
   getRecordDialogRedirect,
   onRecordDialogWrite,
   openFullPage,
+  openStandardRecordDialog,
   parseRecordDialogHash,
   recordDialog,
 } from '@/utils/recordDialog'
@@ -147,6 +148,7 @@ describe('record dialog routes', () => {
     expect(recordDialog.value).toEqual({
       doctype: 'CRM Call Log',
       name: 'c/1',
+      standard: false,
       path: '/deals/D-1#call-logs/c%2F1',
       under: null,
       pageLoad: true,
@@ -214,6 +216,7 @@ describe('record dialog hash', () => {
     expect(parseRecordDialogHash('#tasks/7')).toEqual({
       doctype: 'CRM Task',
       name: '7',
+      standard: false,
     })
     expect(getRecordDialogHash('CRM Call Log', 'a/b c')).toBe(
       '#call-logs/a%2Fb%20c',
@@ -221,6 +224,50 @@ describe('record dialog hash', () => {
     expect(parseRecordDialogHash('#call-logs/a%2Fb%20c').name).toBe('a/b c')
     for (const hash of ['', '#tasks', '#tasks/', '#comments/C-1', '#leads/L-1'])
       expect(parseRecordDialogHash(hash)).toBeNull()
+  })
+
+  it('reads and writes ?standard=1 after the name, for the standard body', () => {
+    expect(getRecordDialogHash('CRM Task', 'a?b', true)).toBe(
+      '#tasks/a%3Fb?standard=1',
+    )
+    expect(parseRecordDialogHash('#tasks/a%3Fb?standard=1')).toEqual({
+      doctype: 'CRM Task',
+      name: 'a?b',
+      standard: true,
+    })
+    expect(parseActivityHash('#call-logs/c1?standard=1')).toEqual({
+      tab: 'calls',
+      anchor: 'c1',
+    })
+  })
+
+  it('keeps ?standard=1 when a record address becomes a hash over another page', () => {
+    const deal = resolve('/deals/D-1')
+    const to = resolve('/tasks/7?standard=1')
+    expect(getRecordDialogRedirect(to, deal).hash).toBe('#tasks/7?standard=1')
+    afterRecordDialogNavigation(fakeRouter(), to, resolve('/tasks/view/list'))
+    expect(recordDialog.value).toMatchObject({ name: '7', standard: true })
+  })
+
+  it('opens the standard body at the same address, in place of this one', () => {
+    const local = fakeRouter()
+    const list = resolve('/tasks/view/list')
+    openStandardRecordDialog(local, {
+      doctype: 'CRM Task',
+      name: '7',
+      path: '/tasks/7?viewType=list',
+      under: list,
+    })
+    expect(router.resolve(local.replace.mock.lastCall[0]).href).toBe(
+      '/crm/tasks/7?viewType=list&standard=1',
+    )
+    local.currentRoute = { value: resolve('/deals/D-1?x=1#tasks/7') }
+    openStandardRecordDialog(local, { doctype: 'CRM Task', name: '7' })
+    expect(local.replace).toHaveBeenLastCalledWith({
+      path: '/deals/D-1',
+      query: { x: '1' },
+      hash: '#tasks/7?standard=1',
+    })
   })
 
   it('leaves Settings, Search and tabs their own hashes', () => {

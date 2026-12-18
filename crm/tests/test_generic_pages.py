@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import get_url
@@ -18,7 +20,7 @@ from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create_or_update_standard_view,
 	update,
 )
-from crm.tests import load_crm_user_test_records
+from crm.tests import OTHER_HOST, load_crm_user_test_records, request_from_other_host
 from crm.tests.test_search_sqlite import SALES_USER
 
 # a Sales User reads ToDo but not Role
@@ -222,6 +224,12 @@ class TestUrlToPage(IntegrationTestCase):
 		self.assertEqual(get_url_to_page("CRM Task", "TASK-1"), get_url("/crm/tasks/TASK-1"))
 		self.assertEqual(get_url_to_page("FCRM Note", "NOTE-1"), get_url("/crm/notes/NOTE-1"))
 		self.assertEqual(get_url_to_page("CRM Call Log", "CALL-1"), get_url("/crm/call-logs/CALL-1"))
+
+	def test_url_uses_the_site_host_not_the_request_host(self):
+		with request_from_other_host():
+			self.assertIn(OTHER_HOST, get_url("/crm"))
+			url = get_url_to_page("CRM Lead", "CRM-LEAD-1")
+		self.assertEqual(urlparse(url).hostname, frappe.local.site)
 
 	def test_generic_page(self):
 		self.assertEqual(get_url_to_page(READABLE), get_url("/crm/todo"))

@@ -191,7 +191,7 @@ def create_lead_from_incoming_email(doc: Communication, method: str | None = Non
 	if frappe.db.exists("CRM Lead", {"email": doc.sender}):
 		return
 
-	if _is_automated_email_sender(doc.sender):
+	if is_automated_email_sender(doc.sender):
 		return
 
 	lead = frappe.new_doc("CRM Lead")
@@ -230,7 +230,7 @@ _AUTOMATED_SENDER_LOCAL_PARTS = frozenset(
 )
 
 
-def _is_automated_email_sender(sender: str | None) -> bool:
+def is_automated_email_sender(sender: str | None) -> bool:
 	"""Newsletters and machine mail should not become CRM Leads.
 
 	Communication does not store the raw headers, so Auto-Submitted and
@@ -309,12 +309,23 @@ def _record_email_interaction(doc: Communication):
 def _email_reply(doc: Communication):
 	from crm.api.activity.reply_alerts import Reply
 
-	sender_name, sender_email = parseaddr(doc.sender or "")
+	sender_email, sender_name = get_email_sender(doc.sender, doc.sender_full_name)
 	return Reply(
 		channel="Email",
 		source_doctype=doc.doctype,
 		source_name=doc.name,
-		sender_name=doc.sender_full_name or sender_name or sender_email,
+		sender_name=sender_name,
 		preview=doc.subject,
 		sender_user=frappe.utils.get_user_by_email(sender_email, include_standard_users=True),
+		sender=sender_email,
 	)
+
+
+def get_email_sender(sender: str | None, full_name: str | None) -> tuple[str, str | None]:
+	"""A received email's address, lower case, and its sender's name.
+
+	No name when the mail gives only the address."""
+	parsed_name, address = parseaddr(sender or "")
+	address = address.strip().lower()
+	name = full_name or parsed_name
+	return address, (name if name and name.strip().lower() != address else None)

@@ -2,7 +2,7 @@
 // the thing under the pointer, as its ⋯, gear or hover buttons offer it), built
 // from the same items those buttons draw, so a menu and its button never drift.
 import { singleKeysOn } from '@/composables/singleKeys'
-import { inject, shallowRef } from 'vue'
+import { inject, shallowRef, triggerRef } from 'vue'
 import { getShortcutCombo, isSingleKeyCombo } from '@/utils/shortcuts'
 
 /**
@@ -22,7 +22,12 @@ export const RECORD_MENU = Symbol('recordMenu')
  */
 export function useMenuAim(getAim) {
   const aimed = shallowRef(null)
-  const aimAt = (event) => (aimed.value = getAim(event.target))
+  // a new right-click on the same thing rebuilds its menu too, so items that
+  // depend on the time (such as snooze choices) are fresh
+  const aimAt = (event) => {
+    aimed.value = getAim(event.target)
+    triggerRef(aimed)
+  }
   return {
     aimed,
     onPointerdown: (event) => {

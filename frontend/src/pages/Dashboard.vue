@@ -90,7 +90,7 @@
         :value="filters.user"
         doctype="User"
         :filters="{
-          name: ['in', users.data.crmUsers?.map((u) => u.name)],
+          name: ['in', pickableUsers],
           ignore_user_type: 1,
         }"
         :placeholder="__('Sales User')"
@@ -185,6 +185,18 @@ const showAddChartModal = ref(false)
 const filters = reactive({
   period: getLastXDays(),
   user: null,
+})
+
+// with the sales hierarchy on, a manager picks only from their own team
+const dashboardUsers = createResource({
+  url: 'crm.api.dashboard.ui.get_dashboard_users',
+  method: 'GET',
+  auto: true,
+})
+
+const pickableUsers = computed(() => {
+  if (!dashboardUsers.fetched) return []
+  return dashboardUsers.data ?? users.data.crmUsers?.map((u) => u.name) ?? []
 })
 
 const fromDate = computed(() => {

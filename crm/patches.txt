@@ -68,3 +68,9 @@ crm.patches.v1_0.create_manager_dashboard
 crm.patches.v1_0.drop_layouts_equal_to_app_files
 crm.patches.v1_0.add_lost_reason_section_to_site_side_panels
 crm.patches.v1_0.backfill_inbox_items
+crm.patches.v1_0.encrypt_twilio_api_secret
+crm.patches.v1_0.encrypt_facebook_page_tokens
+crm.patches.v1_0.add_inbox_to_sidebar_layers
+crm.patches.v1_0.backfill_unmatched_inbox_items
+crm.patches.v1_0.keep_whatsapp_chats_on_one_record
+crm.patches.v1_0.backfill_inbox_item_senders

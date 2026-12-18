@@ -1,0 +1,407 @@
+import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+import { dayjsLocal } from 'frappe-ui'
+import { recordRoute } from '@/utils/home'
+import { markRaw } from 'vue'
+
+export const FOLDERS = ['inbox', 'snoozed', 'done']
+export const SCOPES = ['me', 'unassigned', 'all', 'user']
+export const CHANNELS = ['Email', 'WhatsApp', 'Call']
+
+// WhatsApp's is the record page's WhatsApp tab icon
+const CHANNEL_ICONS = {
+  Email: 'lucide-mail',
+  WhatsApp: markRaw(WhatsAppIcon),
+  Call: 'lucide-phone-missed',
+}
+
+/** The list the route asks for: `get_items`' folder, scope, user and channel. */
+export function getInboxFilters(route) {
+  const folder = FOLDERS.includes(route.params.folder)
+    ? route.params.folder
+    : 'inbox'
+  const { scope, user, channel } = route.query
+  const knownScope = SCOPES.includes(scope) ? scope : 'me'
+  // a teammate's list needs the teammate
+  const shownScope = knownScope === 'user' && !user ? 'me' : knownScope
+  return {
+    folder: folder[0].toUpperCase() + folder.slice(1),
+    scope: shownScope,
+    user: shownScope === 'user' ? user : null,
+    channel: CHANNELS.includes(channel) ? channel : null,
+  }
+}
+
+/**
+ * One row per lead or deal: in "Everyone I can see" a record held by two users
+ * comes back twice. Rows come newest first, so the first is kept, unless the
+ * session user holds one, which Done and Snooze can act on.
+ */
+export function oneRowPerRecord(rows, sessionUser) {
+  const byRecord = new Map()
+  for (const row of rows) {
+    const key = recordKey(row)
+    const kept = byRecord.get(key)
+    if (!kept || (row.user === sessionUser && kept.user !== sessionUser))
+      byRecord.set(key, row)
+  }
+  return [...byRecord.values()]
+}
+
+/**
+ * The users holding each record, by `recordKey`: those of every row
+ * oneRowPerRecord merged into the record's one row, the session user first,
+ * then in row order. Unassigned rows hold no one.
+ */
+export function getRecordHolders(rows, sessionUser) {
+  const holders = new Map()
+  for (const row of rows) {
+    if (!row.user) continue
+    const key = recordKey(row)
+    const users = holders.get(key) || []
+    if (users.includes(row.user)) continue
+    if (row.user === sessionUser) users.unshift(row.user)
+    else users.push(row.user)
+    holders.set(key, users)
+  }
+  return holders
+}
+
+/** A row's lead or deal, as one key: the same name can be a lead and a deal. */
+export function recordKey(row) {
+  return `${row.reference_doctype}\u0000${row.reference_name}`
+}
+
+/** The name before a row's preview: none when it is the row's own title. */
+export function getRowSenderName(row) {
+  const name = row.sender_name?.trim()
+  const title = (row.title || row.reference_name || '').trim()
+  if (!name || name.toLowerCase() === title.toLowerCase()) return ''
+  return name
+}
+
+export function channelIcon(channel) {
+  return CHANNEL_ICONS[channel] || 'lucide-mail'
+}
+
+/** The record page, on the tab of the item's latest message. */
+export function itemRoute(item) {
+  const route = recordRoute({
+    doctype: item.reference_doctype,
+    name: item.reference_name,
+  })
+  const tab = { WhatsApp: '#whatsapp', Call: '#calls' }[item.last_channel]
+  return { ...route, hash: tab || '#emails' }
+}
+
+/**
+ * A row's time: the time today, Yesterday or Tomorrow, the weekday this week, else the date.
+ * `now` must be in the same time zone as the row's time, which dayjsLocal gives.
+ */
+export function inboxTime(datetime, now = dayjsLocal()) {
+  if (!datetime) return ''
+  const date = dayjsLocal(datetime)
+  // rounded: a day that changes the clock is 23 or 25 hours long
+  const days = Math.round(
+    now.startOf('day').diff(date.startOf('day'), 'day', true),
+  )
+  if (days === 0) return date.format(timeFormat())
+  if (days === 1) return __('Yesterday')
+  if (days === -1) return __('Tomorrow')
+  if (days > 1 && days < 7) return date.format('ddd')
+  return date.format(date.year() === now.year() ? 'MMM D' : 'MMM D, YYYY')
+}
+
+/** The system's time format without seconds, "HH:mm" or "hh:mm a". */
+export function timeFormat() {
+  const format = window.sysdefaults?.time_format || 'HH:mm:ss'
+  return format.replace(':ss', '')
+}
+
+/** A snoozed row's time: "Until reply", or "Until" and when it comes back as inboxTime puts it. */
+export function getSnoozedTime(row, now = dayjsLocal()) {
+  if (row.until_reply) return __('Until reply')
+  return __('Until {0}', [inboxTime(row.snoozed_until, now)])
+}
+
+/**
+ * The pane's Snooze button on a snoozed item: "Until reply", "Until 09:00"
+ * today, else with the day, "Until Fri 09:00", or the date past a week.
+ */
+export function getSnoozeLabel(item, now = dayjsLocal()) {
+  if (item.until_reply) return __('Until reply')
+  if (!item.snoozed_until) return ''
+  const until = dayjsLocal(item.snoozed_until)
+  const days = Math.round(
+    until.startOf('day').diff(now.startOf('day'), 'day', true),
+  )
+  const time = until.format(timeFormat())
+  if (days === 0) return __('Until {0}', [time])
+  const day = until.format(days > 0 && days < 7 ? 'ddd' : 'MMM D')
+  return __('Until {0} {1}', [day, time])
+}
+
+/** A full date and time, "Wed, Dec 16, 2026 · 16:40", in the system time format. */
+export function fullDateTime(datetime) {
+  return dayjsLocal(datetime).format(`ddd, MMM D, YYYY · ${timeFormat()}`)
+}
+
+const DATETIME = 'YYYY-MM-DD HH:mm:ss'
+const MORNING = '09:00:00'
+
+/**
+ * The snooze menu's fixed times, as `{ key, until }` with `until` the user's
+ * local time: three hours on while that is still today, tomorrow morning and
+ * next Monday morning. `now` is the user's local time, which dayjsLocal gives.
+ */
+export function getSnoozeTimes(now = dayjsLocal()) {
+  const times = []
+  const later = now.add(3, 'hour')
+  if (later.isSame(now, 'day'))
+    times.push({ key: 'later', until: later.format(DATETIME) })
+  const tomorrow = now.add(1, 'day').format('YYYY-MM-DD')
+  times.push({ key: 'tomorrow', until: `${tomorrow} ${MORNING}` })
+  // Sunday is 0, so Monday is one day after it and a week after a Monday
+  const toMonday = (8 - now.day()) % 7 || 7
+  const monday = now.add(toMonday, 'day').format('YYYY-MM-DD')
+  times.push({ key: 'nextWeek', until: `${monday} ${MORNING}` })
+  return times
+}
+
+// the reading pane's tabs, in their fixed order, and the tab of each item channel
+export const PANE_TABS = ['email', 'whatsapp', 'calls']
+const CHANNEL_TABS = { Email: 'email', WhatsApp: 'whatsapp', Call: 'calls' }
+
+/** The pane tab an item opens on: its latest message's channel. */
+export function channelTab(channel) {
+  return CHANNEL_TABS[channel] || 'email'
+}
+
+/** The pane's tabs as `{ value, count }`: the channels with a message, in fixed order. */
+export function getPaneTabs(counts) {
+  return PANE_TABS.filter((value) => counts[value] > 0).map((value) => ({
+    value,
+    count: counts[value],
+  }))
+}
+
+/**
+ * The tab the pane shows: the query's while the record has it, else the
+ * item's channel's, else the first. Until the record's messages are loaded
+ * the query's (or the item's) is kept, so the pane does not jump.
+ */
+export function getShownTab({ query, fallback, tabs, loaded }) {
+  const values = tabs.map((tab) => tab.value)
+  if (!loaded) return PANE_TABS.includes(query) ? query : fallback
+  if (values.includes(query)) return query
+  if (values.includes(fallback) || !values.length) return fallback
+  return values[0]
+}
+
+const REPLY_PREFIX = /^\s*((re|fwd?|aw|sv)\s*(\[\d+\])?\s*:\s*)+/i
+// more folded emails in a row than this fold behind an "N more" line
+const MAX_FOLDED = 3
+
+/** An email's subject without its Re: and Fwd: prefixes: the thread it belongs to. */
+export function threadSubject(subject) {
+  return (subject || '').replace(REPLY_PREFIX, '').trim()
+}
+
+/**
+ * Emails as threads by subject, `[{ key, subject, emails }]`: each thread's
+ * emails in time order, the threads by their latest email, so the newest
+ * email is last, next to the reply.
+ */
+export function groupEmailsBySubject(emails) {
+  const threads = new Map()
+  for (const email of [...emails].sort(byTimestamp)) {
+    const subject = threadSubject(email.data?.subject)
+    const key = subject.toLowerCase()
+    if (!threads.has(key)) threads.set(key, { key, subject, emails: [] })
+    threads.get(key).emails.push(email)
+  }
+  return [...threads.values()].sort((a, b) =>
+    byTimestamp(a.emails.at(-1), b.emails.at(-1)),
+  )
+}
+
+/**
+ * A thread's emails as the cards it shows: `open` for the latest email and
+ * those in `opened`, unless the user folded them back (`folded`), `folded`
+ * (one line) for the rest. More than three folded in a row keep the first and
+ * the last two, with a `more` row for the ones between, unless one of the run
+ * is in `expanded`. `opened`, `folded` and `expanded` are Sets of email keys.
+ */
+export function foldEmails(
+  emails,
+  { latest, opened, expanded, folded: closed = new Set() },
+) {
+  const rows = []
+  let run = []
+  const folded = (email) => ({ kind: 'folded', key: email.key, email })
+  const endRun = () => {
+    const isCollapsed =
+      run.length > MAX_FOLDED && !run.some((email) => expanded.has(email.key))
+    if (isCollapsed) {
+      const hidden = run.slice(1, -2)
+      rows.push(
+        folded(run[0]),
+        { kind: 'more', key: `more-${hidden[0].key}`, emails: hidden },
+        ...run.slice(-2).map(folded),
+      )
+    } else rows.push(...run.map(folded))
+    run = []
+  }
+  for (const email of emails) {
+    const isOpen =
+      (email.key === latest || opened.has(email.key)) && !closed.has(email.key)
+    if (!isOpen) {
+      run.push(email)
+      continue
+    }
+    endRun()
+    rows.push({ kind: 'open', key: email.key, email })
+  }
+  endRun()
+  return rows
+}
+
+/** An email body's first words, for its folded line: text only, quoted replies left out. */
+export function emailSnippet(html) {
+  const doc = new DOMParser().parseFromString(html || '', 'text/html')
+  doc
+    .querySelectorAll(
+      'blockquote, .gmail_quote, .replied-content, style, script',
+    )
+    .forEach((element) => element.remove())
+  // a space after each block, so paragraphs do not run together
+  doc.body
+    .querySelectorAll('p, div, br, li, tr, h1, h2, h3, h4')
+    .forEach((element) => element.after(' '))
+  return (doc.body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200)
+}
+
+/**
+ * The names in an address list ("Ana <ana@x.com>, bo@y.com"), the user's own
+ * as "me": `[{ name, address }]`.
+ */
+export function getAddressNames(list, user) {
+  return splitAddresses(list).map((entry) => {
+    const match = entry.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
+    const address = (match ? match[2] : entry).trim()
+    const isMine = address.toLowerCase() === (user || '').toLowerCase()
+    return { name: isMine ? __('me') : match?.[1] || address, address }
+  })
+}
+
+/** An email's recipients in a line, "to me, Mark Dsouza": the To names, then Cc's. */
+export function getRecipientSummary(email, user) {
+  const names = [email.to, email.cc]
+    .flatMap((list) => getAddressNames(list, user))
+    .map((recipient) => recipient.name)
+  return names.length ? __('to {0}', [names.join(', ')]) : ''
+}
+
+/** The Snooze menu's fixed choices, `{ key, label, until }`, from getSnoozeTimes. */
+export function getSnoozeChoices(now = dayjsLocal()) {
+  const labels = {
+    later: __('Later today'),
+    tomorrow: __('Tomorrow'),
+    nextWeek: __('Next week'),
+  }
+  return getSnoozeTimes(now).map((time) => ({
+    ...time,
+    label: labels[time.key],
+  }))
+}
+
+// commas inside a quoted display name do not split it
+function splitAddresses(list) {
+  const parts = []
+  let current = ''
+  let isQuoted = false
+  for (const char of list || '') {
+    if (char === '"') isQuoted = !isQuoted
+    if (char === ',' && !isQuoted) {
+      parts.push(current)
+      current = ''
+    } else current += char
+  }
+  parts.push(current)
+  return parts.map((part) => part.trim()).filter(Boolean)
+}
+
+function byTimestamp(a, b) {
+  return (a.timestamp || '').localeCompare(b.timestamp || '')
+}
+
+/** Who sent an email, by name: the user as "me", else the author's or the address's name. */
+export function getSenderName(email, user) {
+  const sender = getAddressNames(email.data?.sender, user)[0]
+  if (sender?.name === __('me')) return sender.name
+  return email.author?.fullname || sender?.name || __('Unknown')
+}
+
+/**
+ * A call card's two lines from its CRM Call Log row. `who` is the caller, our
+ * user on an outgoing call: `{ label, user }` for a user, `{ label, phone,
+ * isKnown }` for the customer, the number as the label when no lead or
+ * contact has it. `line` is what happened: "Missed call · rang Ana Silva",
+ * "Incoming call · Ana Silva picked up · 5m 12s".
+ */
+export function getCallLines(call) {
+  const isIncoming = call.type === 'Incoming'
+  const ours = (isIncoming ? call._receiver : call._caller)?.label || ''
+  const theirs = (isIncoming ? call._caller : call._receiver)?.label
+  // the server names an unmatched number "Unknown"
+  const contact = theirs && theirs !== 'Unknown' ? theirs : ''
+  const phone = isIncoming ? call.from : call.to
+  const customer = {
+    label: contact || phone || __('Unknown'),
+    phone,
+    isKnown: Boolean(contact),
+  }
+  const user = { label: ours, user: isIncoming ? call.receiver : call.caller }
+  return {
+    who: isIncoming || !ours ? customer : user,
+    line: getCallLine(call, isIncoming ? ours : customer.label),
+  }
+}
+
+// the user a call rang, or the one who picked it up
+function getCallLine(call, picker) {
+  const isIncoming = call.type === 'Incoming'
+  if (isIncoming && call.status === 'No Answer')
+    return picker ? __('Missed call · rang {0}', [picker]) : __('Missed call')
+  const details = {
+    Completed: [picker && __('{0} picked up', [picker]), call._duration],
+    'No Answer': [__('No one picked up')],
+    Busy: [__('Declined')],
+  }[call.status] || [call.status && __(call.status)]
+  const kind = isIncoming ? __('Incoming call') : __('Outgoing call')
+  return [kind, ...details].filter(Boolean).join(' · ')
+}
+
+/**
+ * The person of a record a name in the Inbox stands for: the one with its
+ * email, else its phone, else its name, or null. Each of `people` has
+ * `full_name`, `emails` and `phones`.
+ */
+export function findPerson(people, { email, phone, label }) {
+  const address = (email || '').toLowerCase()
+  const number = phoneDigits(phone)
+  const byEmail = (person) =>
+    person.emails.some((one) => (one || '').toLowerCase() === address)
+  const byPhone = (person) =>
+    person.phones.some((one) => phoneDigits(one) === number)
+  return (
+    (address && people.find(byEmail)) ||
+    (number && people.find(byPhone)) ||
+    (label && people.find((person) => person.full_name === label)) ||
+    null
+  )
+}
+
+// a number's last ten digits: the same number with or without its country code
+function phoneDigits(phone) {
+  return (phone || '').replace(/\D/g, '').slice(-10)
+}

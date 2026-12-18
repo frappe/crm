@@ -320,7 +320,7 @@
                 :pinnedLast="tab.pinnedLast"
                 :allActivities="sortedActivities"
                 :loading="timeline.loading"
-                :paginate="tab.value === 'activity' ? paginate : null"
+                :paginate="PAGED_TABS.includes(tab.value) ? paginate : null"
                 :tab="tab.value"
                 :label="tab.label"
                 :icon="tab.iconLeft"
@@ -535,7 +535,11 @@ import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { shareLinkTitles } from '@/data/linkTitles'
 import { subscribeToDoc } from '@framework/ui/socket'
-import { openActivityForm, useRecordActivities } from '@/data/recordActivities'
+import {
+  openActivityForm,
+  PAGED_TABS,
+  useRecordActivities,
+} from '@/data/recordActivities'
 import { hasCreatePermission } from '@/data/permission'
 import { useRecordLocks } from '@/data/recordLocks'
 import { getHeaderItems } from '@/data/scriptSettings'

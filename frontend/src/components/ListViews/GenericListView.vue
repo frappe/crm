@@ -191,6 +191,7 @@ import { layoutBulkActions } from '@/utils/bulkLayout'
 import { getSupportedBindings } from '@/utils/columnMenu'
 import { useRecordRoute } from '@/composables/listRecordRoute'
 import { seedRecordBody } from '@/data/recordBodyData'
+import { getStandardRecordOpener } from '@/pageFiles/standardPage'
 import {
   getBulkActionOptions,
   getColumnField,
@@ -493,6 +494,7 @@ function contextMenuOptions(name) {
       router.push(route)
     },
     openInNewTab: () => window.open(href, '_blank', 'noopener'),
+    openStandard: getStandardRecordOpener(router, props.doctype, route),
     copyLink: () => copyToClipboard(new URL(href, window.location.origin).href),
   })
 }
@@ -515,6 +517,16 @@ useResizeObserver(
   () => [pinnedViewport.value, pinnedViewport.value?.firstElementChild],
   measurePinned,
 )
+
+// frappe-ui's Dropdown opens on pointerdown and stops the press's click on
+// window before it reaches the trigger, so the row link under ⋯ would still
+// open the record: on window too, a click on a menu trigger never follows the row
+useEventListener(window, 'click', keepMenuClickOffRow, { capture: true })
+
+function keepMenuClickOffRow(event) {
+  const trigger = event.target.closest?.('[aria-haspopup="menu"]')
+  if (trigger && root.value?.contains(trigger)) event.preventDefault()
+}
 
 // a record opened from its row shows the row's part of its body at once
 function seedOpenedRow(event) {

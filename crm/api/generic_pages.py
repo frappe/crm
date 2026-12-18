@@ -5,7 +5,8 @@ from urllib.parse import quote
 import frappe
 from frappe import _
 from frappe.desk.utils import slug
-from frappe.utils import get_url
+
+from crm.utils.site_url import get_site_url
 
 DOCTYPE_SLUGS_CACHE_KEY = "crm:doctype_slugs"
 
@@ -43,7 +44,7 @@ def get_url_to_page(doctype: str, name: str | None = None) -> str | None:
 		list_path = form_path = f"app/{doctype_slug}" if doctype_slug in PAGE_WORDS else doctype_slug
 
 	path = f"{form_path}/{quote(str(name), safe='')}" if name and form_path else list_path
-	return get_url(f"/crm/{path}")
+	return get_site_url(f"/crm/{path}")
 
 
 def has_hand_built_page(doctype: str) -> bool:

@@ -44,7 +44,9 @@ def create_deal(doc: dict) -> str:
 def add_contact(deal: str, contact: str) -> bool:
 	"""Link an existing contact to a deal; return True.
 
-	Needs write access to the deal.
+	Needs write access to the deal. When the contact becomes the deal's only contact and
+	its WhatsApp chat is on another lead or deal, it fails unless the request also has
+	`confirm_whatsapp_recipient_change=1`; the chat then moves to this deal.
 	deal: the CRM Deal's name.
 	contact: the Contact's name.
 	"""
@@ -58,9 +60,10 @@ def add_contact(deal: str, contact: str) -> bool:
 def remove_contact(deal: str, contact: str) -> bool:
 	"""Unlink a contact from a deal; return True.
 
-	Needs write access to the deal. When the change would move the deal's WhatsApp
-	conversation to another number, it fails unless the request also has
-	`confirm_whatsapp_recipient_change=1`.
+	Needs write access to the deal. When the deal has WhatsApp messages with the contact, or
+	the next primary contact's chat is on another lead or deal, it fails unless the request
+	also has `confirm_whatsapp_recipient_change=1`. The deal then stops getting the removed
+	contact's replies.
 	deal: the CRM Deal's name.
 	contact: the Contact's name.
 	"""
@@ -74,9 +77,10 @@ def remove_contact(deal: str, contact: str) -> bool:
 def set_primary_contact(deal: str, contact: str) -> bool:
 	"""Make one of a deal's contacts its primary contact; return True.
 
-	The deal takes the contact's email and mobile number. Needs write access to the deal. When
-	the change would move the deal's WhatsApp conversation to another number, it fails unless
-	the request also has `confirm_whatsapp_recipient_change=1`.
+	The deal takes the contact's email and mobile number, and that number's WhatsApp chat.
+	Needs write access to the deal. When the deal has WhatsApp messages with the old number,
+	or the chat is on another lead or deal, it fails unless the request also has
+	`confirm_whatsapp_recipient_change=1`.
 	deal: the CRM Deal's name.
 	contact: the Contact's name; it must be linked to the deal.
 	"""

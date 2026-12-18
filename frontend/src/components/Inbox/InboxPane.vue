@@ -1,0 +1,542 @@
+<!-- The Inbox's reading pane: the open item's record, a tab per channel it has messages on (Email, WhatsApp, Calls), and the reply on the shown tab's channel. It opens on the item's latest channel; another tab is in the query as `tab`. On a phone it is its own screen: back and the record in the app header, Snooze, Done and the next step in a bar at its foot. -->
+<template>
+  <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <LayoutHeader v-if="isPhone">
+      <template #left-header>
+        <Button
+          variant="ghost"
+          icon="lucide-chevron-left"
+          :label="__('Back to Inbox')"
+          @click="emit('back')"
+        />
+        <h2 class="min-w-0 truncate text-lg-medium text-ink-gray-9">
+          {{ item.title || item.reference_name }}
+        </h2>
+      </template>
+      <template #right-header>
+        <DropdownSheet
+          :options="phoneMenu"
+          :title="item.title || item.reference_name"
+        >
+          <Button
+            variant="ghost"
+            icon="lucide-ellipsis"
+            :label="__('More Options')"
+          />
+        </DropdownSheet>
+      </template>
+    </LayoutHeader>
+    <!-- the app header's height, beside it over the list, so their lines meet -->
+    <div
+      v-else
+      class="box-content flex h-10.5 shrink-0 items-center gap-2 border-b border-outline-gray-1 px-5"
+    >
+      <h2 class="min-w-0 truncate text-lg font-semibold text-ink-gray-9">
+        {{ item.title || item.reference_name }}
+      </h2>
+      <Badge v-if="doc.status" variant="subtle" :label="doc.status">
+        <template v-if="statusDot" #prefix>
+          <IndicatorIcon v-bind="statusDot" />
+        </template>
+      </Badge>
+      <div class="ml-auto flex shrink-0 items-center gap-2">
+        <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place -->
+        <div
+          v-if="!isOwn && !isUnassigned"
+          class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
+        >
+          <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
+          <span class="truncate"><PersonHoverCard :user="item.user" /></span>
+        </div>
+        <Button
+          variant="ghost"
+          icon="lucide-external-link"
+          :tooltip="__('Open {0}', [recordLabel])"
+          :route="itemRoute(item)"
+        />
+        <InboxSnooze
+          v-if="isOwn"
+          ref="snoozeMenu"
+          :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          @snooze="snooze(item, $event)"
+        />
+        <ShortcutTooltip
+          v-if="canDone"
+          :label="__('Done')"
+          :combo="getShortcutCombo(SHORTCUTS.inboxDone)"
+        >
+          <Button
+            variant="subtle"
+            iconLeft="lucide-check"
+            :label="__('Done')"
+            :loading="acting"
+            @click="markDone(item)"
+          />
+        </ShortcutTooltip>
+        <Button
+          v-if="nextStep"
+          variant="solid"
+          :iconLeft="nextStep.icon"
+          :label="nextStep.label"
+          :loading="isUnassigned && acting"
+          @click="nextStep.onClick"
+        />
+      </div>
+    </div>
+
+    <Tabs v-if="tabs.length > 1" v-model="tab">
+      <!-- the list's folder tabs' height and spacing -->
+      <TabList
+        class="min-h-[45px] shrink-0 gap-7.5"
+        :class="isPhone ? 'px-4' : 'px-5'"
+      >
+        <TabTrigger
+          v-for="one in tabs"
+          :key="one.value"
+          :value="one.value"
+          :iconLeft="TAB_ICONS[one.value]"
+        >
+          {{ tabLabels[one.value] }}
+          <template #suffix="{ active }">
+            <span
+              class="tabular-nums"
+              :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+            >
+              {{ one.count }}
+            </span>
+          </template>
+        </TabTrigger>
+      </TabList>
+    </Tabs>
+
+    <!-- the thread's shape: a subject label, two folded cards, an open one -->
+    <div
+      v-if="isLoading"
+      class="flex w-full flex-col gap-2 pt-5"
+      :class="isPhone ? 'px-3' : 'px-5'"
+      aria-busy="true"
+    >
+      <Skeleton class="mb-1 h-3.5 w-48 rounded-1" />
+      <div
+        v-for="width in [220, 160]"
+        :key="width"
+        class="flex h-12 items-center gap-3 rounded-6 border border-outline-gray-2 px-4"
+      >
+        <Skeleton class="size-6 rounded-full" />
+        <Skeleton class="h-2.5 w-24 rounded-1" />
+        <Skeleton class="h-2.5 rounded-1" :style="{ width: `${width}px` }" />
+        <span class="flex-1" />
+        <Skeleton class="h-2.5 w-10 rounded-1" />
+      </div>
+      <div
+        class="flex flex-col gap-4 rounded-6 border border-outline-gray-2 px-4 py-3"
+      >
+        <div class="flex items-center gap-3">
+          <Skeleton class="size-10 rounded-full" />
+          <div class="flex flex-col gap-2">
+            <Skeleton class="h-2.5 w-32 rounded-1" />
+            <Skeleton class="h-2.5 w-48 rounded-1" />
+          </div>
+        </div>
+        <Skeleton class="h-2.5 w-full rounded-1" />
+        <Skeleton class="h-2.5 w-4/5 rounded-1" />
+      </div>
+    </div>
+    <EmptyState
+      v-else-if="!tabs.length"
+      inline
+      centered
+      class="flex-1"
+      icon="lucide-inbox"
+      :title="__('No messages yet')"
+      :description="
+        __('Emails, WhatsApp messages and calls with this {0} show up here.', [
+          recordLabel,
+        ])
+      "
+    />
+    <!-- each tab keeps what the user opened in it until the item closes -->
+    <KeepAlive v-else>
+      <InboxEmailThread
+        v-if="tab === 'email'"
+        key="email"
+        :emails="channelRows.email"
+        :record="record"
+        :user="userEmail"
+        :bottomInset="composerInset"
+        @changed="timeline.reload()"
+      />
+      <!-- the record page's WhatsApp tab, on @whatsapp/ui, fed the pane's messages -->
+      <div
+        v-else-if="tab === 'whatsapp'"
+        key="whatsapp"
+        class="flex min-h-0 flex-1 flex-col pt-4"
+        :class="isPhone ? 'px-3' : 'px-5'"
+      >
+        <WhatsAppTab
+          :doctype="record.doctype"
+          :docname="record.name"
+          :doc="doc"
+          :messages="messages"
+        />
+      </div>
+      <InboxCalls
+        v-else
+        key="calls"
+        :calls="channelRows.calls"
+        :notes="channelRows.notes"
+        :record="record"
+      />
+    </KeepAlive>
+
+    <template v-if="isPhone">
+      <!-- empty: tells the email writer the record is open; it opens as a sheet -->
+      <RecordEmailDock
+        class="hidden"
+        :doctype="record.doctype"
+        :name="record.name"
+      />
+      <div
+        class="mt-auto flex shrink-0 items-center gap-2 border-t border-outline-gray-2 bg-surface-base px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+        role="toolbar"
+        :aria-label="__('Actions')"
+      >
+        <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place -->
+        <div
+          v-if="!isOwn && !isUnassigned"
+          class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
+        >
+          <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
+          <span class="truncate">{{ users.getUserLabel(item.user) }}</span>
+        </div>
+        <InboxSnooze
+          v-if="isOwn"
+          ref="snoozeMenu"
+          :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          @snooze="snooze(item, $event)"
+        />
+        <Button
+          v-if="canDone"
+          variant="subtle"
+          iconLeft="lucide-check"
+          :label="__('Done')"
+          :loading="acting"
+          @click="markDone(item)"
+        />
+        <Button
+          v-if="phoneStep"
+          class="ml-auto"
+          variant="solid"
+          :iconLeft="phoneStep.icon"
+          :label="phoneStep.label"
+          :loading="isUnassigned && acting"
+          @click="phoneStep.onClick"
+        />
+      </div>
+    </template>
+    <RecordComposer
+      v-else-if="document.doc"
+      ref="composer"
+      v-model:doc="document.doc"
+      v-model:inset="composerInset"
+      :doctype="record.doctype"
+      :title="replyTo"
+      :canEmail="true"
+      :canComment="false"
+      fullWidth
+      :shown="isComposerShown"
+      @sent="timeline.reload()"
+    />
+  </div>
+</template>
+
+<script setup>
+import WhatsAppTab from '@/components/Activities/WhatsAppTab.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
+import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import InboxCalls from '@/components/Inbox/InboxCalls.vue'
+import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
+import InboxSnooze from '@/components/Inbox/InboxSnooze.vue'
+import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import LayoutHeader from '@/components/LayoutHeader.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
+import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { callEnabled } from '@/composables/telephony'
+import { useInboxActions } from '@/composables/inboxActions'
+import { provideRecordPeople } from '@/composables/inboxPeople'
+import { isPhone } from '@/composables/phone'
+import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
+import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
+import { useDocument } from '@/data/document'
+import { useRecordActivities } from '@/data/recordActivities'
+import { globalStore } from '@/stores/global'
+import { sessionStore } from '@/stores/session'
+import { statusesStore } from '@/stores/statuses'
+import { usersStore } from '@/stores/users'
+import {
+  channelIcon,
+  channelTab,
+  getAddressNames,
+  getPaneTabs,
+  getSenderName,
+  getShownTab,
+  getSnoozeLabel,
+  itemRoute,
+} from '@/utils/inbox'
+import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
+import { copyToClipboard } from '@/utils'
+import {
+  RecordEmailDock,
+  openEmail,
+  replyDraft,
+} from '@framework/ui/components/Composer'
+import { useMessages } from '@whatsapp/ui'
+import { Badge, Button, Skeleton, TabList, TabTrigger, Tabs } from 'frappe-ui'
+import { computed, ref, useTemplateRef } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+const props = defineProps({
+  /** The open `get_items` row. */
+  item: { type: Object, required: true },
+})
+
+/** `removed`: the item left the list, done or snoozed; `back`: a phone's back arrow. */
+const emit = defineEmits(['removed', 'back'])
+
+const route = useRoute()
+const router = useRouter()
+const { $socket, makeCall } = globalStore()
+const { user } = sessionStore()
+const { getLeadStatus, getDealStatus } = statusesStore()
+const users = usersStore()
+const userEmail = computed(() => users.getUser().email || '')
+
+const record = {
+  doctype: props.item.reference_doctype,
+  name: props.item.reference_name,
+}
+const isDeal = record.doctype === 'CRM Deal'
+const recordLabel = isDeal ? __('deal') : __('lead')
+const isOwn = computed(() => props.item.user === user)
+const isUnassigned = computed(() => !props.item.user)
+// a teammate's item is theirs to close; a done one has nothing to close
+const canDone = computed(
+  () => (isOwn.value || isUnassigned.value) && props.item.status !== 'Done',
+)
+
+const { document } = useDocument(record.doctype, record.name)
+const doc = computed(() => document.doc || {})
+// the statuses store keeps each colour as its text class
+const statusDot = computed(() => {
+  const status = doc.value.status
+  if (!status) return null
+  const found = isDeal ? getDealStatus(status) : getLeadStatus(status)
+  return found?.color ? { class: found.color } : null
+})
+
+const { timeline } = useRecordActivities(record.doctype, record.name, $socket)
+provideRecordPeople(record, doc)
+
+// a deal also has the messages logged on the lead it was converted from
+const references = computed(() => {
+  const list = [[record.doctype, record.name]]
+  if (isDeal && doc.value.lead) list.push(['CRM Lead', doc.value.lead])
+  return list
+})
+const messages = useMessages({
+  references,
+  to: () => doc.value.mobile_no,
+  enabled: whatsappEnabled,
+})
+
+// the record's rows per channel; a call's note is among the notes
+const channelRows = computed(() => {
+  const rows = timeline.data || []
+  const ofType = (type) => rows.filter((row) => row.type === type)
+  return {
+    email: ofType('email'),
+    calls: ofType('call'),
+    notes: ofType('note'),
+  }
+})
+const tabs = computed(() =>
+  getPaneTabs({
+    email: channelRows.value.email.length,
+    whatsapp: messages.messages.length,
+    calls: channelRows.value.calls.length,
+  }),
+)
+// the record page's tab icons
+const TAB_ICONS = {
+  email: 'lucide-mail',
+  whatsapp: channelIcon('WhatsApp'),
+  calls: 'lucide-phone',
+}
+const tabLabels = {
+  email: __('Email'),
+  whatsapp: __('WhatsApp'),
+  calls: __('Calls'),
+}
+
+// the WhatsApp thread has loaded once it knows its service window
+const isWhatsAppLoaded = computed(
+  () =>
+    !whatsappEnabled.value ||
+    messages.serviceWindow !== null ||
+    Boolean(messages.error),
+)
+const isLoaded = computed(
+  () => Boolean(timeline.data) && isWhatsAppLoaded.value,
+)
+
+// the item's channel is the default tab and stays out of the address
+const defaultTab = channelTab(props.item.last_channel)
+const tab = computed({
+  get: () =>
+    getShownTab({
+      query: route.query.tab,
+      fallback: defaultTab,
+      tabs: tabs.value,
+      loaded: isLoaded.value,
+    }),
+  set: (value) =>
+    router.replace({
+      query: { ...route.query, tab: value === defaultTab ? undefined : value },
+    }),
+})
+const isLoading = computed(
+  () => !isLoaded.value && !tabs.value.some((one) => one.value === tab.value),
+)
+
+// the reply follows the shown tab: the email writer on Email, WhatsApp's input there, none on Calls
+const isComposerShown = computed(
+  () => !isLoading.value && (tab.value === 'email' || !tabs.value.length),
+)
+const replyByWhatsApp = computed(
+  () =>
+    tab.value === 'whatsapp' &&
+    Boolean(doc.value.mobile_no) &&
+    messages.messages.length > 0 &&
+    !messages.needsAccount,
+)
+const composerInset = ref(0)
+
+// Done, Snooze and Assign to me each take the item out of this list
+const { acting, markDone, snooze, assignToMe } = useInboxActions(() =>
+  emit('removed', props.item.name),
+)
+
+// the solid button: the next step the item asks for, if any
+const nextStep = computed(() => {
+  if (isUnassigned.value)
+    return {
+      label: __('Assign to me'),
+      icon: 'lucide-user-plus',
+      onClick: () => assignToMe(props.item),
+    }
+  const callBack =
+    isOwn.value &&
+    props.item.last_channel === 'Call' &&
+    callEnabled.value &&
+    doc.value.mobile_no
+  if (callBack)
+    return {
+      label: __('Call back'),
+      icon: 'lucide-phone',
+      onClick: () => makeCall(doc.value.mobile_no),
+    }
+  return null
+})
+
+// the pill writes to the record's address: name its owner from their latest email, else the record
+const replyTo = computed(() => {
+  const address = (document.doc?.email || '').toLowerCase()
+  const received = channelRows.value.email
+    .filter(
+      (row) =>
+        address &&
+        getAddressNames(row.data?.sender)[0]?.address.toLowerCase() === address,
+    )
+    .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
+    .at(-1)
+  if (received) return getSenderName(received, userEmail.value)
+  return props.item.title || props.item.reference_name
+})
+
+// R answers on the shown tab: WhatsApp's input, else a reply to the latest email
+const composer = useTemplateRef('composer')
+const canReply = computed(
+  () =>
+    Boolean(document.doc) &&
+    (tab.value === 'email' || !tabs.value.length || replyByWhatsApp.value),
+)
+function reply() {
+  // the WhatsApp tab focuses its input, as Activity's WhatsApp message does
+  if (replyByWhatsApp.value) {
+    focusWhatsAppMessage.value = true
+    return
+  }
+  const email = channelRows.value.email
+    .filter((row) => !row.pending && row.data?.deliveryStatus !== 'Scheduled')
+    .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
+    .at(-1)
+  // a phone has no composer band: a new email opens the writer's sheet
+  if (!email)
+    return isPhone.value
+      ? openRecordEmail(record.doctype, document.doc)
+      : composer.value?.open('email')
+  openEmail(
+    record.doctype,
+    record.name,
+    replyDraft(email, userEmail.value, false),
+  )
+}
+
+// a phone has no reply band: its bar's solid button is the next step, else
+// a reply on the Email tab (WhatsApp's own input sits on its tab)
+const phoneStep = computed(() => {
+  if (nextStep.value) return nextStep.value
+  if (isLoading.value || !canReply.value || replyByWhatsApp.value) return null
+  return { label: __('Reply'), icon: 'lucide-reply', onClick: reply }
+})
+// desktop's composer reloads it on its own `sent`
+onRecordEmailSent(
+  record.doctype,
+  record.name,
+  () => isPhone.value && timeline.reload(),
+)
+
+// the phone header's ⋯: the record and the item's link
+const phoneMenu = computed(() => [
+  {
+    label: __('Open {0}', [recordLabel]),
+    icon: 'lucide-external-link',
+    onClick: () => router.push(itemRoute(props.item)),
+  },
+  {
+    label: __('Copy link'),
+    icon: 'lucide-link',
+    onClick: () => copyToClipboard(window.location.href),
+  },
+])
+
+const snoozeMenu = useTemplateRef('snoozeMenu')
+useShortcut({
+  shortcut: SHORTCUTS.inboxDone,
+  enabled: () => canDone.value && !acting.value,
+  action: () => markDone(props.item),
+})
+useShortcut({
+  shortcut: SHORTCUTS.inboxSnooze,
+  enabled: () => isOwn.value && !acting.value,
+  action: () => snoozeMenu.value?.open(),
+})
+useShortcut({
+  shortcut: SHORTCUTS.inboxReply,
+  enabled: () => canReply.value,
+  action: reply,
+})
+</script>
