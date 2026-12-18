@@ -196,8 +196,9 @@ def get_whatsapp_sender(profile: str | None) -> tuple[str | None, str | None]:
 
 
 def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
-	"""Messages the WhatsApp tab of this record shows for the given number: a Deal also
-	shows the messages of the Lead it was converted from."""
+	"""Messages the WhatsApp tab of this record shows for the given number, the same ones the whatsapp
+	app's get_messages shows: a Deal also shows the messages of the Lead it was converted from, and a
+	linked conversation adds its messages filed under nothing or under a document the user can read."""
 	target = normalize_phone(phone_number)
 	if not target:
 		return 0
@@ -224,7 +225,7 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 		frappe.qb.from_(Message)
 		.join(Profile)
 		.on(Message.to == Profile.name)
-		.select(Profile.phone_number, Count("*"))
+		.select(Profile.phone_number, Message.reference_doctype, Message.reference_docname, Count("*"))
 		.where(
 			Criterion.any(
 				(Message.reference_doctype == ref_doctype) & (Message.reference_docname == ref_docname)
@@ -232,10 +233,27 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 			)
 			| Message.to.isin(linked_profiles)
 		)
-		.groupby(Profile.phone_number)
+		.groupby(Profile.phone_number, Message.reference_doctype, Message.reference_docname)
 	).run()
 
-	return sum(count for phone, count in rows if normalize_phone(phone) == target)
+	readable = dict.fromkeys(references, True)
+	return sum(
+		count
+		for phone, ref_doctype, ref_docname, count in rows
+		if normalize_phone(phone) == target and can_read_filing((ref_doctype, ref_docname), readable)
+	)
+
+
+def can_read_filing(filing: tuple, readable: dict) -> bool:
+	"""True unless the message is filed under a document the user cannot read, as in get_messages."""
+	if not all(filing):
+		return True
+	if filing not in readable:
+		can_read = True
+		if frappe.db.exists(*filing):
+			can_read = frappe.has_permission(filing[0], "read", filing[1])
+		readable[filing] = bool(can_read)
+	return readable[filing]
 
 
 @frappe.whitelist()

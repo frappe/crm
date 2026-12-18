@@ -95,3 +95,7 @@ class FCRMNote(Document):
 @moved_to(activity.pin_note)
 def set_pinned(name: str, pinned: bool):
 	activity.pin_note(name, pinned)
+
+
+def on_doctype_update():
+	frappe.db.add_index("FCRM Note", ["reference_doctype", "reference_docname"])

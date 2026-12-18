@@ -87,6 +87,19 @@ class CRMCallLog(Document):
 		"""A phone integration always knows both numbers; a call logged by hand may not."""
 		if self.telephony_medium and self.telephony_medium != "Manual" and not (self.get("from") and self.to):
 			frappe.throw(_("A {0} call log needs a From and a To number.").format(self.telephony_medium))
+		self.validate_linked_records()
+
+	def validate_linked_records(self):
+		"""Those who can read the call also read its notes and tasks, so a user links only notes and tasks they can read."""
+		if self.flags.ignore_permissions:
+			return
+		before = self.get_doc_before_save()
+		for doctype, name in get_linked_records_set(self) - get_linked_records_set(before):
+			if not frappe.has_permission(doctype, "read", name):
+				frappe.throw(
+					_("You cannot link {0} {1}, which you cannot open.").format(_(doctype), name),
+					frappe.PermissionError,
+				)
 
 	def on_update(self):
 		if self.type == "Outgoing" and self.status == "Completed":
@@ -330,6 +343,14 @@ def get_linked_records(doc) -> dict:
 		note.content = (strip_html_tags(note.content or "").strip())[:NOTE_TEXT_LENGTH]
 	tasks = get_permitted_docs("CRM Task", task_names, ["name", "title", "status", "priority", "due_date"])
 	return {"notes": notes, "note_count": len(note_names), "tasks": tasks, "task_count": len(task_names)}
+
+
+def get_linked_records_set(call) -> set[tuple[str, str]]:
+	"""The (doctype, name) of each note and task the call links to, or none for no call."""
+	if not call:
+		return set()
+	note_names, task_names = get_linked_names(call.note, call.links)
+	return {("FCRM Note", name) for name in note_names} | {("CRM Task", str(name)) for name in task_names}
 
 
 def get_linked_names(note: str | None, links) -> tuple[list[str], list[str]]:
