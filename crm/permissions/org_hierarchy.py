@@ -117,3 +117,21 @@ def _team_mem_query(user: str):
 		.select(Member.user)
 		.where(Mgr.user == user)
 	)
+
+
+def sees_all_records(user: str) -> bool:
+	"""True when the hierarchy rules hide no lead or deal from the user."""
+	if user == "Administrator":
+		return True
+
+	roles = frappe.get_roles(user)
+	if "System Manager" in roles:
+		return True
+
+	return "Sales Manager" in roles and not (hierarchy_enabled() and _in_hierarchy(user))
+
+
+def readable_records_query(user: str, doctype: str):
+	"""The names of the leads or deals the user can read, as a subquery."""
+	DT = frappe.qb.DocType(doctype)
+	return frappe.qb.from_(DT).select(DT.name).where(_permission_query_conditions(user, doctype))
