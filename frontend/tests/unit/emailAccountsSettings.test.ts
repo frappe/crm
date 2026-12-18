@@ -23,7 +23,7 @@ vi.mock('@framework/ui/components/EmailAccounts', async () => {
   const { defineComponent } = await import('vue')
   return {
     EmailAccounts: defineComponent({
-      props: ['doctype', 'dirty'],
+      props: ['doctype', 'dirty', 'extraFields'],
       emits: ['update:dirty', 'created'],
       setup(props, { emit }) {
         panel.props = props
@@ -52,6 +52,12 @@ beforeEach(() => {
 it('shows the shared Email Accounts panel for mail that is not appended to a doctype', () => {
   const app = mount()
   expect(panel.props.doctype).toBe('')
+  app.unmount()
+})
+
+it("offers each mailbox's own Create Lead from Incoming Emails switch", () => {
+  const app = mount()
+  expect(panel.props.extraFields).toEqual(['create_lead_from_incoming_email'])
   app.unmount()
 })
 

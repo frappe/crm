@@ -3,6 +3,7 @@
     <EmailAccounts
       v-model:dirty="disableSettingModalOutsideClick"
       doctype=""
+      :extra-fields="['create_lead_from_incoming_email']"
       @created="onCreated"
     />
   </div>
