@@ -74,7 +74,7 @@ jobs:
                     MYSQL_ROOT_PASSWORD: root
                 ports:
                     - 3306:3306
-                options: --health-cmd="mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+                options: --tmpfs /var/lib/mysql:rw,size=2g --health-cmd="mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
 
         steps:
             - name: Clone
@@ -97,6 +97,14 @@ jobs:
                   bench --site test_site set-config allow_tests true
                   bench --site test_site run-tests --lightmode --module erpnext.tests.bootstrap_test_data
 
+            - name: Restore test timings
+              if: matrix.frappe-branch == 'develop'
+              uses: actions/cache/restore@v4
+              with:
+                  path: ${{ runner.temp }}/test-timings.json
+                  key: crm-test-timings-${{ github.run_id }}
+                  restore-keys: crm-test-timings-
+
             - name: Run server tests
               uses: ./.github/actions/run-server-tests
               with:
@@ -106,6 +114,16 @@ jobs:
                   enable-coverage: "true"
                   type: "server"
                   ci-build-id: ${{ github.run_id }}
+                  workers: ${{ matrix.frappe-branch == 'develop' && '3' || '1' }}
+                  timings-path: ${{ runner.temp }}/test-timings.json
+
+            - name: Save test timings
+              if: matrix.frappe-branch == 'develop'
+              continue-on-error: true
+              uses: actions/cache/save@v4
+              with:
+                  path: ${{ runner.temp }}/test-timings.json
+                  key: crm-test-timings-${{ github.run_id }}
 
             - name: Publish coverage
               if: github.base_ref == 'develop' || github.ref_name == 'develop'

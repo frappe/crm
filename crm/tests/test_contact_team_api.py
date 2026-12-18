@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.exceptions import FrappeTypeError
@@ -246,13 +247,15 @@ class TestOldWritePathsArePostOnly(IntegrationTestCase):
 class TestInviteByEmail(IntegrationTestCase):
 	def test_invites_new_emails_once(self):
 		member = get_or_make_user("team-api-invited-member@example.com").email
-		result = team_api.invite_by_email(f"invite-a@team-api.test, {member}", "Sales User")
+		with patch("frappe.sendmail"):
+			result = team_api.invite_by_email(f"invite-a@team-api.test, {member}", "Sales User")
 		self.assertEqual(
 			(result["existing_members"], result["to_invite"]), ([member], ["invite-a@team-api.test"])
 		)
 		self.assertTrue(frappe.db.exists("CRM Invitation", {"email": "invite-a@team-api.test"}))
 
-		again = crm.api.invite_by_email("invite-a@team-api.test", "Sales User")
+		with patch("frappe.sendmail"):
+			again = crm.api.invite_by_email("invite-a@team-api.test", "Sales User")
 		self.assertEqual((again["existing_invites"], again["to_invite"]), (["invite-a@team-api.test"], []))
 
 	def test_no_valid_email_returns_none(self):

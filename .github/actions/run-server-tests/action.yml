@@ -24,6 +24,14 @@ inputs:
     ci-build-id:
         description: CI build identifier propagated to bench commands
         required: false
+    workers:
+        description: Number of parallel test workers (1 for serial)
+        required: false
+        default: "1"
+    timings-path:
+        description: Path to test timings JSON file for duration-weighted scheduling
+        required: false
+        default: ""
 runs:
     using: composite
     steps:
@@ -44,8 +52,16 @@ runs:
               CI_BUILD_ID: ${{ inputs.ci-build-id }}
           run: |
               pilot frappe --site "${{ inputs.site }}" set-config allow_tests true
+              extra_args=()
               if [ "${{ inputs.enable-coverage }}" = "true" ]; then
-                  pilot frappe --site "${{ inputs.site }}" run-tests --app "${{ inputs.app }}" --coverage
-              else
-                  pilot frappe --site "${{ inputs.site }}" run-tests --app "${{ inputs.app }}"
+                  extra_args+=(--coverage)
               fi
+              if [ "${{ inputs.workers }}" -gt 1 ] 2>/dev/null; then
+                  pilot frappe set-config -g root_login root
+                  pilot frappe set-config -g root_password root
+                  extra_args+=(--workers "${{ inputs.workers }}" --retries 1)
+                  if [ -n "${{ inputs.timings-path }}" ]; then
+                      extra_args+=(--timings-path "${{ inputs.timings-path }}" --write-timings "${{ inputs.timings-path }}")
+                  fi
+              fi
+              pilot frappe --site "${{ inputs.site }}" run-tests --app "${{ inputs.app }}" "${extra_args[@]}"
