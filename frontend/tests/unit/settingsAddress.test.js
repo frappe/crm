@@ -78,6 +78,7 @@ vi.mock('@/utils/dialogs', () => ({
 const page = { default: { render: () => null } }
 vi.mock('@/pages/GenericRecord.vue', () => page)
 vi.mock('@/pages/GenericList.vue', () => page)
+vi.mock('@/pages/Setup.vue', () => page)
 
 const { default: router } = await import('@/router')
 const settings = await import('@/composables/settings')
@@ -162,6 +163,34 @@ describe('opening Settings by address', () => {
     await settings.closeSettings()
     await settle()
     expect(path()).toBe('/leads/CRM-LEAD-1#emails')
+  })
+})
+
+describe('back from an email provider sign-in', () => {
+  afterEach(() => {
+    window.crm_setup_pending = false
+  })
+
+  it('opens Email Accounts and keeps the result for its panel', async () => {
+    await router.replace(list + '&email_oauth=connected')
+    await settings.openEmailAccountsAfterSignIn()
+    expect(path()).toBe('LIST&email_oauth=connected#settings/email-accounts')
+  })
+
+  it('leaves Settings closed without a sign-in result', async () => {
+    await settings.openEmailAccountsAfterSignIn()
+    expect(path()).toBe('LIST')
+    expect(settings.showSettings.value).toBe(false)
+  })
+
+  it('leaves the result to Setup, which reads it in its email step', async () => {
+    window.crm_setup_pending = true
+    await router.replace('/setup?email_oauth=connected')
+    await settings.openEmailAccountsAfterSignIn()
+    expect(router.currentRoute.value.fullPath).toBe(
+      '/setup?email_oauth=connected',
+    )
+    expect(settings.showSettings.value).toBe(false)
   })
 })
 
