@@ -27,6 +27,10 @@ export function initSocket() {
       }
     }
   })
+  // a page script was saved or deleted: the next page this tab opens runs the new one
+  socket.on('crm_form_script_updated', () =>
+    import('@/router').then(({ reloadOnNextPage }) => reloadOnNextPage()),
+  )
   // ERPNext made a customer from a deal this user changed, on any page
   socket.on('crm_customer_created', () => {
     toast.success(__('Customer Created Successfully'))
