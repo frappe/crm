@@ -55,6 +55,14 @@ class TestCRMFormScript(IntegrationTestCase):
 		row.enabled = 0
 		row.save()
 
+	def test_a_saved_or_deleted_row_tells_open_tabs(self):
+		with patch("frappe.publish_realtime") as publish:
+			row = insert_row("Told on save", "Kanban", KANBAN_SCRIPT)
+			row.delete()
+		sent = [call for call in publish.call_args_list if call.args[0] == "crm_form_script_updated"]
+		self.assertEqual([call.args[1] for call in sent], [{"dt": "CRM Deal", "view": "Kanban"}] * 2)
+		self.assertTrue(all(call.kwargs["after_commit"] for call in sent))
+
 	def test_rows_come_by_priority_then_oldest_first(self):
 		scripts = [f"function setupList() {{ return {{ actions: [{{ label: '{n}' }}] }} }}" for n in "ABC"]
 		for name, script, priority, day in (

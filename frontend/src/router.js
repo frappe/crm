@@ -385,6 +385,22 @@ let router = createRouter({
   routes,
 })
 
+// a page script changed since this tab loaded: the next page reloads once its URL is in place
+let pageScriptsChanged = false
+
+/** A page script was saved: the next page this tab opens loads it. */
+export function reloadOnNextPage() {
+  pageScriptsChanged = true
+}
+
+// a tab keeps a record's scripts once built; a record with unsaved changes holds the reload off
+async function reloadForChangedScripts(to, from, failure) {
+  if (!pageScriptsChanged || failure || from === START_LOCATION) return
+  if (to.path === from.path) return
+  const { hasUnsavedDocuments } = await import('@/data/document')
+  if (!hasUnsavedDocuments()) window.location.reload()
+}
+
 router.beforeEach(async (to, from, routerNext) => {
   const next = (redirect) => routerNext(withLayerHash(to, redirect))
   router.previousRoute = from
@@ -445,8 +461,9 @@ router.beforeEach(async (to, from, routerNext) => {
   }
 })
 
-router.afterEach((to, from, failure) =>
-  afterRecordDialogNavigation(router, to, from, failure),
-)
+router.afterEach((to, from, failure) => {
+  afterRecordDialogNavigation(router, to, from, failure)
+  reloadForChangedScripts(to, from, failure)
+})
 
 export default router
