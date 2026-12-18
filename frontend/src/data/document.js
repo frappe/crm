@@ -113,6 +113,13 @@ export function getLoadedDocument(doctype, docname) {
   return documentsCache[doctype]?.[docname]?.doc || null
 }
 
+/** Whether a record this tab has loaded holds changes not yet saved. */
+export function hasUnsavedDocuments() {
+  return Object.values(documentsCache).some((records) =>
+    Object.values(records).some((resource) => resource?.isDirty),
+  )
+}
+
 /**
  * Drop a record from this tab's caches, so the next caller loads it afresh: a
  * record opened again after its delete, or one whose load failed.
