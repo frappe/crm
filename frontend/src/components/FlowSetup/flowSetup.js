@@ -30,6 +30,8 @@ export function createFlowSetup({ onGuided }) {
     typing: false,
     // Flow cannot reach the AI: retry, or guided Setup at the next undone step
     down: false,
+    // guided Setup took over; it happens once
+    handedOver: false,
   })
 
   // Pieces write drafts here; the preview only reads it (shape: crm#4295).
@@ -105,7 +107,7 @@ export function createFlowSetup({ onGuided }) {
     state.busy = true
     try {
       await call('crm.api.setup.start_setup', { setup_mode: 'guided' })
-      onGuided(getGuidedStep(state.steps))
+      handOver()
     } catch (error) {
       showError(error)
     } finally {
@@ -124,7 +126,7 @@ export function createFlowSetup({ onGuided }) {
     if (state.busy || state.open?.key !== key) return false
     state.busy = true
     try {
-      await saveSteps({ [key]: pieceStatus, ...steps })
+      await saveSteps(key, pieceStatus, steps)
     } catch (error) {
       showError(error)
       return false
@@ -145,8 +147,10 @@ export function createFlowSetup({ onGuided }) {
     return finishPiece(key, { line, status: 'skipped' })
   }
 
-  async function saveSteps(statuses) {
-    for (const [step, value] of Object.entries(statuses)) {
+  /* The piece's own status goes last: if an earlier one fails, the piece stays open. */
+  async function saveSteps(key, pieceStatus, extra) {
+    const statuses = [...Object.entries(extra), [key, pieceStatus]]
+    for (const [step, value] of statuses) {
       if (step === 'ready') continue
       const result = await call('crm.api.setup.set_step', {
         step,
@@ -168,7 +172,7 @@ export function createFlowSetup({ onGuided }) {
   function startChange(pieceKey) {
     const entry = getPiece(pieceKey)
     const isOpen = state.open?.key === pieceKey
-    if (state.busy || !entry?.change || !state.steps[pieceKey] || isOpen) return
+    if (state.busy || !entry?.change || isOpen || !isDone(entry.section)) return
     const resume = state.open?.change ? state.open.resume : state.open?.key
     openPiece(pieceKey, { lines: [entry.change()], change: true, resume })
   }
@@ -181,7 +185,7 @@ export function createFlowSetup({ onGuided }) {
 
   /* Typed text goes to Flow through `answer`, which crm#4313 fills; it returns Markdown or nothing. */
   async function send(text) {
-    if (!text || state.down || state.typing) return
+    if (!text || state.down || state.typing) return false
     add('me', text, openSection.value)
     state.typing = true
     try {
@@ -190,9 +194,13 @@ export function createFlowSetup({ onGuided }) {
         preview: setupPreview,
       })
       if (reply) add('answer', reply, openSection.value)
+    } catch (error) {
+      console.error('Flow could not answer', error)
+      state.down = true
     } finally {
       state.typing = false
     }
+    return true
   }
 
   /* Flow fills the open piece from what the user typed (crm#4313's `fill_piece`). */
@@ -220,10 +228,11 @@ export function createFlowSetup({ onGuided }) {
   // The cached status draws the first frame; the fresh one can still move it on.
   function load(data) {
     if (!data) return
-    state.steps = data.setup_steps ?? {}
+    // statuses only grow: an older GET in the chat must not drop a saved one
+    const steps = data.setup_steps ?? {}
+    state.steps = state.phase === 'chat' ? { ...steps, ...state.steps } : steps
     seedPreview(setupPreview, data)
-    if (data.setup_mode === 'guided')
-      return onGuided(getGuidedStep(state.steps))
+    if (data.setup_mode === 'guided') return handOver()
     if (data.setup_mode === 'flow' && state.phase !== 'chat') {
       state.started = true
       return enterChat({ greet: false })
@@ -231,6 +240,12 @@ export function createFlowSetup({ onGuided }) {
     if (state.phase === 'loading') state.phase = 'welcome'
   }
   watch(() => status.data, load, { immediate: true })
+
+  function handOver() {
+    if (state.handedOver) return
+    state.handedOver = true
+    onGuided(getGuidedStep(state.steps))
+  }
 
   const setup = {
     status,

@@ -6,7 +6,11 @@
       </div>
       <div v-for="(row, index) in rows" :key="row.id">
         <!-- a finished step: one line, with Change -->
-        <div class="grid" :class="[FOLD, row.isOpen ? CLOSED : OPENED]">
+        <div
+          class="grid"
+          :class="[FOLD, row.isOpen ? CLOSED : OPENED]"
+          :inert="row.isOpen"
+        >
           <div class="min-h-0 overflow-hidden">
             <div class="group -ms-2 flex h-9 items-center gap-1 text-base">
               <Button
@@ -39,7 +43,7 @@
                 {{ row.summary }}
               </span>
               <Button
-                v-if="row.piece"
+                v-if="row.piece && setup.isDone(row.section)"
                 variant="ghost"
                 :label="__('Change')"
                 :class="QUIET"
@@ -52,6 +56,7 @@
         <div
           class="grid"
           :class="[FOLD, row.isOpen || expanded[row.id] ? OPENED : CLOSED]"
+          :inert="!row.isOpen && !expanded[row.id]"
         >
           <div class="min-h-0 overflow-hidden">
             <TransitionGroup
@@ -164,10 +169,10 @@ const rows = computed(() => {
 
 function describe(row) {
   const section = getSection(row.section)
-  const results = row.messages.filter(
-    (message) => message.kind === 'ok' && message.text,
-  )
-  const detail = results.map((message) => message.text).join(' · ')
+  // after a Change, the latest result is what the step holds now
+  const detail =
+    row.messages.findLast((message) => message.kind === 'ok' && message.text)
+      ?.text ?? ''
   return {
     ...row,
     messages: row.messages.filter((message) => message.text),

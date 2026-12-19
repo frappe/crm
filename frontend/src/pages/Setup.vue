@@ -66,8 +66,11 @@ import { useRoute, useRouter } from 'vue-router'
 
 const router = useRouter()
 
-// the Flow-led setup hands over at the next step it did not cover (?step=)
-const stepName = ref(useRoute().query.step)
+// the Flow-led setup hands over at the next step it did not cover (?step=);
+// a password to set comes first
+const stepName = ref(
+  window.needs_password_setup ? undefined : useRoute().query.step,
+)
 
 const steps = [
   window.needs_password_setup && {

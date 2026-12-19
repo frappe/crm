@@ -32,6 +32,7 @@ import { inject, reactive, watch } from 'vue'
 
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
+const list = new Intl.ListFormat(undefined, { type: 'conjunction' })
 
 const picked = reactive(
   Object.fromEntries(
@@ -65,7 +66,7 @@ function save() {
   )
   setup.finishPiece('channels', {
     line: labels.length
-      ? __('Leads come from {0}', [labels.join(', ')])
+      ? __('Leads come from {0}', [list.format(labels)])
       : __('No lead channels for now'),
     steps,
     queue,
