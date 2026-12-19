@@ -210,11 +210,12 @@ async function save() {
     })
     saved = true
     const count = setup.status.data?.unowned_leads ?? 0
+    const applying = __('Turning on the rule')
     if (isChange || !users.length || !count) {
-      await setup.finishPiece('owners', { line })
+      await setup.finishPiece('owners', { line, applying })
       return
     }
-    setup.say('ok', line)
+    await setup.sayDone(line, { applying })
     setup.say('flow', getShareQuestion(count))
     stage.value = 'share'
   } catch (failure) {
@@ -253,6 +254,7 @@ async function share() {
     }
     await setup.finishPiece('owners', {
       line: getSharedLine(assigned, failed.size + Math.max(remaining, 0)),
+      applying: assigned ? __('Assigning owners') : undefined,
     })
   } catch (failure) {
     showError(failure)

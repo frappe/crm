@@ -335,7 +335,11 @@ export function useEmailPiece() {
         },
       )
       if (!senders.length) showInPreview([])
-      await setup.finishPiece('email', { line: getLine(result.leads.length) })
+      const count = result.leads.length
+      await setup.finishPiece('email', {
+        line: getLine(count),
+        applying: count ? __('Adding your leads') : undefined,
+      })
     } catch (error) {
       toast.error(errorText(error) || __('Could not save. Try again.'))
     } finally {

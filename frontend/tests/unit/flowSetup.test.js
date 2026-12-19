@@ -19,7 +19,7 @@ vi.mock('frappe-ui', () => ({
   toast,
 }))
 
-const { createFlowSetup, getGuidedStep } = await import(
+const { APPLY_TIMES, createFlowSetup, getGuidedStep } = await import(
   '@/components/FlowSetup/flowSetup'
 )
 const { getNextPieceKey, getSection } = await import(
@@ -36,11 +36,14 @@ function start(data = { setup_mode: null, setup_steps: {} }) {
   return { setup: scope.run(() => createFlowSetup({ onGuided })), onGuided }
 }
 
+const okLines = (setup) =>
+  setup.state.messages.filter((m) => m.kind === 'ok').map((m) => m.text)
 const flowLines = (setup) =>
   setup.state.messages.filter((m) => m.kind === 'flow').map((m) => m.text)
 
 beforeEach(() => {
   call.mockClear()
+  status.reload.mockClear()
   window.needs_password_setup = false
 })
 afterEach(() => {
@@ -451,5 +454,46 @@ describe('Ready', () => {
       ([method]) => method === 'crm.api.setup.complete_setup',
     )
     expect(completes).toHaveLength(1)
+  })
+
+  it('plays a save in the preview before its line, and holds the chat still', async () => {
+    vi.useFakeTimers()
+    try {
+      const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
+      const finished = setup.finishPiece('website', {
+        line: 'Brand saved',
+        applying: 'Setting your brand',
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(setup.state.working).toEqual({
+        piece: 'website',
+        label: 'Setting your brand',
+        done: false,
+      })
+      expect(setup.state.busy).toBe(true)
+      expect(okLines(setup)).toEqual([])
+      // saved data reloads under the play, so Draft reads fresh data after it
+      expect(status.reload).toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(APPLY_TIMES.done)
+      expect(setup.state.working.done).toBe(true)
+      expect(okLines(setup)).toEqual(['Brand saved'])
+      expect(setup.state.open.key).toBe('website')
+
+      await vi.advanceTimersByTimeAsync(APPLY_TIMES.after)
+      expect(await finished).toBe(true)
+      expect(setup.state.working).toBe(null)
+      expect(setup.state.busy).toBe(false)
+      expect(setup.state.open.key).toBe('channels')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says a line at once when nothing plays', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
+    await setup.finishPiece('website', { line: 'No website' })
+    expect(setup.state.working).toBe(null)
+    expect(okLines(setup)).toEqual(['No website'])
   })
 })

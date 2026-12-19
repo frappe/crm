@@ -56,6 +56,66 @@ export function getRegionKey(piece) {
   return PIECE_REGIONS[piece] || 'rows'
 }
 
+/*
+ * Where Flow's cursor presses while it applies a save, as fractions of the
+ * region: the brand name, the first lead's name, its owner, the people a lead
+ * can go to. The form page has no region: the spot is in its clear part.
+ */
+export const SPOTS = {
+  brand: { x: 0.4, y: 0.16 },
+  rows: { x: 0.35, y: 0.38 },
+  owners: { x: 0.85, y: 0.38 },
+  team: { x: 0.6, y: 0.5 },
+  form: { x: 0.4, y: 0.4 },
+  ready: { x: 0.5, y: 0.38 },
+}
+
+// what glows once the change is in
+export const HOT = {
+  brand: 'brand',
+  rows: 'rows',
+  owners: 'owners',
+  team: 'team',
+}
+
+/**
+ * The cursor's spot in the app's pixels, under the camera's `zoom`. `clear`
+ * and `height` (app pixels) place it on the form page, which has no region.
+ */
+export function getSpot(key, { zoom, clear, height }) {
+  const region = REGIONS[key]
+  const at = SPOTS[key] ?? SPOTS.rows
+  const spot =
+    region.w == null
+      ? { x: clear * at.x, y: height * at.y }
+      : {
+          x: (region.x + region.w * at.x) * zoom,
+          y: (region.y + region.h * at.y) * zoom,
+        }
+  // the pill goes left of the pointer when it would run into the fade
+  return { ...spot, flip: spot.x + PILL > clear }
+}
+const PILL = 240
+
+/*
+ * The veil over everything but the region, in scene pixels: a very thick
+ * border around a rounded hole. The form page has no region and no veil.
+ */
+const VEIL = 3000
+export function getVeilStyle(key) {
+  const region = REGIONS[key]
+  if (region.w == null) return null
+  const px = (value) => `${value}px`
+  return {
+    left: px(region.x - 8 - VEIL),
+    top: px(region.y - 8 - VEIL),
+    width: px(region.w + 16 + VEIL * 2),
+    height: px(region.h + 16 + VEIL * 2),
+    borderWidth: px(VEIL),
+    borderRadius: px(VEIL + 12),
+  }
+}
+
 /**
  * The camera's zoom for a region, relative to the frame's own scale.
  * `clear` and `height` are the window's clear width and height in app pixels;

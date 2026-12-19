@@ -97,10 +97,20 @@
 
       <FlowSetupDown v-if="(state.down || state.retryFirst) && !state.typing" />
 
-      <!-- the open piece, at the bottom; it still saves while Flow is away -->
+      <!-- the open piece, at the bottom; it still saves while Flow is away.
+           It folds away while Flow applies its save in the preview, and stays
+           mounted: a piece with a next stage (the form's embed) opens again. -->
       <Transition :enter-active-class="RISE_IN" :enter-from-class="RISE_FROM">
-        <div v-if="state.open" :key="pieceKey" class="-mx-3 px-3 pb-1">
-          <component :is="getPiece(state.open.key).component" />
+        <div
+          v-if="state.open"
+          :key="pieceKey"
+          class="grid"
+          :class="[FOLD, state.working ? CLOSED : OPENED]"
+          :inert="Boolean(state.working)"
+        >
+          <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
+            <component :is="getPiece(state.open.key).component" />
+          </div>
         </div>
       </Transition>
 

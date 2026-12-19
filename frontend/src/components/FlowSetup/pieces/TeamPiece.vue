@@ -252,6 +252,10 @@ async function save() {
     await setup.status.reload()
     await setup.finishPiece('team', {
       line: getLine(invited, toCancel, already),
+      applying:
+        invited.length || toCancel.length
+          ? __('Inviting your team')
+          : undefined,
     })
   } catch (failure) {
     showError(failure)

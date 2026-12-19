@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('frappe-ui', () => ({}))
 
-const { REGIONS, getRegionKey, getZoom, getSceneStyle } = await import(
-  '@/components/FlowSetup/preview/previewCamera'
-)
+const { REGIONS, getRegionKey, getZoom, getSceneStyle, getSpot, getVeilStyle } =
+  await import('@/components/FlowSetup/preview/previewCamera')
 const {
   getLeadRows,
   getSampleRows,
@@ -56,6 +55,33 @@ describe('previewCamera', () => {
       scale: 0.5,
     })
     expect(zoom * 0.5).toBe(1)
+  })
+
+  it("puts Flow's cursor in the region, under the camera's zoom", () => {
+    const { x, y, w, h } = REGIONS.owners
+    const spot = getSpot('owners', { zoom: 0.5, clear: 900, height: 700 })
+    expect(spot.x).toBeCloseTo((x + w * 0.85) * 0.5)
+    expect(spot.y).toBeCloseTo((y + h * 0.38) * 0.5)
+    // the form page has no region: the spot is in its clear part
+    expect(getSpot('form', { zoom: 1, clear: 900, height: 700 })).toEqual({
+      x: 360,
+      y: 280,
+      flip: false,
+    })
+    // near the pane's right edge the pill flips left of the pointer
+    expect(getSpot('form', { zoom: 1, clear: 300, height: 700 }).flip).toBe(
+      true,
+    )
+  })
+
+  it('veils all but the region, and nothing on the form page', () => {
+    const { w, h } = REGIONS.brand
+    const veil = getVeilStyle('brand')
+    expect(veil.left).toBe('-3008px')
+    expect(veil.width).toBe(`${w + 16 + 6000}px`)
+    expect(veil.height).toBe(`${h + 16 + 6000}px`)
+    expect(veil.borderWidth).toBe('3000px')
+    expect(getVeilStyle('form')).toBe(null)
   })
 
   it('scales the scene from its top left and moves only when asked', () => {

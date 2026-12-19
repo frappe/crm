@@ -308,8 +308,9 @@ async function publish() {
   try {
     const result = await publisher.publish(rows.value, getChanges())
     const line = getResultLine(result)
-    if (isChange) return setup.finishPiece('form', { line })
-    setup.say('ok', line)
+    const applying = __('Publishing your form')
+    if (isChange) return setup.finishPiece('form', { line, applying })
+    await setup.sayDone(line, { applying })
     published.value = result
   } catch (error) {
     showError(error)

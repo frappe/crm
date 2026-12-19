@@ -274,6 +274,7 @@ async function saveBrand() {
   }
   setup.finishPiece('website', {
     line: isChange ? __('Brand updated') : __('Brand saved'),
+    applying: __('Setting your brand'),
   })
 }
 
