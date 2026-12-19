@@ -1,20 +1,26 @@
 <template>
   <!-- Built from Home's own parts and data, so the preview is the page setup opens. -->
   <div class="flex h-full flex-col">
-    <header
-      class="flex h-[42px] shrink-0 items-center justify-between border-b border-outline-gray-1 px-5"
-    >
-      <span class="text-lg text-ink-gray-9">{{ __('Home') }}</span>
-      <div class="flex items-center gap-2">
+    <SetupPreviewHeader>
+      <template #left>
+        <ViewBreadcrumbs route-name="Home" />
+      </template>
+      <template #right>
         <Button :label="__('Edit')" icon-left="lucide-pen-line" tabindex="-1" />
-        <Button v-if="isAdmin()" icon="lucide-more-horizontal" tabindex="-1" />
-      </div>
-    </header>
+        <Button
+          v-if="isAdmin()"
+          icon="lucide-more-horizontal"
+          :tooltip="__('Role defaults')"
+          tabindex="-1"
+        />
+      </template>
+    </SetupPreviewHeader>
 
     <div class="flex flex-1 flex-col overflow-hidden">
       <div
         class="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-10 px-6 pb-12 pt-9"
       >
+        <SetupLine />
         <HomeHeader
           :count="brief?.total"
           :team="brief?.tab === 'team'"
@@ -50,10 +56,13 @@
 </template>
 
 <script setup>
+import SetupPreviewHeader from '@/components/Setup/SetupPreviewHeader.vue'
+import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
 import AskFlow from '@/components/Home/AskFlow.vue'
 import Brief from '@/components/Home/Brief.vue'
 import HomeHeader from '@/components/Home/HomeHeader.vue'
+import SetupLine from '@/components/Home/SetupLine.vue'
 import { getWidget } from '@/components/Home/widgets'
 import { useAskFlow, useBrief } from '@/composables/homeWidget'
 import { useHomeLayout } from '@/composables/homeLayout'

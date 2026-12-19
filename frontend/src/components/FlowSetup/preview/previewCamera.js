@@ -80,7 +80,14 @@ export function getGlideStart(from, rect, rtl) {
 }
 
 const RAIL = 48
-const LIST_START = RAIL + 20
+// the real sidebar's width (frappe-ui Sidebar's default)
+const SIDEBAR = 240
+// the kit List: its gutter is where the checkbox's ink lands, a row's own inset before it
+const GUTTER = 20
+const ROW_PADDING = 8
+const CHECKBOX = 32
+const GAP = 8
+const LIST_START = RAIL + GUTTER - ROW_PADDING + CHECKBOX + GAP
 // the Leads list's columns, in the order PreviewLeads draws them
 export const COLUMNS = {
   name: 160,
@@ -89,22 +96,26 @@ export const COLUMNS = {
   status: 112,
   organization: 160,
 }
-const ROWS_END = LIST_START + COLUMNS.name + COLUMNS.source
-const OWNERS_END = ROWS_END + COLUMNS.owner
+const ROWS_END = LIST_START + COLUMNS.name + GAP + COLUMNS.source
+const OWNERS_END = ROWS_END + GAP + COLUMNS.owner
+
+// the welcome screen's window: the whole CRM, as large as the window draws it
+const OVERVIEW = { sidebar: 'open', zoom: SCALE }
 
 export const REGIONS = {
-  // the welcome screen's window: the whole CRM, as large as the window draws it
-  overview: { sidebar: 'open', zoom: SCALE },
+  overview: OVERVIEW,
   brand: { x: 0, y: 0, w: 248, h: 160, sidebar: 'open' },
   rows: { x: 0, y: 0, w: ROWS_END, h: 440, sidebar: 'rail', least: 0.85 },
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
+  // an empty Leads page: its empty state is in the middle, so the whole page shows
+  page: { ...OVERVIEW, sidebar: 'rail' },
   // the open CRM, as "Open your CRM" will show it; on a narrow pane the far columns run off the end
   ready: {
     x: 0,
     y: 0,
-    w: 224 + OWNERS_END - RAIL,
+    w: SIDEBAR + OWNERS_END - RAIL,
     h: 440,
     sidebar: 'open',
     least: 0.85,
@@ -125,6 +136,11 @@ const PIECE_REGIONS = {
 
 export function getRegionKey(piece) {
   return PIECE_REGIONS[piece] || 'rows'
+}
+
+/* With no leads to frame, the rows region frames the whole page. */
+export function getEmptyRegionKey(key) {
+  return key === 'rows' ? 'page' : key
 }
 
 /*
@@ -213,6 +229,17 @@ export function getSceneStyle(zoom, moving) {
 }
 
 export const EASE = '400ms cubic-bezier(.2,.8,.2,1)'
+
+/* A value the preview swaps, such as the brand or the page: the old fades out, then the new in. */
+export const SWAP = {
+  mode: 'out-in',
+  enterActiveClass:
+    'transition-opacity duration-200 motion-reduce:transition-none',
+  enterFromClass: 'opacity-0',
+  leaveActiveClass:
+    'transition-opacity duration-100 motion-reduce:transition-none',
+  leaveToClass: 'opacity-0',
+}
 
 function clamp(value, least, most) {
   return Math.min(most, Math.max(least, value))

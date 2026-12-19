@@ -163,13 +163,19 @@ import {
   SCALE,
   getBoxPlace,
   getGlideStart,
+  getEmptyRegionKey,
   getRegionKey,
   getSceneStyle,
   getSpot,
   getVeilStyle,
   getZoom,
 } from './preview/previewCamera'
-import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
+import {
+  getLeadRows,
+  hasLeadRows,
+  getTeam,
+  getPerson,
+} from './preview/previewRows'
 import {
   STORY_DONE,
   getStoryBrand,
@@ -259,9 +265,11 @@ function measure() {
 }
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
-const target = computed(() =>
-  props.welcome ? 'overview' : getRegionKey(preview.region),
-)
+const target = computed(() => {
+  if (props.welcome) return 'overview'
+  const key = getRegionKey(preview.region)
+  return hasLeadRows(preview, key) ? key : getEmptyRegionKey(key)
+})
 const shown = ref(props.arriveFrom ? 'overview' : target.value)
 const fading = ref(false)
 let fadeTimer
