@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.core.doctype.data_import.data_import import start_import
 from frappe.tests import IntegrationTestCase
@@ -235,5 +237,7 @@ def import_leads(csv: str) -> str:
 			"import_file": file.file_url,
 		}
 	).insert(ignore_permissions=True)
-	start_import(data_import.name)
+	# the importer commits each row; keep the rows inside the test's rollback
+	with patch.object(frappe.db, "commit"):
+		start_import(data_import.name)
 	return data_import.name
