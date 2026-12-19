@@ -37,7 +37,7 @@ export const PIECES = [
     component: defineAsyncComponent(() => import('./pieces/EmailPiece.vue')),
     ask: () => [
       __(
-        'Email: I file sales mail under the right lead, so nobody digs through inboxes. Sign in with your mail provider; I never ask for a password here.',
+        'Email: I file sales mail under the right lead, so nobody digs through inboxes. Connect your inbox below; passwords never go into this chat.',
       ),
     ],
     back: () => __('Back to your inbox.'),
