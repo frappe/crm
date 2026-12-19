@@ -45,6 +45,22 @@ def start_setup(setup_mode: SetupMode, flow_session: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+def reopen_welcome() -> dict:
+	"""Go back to the Flow setup welcome; returns the setup state.
+
+	From guided Setup or the setup chat: clears the mode and the Flow session. Steps, saved
+	records and demo data stay; the setup chat asks whether to keep demo data. Needs a user
+	who may see the Flow-led setup.
+	"""
+	frappe.only_for("System Manager")
+	if not is_flow_setup_eligible():
+		frappe.throw(_("The Flow-led setup is not available here"))
+	progress = SetupProgress(for_update=True)
+	progress.reopen()
+	return progress.as_dict()
+
+
+@frappe.whitelist(methods=["POST"])
 def set_step(step: Step, status: StepStatus) -> dict:
 	"""Mark a setup step done or skipped; returns the setup state.
 

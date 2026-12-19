@@ -190,7 +190,8 @@ function describe(row) {
     messages: row.messages.filter((message) => message.text),
     label: section.label(),
     piece: section.piece,
-    canChange: Boolean(section.piece) && setup.isDone(row.section),
+    canChange:
+      Boolean(getPiece(section.piece)?.change) && setup.isDone(row.section),
     detail,
     summary: getSummary(section, detail),
   }

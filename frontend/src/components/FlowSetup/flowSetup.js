@@ -1,5 +1,5 @@
-import { call, createResource, toast } from 'frappe-ui'
-import { computed, reactive, watch } from 'vue'
+import { call, createResource, getCachedResource, toast } from 'frappe-ui'
+import { computed, reactive, ref, watch } from 'vue'
 import { SECTIONS, getNextPieceKey, getPiece, isSectionDone } from './steps'
 
 /*
@@ -19,13 +19,18 @@ export const APPLY_TIMES = {
  * The Flow-led setup's state: the transcript, the open piece and the step
  * statuses. CRM drives the steps; the server keeps the statuses. Pieces save
  * through CRM APIs, then call `finishPiece`. FlowSetup.vue makes one with
- * `createFlowSetup` and provides it as 'flowSetup'.
+ * `createFlowSetup` and provides it as 'flowSetup'. `onWelcome` shows the
+ * welcome again; `hasSampleData` is true while guided Setup's demo data is in the CRM.
  */
-export function createFlowSetup({ onGuided }) {
+export function createFlowSetup({
+  onGuided,
+  onWelcome = () => {},
+  hasSampleData = ref(false),
+}) {
   const status = createResource({
     url: 'crm.api.setup.get_setup_status',
     method: 'GET',
-    cache: 'crm-flow-setup-status',
+    cache: STATUS_CACHE,
     auto: true,
   })
 
@@ -101,7 +106,9 @@ export function createFlowSetup({ onGuided }) {
   function enterChat({ greet }) {
     state.phase = 'chat'
     for (const section of SECTIONS) {
-      if (isSectionDone(section.key, state.steps)) add('ok', '', section.key)
+      const asked = state.steps[section.piece] !== NOT_ASKED
+      if (asked && isSectionDone(section.key, state.steps))
+        add('ok', '', section.key)
     }
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
@@ -132,7 +139,8 @@ export function createFlowSetup({ onGuided }) {
     } finally {
       state.busy = false
     }
-    enterChat({ greet: true })
+    // back from the welcome with steps done: carry on, as on a reload
+    enterChat({ greet: !hasServerSteps(state.steps) })
   }
 
   /* "Set up myself" and the AI-failure fallback. start_setup("guided") queues the demo data. */
@@ -142,6 +150,20 @@ export function createFlowSetup({ onGuided }) {
     try {
       await call('crm.api.setup.start_setup', { setup_mode: 'guided' })
       handOver()
+    } catch (error) {
+      showError(error)
+    } finally {
+      state.busy = false
+    }
+  }
+
+  /* "Back to start": the welcome again; steps and saved records stay. */
+  async function backToStart() {
+    if (state.busy || state.opening) return
+    state.busy = true
+    try {
+      await reopenWelcome()
+      onWelcome()
     } catch (error) {
       showError(error)
     } finally {
@@ -222,12 +244,19 @@ export function createFlowSetup({ onGuided }) {
     const statuses = [...Object.entries(extra), [key, pieceStatus]]
     for (const [step, value] of statuses) {
       if (step === 'ready') continue
+      if (getPiece(step)?.local) {
+        saveLocalStep(step, value)
+        saved[step] = value
+        state.steps = { ...state.steps, [step]: value }
+        continue
+      }
       const result = await call('crm.api.setup.set_step', {
         step,
         status: value,
       })
       saved[step] = value
-      state.steps = result.setup_steps
+      // the server keeps no local statuses: those stay as they are
+      state.steps = { ...getLocal(state.steps), ...result.setup_steps }
     }
   }
 
@@ -345,7 +374,11 @@ export function createFlowSetup({ onGuided }) {
   // The cached status draws the first frame; the fresh one can still move it on.
   function load(data) {
     if (!data) return
-    state.steps = { ...data.setup_steps, ...saved }
+    state.steps = {
+      ...data.setup_steps,
+      ...getLocalSteps(hasSampleData.value),
+      ...saved,
+    }
     seedPreview(setupPreview, data)
     if (data.setup_mode === 'guided') return handOver()
     if (data.setup_mode === 'flow' && state.phase !== 'chat') {
@@ -355,6 +388,13 @@ export function createFlowSetup({ onGuided }) {
     if (state.phase === 'loading') state.phase = 'welcome'
   }
   watch(() => status.data, load, { immediate: true })
+  // demo data that lands after the chat opened (guided Setup queues it): ask after all
+  watch(hasSampleData, (has) => {
+    if (has && state.steps.sample_data === NOT_ASKED) {
+      const { sample_data, ...steps } = state.steps
+      state.steps = steps
+    }
+  })
 
   function handOver() {
     if (state.handedOver) return
@@ -370,6 +410,7 @@ export function createFlowSetup({ onGuided }) {
     isDone,
     startWithFlow,
     setUpMyself,
+    backToStart,
     finishPiece,
     skipPiece,
     say,
@@ -388,6 +429,59 @@ export function createFlowSetup({ onGuided }) {
     settle: () => {},
   }
   return setup
+}
+
+// sample data the user was never asked about: there was none
+const NOT_ASKED = 'none'
+const LOCAL_STEPS_KEY = 'crm-flow-setup-local-steps'
+
+const STATUS_CACHE = 'crm-flow-setup-status'
+
+/*
+ * Back to the welcome from guided Setup or the setup chat. The cached status
+ * takes the cleared mode at once, so the next Flow setup draws the welcome, not
+ * guided Setup or the chat; its own fetch then refreshes the rest.
+ */
+export async function reopenWelcome() {
+  const progress = await call('crm.api.setup.reopen_welcome')
+  getCachedResource(STATUS_CACHE)?.setData(
+    (data) => data && { ...data, ...progress },
+  )
+}
+
+/* Statuses kept in this browser (local pieces); sample data is asked only while it is there. */
+function getLocalSteps(hasSampleData) {
+  const steps = readLocalSteps()
+  if (!steps.sample_data && !hasSampleData) steps.sample_data = NOT_ASKED
+  return steps
+}
+
+function saveLocalStep(step, value) {
+  try {
+    const steps = { ...readLocalSteps(), [step]: value }
+    localStorage.setItem(LOCAL_STEPS_KEY, JSON.stringify(steps))
+  } catch (error) {
+    console.warn('Could not keep the setup answer', error)
+  }
+}
+
+function readLocalSteps() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_STEPS_KEY)) || {}
+  } catch {
+    return {}
+  }
+}
+
+function getLocal(steps) {
+  return Object.fromEntries(
+    Object.entries(steps).filter(([step]) => getPiece(step)?.local),
+  )
+}
+
+/* Steps the server stored: the chat after the welcome carries on from them. */
+function hasServerSteps(steps) {
+  return Object.keys(steps).some((step) => !getPiece(step)?.local)
 }
 
 function hasEmailSignIn() {

@@ -5,9 +5,24 @@ import { defineAsyncComponent } from 'vue'
  * the server stores (`setup_steps`), `section` the header step it belongs to.
  * `ask` is what Flow says when the piece opens, `back` when it opens again after a
  * Change elsewhere, `change` when Change reopens it. A branch opens only when the
- * Channels piece picks it.
+ * Channels piece picks it. A `local` piece's status stays in the browser.
  */
 export const PIECES = [
+  {
+    // demo data left by guided Setup: asked once, before the first step
+    key: 'sample_data',
+    section: 'sample_data',
+    local: true,
+    component: defineAsyncComponent(
+      () => import('./pieces/SampleDataPiece.vue'),
+    ),
+    ask: () => [
+      __(
+        'Your CRM has sample leads, deals and tasks from guided Setup. Keep them or remove them?',
+      ),
+    ],
+    back: () => __('Back to the sample data.'),
+  },
   {
     key: 'website',
     section: 'website',
@@ -103,8 +118,17 @@ export const PIECES = [
  * The header steps. Change on a done step reopens `piece`. `summary` is the
  * step's folded line, read back from get_setup_status, so it holds after a reload;
  * it stays short, so it fits the row at 1280. `leadCount` is null until Ready loads it.
+ * A section with `header: false` has a folded row but no header step.
  */
 export const SECTIONS = [
+  {
+    key: 'sample_data',
+    label: () => __('Samples'),
+    piece: 'sample_data',
+    header: false,
+    summary: (status, steps) =>
+      steps.sample_data === 'done' ? __('Removed') : __('Kept'),
+  },
   {
     key: 'website',
     label: () => __('Website'),

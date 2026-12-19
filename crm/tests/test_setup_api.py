@@ -20,6 +20,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 SELLER = "setup.seller@example.com"
 OTHER_SELLER = "setup.other@example.com"
 NO_CRM_ROLE = "setup.no-role@example.com"
+SALES_MANAGER = "setup.manager@example.com"
 
 
 def set_settings(**values):
@@ -37,7 +38,7 @@ def make_flow_session():
 
 class TestSetupStatusApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = status
-	methods = frozenset({"get_setup_status", "start_setup", "set_step", "complete_setup"})
+	methods = frozenset({"get_setup_status", "start_setup", "reopen_welcome", "set_step", "complete_setup"})
 	reads = frozenset({"get_setup_status"})
 
 
@@ -51,6 +52,7 @@ class TestSetupPaths(IntegrationTestCase):
 		for name in (
 			"get_setup_status",
 			"start_setup",
+			"reopen_welcome",
 			"set_step",
 			"complete_setup",
 			"read_website",
@@ -233,6 +235,46 @@ class TestSetupProgress(IntegrationTestCase):
 			setup.start_setup("guided")
 		queue_demo_data.assert_called_once()
 		self.capture.assert_not_called()
+
+	def test_reopen_welcome_clears_the_mode_and_session_only(self):
+		set_settings(setup_mode="guided", setup_flow_session="old-session")
+		setup.set_step("website", "done")
+		set_settings(brand_name="Acme")
+		with (
+			patch.object(status, "is_flow_setup_eligible", return_value=True),
+			patch("crm.demo.data.discard_demo_data") as discard_demo_data,
+		):
+			state = setup.reopen_welcome()
+		self.assertIsNone(state["setup_mode"])
+		self.assertIsNone(state["setup_flow_session"])
+		self.assertEqual(state["setup_steps"], {"website": "done"})
+		progress = SetupProgress()
+		self.assertEqual((progress.mode, progress.flow_session), (None, None))
+		self.assertEqual(progress.steps, {"website": "done"})
+		self.assertEqual(frappe.db.get_single_value("FCRM Settings", "brand_name"), "Acme")
+		# demo data stays: the setup chat asks whether to keep it
+		discard_demo_data.assert_not_called()
+
+	def test_reopen_welcome_needs_an_eligible_user(self):
+		set_settings(setup_mode="guided")
+		with patch.object(status, "is_flow_setup_eligible", return_value=False):
+			self.assertRaises(frappe.ValidationError, setup.reopen_welcome)
+		self.assertEqual(SetupProgress().mode, "guided")
+
+	def test_reopen_welcome_is_refused_once_setup_is_complete(self):
+		set_settings(setup_mode="flow", setup_completed=1)
+		self.assertRaises(frappe.ValidationError, setup.reopen_welcome)
+		with patch.object(status, "is_flow_setup_eligible", return_value=True):
+			self.assertRaises(frappe.ValidationError, setup.reopen_welcome)
+		self.assertEqual(SetupProgress().mode, "flow")
+
+	def test_reopen_welcome_is_refused_to_sales_managers(self):
+		set_settings(setup_mode="guided")
+		frappe.set_user(make_user(SALES_MANAGER, "Sales Manager"))
+		with patch.object(status, "is_flow_setup_eligible", return_value=True):
+			self.assertRaises(frappe.PermissionError, setup.reopen_welcome)
+		frappe.set_user("Administrator")
+		self.assertEqual(SetupProgress().mode, "guided")
 
 	def test_steps_are_stored_and_sent_with_guided_step_names(self):
 		set_settings(setup_mode="flow")

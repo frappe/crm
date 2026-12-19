@@ -64,6 +64,13 @@ class SetupProgress:
 		if changed:
 			self.capture("setup_started")
 
+	def reopen(self) -> None:
+		"""Back to the welcome: no mode and no Flow session. Steps stay."""
+		if self.completed:
+			frappe.throw(_("Setup is already complete"))
+		self.mode = self.flow_session = None
+		frappe.db.set_single_value("FCRM Settings", {"setup_mode": None, "setup_flow_session": None})
+
 	def set_step(self, step: Step, status: StepStatus) -> None:
 		self.steps[step] = status
 		frappe.db.set_single_value("FCRM Settings", "setup_steps", frappe.as_json(self.steps, indent=None))
