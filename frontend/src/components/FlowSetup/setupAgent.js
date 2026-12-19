@@ -78,8 +78,10 @@ export function createSetupAgent(
       await sendTurn(text, withContext(text, step, preview))
       const reply = await untilSettled(since)
       const lines = [...turn.lines]
-      if (turn.filled && !reply.trim())
+      if (!reply.trim() && turn.filled)
         lines.push(__('I filled it in below. Check it, then save.'))
+      else if (!reply.trim() && !lines.length)
+        lines.push(__("That doesn't fit this step. Use the piece below."))
       return { text: reply, lines }
     } finally {
       turn = null
@@ -208,7 +210,9 @@ export function createSetupAgent(
       if (!isFillPiece(entry)) continue
       const { step, values, path } = getArgs(entry)
       if (step === state.open?.key) {
-        if (filled.get(entry.id) === state.open) continue
+        // an empty fill would only wipe what the user picked
+        if (filled.get(entry.id) === state.open || isEmptyFill(values, path))
+          continue
         setup.fillPiece(step, values ?? {}, path ?? null)
         filled.set(entry.id, state.open)
         if (turn) turn.filled = true
@@ -291,6 +295,14 @@ export function getNotOpenLine(step, steps) {
 
 function isFillPiece(entry) {
   return /(^|__|\/)fill_piece$/.test(entry.name || '')
+}
+
+function isEmptyFill(values, path) {
+  const isEmpty = (value) =>
+    value == null ||
+    value === '' ||
+    (typeof value === 'object' && !Object.keys(value).length)
+  return !path && Object.values(values ?? {}).every(isEmpty)
 }
 
 function isFillFor(key) {

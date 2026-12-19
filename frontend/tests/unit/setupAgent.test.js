@@ -239,6 +239,20 @@ describe('setup agent', () => {
     })
   })
 
+  it('ignores an empty fill, so the picks stay', async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    setup.fillPiece('channels', { channels: ['email'] })
+    flow.runs.push(fills([['c1', 'channels', { channels: [] }]]))
+    await setup.send('Add ana@acme.com as a manager')
+    expect(setup.state.open.prefill).toEqual({ channels: ['email'] })
+    expect(last(setup).text).toBe(
+      "That doesn't fit this step. Use the piece below.",
+    )
+  })
+
   it('points to Change when Flow fills a step that is done', async () => {
     const { setup } = start({
       setup_mode: 'flow',
