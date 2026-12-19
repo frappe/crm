@@ -1,9 +1,10 @@
 /*
- * The web form setup opens again: Change, or a reload after publishing and
- * before Continue. `forms` is get_setup_status's list, oldest first.
+ * The lead form setup opens again: Change, or a reload after publishing and
+ * before Continue. `forms` is get_setup_status's list, oldest first; a newer
+ * Deal form is not the one setup made.
  */
 export function getFormToOpen(forms = []) {
-  const form = forms.at(-1)
+  const form = forms.findLast((entry) => entry.doc_type === 'CRM Lead')
   return form ? { name: form.name, published: Boolean(form.published) } : null
 }
 
