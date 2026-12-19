@@ -547,6 +547,15 @@ describe('recent chats', () => {
     expect(recentChats.value).toEqual(listed)
   })
 
+  it("hides first-run setup's chats", async () => {
+    call.mockResolvedValue([
+      { name: 's', title: 'Setup', agent: 'crm/setup' },
+      ...listed,
+    ])
+    await loadRecentChats()
+    expect(recentChats.value).toEqual(listed)
+  })
+
   it('names a listed chat as its page reports it, without asking Flow', () => {
     noteChatTitle('b', 'Follow-ups')
     expect(recentChats.value[1]).toEqual({ name: 'b', title: 'Follow-ups' })

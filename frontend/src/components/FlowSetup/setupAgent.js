@@ -1,9 +1,7 @@
 import { call } from 'frappe-ui'
 import { watch } from 'vue'
-import { createFlowChat } from '@/components/FlowChat/askFlow'
+import { SETUP_AGENT, createFlowChat } from '@/components/FlowChat/askFlow'
 import { getPiece, getSection } from './steps'
-
-export const AGENT = 'crm/setup'
 export const FIRST_EVENT_TIMEOUT = 20_000
 // a run that has started but goes quiet this long is stuck
 export const SILENCE_TIMEOUT = 90_000
@@ -54,7 +52,7 @@ export function createSetupAgent(
   async function startChat(message) {
     newSession ??= (
       await call('frappe.flow.api.create_session', {
-        agent: AGENT,
+        agent: SETUP_AGENT,
         approval_mode: 'Ask',
       })
     ).name
