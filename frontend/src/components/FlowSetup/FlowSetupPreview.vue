@@ -1,14 +1,20 @@
 <template>
   <div
     ref="root"
-    class="relative"
+    class="relative text-start"
     :class="welcome && '-mx-6 h-full'"
-    @animationend="measure"
+    @animationend="settled"
   >
     <div
       ref="box"
       class="absolute start-0 top-0"
-      :class="[glide && 'z-40', arriveFrom && 'flow-setup-preview-arrived']"
+      :class="[
+        glide && 'z-40',
+        arriveFrom && 'flow-setup-preview-arrived',
+        welcome &&
+          'transition-opacity duration-200 ease-out motion-reduce:transition-none',
+        welcome && !forward && 'opacity-85',
+      ]"
       :style="boxStyle"
     >
       <SetupPreviewFrame
@@ -22,9 +28,15 @@
       >
         <template #tab-icon>
           <img
-            v-if="brand.favicon"
-            :src="brand.favicon"
+            v-if="tabBrand.favicon"
+            :src="tabBrand.favicon"
             class="size-full object-contain"
+          />
+          <Avatar
+            v-else-if="tabBrand.mark"
+            shape="square"
+            size="xs"
+            :label="tabBrand.name"
           />
           <CRMLogo v-else class="size-full" />
         </template>
@@ -38,9 +50,11 @@
             :style="sceneStyle"
           >
             <PreviewApp
-              :brand
+              :brand="welcome ? welcomeBrand : brand"
               :rows
               :team
+              :crew="welcome ? getStoryTeam(frame) : null"
+              :glow="welcome ? frame.glow : {}"
               :collapsed="region.sidebar === 'rail' && !expanded"
               :planned-faint="shown === 'owners'"
               :page="expanded ? 'home' : 'leads'"
@@ -50,8 +64,9 @@
               v-if="sampleLayer"
               class="absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none"
               :class="glide?.moving && 'opacity-0'"
-              :brand
-              :rows="sampleRows"
+              :brand="storyBrand"
+              :rows="doneRows"
+              :crew="getStoryTeam(STORY_DONE)"
             />
           </div>
           <div
@@ -65,6 +80,15 @@
         </div>
       </SetupPreviewFrame>
     </div>
+
+    <FlowSetupCursor
+      v-if="welcome && cursor"
+      :x="cursor.x"
+      :y="cursor.y"
+      :label="cursor.label"
+      :pressed="cursor.pressed"
+      :shown="Boolean(frame.beat)"
+    />
 
     <!-- the left edge stays crisp; the window runs off the screen's right edge and fades there -->
     <div
@@ -88,6 +112,7 @@
 
 <script setup>
 import CRMLogo from '@/components/Icons/CRMLogo.vue'
+import FlowSetupCursor from './FlowSetupCursor.vue'
 import PreviewApp from './preview/PreviewApp.vue'
 import PreviewForm from './preview/PreviewForm.vue'
 import {
@@ -96,15 +121,19 @@ import {
   getSceneStyle,
   getZoom,
 } from './preview/previewCamera'
+import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
 import {
-  getLeadRows,
-  getSampleRows,
-  getTeam,
-  getPerson,
-} from './preview/previewRows'
+  STORY_DONE,
+  getStoryBrand,
+  getStoryCursor,
+  getStoryRows,
+  getStorySite,
+  getStoryTeam,
+} from './preview/welcomeStory'
 import { usersStore } from '@/stores/users'
 import { storeToRefs } from 'pinia'
 import { SetupPreviewFrame } from '@framework/ui/components/SetupFlow'
+import { Avatar } from 'frappe-ui'
 import {
   useElementSize,
   usePreferredReducedMotion,
@@ -133,6 +162,12 @@ const props = defineProps({
   arriveFrom: { type: Object, default: null },
   /** True grows the window to the whole screen at 1:1, for "Open your CRM". */
   expanded: { type: Boolean, default: false },
+  /** The welcome story's frame (welcomeStory.js): how far the sample CRM has filled in. */
+  story: { type: Object, default: null },
+  /** "Set up with Flow" is hovered or pressed: the welcome window comes forward. */
+  forward: { type: Boolean, default: false },
+  /** The website the welcome story reads: the one guessed from the user's email. */
+  site: { type: String, default: '' },
 })
 const emit = defineEmits(['place', 'expanded'])
 
@@ -236,10 +271,26 @@ const formStyle = computed(() => {
   )
 })
 
-const sampleRows = getSampleRows()
+/*
+ * The welcome story: the sample CRM fills in, its brand comes in, and Flow's
+ * cursor points at each change. The pane's copy draws the story's end over
+ * the user's own CRM while it glides in, then fades it out.
+ */
+const frame = computed(() => props.story ?? STORY_DONE)
+const storySite = computed(() => getStorySite(props.site))
+const storyBrand = computed(() => getStoryBrand(brand.value, storySite.value))
+const UNBRANDED = { name: '', logo: '', favicon: '' }
+const welcomeBrand = computed(() =>
+  frame.value.brand ? storyBrand.value : UNBRANDED,
+)
+const tabBrand = computed(() => {
+  if (props.welcome) return welcomeBrand.value
+  return sampleLayer.value ? storyBrand.value : brand.value
+})
+const doneRows = getStoryRows(STORY_DONE)
 const rows = computed(() =>
   props.welcome
-    ? sampleRows
+    ? getStoryRows(frame.value)
     : getLeadRows(preview, { region: shown.value, person }),
 )
 const team = computed(() =>
@@ -280,9 +331,46 @@ function place() {
   })
 }
 if (props.welcome) {
-  useResizeObserver(root, place)
+  useResizeObserver(root, () => {
+    place()
+    aim()
+  })
   onBeforeUnmount(place)
 }
+
+/* Flow's cursor rests on the element the beat changes, in the root's own pixels. */
+const cursor = ref(null)
+function aim() {
+  if (!props.welcome || !frame.value.beat) return
+  const { label, target, pressed } = getStoryCursor(
+    frame.value,
+    storySite.value,
+  )
+  const element = root.value?.querySelector(target)
+  if (!element) return
+  const spot = element.getBoundingClientRect()
+  const origin = root.value.getBoundingClientRect()
+  // just inside the element's start edge, where its avatar or logo is
+  const inset = Math.min(24, spot.width / 2)
+  const rtl = getComputedStyle(element).direction === 'rtl'
+  cursor.value = {
+    x: Math.round((rtl ? spot.right - inset : spot.left + inset) - origin.left),
+    y: Math.round(spot.top - origin.top + spot.height / 2),
+    label,
+    pressed,
+  }
+}
+watch(
+  [
+    () => frame.value.beat,
+    () => frame.value.rows,
+    () => frame.value.pressed,
+    storySite,
+  ],
+  aim,
+  { flush: 'post' },
+)
+onMounted(aim)
 
 /* The pane's copy: drawn at the welcome window's place first, then eased into the pane. */
 const glide = ref(null)
@@ -340,6 +428,12 @@ const boxStyle = computed(() => {
         : 'transform 500ms cubic-bezier(.2,.8,.2,1)',
   }
 })
+
+// the frame stops opening: what the camera and the cursor measured moved
+function settled() {
+  measure()
+  aim()
+}
 
 function afterPaint(callback) {
   requestAnimationFrame(() => requestAnimationFrame(callback))

@@ -7,7 +7,12 @@
       <h1 class="mt-6 text-5xl font-semibold text-ink-gray-9">
         {{ title }}
       </h1>
-      <div class="mt-6 flex items-center justify-center gap-2">
+      <!-- reaching for a choice stills the story, so the window holds still to read -->
+      <div
+        class="mt-6 flex items-center justify-center gap-2"
+        @pointerover="story.settle"
+        @focusin="story.settle"
+      >
         <Button
           variant="solid"
           size="md"
@@ -15,6 +20,10 @@
           :loading="pressed === 'flow'"
           :disabled="Boolean(pressed)"
           @click="press('flow', setup.startWithFlow)"
+          @pointerenter="forward = true"
+          @pointerleave="forward = false"
+          @focus="forward = true"
+          @blur="forward = false"
         >
           <template #prefix><FlowIcon class="size-4" /></template>
         </Button>
@@ -61,7 +70,11 @@
       v-if="$slots.window"
       class="h-[56%] shrink-0 overflow-hidden px-6 pt-6"
     >
-      <slot name="window" />
+      <slot
+        name="window"
+        :story="story.frame.value"
+        :forward="forward || pressed === 'flow'"
+      />
     </div>
   </div>
 </template>
@@ -71,7 +84,9 @@ import CRMLogo from '@/components/Icons/CRMLogo.vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { usersStore } from '@/stores/users'
 import { Button, Popover } from 'frappe-ui'
-import { computed, inject, ref } from 'vue'
+import { createWelcomeStory } from './preview/welcomeStory'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 const setup = inject('flowSetup')
 const { getUser } = usersStore()
@@ -84,8 +99,21 @@ const title = computed(() => {
     : __('Welcome to Frappe CRM')
 })
 
+// ?t=<ms> holds the story at that moment, for screenshots
+const story = createWelcomeStory({
+  held: useRoute().query.t,
+  reduced: window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,
+})
+onMounted(story.start)
+onBeforeUnmount(story.stop)
+
+// "Set up with Flow" hovered: the window comes forward
+const forward = ref(false)
+
 const pressed = ref('')
 async function press(choice, action) {
+  // the window leaves for the chat in its done state, as the pane's copy draws it
+  story.settle()
   pressed.value = choice
   try {
     await action()

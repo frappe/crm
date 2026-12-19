@@ -1,8 +1,14 @@
 <template>
   <div class="h-screen overflow-hidden bg-surface-base">
     <FlowSetupWelcome v-if="state.phase === 'welcome'">
-      <template #window>
-        <FlowSetupPreview welcome @place="arriveFrom = $event" />
+      <template #window="{ story, forward }">
+        <FlowSetupPreview
+          welcome
+          :story
+          :forward
+          :site="suggestedSite"
+          @place="arriveFrom = $event"
+        />
       </template>
     </FlowSetupWelcome>
     <div
@@ -20,6 +26,7 @@
         <FlowSetupPreview
           class="min-w-0 flex-1"
           :arrive-from="arriveFrom"
+          :site="suggestedSite"
           :expanded="expanded"
           @expanded="openHome"
         />
@@ -69,6 +76,8 @@ onBeforeUnmount(agent.dispose)
 const slow = ref(false)
 // the welcome window's place: the preview pane's window glides in from there
 const arriveFrom = ref(null)
+// the website the welcome story reads: the one guessed from the user's email
+const suggestedSite = computed(() => setup.status.data?.suggested_website || '')
 const slowTimer = setTimeout(() => (slow.value = true), 400)
 
 /*
