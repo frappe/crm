@@ -15,10 +15,10 @@
     </div>
   </div>
 
-  <!-- the public page at /crm-form/<route>: crm_form.html's page and centred card -->
+  <!-- the public page at /crm-form/<route>: crm_form.html's page and card, held at the left so the card stays clear of the window's faded edge -->
   <div v-else class="h-full bg-surface-gray-2 px-4 pt-12">
     <div
-      class="mx-auto w-full max-w-[560px] rounded-[14px] border border-outline-gray-2 bg-surface-base px-7 pb-[26px] pt-7 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_rgba(0,0,0,0.05)]"
+      class="w-[560px] max-w-full rounded-[14px] border border-outline-gray-2 bg-surface-base px-7 pb-[26px] pt-7 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_rgba(0,0,0,0.05)]"
     >
       <PreviewFormBody :form />
     </div>
