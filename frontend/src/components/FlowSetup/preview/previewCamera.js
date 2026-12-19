@@ -124,12 +124,12 @@ export const REGIONS = {
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
   // an empty Leads page at 1:1, laid out only as wide as the clear part: its empty state is in the middle
   page: { sidebar: 'rail', zoom: 1, fill: true },
-  // the Deals board: its first columns, readable as the Leads list; on a narrow pane the later ones run off the end
+  // the Deals board: its first two columns left of the fade, readable as the Leads list; the next runs into the fade
   deals: {
     page: 'deals',
     x: 0,
     y: 0,
-    w: BOARD_START + 3 * (BOARD_COLUMN + BOARD_GAP),
+    w: BOARD_START + 2 * BOARD_COLUMN + BOARD_GAP,
     h: 400,
     sidebar: 'rail',
     least: 0.85,
