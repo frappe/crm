@@ -1,6 +1,6 @@
 <template>
   <!-- Flow cannot reach the AI: what is saved stays; retry, or carry on in guided Setup -->
-  <div v-if="state.down" class="mt-5" role="status">
+  <div v-if="state.down" class="mb-3 mt-5" role="status">
     <p class="flex items-center gap-2 text-p-base text-ink-gray-8">
       <span
         class="lucide-cloud-off size-4 shrink-0 text-ink-gray-5"
@@ -28,7 +28,7 @@
     </div>
   </div>
   <!-- a failure that may pass, such as a rate limit: Try again first -->
-  <div v-else class="mt-5 flex flex-wrap items-center gap-2" role="status">
+  <div v-else class="mb-3 mt-5 flex flex-wrap items-center gap-2" role="status">
     <p class="text-p-base text-ink-gray-8">
       {{ __("I couldn't answer that just now.") }}
     </p>
