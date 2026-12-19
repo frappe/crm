@@ -11,12 +11,13 @@ import frappe
 from frappe import _
 
 DEAL = "CRM Deal"
-# (doctype, the field that names the doctype it is for, the text fields that may name a status)
+# (doctype, what the user calls it, the field that names the doctype it is for, the text fields that may name a status)
 TEXT_SOURCES = (
-	("CRM View Settings", "dt", ("filters", "group_by_settings")),
-	("CRM Service Level Agreement", "apply_on", ("condition", "condition_json")),
+	("CRM View Settings", "Deals view", "dt", ("filters", "group_by_settings")),
+	("CRM Service Level Agreement", "SLA", "apply_on", ("condition", "condition_json")),
 	(
 		"Assignment Rule",
+		"Assignment rule",
 		"document_type",
 		(
 			"assign_condition",
@@ -26,9 +27,9 @@ TEXT_SOURCES = (
 			"close_condition",
 		),
 	),
-	("CRM Form Script", "dt", ("script",)),
-	("Server Script", "reference_doctype", ("script",)),
-	("Notification", "document_type", ("condition",)),
+	("CRM Form Script", "Form script", "dt", ("script",)),
+	("Server Script", "Server script", "reference_doctype", ("script",)),
+	("Notification", "Notification", "document_type", ("condition",)),
 )
 
 
@@ -46,14 +47,16 @@ def check_unused(statuses: list[str]) -> None:
 
 
 def get_text_references(status: str) -> list[str]:
+	"""Each place as its kind and title, such as Deals view "Open deals"."""
 	pattern = get_pattern(status)
 	places = []
-	for doctype, for_field, fields in TEXT_SOURCES:
+	for doctype, kind, for_field, fields in TEXT_SOURCES:
 		meta = frappe.get_meta(doctype)
 		present = [field for field in fields if meta.has_field(field)]
-		rows = frappe.get_all(doctype, filters={for_field: DEAL}, fields=["name", *present])
+		title = meta.get_title_field()
+		rows = frappe.get_all(doctype, filters={for_field: DEAL}, fields=["name", title, *present])
 		places += [
-			f"{_(doctype)} {row.name}"
+			f"{_(kind)} {frappe.bold(row.get(title) or row.name)}"
 			for row in rows
 			if any(pattern.search(row.get(field) or "") for field in present)
 		]
