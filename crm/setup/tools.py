@@ -5,14 +5,15 @@ import frappe
 from frappe.flow import ToolContext, tool
 
 # The open piece of /crm/setup, in the order CRM shows them
-Step = Literal["website", "channels", "email", "form", "import", "team", "owners"]
+Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
 # An alternative of a piece: no_website (website), file (import), upload (team)
 PiecePath = Literal["no_website", "file", "upload"]
 
 VALUES_HELP = (
 	"Only the keys of `step`: website {domain, brand_name}; channels {channels: [email|form|import]}; "
 	"email {}; form {title, fields: [label]}; import {}; team {invites: [{email, role: user|manager}]}; "
-	"owners {mode: turns|one|hand, users: [email]}."
+	"owners {mode: turns|one|hand, users: [email]}; "
+	"pipeline {deal_stages: [label], currency: ISO code such as USD}."
 )
 
 

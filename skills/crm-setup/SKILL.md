@@ -41,6 +41,16 @@ Flow gives you the user's answer as a "redirect" that says "Tool not executed" a
 | `import` | none | `file`: they want to upload a file |
 | `team` | `invites`: a list of `{email, role}`, `role` is `user` or `manager` | `upload`: they want to upload a list of people |
 | `owners` | `mode`: `turns`, `one` (all to the admin) or `hand`; `users`: a list of emails | |
+| `pipeline` | `deal_stages`: the open stages in order, without Won and Lost; `currency`: an ISO code such as `USD` | |
+
+## Deal stages
+
+The pipeline piece opens from Ready, when the user picks "Set up deal stages". It holds the open deal stages in order; Won and Lost always end the pipeline, so never put them in `deal_stages`.
+
+- **When CRM asks you to draft a pipeline** from the user's website, fill the piece once with 3 to 6 short stages that fit that business, in the order a deal moves. Add `currency` only when the website makes the country clear. Then say in one line which kind of business you drafted it for.
+- **When the user lists stages**, such as "Lead in, Demo, Proposal", fill `deal_stages` with exactly those, in that order.
+- **A removed stage moves its deals** to the stage before it when the user applies. The piece shows how many. A stage named in a saved view filter, a rule or a script cannot be renamed or removed: the piece says where.
+- **The currency is set once.** After that it is locked, and the piece shows it.
 
 ## Checks and traps
 
@@ -54,6 +64,6 @@ Flow gives you the user's answer as a "redirect" that says "Tool not executed" a
 
 ## Not in this setup
 
-Statuses, lost reasons, currency, products, forecasting, custom fields, WhatsApp and calls. Say they come after setup, in Settings, or in the CRM's assistant chat. Currency is a one-way door: it becomes read-only once saved, so say to set it with care.
+Lead statuses, lost reasons, products, forecasting, custom fields, WhatsApp and calls. Say they come after setup, in Settings, or in the CRM's assistant chat. Deal stages and the currency are in the pipeline piece, from Ready.
 
 When a call fails with an error you cannot fix, give the user the error in one line and tell them they can continue with the piece. Never work around a permission error.
