@@ -48,6 +48,7 @@
     </nav>
     <div class="flex flex-1 items-center justify-end">
       <Button
+        v-if="!setup.isCompleted.value"
         variant="ghost"
         :label="__('Set up myself')"
         :disabled="state.busy"
@@ -92,7 +93,6 @@ const steps = computed(() =>
 
 const menu = computed(() => {
   const dark = resolvedColorScheme.value === 'dark'
-  // a completed setup reopened from Home has no welcome to go back to
   const backToStart = {
     label: __('Back to start'),
     icon: 'lucide-undo-2',
@@ -100,7 +100,7 @@ const menu = computed(() => {
     onClick: () => setup.backToStart(),
   }
   return [
-    ...(setup.status.data?.setup_completed ? [] : [backToStart]),
+    ...(setup.isCompleted.value ? [] : [backToStart]),
     {
       label: __('Finish later'),
       icon: 'lucide-clock',

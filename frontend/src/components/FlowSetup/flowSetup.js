@@ -79,6 +79,9 @@ export function createFlowSetup({
   const saved = {}
   let leadsAsked = false
 
+  // reopened from Home's setup line after "Open your CRM": no welcome or guided Setup to go to
+  const isCompleted = computed(() => Boolean(status.data?.setup_completed))
+
   const openSection = computed(() =>
     state.open ? getPiece(state.open.key).section : null,
   )
@@ -455,6 +458,7 @@ export function createFlowSetup({
     state,
     setupPreview,
     openSection,
+    isCompleted,
     isDone,
     startWithFlow,
     setUpMyself,
