@@ -301,6 +301,7 @@ export function createFlowSetup({
         (await setup.answer(text, {
           step: state.open?.key,
           preview: setupPreview,
+          again,
         })) ?? {}
       if (answer) say('answer', answer)
       for (const line of lines) say('flow', line)

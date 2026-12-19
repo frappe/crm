@@ -303,6 +303,7 @@ describe('Flow setup steps', () => {
     expect(setup.answer).toHaveBeenCalledWith('Can I add WhatsApp later?', {
       step: 'website',
       preview: setup.setupPreview,
+      again: false,
     })
     expect(setup.state.messages.slice(-2)).toMatchObject([
       { kind: 'answer', text: 'Sure, **later** works.' },
@@ -461,6 +462,7 @@ describe('typed text', () => {
     expect(setup.answer).toHaveBeenCalledWith('Our site is acme.com', {
       step: 'website',
       preview: setup.setupPreview,
+      again: true,
     })
     expect(setup.state).toMatchObject({ down: false, failed: null })
     expect(setup.state.messages.at(-1)).toMatchObject({ text: 'Filled it in.' })
