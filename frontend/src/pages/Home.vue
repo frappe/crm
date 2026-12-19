@@ -61,6 +61,7 @@
         class="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-10 px-6 pb-12 pt-9"
       >
         <template v-if="target === 'mine'">
+          <SetupLine />
           <HomeHeader
             :count="brief?.total"
             :team="brief?.tab === 'team'"
@@ -118,6 +119,7 @@ import DropdownSheet from '@/components/DropdownSheet.vue'
 import AskFlow from '@/components/Home/AskFlow.vue'
 import Brief from '@/components/Home/Brief.vue'
 import HomeHeader from '@/components/Home/HomeHeader.vue'
+import SetupLine from '@/components/Home/SetupLine.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'

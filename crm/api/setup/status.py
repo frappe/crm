@@ -12,7 +12,8 @@ def get_setup_status() -> dict:
 	"""Return the first-run setup state and what it has made so far.
 
 	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session,
-	setup_steps ({step: done or skipped}), flow_setup_eligible, suggested_website (the domain
+	setup_steps ({step: done, skipped or off: a lead channel not picked}), setup_left (steps still
+	to do: unanswered, or put off and not done elsewhere), flow_setup_eligible, suggested_website (the domain
 	of the user's email, empty for free mail), brand (brand_name, brand_logo, favicon),
 	email_accounts, forms (name, title, route, doc_type, published), users (name, full_name, role), invitations (pending: name, email, role,
 	lead_owner_rule: the rule the invitee joins on accepting),
@@ -65,7 +66,7 @@ def set_step(step: Step, status: StepStatus) -> dict:
 	"""Mark a setup step done or skipped; returns the setup state.
 
 	step: website, channels, email, form, import, team or owners.
-	status: done, or skipped.
+	status: done, skipped (put off), or off (a lead channel not picked).
 	"""
 	frappe.only_for("System Manager")
 	progress = SetupProgress(for_update=True)
@@ -75,7 +76,10 @@ def set_step(step: Step, status: StepStatus) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def complete_setup() -> dict:
-	"""Finish setup for the site, so no one sees it again; returns the setup state."""
+	"""Finish setup for the site; returns the setup state.
+
+	The first admin can still reopen the setup chat from Home for steps left (setup_left).
+	"""
 	frappe.only_for("System Manager")
 	progress = SetupProgress()
 	progress.complete()

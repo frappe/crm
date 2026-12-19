@@ -19,7 +19,9 @@ VALUES_HELP = (
 @tool
 def get_setup_status(*, ctx: ToolContext) -> dict:
 	"""What setup has saved so far: brand, email accounts, forms, users and invites, assignment rules,
-	leads with no owner, and which steps are done or skipped. Read it before you answer about a step."""
+	leads with no owner, and each step's status: done, skipped (put off, so still to do) or off (a lead
+	channel the user did not pick, not a to-do). `setup_left` lists what is still to do. Read it before
+	you answer about a step."""
 	from crm.api.setup import get_setup_status as setup_status
 
 	# Sales Users have Flow too and could open this agent from Flow's own chat

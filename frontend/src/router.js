@@ -32,7 +32,8 @@ function getSetupRedirect(to) {
   if (to.name === 'Setup') {
     // landing on Setup counts as the check, so "Finish later" can leave it
     setupChecked = true
-    return needsSetup() ? null : { name: 'Home' }
+    // a completed Flow setup with steps left opens again from Home's setup line
+    return needsSetup() || window.flow_setup_eligible ? null : { name: 'Home' }
   }
   if (setupChecked) return null
   setupChecked = true

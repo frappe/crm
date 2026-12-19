@@ -530,6 +530,14 @@ describe('Ready', () => {
     expect(setup.state.open.key).toBe('ready')
   })
 
+  it('keeps the setup chat open from Home while steps are left', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    call.mockResolvedValueOnce({ setup_left: ['email'] })
+    await setup.openCrm()
+    expect(window.flow_setup_eligible).toBe(true)
+    expect(window.flow_setup_left).toEqual(['email'])
+  })
+
   it('stays on Ready when setup cannot be completed', async () => {
     window.crm_setup_pending = true
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })

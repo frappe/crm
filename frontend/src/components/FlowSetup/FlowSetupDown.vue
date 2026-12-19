@@ -20,6 +20,7 @@
         @click="setup.tryAgain()"
       />
       <Button
+        v-if="!setup.isCompleted.value"
         icon-left="lucide-list-checks"
         :label="__('Set up myself')"
         :loading="state.busy"
