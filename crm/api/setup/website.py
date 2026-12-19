@@ -41,7 +41,7 @@ def read_website(url: str) -> dict:
 	logo_options = get_logo_options(result)
 	return {
 		"website": result.website,
-		"brand_name": result.company_name.value or "",
+		"brand_name": result.brand_name.value or result.company_name.value or "",
 		"brand_logo": logo_options[0] if logo_options else "",
 		"favicon": keep_raster(result.logo.value),
 		"logo_options": logo_options,

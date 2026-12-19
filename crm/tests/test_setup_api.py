@@ -340,6 +340,9 @@ class TestReadWebsite(IntegrationTestCase):
 		self.assertEqual((cfg.setting("max_pages"), cfg.setting("max_depth")), (3, 1))
 		self.assertEqual(cfg.setting("request_timeout"), 5)
 		self.assertEqual(found["brand_name"], "Acme")
+		result.brand_name = Field("Acme Tools")
+		with patch("crm.domain_enrichment.pipeline.run", return_value=result):
+			self.assertEqual(setup.read_website("acme.example")["brand_name"], "Acme Tools")
 		# an SVG logo is left out: it could run script once served from /files
 		self.assertEqual(found["brand_logo"], "https://acme.example/apple-touch-icon.png")
 		self.assertEqual(found["logo_options"], ["https://acme.example/apple-touch-icon.png"])

@@ -106,6 +106,9 @@ def run(website: str, cfg: EnrichmentConfig = None, progress=None) -> Enrichment
 		emit(2)
 		company = extractors.extract_company_info(homepage, home_soup) if home_soup else {}
 		result.company_name = company.get("company_name") or Field()
+		result.brand_name = (
+			extractors.extract_brand_name(homepage, home_soup, website) if home_soup else Field()
+		)
 		result.logo = company.get("logo") or Field()
 		result.image = company.get("image") or Field()
 		result.description = (
