@@ -99,16 +99,18 @@ export const COLUMNS = {
 const ROWS_END = LIST_START + COLUMNS.name + GAP + COLUMNS.source
 const OWNERS_END = ROWS_END + GAP + COLUMNS.owner
 
+// the welcome screen's window: the whole CRM, as large as the window draws it
+const OVERVIEW = { sidebar: 'open', zoom: SCALE }
+
 export const REGIONS = {
-  // the welcome screen's window: the whole CRM, as large as the window draws it
-  overview: { sidebar: 'open', zoom: SCALE },
+  overview: OVERVIEW,
   brand: { x: 0, y: 0, w: 248, h: 160, sidebar: 'open' },
   rows: { x: 0, y: 0, w: ROWS_END, h: 440, sidebar: 'rail', least: 0.85 },
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
   // an empty Leads page: its empty state is in the middle, so the whole page shows
-  page: { sidebar: 'rail', zoom: SCALE },
+  page: { ...OVERVIEW, sidebar: 'rail' },
   // the open CRM, as "Open your CRM" will show it; on a narrow pane the far columns run off the end
   ready: {
     x: 0,

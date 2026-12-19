@@ -150,6 +150,8 @@ describe('the preview list, as the real Leads list draws it', () => {
     expect(hasLeadRows(preview, 'rows')).toBe(false)
     expect(getEmptyRegionKey('rows')).toBe('page')
     expect(REGIONS.page.w).toBeUndefined()
+    // the whole page at the welcome window's size, whatever that size is
+    expect(REGIONS.page.zoom).toBe(REGIONS.overview.zoom)
     // a picked channel or the owner rule draws draft rows; the team keeps its menu
     expect(hasLeadRows({ ...preview, channels: ['email'] }, 'rows')).toBe(true)
     expect(hasLeadRows(preview, 'owners')).toBe(true)
