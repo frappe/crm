@@ -36,6 +36,7 @@
       </div>
       <div class="mt-5 flex flex-wrap items-center gap-2">
         <Button
+          ref="chooseButton"
           variant="solid"
           icon-left="lucide-file-spreadsheet"
           :label="__('Choose a file')"
@@ -161,6 +162,7 @@ const result = ref(null)
 const error = ref('')
 const dragging = ref(false)
 const fileInput = ref(null)
+const chooseButton = ref(null)
 
 const fields = computed(() =>
   getFields().filter(
@@ -215,11 +217,14 @@ watch(
   (leads) => leads && setPreviewLeads(leads),
 )
 
-// Flow asked to open the file chooser
+// Flow asked to open the file chooser: browsers open it only on a click, so the button takes focus
 onMounted(() => {
   watch(
     () => state.open?.path,
-    (path) => path === 'file' && stage.value === 'drop' && chooseFile(),
+    (path) =>
+      path === 'file' &&
+      stage.value === 'drop' &&
+      chooseButton.value?.$el?.focus(),
     { immediate: true },
   )
 })

@@ -36,12 +36,13 @@
       @update:model-value="emit('change', { label: $event })"
     />
     <div class="w-36 shrink-0">
+      <!-- a field made by a failed publish keeps its type for the retry -->
       <Select
         v-if="row.isNew"
         variant="ghost"
         :model-value="row.type"
         :options="typeOptions"
-        :disabled="disabled"
+        :disabled="disabled || Boolean(row.fieldname)"
         :aria-label="__('Field type')"
         @update:model-value="emit('change', { type: $event })"
       />

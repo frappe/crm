@@ -53,13 +53,17 @@ const CANDIDATES = [
 let app
 let setup
 
-function mountPiece({ accounts = [], change = false } = {}) {
+function mountPiece({
+  accounts = [],
+  change = false,
+  status = { data: { email_accounts: accounts }, fetched: true },
+} = {}) {
   setup = {
     state: reactive({ busy: false, open: { key: 'email', change } }),
     setupPreview: reactive({
       leads: [{ name: 'Sheet row', source: 'import' }],
     }),
-    status: { data: { email_accounts: accounts } },
+    status,
     say: vi.fn(),
     finishPiece: vi.fn(() => Promise.resolve(true)),
     skipPiece: vi.fn(() => Promise.resolve(true)),
@@ -445,6 +449,51 @@ describe('email piece', () => {
     expect(setup.finishPiece).toHaveBeenCalledWith('email', {
       line: 'Inbox sara@acme.com · new senders become leads',
     })
+  })
+
+  it('waits for the fresh status when only a cached one is in', async () => {
+    const status = reactive({ data: { email_accounts: [] }, fetched: false })
+    status.promise = Promise.resolve().then(() => {
+      Object.assign(status, { data: { email_accounts: [ACCOUNT] } })
+      status.fetched = true
+    })
+    const email = mountPiece({ status })
+    await email.start()
+    expect(email.piece.stage).toBe('pick')
+    expect(email.piece.existing).toBe(true)
+  })
+
+  it("offers Don't wait only once the new inbox is saved", async () => {
+    let finish
+    call.mockImplementation(
+      () => new Promise((resolve) => (finish = () => resolve(ACCOUNT))),
+    )
+    frappeRequest.mockReturnValue(new Promise(() => {}))
+    const email = mountPiece()
+    email.formCreated('GMail', ACCOUNT)
+    await flush()
+    expect(email.piece.stage).toBe('reading')
+    expect(email.piece.account).toBeNull()
+    finish()
+    await flush()
+    expect(email.piece.account.name).toBe('Sales')
+  })
+
+  it('reads nothing once the piece closes during the inbox save', async () => {
+    let finish
+    call.mockImplementation(
+      () => new Promise((resolve) => (finish = () => resolve(ACCOUNT))),
+    )
+    frappeRequest.mockResolvedValue([])
+    const email = mountPiece()
+    email.formCreated('GMail', ACCOUNT)
+    await flush()
+    app.unmount()
+    finish()
+    await flush()
+    expect(frappeRequest).not.toHaveBeenCalled()
+    expect(controller.pull).not.toHaveBeenCalled()
+    expect(email.piece.account).toBeNull()
   })
 
   it('on a Change, keeps it as it was and drops its preview rows', async () => {

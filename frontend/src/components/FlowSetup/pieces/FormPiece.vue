@@ -22,7 +22,14 @@
       </span>
     </div>
     <div
-      v-if="!rows"
+      v-if="!rows && isConfigFailed"
+      class="flex min-h-10 items-center gap-3 text-base"
+    >
+      <span class="text-ink-red-4">{{ __("Couldn't load the form") }}</span>
+      <Button variant="ghost" :label="__('Try again')" @click="loadConfig" />
+    </div>
+    <div
+      v-else-if="!rows"
       class="flex min-h-10 items-center gap-3 text-base text-ink-gray-5"
     >
       <LoadingIndicator class="size-4" />{{ __('Loading fields') }}
@@ -125,16 +132,15 @@ const DOCTYPE = 'CRM Lead'
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
 const isChange = Boolean(state.open?.change)
-// Change, or a reload before Continue, opens the form setup made: the newest CRM form
-const savedForm = getFormToOpen(setup.status.data?.forms)
+// Change, or a reload before Continue, opens the form setup made: the newest
+// CRM form. Undefined until the fresh status is in: a cached one can predate a Publish.
+const savedForm = ref(undefined)
 
 const catalog = getResource('crm.api.settings.ui.get_form_fields')
 const hiddenSeed = getResource('crm.api.settings.ui.get_hidden_seed')
 const config = createResource({
   url: 'crm.api.settings.get_form_config',
   method: 'GET',
-  params: { name: savedForm?.name },
-  auto: Boolean(savedForm),
 })
 
 const title = ref('')
@@ -151,7 +157,11 @@ let dragFrom = -1
 const isWorking = computed(() => publishing.value || state.busy)
 const shownCount = computed(() => getShownRows(rows.value ?? []).length)
 const newCount = computed(() => getNewFields(rows.value ?? []).length)
-const isEdited = computed(() => snapshot() !== base.value)
+const isEdited = computed(
+  () => Boolean(rows.value) && snapshot() !== base.value,
+)
+// a Change edits the saved form, so it never falls back to a new one
+const isConfigFailed = computed(() => isChange && Boolean(config.error))
 const canPublish = computed(
   () =>
     rows.value &&
@@ -180,14 +190,35 @@ function getResource(url) {
   })
 }
 
+watch(
+  () => setup.status.fetched || Boolean(setup.status.error),
+  (isFresh) => {
+    if (!isFresh || savedForm.value !== undefined) return
+    savedForm.value = getFormToOpen(setup.status.data?.forms)
+    if (savedForm.value) loadConfig()
+  },
+  { immediate: true },
+)
+
+function loadConfig() {
+  config.fetch({ name: savedForm.value.name }).catch(() => {})
+}
+
 /* The draft starts once the fields (and the saved form, if any) are in. */
 watch(
-  () => catalog.data && (!savedForm || config.data || config.error),
+  () => catalog.data && isSavedFormIn(),
   (isReady) => {
     if (isReady && !rows.value) build()
   },
   { immediate: true },
 )
+
+/* A first run with a failed config still starts a new draft. */
+function isSavedFormIn() {
+  if (savedForm.value === undefined) return false
+  if (!savedForm.value || config.data) return true
+  return Boolean(config.error) && !isChange
+}
 
 function build() {
   const saved = config.data?.document_type === DOCTYPE ? config.data : null

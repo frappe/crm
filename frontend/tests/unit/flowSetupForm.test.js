@@ -1,9 +1,44 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, reactive } from 'vue'
 
 const call = vi.fn()
 const createLeadFields = vi.fn()
+// the piece's resources by url; tests fill in data and error
+const resources = {}
 
-vi.mock('frappe-ui', () => ({ call: (...args) => call(...args) }))
+// renders its attributes, so tests read labels and disabled states off the DOM
+const stub = (tag) => ({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs }) =>
+    () =>
+      h(tag, attrs),
+})
+
+vi.mock('frappe-ui', () => ({
+  call: (...args) => call(...args),
+  createResource: (options) => {
+    const resource = reactive({
+      data: null,
+      error: null,
+      fetch: vi.fn(() => Promise.resolve()),
+    })
+    resources[options.url] = resource
+    return resource
+  },
+  toast: { error: vi.fn() },
+  Button: stub('button'),
+  Checkbox: stub('div'),
+  LoadingIndicator: stub('div'),
+  Select: stub('div'),
+  TextInput: stub('div'),
+  Tooltip: {
+    setup:
+      (_, { slots }) =>
+      () =>
+        slots.default?.(),
+  },
+}))
 vi.mock('@/components/FlowSetup/leadFields', () => ({
   createLeadFields: (...args) => createLeadFields(...args),
 }))
@@ -29,6 +64,12 @@ const { FormPublisher } = await import(
 )
 const { getFormLinks, getFormToOpen } = await import(
   '@/components/FlowSetup/pieces/form/savedForm'
+)
+const { default: FormPiece } = await import(
+  '@/components/FlowSetup/pieces/FormPiece.vue'
+)
+const { default: FormFieldRow } = await import(
+  '@/components/FlowSetup/pieces/form/FormFieldRow.vue'
 )
 
 const CATALOG = [
@@ -395,5 +436,117 @@ describe('web form saved before', () => {
     expect(getFormLinks('a', '', 'https://x.io').embed_code).toContain(
       'title="Web form"',
     )
+  })
+})
+
+describe('web form piece', () => {
+  const SAVED = {
+    name: 'contact-us',
+    document_type: 'CRM Lead',
+    title: 'Contact us',
+    route: 'contact-us',
+    published: 0,
+    fields: [{ fieldname: 'email', label: 'Work email', fieldtype: 'Data' }],
+  }
+  let app
+  let root
+
+  function mountPiece({ status, change = false }) {
+    const setup = {
+      status,
+      state: reactive({ busy: false, open: { key: 'form', change } }),
+      setupPreview: reactive({ brand: {}, form: {} }),
+      skipPiece: vi.fn(),
+      cancelChange: vi.fn(),
+    }
+    root = document.createElement('div')
+    app = createApp(FormPiece)
+    app.config.globalProperties.__ = __
+    app.provide('flowSetup', setup)
+    app.mount(root)
+    resources['crm.api.settings.ui.get_form_fields'].data = CATALOG
+    return nextTick()
+  }
+
+  const config = () => resources['crm.api.settings.get_form_config']
+  const labels = () =>
+    [...root.querySelectorAll('[aria-label="Label"]')].map((input) =>
+      input.getAttribute('model-value'),
+    )
+  const button = (label) => root.querySelector(`button[label="${label}"]`)
+
+  afterEach(() => app?.unmount())
+
+  it('opens the form from the fresh status, not the cached one', async () => {
+    const status = reactive({ data: { forms: [] }, fetched: false })
+    await mountPiece({ status })
+    expect(labels()).toEqual([])
+    expect(root.textContent).toContain('Loading fields')
+    expect(button('Undo edits')).toBeNull()
+
+    status.data = { forms: [{ name: 'contact-us', published: 0 }] }
+    status.fetched = true
+    await nextTick()
+    expect(config().fetch).toHaveBeenCalledWith({ name: 'contact-us' })
+    expect(labels()).toEqual([])
+
+    config().data = SAVED
+    await nextTick()
+    expect(labels()[0]).toBe('Work email')
+    expect(button('Undo edits')).toBeNull()
+  })
+
+  it('on a Change, shows a failed form load with Try again, not a new form', async () => {
+    const status = reactive({
+      data: { forms: [{ name: 'contact-us', published: 1 }] },
+      fetched: true,
+    })
+    await mountPiece({ status, change: true })
+    config().error = new Error('offline')
+    await nextTick()
+    expect(labels()).toEqual([])
+    expect(root.textContent).toContain("Couldn't load the form")
+
+    button('Try again').click()
+    expect(config().fetch).toHaveBeenCalledTimes(2)
+    config().error = null
+    config().data = SAVED
+    await nextTick()
+    expect(labels()[0]).toBe('Work email')
+  })
+
+  it('on a first run, starts a new draft when the form load fails', async () => {
+    const status = reactive({
+      data: { forms: [{ name: 'contact-us', published: 0 }] },
+      fetched: true,
+    })
+    await mountPiece({ status })
+    config().error = new Error('offline')
+    await nextTick()
+    expect(labels()).toEqual([
+      'First Name',
+      'Last Name',
+      'Email',
+      'Phone',
+      'Organization',
+      'Job Title',
+    ])
+  })
+
+  it("locks a new field's type once the field is made", () => {
+    const row = newField('Budget', 'number')
+    const draw = (props) => {
+      const host = document.createElement('div')
+      const rowApp = createApp({ render: () => h(FormFieldRow, props) })
+      rowApp.config.globalProperties.__ = __
+      rowApp.mount(host)
+      const disabled = host
+        .querySelector('[aria-label="Field type"]')
+        .getAttribute('disabled')
+      rowApp.unmount()
+      return disabled === 'true'
+    }
+    expect(draw({ row })).toBe(false)
+    expect(draw({ row: { ...row, fieldname: 'custom_budget' } })).toBe(true)
   })
 })

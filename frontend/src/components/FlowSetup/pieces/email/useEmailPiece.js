@@ -100,8 +100,9 @@ export function useEmailPiece() {
     openConnect()
   }
 
+  // the cached status can predate an inbox connected since
   async function getStatus() {
-    if (!setup.status.data) await setup.status.promise?.catch(() => {})
+    if (!setup.status.fetched) await setup.status.promise?.catch(() => {})
     return setup.status.data ?? {}
   }
 
@@ -239,18 +240,30 @@ export function useEmailPiece() {
     openAccount(account, { fresh: true })
   }
 
-  /* `fresh`: connected just now, so it becomes the default with new senders kept out of leads until Add. */
+  /*
+   * `fresh`: connected just now, so it becomes the default with new senders
+   * kept out of leads until Add. `piece.account` is set once that save is
+   * done, so Don't wait cannot save the same account alongside it.
+   */
   async function openAccount(
     account,
     { fresh = false, existing = false } = {},
   ) {
     const mine = ++run
-    Object.assign(piece, { account, existing, fresh, error: '', retry: null })
+    Object.assign(piece, {
+      account: null,
+      existing,
+      fresh,
+      error: '',
+      retry: null,
+    })
     piece.stage = 'reading'
     if (isReview.value)
       piece.autoLead = Boolean(account.create_lead_from_incoming_email)
     try {
-      if (fresh) piece.account = await finishEmailSetup(account.name)
+      const ready = fresh ? await finishEmailSetup(account.name) : account
+      if (mine !== run) return
+      piece.account = ready
       const rows = await readCandidates(mine)
       if (mine === run) showCandidates(rows)
     } catch (error) {
@@ -270,7 +283,7 @@ export function useEmailPiece() {
   async function readCandidates(mine) {
     const startedAt = Date.now()
     let rows = await getCandidates()
-    if (rows.length || isReview.value) return rows
+    if (rows.length || isReview.value || mine !== run) return rows
     pullOnce()
     while (!rows.length && Date.now() - startedAt < POLL_FOR) {
       await new Promise((resolve) => setTimeout(resolve, POLL_EVERY))
