@@ -35,7 +35,9 @@ def _publish(reference_doctype, reference_name, status, message="", step=0, payl
 	"""Emit a single progress/terminal event. Mirrors crm/api/whatsapp.py shape:
 	always carries the reference, plus step/total/message/status and an optional
 	payload (terminal events put filled_fields/notes/result.flat() in the payload).
-	Never raises -- realtime is best-effort."""
+	Sends nothing without a user. Never raises -- realtime is best-effort."""
+	if not user:
+		return
 	try:
 		frappe.publish_realtime(
 			PROGRESS_EVENT,
@@ -194,6 +196,11 @@ def run_enrichment(
 	Failed, logged, and an error event is published.
 	"""
 	user = user or frappe.session.user
+	# A web form sender (a guest or a website user) just created the record: report
+	# progress to no one, and save the result without a write check.
+	from_web_form = user == "Guest" or frappe.db.get_value("User", user, "user_type") != "System User"
+	if from_web_form:
+		user = None
 	started_on = frappe.utils.now_datetime()
 
 	def progress(step_index, message=""):
@@ -213,7 +220,8 @@ def run_enrichment(
 		result = run_pipeline(website, cfg=cfg, progress=progress)
 
 		doc = frappe.get_doc(reference_doctype, reference_name)
-		doc.check_permission("write")
+		if not from_web_form:
+			doc.check_permission("write")
 		# Drop changes that only differ in type (9000 vs "9000"), so the toast's
 		# filled fields, which decide whether Undo shows, match the stored rows.
 		changes = [
@@ -222,7 +230,7 @@ def run_enrichment(
 			if frappe.utils.cstr(change.old_value) != frappe.utils.cstr(change.new_value)
 		]
 		if changes:
-			doc.save()
+			doc.save(ignore_permissions=from_web_form)  # nosemgrep: frappe-ignore-permissions
 		filled_fields = filled_labels(changes)
 
 		write_run(
