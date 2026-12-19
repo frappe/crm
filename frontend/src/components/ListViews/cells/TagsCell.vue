@@ -5,7 +5,7 @@
         v-for="tag in visible"
         :key="tag"
         :title="tag"
-        class="inline-flex h-5 max-w-40 shrink-0 items-center rounded-md bg-surface-gray-2 px-1.5 text-sm text-ink-gray-7"
+        class="inline-flex h-5 max-w-40 shrink-0 items-center rounded-5 bg-surface-gray-2 px-1.5 text-sm text-ink-gray-7"
       >
         <span class="truncate">{{ tag }}</span>
       </span>
