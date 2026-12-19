@@ -246,7 +246,7 @@ async function draftFromWebsite() {
   try {
     await setup.draftPiece(
       'pipeline',
-      `Draft deal stages that fit my business, ${business}, in the pipeline piece.`,
+      `Draft deal stages that fit my business, ${business}, in the pipeline piece. Leave out Won and Lost: the piece adds them.`,
     )
   } finally {
     drafting.value = false

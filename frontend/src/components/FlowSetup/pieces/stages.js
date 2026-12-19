@@ -6,6 +6,8 @@
 
 // the deal status types that end a pipeline: every pipeline ends in Won and Lost
 const CLOSED_TYPES = ['Won', 'Lost']
+// a label Flow or the user gives for a closing stage: Won and Lost already end the pipeline
+const CLOSING = /^(closed?[\s/&-]*)?(won|lost)$/i
 
 // a new stage takes the first color no open stage has, as save_deal_stages does
 export const STAGE_COLORS = [
@@ -44,7 +46,7 @@ export function getChipsFromLabels(labels, open) {
   const free = new Map(open.map((stage) => [stage.name.toLowerCase(), stage]))
   return labels
     .map((label) => String(label ?? '').trim())
-    .filter(Boolean)
+    .filter((label) => label && !CLOSING.test(label))
     .map((label) => {
       const stage = free.get(label.toLowerCase())
       free.delete(label.toLowerCase())

@@ -228,6 +228,10 @@ describe('Deal stage drafts', () => {
       [null, 'New one'],
       ['Proposal', 'Proposal'],
     ])
+    const closing = ['Won', 'Closed Won', 'closed-lost', 'Close Lost', 'Lost']
+    expect(getChipsFromLabels([...closing, 'Won over'], saved.open)).toEqual([
+      expect.objectContaining({ label: 'Won over' }),
+    ])
   })
 
   it("moves a removed stage's deals to the kept stage before it", () => {
