@@ -26,6 +26,7 @@
             aria-hidden="true"
           />
           <TextInput
+            class="fill-part rounded-4"
             :model-value="chip.label"
             :style="{ width: getChipWidth(chip.label) }"
             :data-chip="chip.id"
@@ -99,7 +100,7 @@
       <template v-else>
         <Link
           v-model="currency"
-          class="w-36"
+          class="fill-part w-36 rounded-4"
           doctype="Currency"
           :filters="{ enabled: 1 }"
           :placeholder="__('Pick one')"
