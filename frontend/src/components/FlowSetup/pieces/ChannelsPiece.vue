@@ -5,6 +5,7 @@
         v-for="branch in BRANCHES"
         :key="branch.key"
         v-model="picked[branch.key]"
+        class="fill-part"
         padded
         size="md"
         :label="branch.label()"
