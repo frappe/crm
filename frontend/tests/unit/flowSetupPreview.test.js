@@ -192,6 +192,8 @@ describe('previewCamera', () => {
     // 1440: 528 clear app pixels; at zoom 0.5 the scene is laid out twice as wide
     expect(getSceneStyle(1, false, 528).width).toBe('528px')
     expect(getSceneStyle(0.5, false, 528).width).toBe('1056px')
+    // before the first measure the clear part is not known yet: the window's width
+    expect(getSceneStyle(1, false, -120).width).toBe('100%')
   })
 })
 

@@ -228,7 +228,9 @@ const FORM_WIDTH = { embedded: 480, public: 592 }
 
 /**
  * The form page's zoom: as large as the clear part allows, so Submit stays
- * left of the fade, but never under 0.75 or past 1:1 on screen.
+ * left of the fade, but never under 0.75 or past 1:1 on screen: on a pane
+ * under about 430 clear pixels (screens under about 1100px) the card runs
+ * into the fade.
  */
 export function getFormZoom({ clear, embedded, scale = 1 }) {
   const needs = FORM_WIDTH[embedded ? 'embedded' : 'public']
@@ -241,7 +243,7 @@ export function getFormZoom({ clear, embedded, scale = 1 }) {
  */
 export function getSceneStyle(zoom, moving, clear = null) {
   return {
-    width: clear ? `${clear / zoom}px` : `${100 / zoom}%`,
+    width: clear > 0 ? `${clear / zoom}px` : `${100 / zoom}%`,
     height: `${100 / zoom}%`,
     transform: `scale(${zoom})`,
     transition: moving ? `transform ${EASE}` : 'none',
