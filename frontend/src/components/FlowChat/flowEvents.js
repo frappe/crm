@@ -26,6 +26,7 @@ export function foldFlowEvent(state, turn, event) {
         status: 'working',
         label: __('Working'),
         error: '',
+        errorKind: '',
         startedAt: event.ts || 0,
         approval: null,
       })
@@ -63,7 +64,13 @@ export function foldFlowEvent(state, turn, event) {
       readSavedPageScript(state, turn, event)
       break
     case 'run_error':
-      Object.assign(state, { status: 'error', error: event.message, label: '' })
+      // `kind` tells a provider that is down from one worth retrying
+      Object.assign(state, {
+        status: 'error',
+        error: event.message,
+        errorKind: event.kind || 'unknown',
+        label: '',
+      })
       break
     case 'run_ended':
       endRun(state, event)

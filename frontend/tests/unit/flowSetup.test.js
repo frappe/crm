@@ -247,20 +247,62 @@ describe('Flow setup steps', () => {
 
   it('sends typed text through the answer seam', async () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
-    setup.answer = vi.fn(async () => 'Sure, **later** works.')
+    setup.answer = vi.fn(async () => ({
+      text: 'Sure, **later** works.',
+      lines: ['That is for Team.'],
+    }))
     await setup.send('Can I add WhatsApp later?')
     expect(setup.answer).toHaveBeenCalledWith('Can I add WhatsApp later?', {
       step: 'website',
       preview: setup.setupPreview,
     })
-    expect(setup.state.messages.at(-1)).toMatchObject({
-      kind: 'answer',
-      text: 'Sure, **later** works.',
+    expect(setup.state.messages.slice(-2)).toMatchObject([
+      { kind: 'answer', text: 'Sure, **later** works.' },
+      { kind: 'flow', text: 'That is for Team.' },
+    ])
+  })
+
+  it('fills only the open piece', () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
+    expect(setup.fillPiece('team', { invites: [] })).toBe(false)
+    expect(setup.state.open).toMatchObject({ key: 'website', prefill: null })
+    expect(
+      setup.fillPiece('website', { brand_name: 'Acme' }, 'no_website'),
+    ).toBe(true)
+    expect(setup.state.open).toMatchObject({
+      prefill: { brand_name: 'Acme' },
+      path: 'no_website',
     })
+  })
+
+  it('tells the settle seam how a piece ended', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
+    setup.settle = vi.fn()
+    await setup.finishPiece('website', { saved: { brand_name: 'Acme' } })
+    expect(setup.settle).toHaveBeenLastCalledWith('website', {
+      status: 'done',
+      saved: { brand_name: 'Acme' },
+    })
+    await setup.skipPiece('channels')
+    expect(setup.settle).toHaveBeenLastCalledWith('channels', {
+      status: 'skipped',
+      saved: undefined,
+    })
+    setup.startChange('website')
+    setup.cancelChange()
+    expect(setup.settle).toHaveBeenLastCalledWith('website', { status: 'kept' })
   })
 })
 
 describe('typed text', () => {
+  const failing = (kind) =>
+    vi.fn(async () => {
+      throw Object.assign(new Error('failed'), {
+        kind,
+        isDown: ['auth', 'transport', 'timeout', 'overloaded'].includes(kind),
+      })
+    })
+
   it('shows the AI-failure state when the answer fails', async () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
     setup.answer = vi.fn(async () => {
@@ -270,6 +312,42 @@ describe('typed text', () => {
     expect(setup.state.down).toBe(true)
     expect(setup.state.typing).toBe(false)
     expect(await setup.send('Again')).toBe(false)
+  })
+
+  it('offers Try again first on a rate limit, then the AI-failure state', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
+    setup.answer = failing('rate_limit')
+    await setup.send('Hello')
+    expect(setup.state).toMatchObject({ down: false, retryFirst: true })
+    expect(setup.state.open.key).toBe('website')
+
+    await setup.tryAgain()
+    expect(setup.answer).toHaveBeenCalledTimes(2)
+    expect(setup.answer.mock.calls[1][0]).toBe('Hello')
+    expect(setup.state).toMatchObject({ down: true, retryFirst: false })
+    // Try again sends the message again, without a second bubble
+    const bubbles = setup.state.messages.filter((m) => m.kind === 'me')
+    expect(bubbles).toHaveLength(1)
+  })
+
+  it('sends the failed message again on Try again, and keeps the piece', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
+    setup.answer = failing('auth')
+    await setup.send('Our site is acme.com')
+    expect(setup.state).toMatchObject({
+      down: true,
+      failed: 'Our site is acme.com',
+    })
+    expect(setup.state.open.key).toBe('website')
+
+    setup.answer = vi.fn(async () => ({ text: 'Filled it in.' }))
+    await setup.tryAgain()
+    expect(setup.answer).toHaveBeenCalledWith('Our site is acme.com', {
+      step: 'website',
+      preview: setup.setupPreview,
+    })
+    expect(setup.state).toMatchObject({ down: false, failed: null })
+    expect(setup.state.messages.at(-1)).toMatchObject({ text: 'Filled it in.' })
   })
 })
 

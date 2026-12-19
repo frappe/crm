@@ -28,6 +28,8 @@ const EMPTY_CHAT = {
   status: 'idle', // idle | loading | working | answered | needs_you | error
   label: '',
   error: '',
+  // why the turn failed: request (a call threw) or run_error's kind
+  errorKind: '',
   seconds: 0,
   startedAt: 0,
   replies: [],
@@ -100,9 +102,13 @@ export function noteChatTitle(session, title) {
  * One Flow chat: its `state` (the latest turn, and the answered turns before it) and
  * what the user does in it. Home and the command palette share one; a screen with its
  * own chat, such as the Page scripts editor, makes another and disposes it. `onRow`
- * sees each row of Flow's log, for a screen that reads the tool calls.
+ * sees each row of Flow's log, for a screen that reads the tool calls. `startChat`
+ * starts a session with the first message and returns `{ session }`.
  */
-export function createFlowChat({ onRow = null } = {}) {
+export function createFlowChat({
+  onRow = null,
+  startChat = startHomeChat,
+} = {}) {
   const state = reactive({ open: false, ...structuredClone(EMPTY_CHAT) })
   const stream = {
     session: null,
@@ -156,9 +162,8 @@ export function createFlowChat({ onRow = null } = {}) {
           message: sent,
         })
       } else {
-        const result = await call('crm.api.home.ui.ask_flow', { message: sent })
+        const result = await startChat(sent)
         state.session = result.session
-        loadRecentChats()
         await follow(result.session)
       }
       startPolling()
@@ -255,6 +260,7 @@ export function createFlowChat({ onRow = null } = {}) {
       status: 'working',
       label: __('Working'),
       error: '',
+      errorKind: '',
       seconds: 0,
       replies: [],
       rating: null,
@@ -265,7 +271,12 @@ export function createFlowChat({ onRow = null } = {}) {
   }
 
   function fail(message) {
-    Object.assign(state, { status: 'error', error: message, label: '' })
+    Object.assign(state, {
+      status: 'error',
+      error: message,
+      errorKind: 'request',
+      label: '',
+    })
   }
 
   async function follow(session) {
@@ -363,6 +374,13 @@ export function createFlowChat({ onRow = null } = {}) {
     openInFlow,
     dispose,
   }
+}
+
+// Home's chats run on Flow's own assistant, and show in the sidebar.
+async function startHomeChat(message) {
+  const result = await call('crm.api.home.ui.ask_flow', { message })
+  loadRecentChats()
+  return result
 }
 
 /**

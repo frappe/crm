@@ -93,18 +93,15 @@
         </div>
       </Transition>
 
-      <!-- the open piece, at the bottom -->
+      <FlowSetupDown v-if="(state.down || state.retryFirst) && !state.typing" />
+
+      <!-- the open piece, at the bottom; it still saves while Flow is away -->
       <Transition :enter-active-class="RISE_IN" :enter-from-class="RISE_FROM">
-        <div
-          v-if="state.open && !state.down"
-          :key="pieceKey"
-          class="-mx-3 px-3 pb-1"
-        >
+        <div v-if="state.open" :key="pieceKey" class="-mx-3 px-3 pb-1">
           <component :is="getPiece(state.open.key).component" />
         </div>
       </Transition>
 
-      <FlowSetupDown v-if="state.down && !state.typing" />
       <div class="h-10" />
     </div>
   </div>
@@ -205,7 +202,13 @@ useResizeObserver(content, () => {
   if (Date.now() < followUntil) toEnd()
 })
 watch(
-  () => [state.messages.length, state.open, state.typing, state.down],
+  () => [
+    state.messages.length,
+    state.open,
+    state.typing,
+    state.down,
+    state.retryFirst,
+  ],
   async () => {
     followUntil = Date.now() + 1500
     await nextTick()
