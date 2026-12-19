@@ -58,7 +58,7 @@ import SetupPassword from '@/components/Setup/SetupPassword.vue'
 import SetupEmail from '@/components/Setup/SetupEmail.vue'
 import SetupLeads from '@/components/Setup/SetupLeads.vue'
 import SetupInvite from '@/components/Setup/SetupInvite.vue'
-import { preloadLayout } from '@/components/Layouts/layouts'
+import { preloadHome, returnToConnector } from '@/components/Setup/handOver'
 import { call, usePageMeta } from 'frappe-ui'
 import { SetupFlow, TelemetryConsent } from '@framework/ui/components/SetupFlow'
 import { markRaw, provide, reactive, ref } from 'vue'
@@ -129,18 +129,9 @@ let shellReady = Promise.resolve()
 
 async function finishSetup() {
   await markSetupDone()
-  // Signed in from ChatGPT or Claude: go back there instead of Home
-  if (window.connector_return_pending) {
-    return window.location.replace(
-      '/api/method/crm.api.connector.continue_to_connector',
-    )
-  }
+  if (returnToConnector()) return
   if (!window.matchMedia?.('(min-width: 1024px)').matches) return openHome()
-  // Home and the app shell load while the preview grows, so the switch shows no blank frame.
-  shellReady = Promise.all([
-    preloadLayout(window.innerWidth),
-    import('@/pages/Home.vue'),
-  ]).catch(() => {})
+  shellReady = preloadHome()
   handingOver.value = true
 }
 

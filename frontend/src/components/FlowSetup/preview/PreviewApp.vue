@@ -1,7 +1,8 @@
 <template>
   <div class="flex h-full bg-surface-base">
+    <!-- once the CRM opens, the real sidebar's width, so the app takes over in place -->
     <Sidebar
-      width="14rem"
+      :width="page === 'home' ? '15rem' : '14rem'"
       :collapsed="collapsed"
       class="shrink-0 border-e border-outline-gray-1 !duration-[400ms] !ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:!transition-none"
     >
@@ -46,7 +47,7 @@
             v-for="(item, index) in navigationItems"
             :key="item.key"
             :label="__(item.label)"
-            :active="item.key === 'leads'"
+            :active="item.key === page"
             :class="index === 0 && 'mt-4'"
           >
             <template #prefix>
@@ -56,17 +57,19 @@
         </nav>
       </div>
     </Sidebar>
-    <PreviewLeads
-      class="min-w-0 flex-1"
-      :rows
-      :team
-      :planned-faint="plannedFaint"
-    />
+    <!-- "Open your CRM" lands on Home, drawn from the real page, so the app takes over without a cut -->
+    <div class="relative min-w-0 flex-1 overflow-hidden">
+      <Transition v-bind="SWAP">
+        <SetupPreviewHome v-if="page === 'home'" />
+        <PreviewLeads v-else :rows :team :planned-faint="plannedFaint" />
+      </Transition>
+    </div>
   </div>
 </template>
 
 <script setup>
 import PreviewLeads from './PreviewLeads.vue'
+import SetupPreviewHome from '@/components/Setup/SetupPreviewHome.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import { navigationItems } from '@/utils/navigation'
 import { Sidebar, SidebarItem } from 'frappe-ui'
@@ -77,6 +80,8 @@ defineProps({
   team: { type: Array, default: null },
   collapsed: { type: Boolean, default: false },
   plannedFaint: { type: Boolean, default: false },
+  /** The page in the window: leads, or home once the CRM opens. */
+  page: { type: String, default: 'leads' },
 })
 
 const SWAP = {
