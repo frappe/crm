@@ -5,7 +5,7 @@
       <span>{{ question[0] }}</span>
       <TextInput
         v-model="domain"
-        class="w-52"
+        class="fill-part w-52 rounded-4"
         :placeholder="__('yourcompany.com')"
         :aria-label="__('Website')"
         :disabled="reading"
@@ -77,7 +77,7 @@
       <TextInput
         v-model="draft.name"
         variant="ghost"
-        class="-ms-2 min-w-0 flex-1"
+        class="fill-part -ms-2 min-w-0 flex-1 rounded-4"
         :placeholder="__('Your company')"
         :aria-label="__('Brand name')"
       />

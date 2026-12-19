@@ -13,7 +13,7 @@
       <TextInput
         v-model="title"
         variant="ghost"
-        class="-ms-2 w-56 shrink-0 font-semibold"
+        class="fill-part -ms-2 w-56 shrink-0 rounded-4 font-semibold"
         :disabled="isWorking"
         :aria-label="__('Form title')"
       />
@@ -42,6 +42,7 @@
       <FormFieldRow
         v-for="(row, index) in rows"
         :key="row.key"
+        class="fill-part rounded-4"
         :row="row"
         :is-first="index === 0"
         :is-last="index === rows.length - 1"
