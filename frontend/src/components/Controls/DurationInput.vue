@@ -74,8 +74,10 @@ function handleKeydown(e) {
     inputRef.value?.inputElement?.blur()
     isCommitting.value = false
   } else if (e.key === 'Escape') {
+    isCommitting.value = true
     revert()
     inputRef.value?.inputElement?.blur()
+    isCommitting.value = false
   }
 }
 
