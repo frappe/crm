@@ -191,11 +191,11 @@ const { dealStatuses } = statusesStore()
 const isApplied = state.steps.pipeline === 'done'
 // what the site holds: after a save, Apply again starts from it
 const saved = ref(getSavedStages(setup.status.data))
-const savedCurrency = setup.status.data?.currency || ''
+const savedCurrency = ref(setup.status.data?.currency || '')
 // what the piece opened with, or Flow's last fill: Undo goes back to it
 const base = ref(getSavedChips(saved.value.open))
 const chips = ref(copy(base.value))
-const currency = ref(savedCurrency || window.sysdefaults?.currency || '')
+const currency = ref(savedCurrency.value || window.sysdefaults?.currency || '')
 const isEdited = ref(false)
 const saving = ref(false)
 const drafting = ref(false)
@@ -222,12 +222,16 @@ watch(
   () => state.open?.prefill,
   (prefill) => {
     if (!prefill || (drafting.value && isEdited.value)) return
-    if (prefill.deal_stages?.length) {
-      base.value = getChipsFromLabels(prefill.deal_stages, saved.value.open)
+    const filled = getChipsFromLabels(
+      prefill.deal_stages ?? [],
+      saved.value.open,
+    )
+    if (filled.length) {
+      base.value = filled
       chips.value = copy(base.value)
       isEdited.value = false
     }
-    if (prefill.currency && !savedCurrency)
+    if (prefill.currency && !savedCurrency.value)
       currency.value = String(prefill.currency).toUpperCase()
   },
   { immediate: true },
@@ -332,11 +336,12 @@ async function apply() {
   try {
     const result = await call('crm.api.setup.save_deal_stages', {
       stages: getStagesToSave(chips.value),
-      currency: savedCurrency ? null : currency.value || null,
+      currency: savedCurrency.value ? null : currency.value || null,
     })
     done = true
     dealStatuses.reload()
     saved.value = getSavedStages(result)
+    savedCurrency.value = result.currency || ''
     base.value = getSavedChips(saved.value.open)
     chips.value = copy(base.value)
     isEdited.value = false
