@@ -20,11 +20,10 @@
       <FlowSetupHeader :style="leave.header" />
       <div class="flex min-h-0 flex-1">
         <div
-          ref="chat"
-          class="flex w-[55%] min-w-0 shrink-0 flex-col"
-          :style="leave.chat"
+          class="relative z-10 flex min-w-0 shrink-0 flex-col"
+          :style="[{ width: `${CHAT_SHARE * 100}%` }, leave.chat]"
         >
-          <FlowSetupTranscript class="min-h-0 flex-1" />
+          <FlowSetupTranscript class="min-h-0 flex-1" :style="chatInset" />
           <FlowSetupComposer />
         </div>
         <FlowSetupPreview
@@ -32,7 +31,7 @@
           :arrive-from="arriveFrom"
           :site="suggestedSite"
           :expanded="expanded"
-          :room="chatRoom"
+          :reach
           @expanded="openHome"
         />
       </div>
@@ -50,6 +49,12 @@ import FlowSetupPreview from './FlowSetupPreview.vue'
 import FlowSetupTranscript from './FlowSetupTranscript.vue'
 import FlowSetupWelcome from './FlowSetupWelcome.vue'
 import { createFlowSetup } from './flowSetup'
+import {
+  CHAT_SHARE,
+  EASE,
+  getChatInset,
+  getReach,
+} from './preview/previewCamera'
 import { createSetupAgent } from './setupAgent'
 import {
   openHome as openHomeAfter,
@@ -57,7 +62,7 @@ import {
   returnToConnector,
 } from '@/components/Setup/handOver'
 import { useDemoData } from '@/composables/demoData'
-import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
+import { usePreferredReducedMotion, useWindowSize } from '@vueuse/core'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -89,10 +94,6 @@ const slow = ref(false)
 const arriveFrom = ref(null)
 // the website the welcome story reads: the one guessed from the user's email
 const suggestedSite = computed(() => setup.status.data?.suggested_website || '')
-// the empty space after the chat's text (FlowSetupTranscript: max-w-[672px] px-4): wide pieces' windows grow into it
-const chat = ref(null)
-const { width: chatWidth } = useElementSize(chat)
-const chatRoom = computed(() => Math.max(0, chatWidth.value - 672) / 2 + 16)
 const slowTimer = setTimeout(() => (slow.value = true), 400)
 
 /*
@@ -133,6 +134,26 @@ const leave = computed(() => {
   }
   const faded = { opacity: 0, transition: LEAVE }
   return { header: faded, chat: { ...faded, transform: 'translateX(-96px)' } }
+})
+
+/*
+ * A wide piece's preview reaches back into the empty end of the chat column;
+ * the chat's text keeps its place, and its scroller ends beside the window.
+ */
+const { width: viewWidth } = useWindowSize()
+const reach = computed(() =>
+  getReach(setup.setupPreview.region, viewWidth.value * CHAT_SHARE),
+)
+const chatInset = computed(() => {
+  const inset = `${getChatInset(reach.value)}px`
+  return {
+    marginInlineEnd: inset,
+    paddingInlineStart: inset,
+    transition:
+      motion.value === 'reduce'
+        ? 'none'
+        : ['margin', 'padding'].map((side) => `${side} ${EASE}`).join(', '),
+  }
 })
 
 function openHome() {

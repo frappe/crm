@@ -6,6 +6,7 @@ const {
   REGIONS,
   SCALE,
   getBoxPlace,
+  getChatInset,
   getGlideStart,
   getReach,
   getRegionKey,
@@ -38,16 +39,23 @@ describe('previewCamera', () => {
     expect(getRegionKey('unknown')).toBe('rows')
   })
 
-  it('grows the window of a wide piece into the empty space after the chat text', () => {
-    // 1440: the 792px chat column leaves 60 + 16px after its 672px text
-    expect(getReach('form', 76)).toBe(68)
-    expect(getReach('import', 76)).toBe(68)
-    expect(getReach('team', 76)).toBe(68)
-    expect(getReach('email', 76)).toBe(0)
-    expect(getReach('website', 76)).toBe(0)
-    // 1280: the 704px chat column leaves 16 + 16px; the window keeps 48px from the text
-    expect(getReach('form', 32)).toBe(24)
-    expect(getReach('form', 0)).toBe(0)
+  it('grows the window of a wide piece into the empty space beside the chat text', () => {
+    // 1440: the 792px chat column leaves 60px each side of its 672px text
+    expect(getReach('form', 792)).toBe(68)
+    expect(getReach('import', 792)).toBe(68)
+    expect(getReach('team', 792)).toBe(68)
+    expect(getReach('email', 792)).toBe(0)
+    expect(getReach('website', 792)).toBe(0)
+    // 1280: 16px each side; the window still keeps 48px from the text
+    expect(getReach('form', 704)).toBe(24)
+    // 1200: no empty space beside the text, the pane stays at 45%
+    expect(getReach('form', 660)).toBe(0)
+  })
+
+  it('ends the chat scroller where the grown window starts', () => {
+    expect(getChatInset(68)).toBe(28)
+    expect(getChatInset(24)).toBe(0)
+    expect(getChatInset(0)).toBe(0)
   })
 
   it('draws a fixed-zoom region at that on-screen size', () => {
