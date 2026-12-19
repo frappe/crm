@@ -45,6 +45,8 @@ export function createSetupAgent(
   // the last typed message as Flow logged it: Try again branches from before it
   let sentRow = null
   let opening = Promise.resolve()
+  // a finished piece's fill being closed: the next message waits for it
+  let closing = Promise.resolve()
   // fill_piece calls: the open piece each one filled, and those CRM said "not open" to
   const filled = new Map()
   const told = new Set()
@@ -116,7 +118,7 @@ export function createSetupAgent(
    */
   function settle(key) {
     if (!isPaused() || !chat.state.approval.calls.some(isFillFor(key))) return
-    chat
+    closing = chat
       .cancelApproval()
       .catch((error) => console.warn('Flow did not close the fill', error))
   }
@@ -157,6 +159,7 @@ export function createSetupAgent(
   // a reload's session is read, and a background run (after `settle`) ends, first
   async function untilIdle() {
     await opening
+    await closing
     if (chat.state.status !== 'working') return
     await untilSettled(Date.now(), { firstEvent: false }).catch(() => {})
   }

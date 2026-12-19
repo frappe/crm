@@ -2,9 +2,10 @@ import os
 import re
 
 import frappe
+from frappe import _
 
 MAX_ITERATIONS = 10
-SKILL_PATH = ("..", "skills", "crm-setup", "SKILL.md")
+SKILL_PATH = ("crm-setup", "SKILL.md")
 # the frontmatter that opens a SKILL.md, as Flow's skill sync matches it
 FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 
@@ -29,6 +30,11 @@ def get_agents() -> list:
 
 def get_instructions() -> str:
 	"""The text of skills/crm-setup/SKILL.md, read at sync time so the skill has one source. It rides
-	in the prompt instead of a load_skill call, so every request opens with the same prefix."""
-	with open(os.path.join(frappe.get_app_path("crm"), *SKILL_PATH), encoding="utf-8") as file:
-		return FRONTMATTER.sub("", file.read(), count=1).strip()
+	in the prompt instead of a load_skill call, so every request opens with the same prefix. Flow
+	renders it with Jinja, so it holds no Jinja tags. Missing, Flow skips the agent and logs it."""
+	path = os.path.join(frappe.get_app_source_path("crm", "skills"), *SKILL_PATH)
+	try:
+		with open(path, encoding="utf-8") as file:
+			return FRONTMATTER.sub("", file.read(), count=1).strip()
+	except OSError as e:
+		frappe.throw(_("The crm/setup agent needs {0}: {1}").format(path, e))

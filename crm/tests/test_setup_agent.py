@@ -22,6 +22,7 @@ from crm.tests.test_home import AGENT as SALES_USER
 from crm.tests.test_home import make_user
 
 AGENT = "crm/setup"
+HOOK = "crm.setup.agent.get_agents"
 WRITE_TOOLS = {"create", "update", "delete", "call_api", "execute", "request_secret", "submit", "cancel"}
 SKILL_PATH = os.path.join(
 	os.path.dirname(setup_agent.__file__), "..", "..", "skills", "crm-setup", "SKILL.md"
@@ -73,7 +74,8 @@ class TestSetupAgent(IntegrationTestCase):
 		self.assertNotIn("name: crm-setup", doc.instructions)
 		self.assertNotIn("load_skill", doc.instructions)
 		self.assertEqual(doc.skills, [])
-		self.assertEqual(doc.skill_index(), "")
+		# Flow renders instructions with Jinja: a tag in SKILL.md would break every run
+		self.assertEqual(doc.render_instructions(), doc.instructions)
 
 	def test_the_agent_is_told_how_to_read_answers_and_when_not_to_fill(self):
 		"""Found with a live model in #4313: it read an answer as a request for changes, and
@@ -95,6 +97,19 @@ class TestSetupAgent(IntegrationTestCase):
 		self.assertIn("answer questions with text", fill_piece.description)
 		self.assertIn("Never call it with empty values", " ".join(fill_piece.description.split()))
 		self.assertIn("cancelled", fill_piece.description)
+
+	def test_a_missing_skill_file_skips_the_agent_and_logs_it(self):
+		frappe.db.delete("Flow Agent", AGENT)
+		started = frappe.utils.now()
+
+		with patch.object(setup_agent, "SKILL_PATH", ("crm-setup", "MISSING.md")):
+			sync_agents()
+
+		self.assertFalse(frappe.db.exists("Flow Agent", AGENT))
+		logs = frappe.get_all(
+			"Error Log", {"method": f"Flow Agents of {HOOK} skipped", "creation": [">=", started]}
+		)
+		self.assertEqual(len(logs), 1)
 
 	def test_the_shipped_skill_is_valid_and_synced(self):
 		self.assertEqual(load_skill(SKILL_PATH).name, "crm-setup")
@@ -144,11 +159,12 @@ class TestSetupAgent(IntegrationTestCase):
 
 		with patch(
 			"crm.api.setup.status.get_setup_status", return_value={"setup_steps": {"website": "done"}}
-		):
+		) as setup_status:
 			reply = tool_callback(session_id=session.name, tool="crm__get_setup_status")
 
 		self.assertFalse(reply["is_error"])
 		self.assertIn('"website": "done"', reply["content"])
+		setup_status.assert_called_once_with()
 
 	def test_get_setup_status_reads_one_step(self):
 		sync_agents()

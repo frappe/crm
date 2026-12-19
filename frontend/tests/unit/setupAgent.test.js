@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, reactive } from 'vue'
 
 // A Flow that plays recorded runs: each run or resume appends the next batch of rows.
-const flow = { log: [], runs: [], seq: 0 }
+const flow = { log: [], runs: [], seq: 0, cancelling: null }
 let stored = {}
 const status = reactive({ data: null, reload: vi.fn() })
 
@@ -17,6 +17,7 @@ const call = vi.fn(async (method, args) => {
     case 'frappe.flow.api.entries':
       return { entries: flow.log.filter((row) => row.seq > args.since) }
     case 'frappe.flow.api.cancel_pending':
+      await flow.cancelling
       return { status: 'cancelled' }
     case 'frappe.flow.api.is_enabled':
       return true
@@ -91,7 +92,7 @@ const calls = (method) =>
 const last = (setup) => setup.state.messages.at(-1)
 
 beforeEach(() => {
-  Object.assign(flow, { log: [], runs: [], seq: 0 })
+  Object.assign(flow, { log: [], runs: [], seq: 0, cancelling: null })
   call.mockClear()
 })
 afterEach(() => {
@@ -394,6 +395,25 @@ describe('setup agent', () => {
     await vi.advanceTimersByTimeAsync(SILENCE_TIMEOUT + 6000)
     await sent
     expect(setup.state).toMatchObject({ down: true, typing: false })
+  })
+
+  it('holds a message typed after a save until the fill is closed', async () => {
+    const { setup } = start()
+    flow.runs.push(fills([['c1', 'website', { brand_name: 'Acme' }]]))
+    await setup.send('Acme')
+    let closed
+    flow.cancelling = new Promise((resolve) => (closed = resolve))
+    await setup.finishPiece('website')
+    flow.runs.push(said('Leads.'))
+    const sent = setup.send('What next?')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // neither answers the closing batch nor starts a run before Flow has closed it
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
+    expect(calls('frappe.flow.api.run')).toHaveLength(1)
+    closed()
+    await sent
+    expect(calls('frappe.flow.api.run')).toHaveLength(2)
+    expect(last(setup).text).toBe('Leads.')
   })
 
   it('sends the next message as a new run once a save closed the fill', async () => {

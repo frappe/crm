@@ -25,7 +25,8 @@ def get_setup_status(
 	"""What setup has saved so far, and each step's status: done, skipped (put off) or off (a lead
 	channel not picked). With `step`, only that step's part: brand (website), email accounts (email),
 	forms (form), users and invites (team), users, assignment rules and leads with no owner (owners).
-	Without it, all of them, and `setup_left`: what is still to do."""
+	The other steps have only their status. Without it, all of them, and `setup_left`: what is still
+	to do."""
 	from crm.api.setup.overview import get_step_overview
 	from crm.api.setup.status import get_setup_status as setup_status
 
