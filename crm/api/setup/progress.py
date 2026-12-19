@@ -8,7 +8,7 @@ from frappe.utils import cint
 from frappe.utils.telemetry import capture
 
 SetupMode = Literal["flow", "guided"]
-Step = Literal["website", "channels", "email", "form", "import", "team", "owners"]
+Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
 StepStatus = Literal["done", "skipped"]
 
 # the step names guided Setup's events use, so both funnels line up
@@ -19,6 +19,7 @@ TELEMETRY_STEPS = {
 	"import": "bring_leads",
 	"team": "invite_team",
 	"owners": "lead_owners",
+	"pipeline": "deal_stages",
 }
 
 
@@ -35,7 +36,7 @@ class SetupProgress:
 		self.started_on = values.setup_started_on or None
 		self.mode = values.setup_mode or None
 		self.flow_session = values.setup_flow_session or None
-		self.steps = frappe.parse_json(values.setup_steps) or {}
+		self.steps = frappe.parse_json(values.setup_steps or "{}")
 
 	def as_dict(self) -> dict:
 		return {

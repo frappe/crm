@@ -291,7 +291,7 @@ class TestSetupProgress(IntegrationTestCase):
 
 	def test_unknown_step_is_refused(self):
 		self.assertRaises(
-			frappe.FrappeTypeError, frappe.call, "crm.api.setup.set_step", step="pipeline", status="done"
+			frappe.FrappeTypeError, frappe.call, "crm.api.setup.set_step", step="whatsapp", status="done"
 		)
 
 	def test_complete_ends_setup(self):
@@ -326,6 +326,8 @@ class TestSetupStatus(IntegrationTestCase):
 			"invitations": list,
 			"lead_owner_rules": list,
 			"unowned_leads": int,
+			"deal_stages": list,
+			"currency": (str, type(None)),
 		}
 		self.assertEqual(set(state), set(expected))
 		for key, kind in expected.items():
@@ -336,6 +338,8 @@ class TestSetupStatus(IntegrationTestCase):
 			self.assertNotEqual(user["name"], "Administrator")
 		for rule in state["lead_owner_rules"]:
 			self.assertEqual(set(rule), {"name", "rule", "disabled", "users"})
+		for stage in state["deal_stages"]:
+			self.assertEqual(set(stage), {"name", "type", "color", "deals"})
 
 	def test_forms_carry_their_doc_type(self):
 		from crm.tests.test_form_api import make_form
