@@ -194,25 +194,28 @@ def create_lead_from_incoming_email(doc: Communication, method: str | None = Non
 	if is_automated_email_sender(doc.sender):
 		return
 
-	lead = frappe.new_doc("CRM Lead")
-	lead.email = doc.sender
-
-	if doc.sender_full_name:
-		lead.first_name = doc.sender_full_name.split(" ")[0]
-		lead.last_name = (
-			doc.sender_full_name.split(" ")[-1] if len(doc.sender_full_name.split(" ")) > 1 else ""
-		)
-	else:
-		lead.first_name = doc.sender.split("@")[0]
-
-	if frappe.db.exists("CRM Lead Source", "Email"):
-		lead.source = "Email"
-
+	lead = new_lead_from_sender(doc.sender, doc.sender_full_name)
 	lead.insert(ignore_permissions=True)
 
 	doc.reference_doctype = "CRM Lead"
 	doc.reference_name = lead.name
 	doc.save(ignore_permissions=True)
+
+
+def new_lead_from_sender(email: str, full_name: str | None):
+	"""An unsaved CRM Lead for an email sender: name from the sender name, source Email when it exists."""
+	lead = frappe.new_doc("CRM Lead")
+	lead.email = email
+
+	if full_name:
+		lead.first_name = full_name.split(" ")[0]
+		lead.last_name = full_name.split(" ")[-1] if len(full_name.split(" ")) > 1 else ""
+	else:
+		lead.first_name = email.split("@")[0]
+
+	if frappe.db.exists("CRM Lead Source", "Email"):
+		lead.source = "Email"
+	return lead
 
 
 _AUTOMATED_SENDER_LOCAL_PARTS = frozenset(
