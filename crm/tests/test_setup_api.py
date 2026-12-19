@@ -91,7 +91,8 @@ class TestFlowSetupGate(IntegrationTestCase):
 		self.assertFalse(entry.is_flow_setup_eligible())
 
 	def test_finished_setup_is_not_offered_again(self):
-		set_settings(setup_completed=1)
+		# with no steps left: steps left reopen the setup chat (test_setup_left)
+		set_settings(setup_completed=1, setup_steps=None)
 		frappe.set_user(self.first_admin)
 		self.assertFalse(entry.is_flow_setup_eligible())
 
