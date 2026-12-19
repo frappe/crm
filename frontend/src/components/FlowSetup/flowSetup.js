@@ -208,7 +208,6 @@ export function createFlowSetup({ onGuided }) {
 
   // Flow's reply, then CRM's lines about it; a failure keeps the text for Try again
   async function reply(text, again = false) {
-    const section = openSection.value
     Object.assign(state, { typing: true, failed: null })
     try {
       const { text: answer, lines = [] } =
@@ -216,8 +215,8 @@ export function createFlowSetup({ onGuided }) {
           step: state.open?.key,
           preview: setupPreview,
         })) ?? {}
-      if (answer) add('answer', answer, section)
-      for (const line of lines) add('flow', line, section)
+      if (answer) say('answer', answer)
+      for (const line of lines) say('flow', line)
       state.retryFirst = false
     } catch (error) {
       console.error('Flow could not answer', error)
