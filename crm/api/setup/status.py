@@ -1,0 +1,65 @@
+import frappe
+from frappe import _
+
+from crm.api.setup.entry import is_flow_setup_eligible
+from crm.api.setup.overview import get_overview
+from crm.api.setup.progress import SetupMode, SetupProgress, Step, StepStatus
+from crm.api.setup.website import get_suggested_website
+
+
+@frappe.whitelist(methods=["GET"])
+def get_setup_status() -> dict:
+	"""Return the first-run setup state and what it has made so far.
+
+	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session,
+	setup_steps ({step: done or skipped}), flow_setup_eligible, suggested_website (the domain
+	of the user's email, empty for free mail), brand (brand_name, brand_logo, favicon),
+	email_accounts, forms, users (name, full_name, role), invitations (pending: email, role),
+	lead_owner_rules (name, rule, disabled, users) and unowned_leads (open leads with no owner).
+	Lists hold at most 50 rows. Needs System Manager.
+	"""
+	frappe.only_for("System Manager")
+	return {
+		**get_overview(),
+		"flow_setup_eligible": is_flow_setup_eligible(),
+		"suggested_website": get_suggested_website(),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def start_setup(setup_mode: SetupMode, flow_session: str | None = None) -> dict:
+	"""Start setup in a mode, or keep its Flow session; returns the setup state.
+
+	Calling it again with the same mode only updates the session. "guided" queues demo data;
+	"flow" needs a user who may see the Flow-led setup. Needs System Manager.
+	setup_mode: flow, or guided ("Set up myself" and the fallback when Flow fails).
+	flow_session: the Flow Session the setup chat runs in.
+	"""
+	frappe.only_for("System Manager")
+	if setup_mode == "flow" and not is_flow_setup_eligible():
+		frappe.throw(_("The Flow-led setup is not available here"))
+	progress = SetupProgress(for_update=True)
+	progress.start(setup_mode, flow_session)
+	return progress.as_dict()
+
+
+@frappe.whitelist(methods=["POST"])
+def set_step(step: Step, status: StepStatus) -> dict:
+	"""Mark a setup step done or skipped; returns the setup state.
+
+	step: website, channels, email, form, import, team or owners.
+	status: done, or skipped.
+	"""
+	frappe.only_for("System Manager")
+	progress = SetupProgress(for_update=True)
+	progress.set_step(step, status)
+	return progress.as_dict()
+
+
+@frappe.whitelist(methods=["POST"])
+def complete_setup() -> dict:
+	"""Finish setup for the site, so no one sees it again; returns the setup state."""
+	frappe.only_for("System Manager")
+	progress = SetupProgress()
+	progress.complete()
+	return progress.as_dict()

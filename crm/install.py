@@ -17,6 +17,12 @@ def before_install():
 	pass
 
 
+def mark_setup_started():
+	"""Mark a new site, so it may offer the Flow-led setup. Kept out of `after_install`,
+	which "Restore defaults" runs again on old sites."""
+	frappe.db.set_single_value("FCRM Settings", "setup_started_on", frappe.utils.now_datetime())
+
+
 def after_app_install(app_name: str) -> None:
 	"""WhatsApp is optional. A site that adds it after CRM already ran the patches that
 	set it up, while it was missing, so they run again here."""

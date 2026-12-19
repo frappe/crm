@@ -1,0 +1,50 @@
+"""Who sees the Flow-led setup instead of guided Setup."""
+
+import frappe
+
+from crm.api.setup.progress import SetupProgress
+from crm.www.crm import will_see_guided_setup
+
+SETUP_AGENT = "crm/setup"
+
+
+def is_flow_setup_eligible() -> bool:
+	"""Setup is pending on a new site, the user is its first System Manager, and Flow can chat.
+
+	Old sites have no `setup_started_on`, so they keep guided Setup.
+	"""
+	if not will_see_guided_setup() or not SetupProgress().started_on:
+		return False
+	return frappe.session.user == get_first_system_manager() and is_flow_available()
+
+
+def get_first_system_manager() -> str | None:
+	"""The enabled System Manager made first, Administrator left out."""
+	user = frappe.qb.DocType("User")
+	has_role = frappe.qb.DocType("Has Role")
+	rows = (
+		frappe.qb.from_(user)
+		.join(has_role)
+		.on((has_role.parent == user.name) & (has_role.parenttype == "User"))
+		.select(user.name)
+		.where(has_role.role == "System Manager")
+		.where(user.enabled == 1)
+		.where(user.name.notin(["Administrator", "Guest"]))
+		.orderby(user.creation)
+		.limit(1)
+		.run(pluck=True)
+	)
+	return rows[0] if rows else None
+
+
+def is_flow_available() -> bool:
+	"""Flow is installed, the setup agent is on and its model can answer, and the user may chat."""
+	try:
+		from frappe.flow.lib.model import agent_model, usable_chat_models
+	except ImportError:
+		return False
+	if not frappe.db.get_value("Flow Agent", SETUP_AGENT, "enabled"):
+		return False
+	if agent_model(SETUP_AGENT) not in usable_chat_models():
+		return False
+	return frappe.has_permission("Flow Session", "create")
