@@ -5,6 +5,7 @@ import frappe
 from crm.api.me import CRM_ALLOWED_ROLES
 from crm.api.settings import web_forms
 from crm.api.setup.progress import SetupProgress
+from crm.api.setup.website import get_suggested_website
 
 ROWS_LIMIT = 50
 OPEN_STATUS_TYPES = ("Open", "Ongoing", "On Hold")
@@ -23,6 +24,23 @@ def get_overview() -> dict:
 		"lead_owner_rules": get_lead_owner_rules(),
 		"unowned_leads": count_unowned_leads(),
 	}
+
+
+def get_step_overview(step: str) -> dict:
+	"""What setup has made for one step, with every step's status: a small part of `get_overview`."""
+	parts = {
+		"website": lambda: {"brand": get_brand(), "suggested_website": get_suggested_website()},
+		"email": lambda: {"email_accounts": get_email_accounts()},
+		"form": lambda: {"forms": get_forms()},
+		"team": lambda: {"users": get_users(), "invitations": get_invitations()},
+		"owners": lambda: {
+			"users": get_users(),
+			"lead_owner_rules": get_lead_owner_rules(),
+			"unowned_leads": count_unowned_leads(),
+		},
+	}
+	part = parts.get(step)
+	return {"setup_steps": SetupProgress().steps, **(part() if part else {})}
 
 
 def get_brand() -> dict:
