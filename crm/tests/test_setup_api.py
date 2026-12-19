@@ -262,6 +262,14 @@ class TestSetupStatus(IntegrationTestCase):
 			lead.db_insert()
 		self.assertEqual(count_unowned_leads(), before + 1)
 
+	def test_system_manager_without_website_manager_can_read_it(self):
+		self.addCleanup(frappe.set_user, "Administrator")
+		user = make_user("setup.sysmanager@example.com", "System Manager")
+		frappe.get_doc("User", user).remove_roles("Website Manager")
+		frappe.set_user(user)
+		self.assertNotIn("Website Manager", frappe.get_roles())
+		self.assertIsInstance(setup.get_setup_status()["forms"], list)
+
 	def test_lists_are_bounded(self):
 		state = setup.get_setup_status()
 		for key in ("email_accounts", "forms", "users", "invitations", "lead_owner_rules"):

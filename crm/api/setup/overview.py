@@ -11,7 +11,8 @@ OPEN_STATUS_TYPES = ("Open", "Ongoing", "On Hold")
 
 
 def get_overview() -> dict:
-	"""For System Managers only, so child rows and counts are read without permission queries."""
+	"""For System Managers only, so records are read without permission queries: a System Manager
+	may lack the roles some doctypes ask for, such as Website Manager for Web Form."""
 	return {
 		**SetupProgress().as_dict(),
 		"brand": get_brand(),
@@ -30,7 +31,7 @@ def get_brand() -> dict:
 
 
 def get_email_accounts() -> list[dict]:
-	return frappe.get_list(
+	return frappe.get_all(
 		"Email Account",
 		fields=["name", "email_id", "enable_incoming", "enable_outgoing", "create_lead_from_incoming_email"],
 		order_by="creation asc",
@@ -39,7 +40,7 @@ def get_email_accounts() -> list[dict]:
 
 
 def get_forms() -> list[dict]:
-	return frappe.get_list(
+	return frappe.get_all(
 		"Web Form",
 		filters={
 			"module": web_forms.FORM_MODULE,
@@ -62,7 +63,7 @@ def get_users() -> list[dict]:
 	roles_by_user = {}
 	for row in rows:
 		roles_by_user.setdefault(row.parent, set()).add(row.role)
-	users = frappe.get_list(
+	users = frappe.get_all(
 		"User",
 		filters={"enabled": 1, "name": ["in", list(set(roles_by_user) - {"Administrator"}) or [""]]},
 		fields=["name", "full_name"],
@@ -75,7 +76,7 @@ def get_users() -> list[dict]:
 
 
 def get_invitations() -> list[dict]:
-	return frappe.get_list(
+	return frappe.get_all(
 		"CRM Invitation",
 		filters={"status": "Pending"},
 		fields=["email", "role"],
@@ -85,7 +86,7 @@ def get_invitations() -> list[dict]:
 
 
 def get_lead_owner_rules() -> list[dict]:
-	rules = frappe.get_list(
+	rules = frappe.get_all(
 		"Assignment Rule",
 		filters={"document_type": "CRM Lead"},
 		fields=["name", "rule", "disabled"],
