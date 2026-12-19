@@ -33,9 +33,9 @@ export function getSiteChannels(draft) {
 export function hasFoundAnything(found = {}) {
   return Boolean(
     found.brand_name ||
-      found.brand_logo ||
-      found.emails?.length ||
-      found.contact_url,
+    found.brand_logo ||
+    found.emails?.length ||
+    found.contact_url,
   )
 }
 

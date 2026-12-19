@@ -106,6 +106,13 @@ export const COLUMNS = {
 }
 const ROWS_END = LIST_START + COLUMNS.name + GAP + COLUMNS.source
 const OWNERS_END = ROWS_END + GAP + COLUMNS.owner
+// the Deals board: its columns start past the rail's gutter, with no checkbox column
+const BOARD_START = RAIL + 20
+// a Deals board column, as wide as the real one, with the gap after it
+export const BOARD_COLUMN = 288
+const BOARD_GAP = 8
+// the deal page is drawn this wide, so its status menu at the far end stays in view
+export const DEAL_WIDTH = 560
 
 export const REGIONS = {
   // the welcome screen's window: the whole CRM at 1:1
@@ -117,6 +124,26 @@ export const REGIONS = {
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
   // an empty Leads page at 1:1, laid out only as wide as the clear part: its empty state is in the middle
   page: { sidebar: 'rail', zoom: 1, fill: true },
+  // the Deals board: its first columns; on a narrow pane the later ones run off the end
+  deals: {
+    page: 'deals',
+    x: 0,
+    y: 0,
+    w: BOARD_START + 3 * (BOARD_COLUMN + BOARD_GAP),
+    h: 400,
+    sidebar: 'rail',
+    least: 0.7,
+  },
+  // a deal's header with its status menu open: the stages a deal moves through
+  status: {
+    page: 'deal',
+    x: 0,
+    y: 0,
+    w: RAIL + DEAL_WIDTH,
+    h: 400,
+    sidebar: 'rail',
+    least: 0.85,
+  },
   // the open CRM, as "Open your CRM" will show it; the far columns run into the fade
   ready: {
     x: 0,
@@ -138,6 +165,8 @@ const PIECE_REGIONS = {
   team: 'team',
   owners: 'owners',
   ready: 'ready',
+  pipeline: 'deals',
+  deal_status: 'status',
 }
 
 export function getRegionKey(piece) {
@@ -161,6 +190,8 @@ export const SPOTS = {
   team: { x: 0.6, y: 0.5 },
   form: { x: 0.4, y: 0.4 },
   ready: { x: 0.5, y: 0.38 },
+  deals: { x: 0.3, y: 0.09 },
+  status: { x: 0.85, y: 0.07 },
 }
 
 // what glows once the change is in
@@ -169,6 +200,8 @@ export const HOT = {
   rows: 'rows',
   owners: 'owners',
   team: 'team',
+  deals: 'stages',
+  status: 'stages',
 }
 
 /**

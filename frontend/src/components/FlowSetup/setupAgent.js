@@ -284,6 +284,12 @@ export function getPieceState(key, preview) {
       return { invites: preview.invites.map((row) => ({ ...row })) }
     case 'owners':
       return { mode: preview.owners.mode, users: [...preview.owners.users] }
+    case 'pipeline':
+      return {
+        deal_stages: preview.stages
+          .filter((stage) => !stage.closed)
+          .map((stage) => stage.label),
+      }
     default:
       return {}
   }
