@@ -1,13 +1,43 @@
 /*
  * The live preview's camera. One CRM scene stays mounted; each region is a
  * transform on it. The scene's left edge never moves: the zoom brings the
- * region's far side into the clear part of the window, left of the faded edge.
+ * region's far side inside the window.
  *
  * Regions are in scene pixels. `least` and `most` are on-screen sizes (1 is
  * 1:1 with the screen), so text stays readable on a narrow pane: past `least`,
- * the far side of the region runs into the fade. A region with `zoom` is drawn
- * at that on-screen size whatever its width.
+ * the far side of the region runs off the window's end. A region with `zoom`
+ * is drawn at that on-screen size whatever its width.
  */
+// how large the window draws the app on screen: the whole window fits, so the CRM is drawn smaller
+export const SCALE = 0.8
+
+// the frame's padding around the window (!p-10)
+const INSET = 40
+// the bar above the pane's window; it sits partly in the frame's top padding
+const BAR_TOP = 20
+
+/**
+ * The box the frame draws the window in. The whole window shows, all four
+ * corners: the welcome's spans the page's centred column and ends INSET
+ * above the screen's bottom; the pane's fills the pane under its bar.
+ */
+export function getBoxPlace({ welcome, viewWidth }) {
+  if (!welcome) {
+    return {
+      top: `${BAR_TOP}px`,
+      width: '100%',
+      height: `calc(100% - ${BAR_TOP}px)`,
+    }
+  }
+  const windowLeft = Math.max(24, Math.round((viewWidth - 1152) / 2))
+  return {
+    insetInlineStart: `${windowLeft - INSET}px`,
+    top: `-${INSET}px`,
+    width: `${viewWidth - 2 * windowLeft + 2 * INSET}px`,
+    height: `calc(100% + ${INSET}px)`,
+  }
+}
+
 const RAIL = 48
 const LIST_START = RAIL + 20
 // the Leads list's columns, in the order PreviewLeads draws them
@@ -22,14 +52,14 @@ const ROWS_END = LIST_START + COLUMNS.name + COLUMNS.source
 const OWNERS_END = ROWS_END + COLUMNS.owner
 
 export const REGIONS = {
-  // the welcome screen's window: the whole CRM at 1:1
-  overview: { sidebar: 'open', zoom: 1 },
+  // the welcome screen's window: the whole CRM, as large as the window draws it
+  overview: { sidebar: 'open', zoom: SCALE },
   brand: { x: 0, y: 0, w: 248, h: 160, sidebar: 'open' },
   rows: { x: 0, y: 0, w: ROWS_END, h: 440, sidebar: 'rail', least: 0.85 },
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
-  // the open CRM, as "Open your CRM" will show it; the far columns run into the fade
+  // the open CRM, as "Open your CRM" will show it; on a narrow pane the far columns run off the end
   ready: {
     x: 0,
     y: 0,
@@ -59,7 +89,7 @@ export function getRegionKey(piece) {
 /*
  * Where Flow's cursor presses while it applies a save, as fractions of the
  * region: the brand name, the first lead's name, its owner, the people a lead
- * can go to. The form page has no region: the spot is in its clear part.
+ * can go to. The form page has no region: the spot is in the app's width.
  */
 export const SPOTS = {
   brand: { x: 0.4, y: 0.16 },
@@ -80,7 +110,8 @@ export const HOT = {
 
 /**
  * The cursor's spot in the app's pixels, under the camera's `zoom`. `clear`
- * and `height` (app pixels) place it on the form page, which has no region.
+ * (the app's width) and `height` (app pixels) place it on the form page,
+ * which has no region.
  */
 export function getSpot(key, { zoom, clear, height }) {
   const region = REGIONS[key]
@@ -92,7 +123,7 @@ export function getSpot(key, { zoom, clear, height }) {
           x: (region.x + region.w * at.x) * zoom,
           y: (region.y + region.h * at.y) * zoom,
         }
-  // the pill goes left of the pointer when it would run into the fade
+  // the pill goes left of the pointer when it would run off the window's end
   return { ...spot, flip: spot.x + PILL > clear }
 }
 const PILL = 240
@@ -118,7 +149,7 @@ export function getVeilStyle(key) {
 
 /**
  * The camera's zoom for a region, relative to the frame's own scale.
- * `clear` and `height` are the window's clear width and height in app pixels;
+ * `clear` and `height` are the app's width and height in app pixels;
  * `scale` is how large the frame draws one app pixel on screen.
  */
 export function getZoom(region, { clear, height, scale = 1 }) {

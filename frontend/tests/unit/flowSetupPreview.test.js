@@ -2,8 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('frappe-ui', () => ({}))
 
-const { REGIONS, getRegionKey, getZoom, getSceneStyle, getSpot, getVeilStyle } =
-  await import('@/components/FlowSetup/preview/previewCamera')
+const {
+  REGIONS,
+  SCALE,
+  getBoxPlace,
+  getRegionKey,
+  getZoom,
+  getSceneStyle,
+  getSpot,
+  getVeilStyle,
+} = await import('@/components/FlowSetup/preview/previewCamera')
 const {
   getLeadRows,
   getSampleRows,
@@ -33,6 +41,40 @@ describe('previewCamera', () => {
     expect(getZoom(REGIONS.form, { clear: 900, height: 700, scale: 0.5 })).toBe(
       2,
     )
+  })
+
+  it('shows the whole CRM on the welcome window, as large as the window draws it', () => {
+    expect(SCALE).toBeLessThan(1)
+    const zoom = getZoom(REGIONS.overview, {
+      clear: 1440,
+      height: 600,
+      scale: SCALE,
+    })
+    expect(zoom).toBe(1)
+  })
+
+  it('fits the welcome window in the centred column, all four corners on screen', () => {
+    // the frame pads the window by 40px: the window spans 144..1296 at 1440
+    expect(getBoxPlace({ welcome: true, viewWidth: 1440 })).toEqual({
+      insetInlineStart: '104px',
+      top: '-40px',
+      width: '1232px',
+      height: 'calc(100% + 40px)',
+    })
+    // 64..1216 at 1280; a narrow screen keeps 24px each side
+    expect(getBoxPlace({ welcome: true, viewWidth: 1280 }).width).toBe('1232px')
+    expect(getBoxPlace({ welcome: true, viewWidth: 1000 })).toMatchObject({
+      insetInlineStart: '-16px',
+      width: '1032px',
+    })
+  })
+
+  it("fills the pane under its bar, never past the pane's end", () => {
+    expect(getBoxPlace({ welcome: false, viewWidth: 1440 })).toEqual({
+      top: '20px',
+      width: '100%',
+      height: 'calc(100% - 20px)',
+    })
   })
 
   it('fits the region into the clear part of the window', () => {

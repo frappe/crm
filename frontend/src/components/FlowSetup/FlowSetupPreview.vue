@@ -7,8 +7,9 @@
   >
     <div
       ref="box"
-      class="absolute start-0 top-0"
+      class="flow-setup-window absolute start-0 top-0"
       :class="[
+        expanded ? 'flow-setup-window-expanded' : 'flow-setup-window-fit',
         glide && 'z-40',
         arriveFrom && 'flow-setup-preview-arrived',
         welcome &&
@@ -18,11 +19,10 @@
       :style="boxStyle"
     >
       <SetupPreviewFrame
-        class="!py-10 !ps-10"
+        class="!p-10"
         :url="page.url"
         :tabs="[{ title: page.title, active: true }]"
         :user="{ name: me.name, image: me.image }"
-        :app-width="appWidth"
         :expanded="expanded"
         @expanded="emit('expanded')"
       >
@@ -107,27 +107,10 @@
       :shown="Boolean(frame.beat)"
     />
 
-    <!-- the left edge stays crisp; the window runs off the screen's right edge and fades there -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-y-0 end-0 z-40 w-20 bg-gradient-to-l from-surface-base transition-opacity duration-300"
-      :class="expanded && 'opacity-0'"
-    />
-    <!-- the welcome window fades out at the bottom of the screen; it lifts as the window arrives -->
-    <div
-      v-if="welcome || glide"
-      aria-hidden="true"
-      class="pointer-events-none inset-x-0 bottom-0 z-40 bg-gradient-to-b from-transparent to-surface-base to-80% transition-opacity duration-500 motion-reduce:transition-none"
-      :class="[
-        welcome ? 'absolute h-2/5' : 'fixed',
-        glide?.moving && 'opacity-0',
-      ]"
-      :style="welcome ? null : { top: `${arriveFrom.fadeTop}px` }"
-    />
     <!-- above the window: what it shows, whether that is a draft, and where the setting is kept -->
     <div
       v-if="!welcome"
-      class="absolute inset-x-0 top-0 flex h-9 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
+      class="absolute inset-x-0 top-0 flex h-9 items-center gap-2 px-10 transition-opacity duration-300"
       :class="glide && 'opacity-0'"
     >
       <span class="truncate text-base text-ink-gray-5">
@@ -175,6 +158,8 @@ import PreviewForm from './preview/PreviewForm.vue'
 import { useApplyPlay } from './preview/applyPlay'
 import {
   REGIONS,
+  SCALE,
+  getBoxPlace,
   getRegionKey,
   getSceneStyle,
   getSpot,
@@ -195,7 +180,6 @@ import { storeToRefs } from 'pinia'
 import { SetupPreviewFrame } from '@framework/ui/components/SetupFlow'
 import { Avatar, Badge } from 'frappe-ui'
 import {
-  useElementSize,
   usePreferredReducedMotion,
   useResizeObserver,
   useWindowSize,
@@ -241,29 +225,8 @@ const me = computed(() => {
   return { email: user.email, name: user.full_name, image: user.user_image }
 })
 
-// the frame's padding (!ps-10, !py-10), the right fade and the page header above the pane
-const INSET = 40
-const FADE = 80
-const HEADER = 48
-// the bar above the pane's window; it sits partly in the frame's top padding
-const BAR = 36
-const BAR_OVERLAP = 16
-
-/*
- * Both copies draw the same box, so the hand-over is a move and nothing more:
- * as wide as from the welcome window's left edge to the screen's right edge,
- * and as tall as the pane. The pane's copy runs off the screen on the right.
- */
-const { width: viewWidth, height: viewHeight } = useWindowSize()
-const windowLeft = computed(() =>
-  Math.max(24, Math.round((viewWidth.value - 1152) / 2)),
-)
-const boxWidth = computed(() => viewWidth.value - windowLeft.value + INSET)
-const boxLeft = computed(() => (props.welcome ? windowLeft.value - INSET : 0))
-// SetupPreviewFrame draws the app at width × 0.92 / 0.75 / appWidth: this keeps it at 1:1
-const appWidth = computed(() =>
-  Math.round(((boxWidth.value - INSET) * 0.92) / 0.75),
-)
+// the box around the window (previewCamera.js); the app inside is drawn at SCALE (see the style)
+const { width: viewWidth } = useWindowSize()
 
 const motion = usePreferredReducedMotion()
 const reducedMotion = computed(() => motion.value === 'reduce')
@@ -271,10 +234,9 @@ const reducedMotion = computed(() => motion.value === 'reduce')
 const root = ref(null)
 const box = ref(null)
 const app = ref(null)
-const { width: rootWidth } = useElementSize(root)
 
 /* The app area in app pixels, and how large the frame draws one of them on screen. */
-const metrics = reactive({ scale: 1, height: 0 })
+const metrics = reactive({ scale: 1, width: 0, height: 0 })
 const ready = ref(false)
 useResizeObserver(app, measure)
 // the frame opens from 0.98: measure again once it stands still
@@ -283,13 +245,13 @@ function measure() {
   if (!element?.offsetWidth) return
   metrics.scale =
     element.getBoundingClientRect().width / element.offsetWidth || 1
+  metrics.width = element.offsetWidth
   metrics.height = element.offsetHeight
   // motion starts once the first frame is in place: no slide-in on load
   if (!ready.value) afterPaint(() => (ready.value = true))
 }
-const clear = computed(
-  () => (rootWidth.value - boxLeft.value - INSET - FADE) / metrics.scale,
-)
+// the whole app area shows: nothing runs off the window
+const clear = computed(() => metrics.width)
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
 const target = computed(() =>
@@ -322,7 +284,7 @@ const zoom = computed(() =>
 const moving = computed(() => ready.value && !reducedMotion.value)
 const sceneStyle = computed(() => getSceneStyle(zoom.value, moving.value))
 
-// the form page is drawn as large as the clear part allows, so Submit stays left of the fade
+// the form page is drawn as large as the window allows, so Submit stays inside it
 const formSite = computed(() => preview.form.site || '')
 const formStyle = computed(() => {
   const needs = formSite.value ? 480 : 528
@@ -436,13 +398,9 @@ const page = computed(() => {
 /* The welcome copy says where it is, so the pane's copy can start there. */
 function place() {
   const rect = box.value?.getBoundingClientRect()
-  const rootRect = root.value?.getBoundingClientRect()
-  if (!rect || !rootRect) return
-  emit('place', {
-    left: rect.left,
-    top: rect.top,
-    fadeTop: rootRect.bottom - rootRect.height * 0.4,
-  })
+  if (!rect) return
+  const { left, top, width, height } = rect
+  emit('place', { left, top, width, height })
 }
 if (props.welcome) {
   useResizeObserver(root, () => {
@@ -486,7 +444,10 @@ watch(
 )
 onMounted(aim)
 
-/* The pane's copy: drawn at the welcome window's place first, then eased into the pane. */
+/*
+ * The pane's copy: drawn at the welcome window's place and size first, then
+ * eased into the pane. The app inside reflows as the window narrows.
+ */
 const glide = ref(null)
 const sampleLayer = ref(false)
 let glideTimer
@@ -494,17 +455,22 @@ onMounted(() => {
   const from = props.arriveFrom
   if (props.welcome || !from) return
   const rect = box.value.getBoundingClientRect()
+  // the box keeps its start edge as it resizes: in RTL that is its right edge
+  const rtl = getComputedStyle(box.value).direction === 'rtl'
   sampleLayer.value = true
   glide.value = {
-    x: from.left - rect.left,
+    x: rtl ? from.left + from.width - rect.right : from.left - rect.left,
     y: from.top - rect.top,
+    width: from.width,
+    height: from.height,
     moving: false,
   }
   if (reducedMotion.value)
     glide.value = { x: 0, y: 0, moving: false, hidden: true }
   const start = () =>
     afterPaint(() => {
-      glide.value = { x: 0, y: 0, moving: true }
+      const { width, height } = rect
+      glide.value = { x: 0, y: 0, width, height, moving: true }
       shown.value = target.value
       glideTimer = setTimeout(() => {
         glide.value = null
@@ -524,24 +490,23 @@ onBeforeUnmount(() => {
 
 const boxStyle = computed(() => {
   const style = {
-    insetInlineStart: `${boxLeft.value}px`,
-    top: props.welcome ? `-${INSET}px` : `${BAR - BAR_OVERLAP}px`,
-    width: `${boxWidth.value}px`,
-    height: props.welcome
-      ? `${viewHeight.value - HEADER}px`
-      : `calc(100% - ${BAR - BAR_OVERLAP}px)`,
+    '--flow-setup-scale': SCALE,
+    ...getBoxPlace({ welcome: props.welcome, viewWidth: viewWidth.value }),
   }
   if (!glide.value) return style
-  const { x, y, moving, hidden } = glide.value
+  const { x, y, width, height, moving, hidden } = glide.value
   return {
     ...style,
+    ...(width && { width: `${width}px`, height: `${height}px` }),
     transform: x || y ? `translate(${x}px, ${y}px)` : undefined,
     opacity: hidden ? 0 : 1,
     transition: !moving
       ? 'none'
       : reducedMotion.value
         ? 'opacity 200ms ease-out'
-        : 'transform 500ms cubic-bezier(.2,.8,.2,1)',
+        : ['transform', 'width', 'height']
+            .map((property) => `${property} 500ms cubic-bezier(.2,.8,.2,1)`)
+            .join(', '),
   }
 })
 
@@ -577,5 +542,32 @@ function slugOf(title) {
 /* the pane's copy takes over from the welcome window: it does not open again */
 .flow-setup-preview-arrived :deep(.setup-preview-open) {
   animation: none;
+}
+
+/*
+ * The shared frame draws a stack of windows, the front one flush against the
+ * screen's end edge, and lays the app out wider than it shows. On the Flow
+ * screens one window stands alone with four rounded corners, and the app is
+ * laid out exactly as wide and tall as the window over --flow-setup-scale.
+ */
+.flow-setup-window :deep([data-slot='setup-preview-layer']) {
+  display: none;
+}
+.flow-setup-window :deep([data-slot='setup-preview-window']) {
+  border-inline-end-width: 1px;
+  border-radius: var(--radius-8);
+}
+.flow-setup-window-fit :deep([data-slot='setup-preview-drawing']) {
+  width: calc(100% / var(--flow-setup-scale)) !important;
+  height: calc(100% / var(--flow-setup-scale)) !important;
+  transform: scale(var(--flow-setup-scale)) !important;
+}
+/*
+ * "Open your CRM" grows the window to the screen while the frame eases the
+ * scale to 1: laid out a screen wide, the app fills the window all the way.
+ */
+.flow-setup-window-expanded :deep([data-slot='setup-preview-drawing']) {
+  width: 100vw !important;
+  height: max(100vh, calc(100% / var(--flow-setup-scale))) !important;
 }
 </style>
