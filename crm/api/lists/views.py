@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, now_datetime, parse_json
 
-from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES
+from crm.api.generic_pages import BUILT_IN_PAGE_DOCTYPES, check_doctype_opens
 from crm.api.lists.defaults import get_default_list_columns
 from crm.api.lists.query import get_link_column_names
 from crm.api.lists.view_defaults import get_standard_view_defaults
@@ -17,7 +17,14 @@ SAVED_VIEW_KEYS = ("name", "label", "dt", "type", "public", "pinned", "is_standa
 
 
 def get_views(doctype: str | None) -> list[dict]:
-	"""The saved views the user can see, each with is_default for the user's default view of its DocType."""
+	"""The saved views the user can see, each with is_default for the user's default view of its DocType.
+
+	The user must read CRM View Settings and, with a doctype, be able to open it in CRM. With
+	no doctype, views of doctypes the user cannot read are left out.
+	"""
+	frappe.has_permission("CRM View Settings", "read", throw=True)
+	if doctype:
+		check_doctype_opens(doctype)
 	query = frappe.qb.get_query(
 		"CRM View Settings",
 		fields=["*"],
@@ -25,10 +32,17 @@ def get_views(doctype: str | None) -> list[dict]:
 		or_filters=get_visibility_filters(frappe.session.user),
 	)
 	views = query.run(as_dict=True)
+	if not doctype:
+		hidden = {dt for dt in {view.dt for view in views if view.dt} if not is_readable_doctype(dt)}
+		views = [view for view in views if view.dt not in hidden]
 	defaults = {dt: get_default_view_name(dt) for dt in {view.dt for view in views if view.dt}}
 	for view in views:
 		view.is_default = int(str(view.name) == defaults.get(view.dt))
 	return views
+
+
+def is_readable_doctype(doctype: str) -> bool:
+	return bool(frappe.db.exists("DocType", doctype, cache=True)) and frappe.has_permission(doctype, "read")
 
 
 class ViewSaver:
@@ -141,6 +155,7 @@ def set_default_view(name: str | int | None, doctype: str | None, view_type: str
 	"""Make a view the user's default view of its DocType; a standard view is made when missing.
 
 	Returns {name, dt}: the view and its DocType."""
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if name:
 		doctype = get_visible_view_doctype(name)
 	elif not doctype:
