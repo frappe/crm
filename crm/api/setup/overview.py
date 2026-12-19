@@ -79,7 +79,7 @@ def get_invitations() -> list[dict]:
 	return frappe.get_all(
 		"CRM Invitation",
 		filters={"status": "Pending"},
-		fields=["email", "role"],
+		fields=["name", "email", "role", "lead_owner_rule"],
 		order_by="creation asc",
 		limit=ROWS_LIMIT,
 	)

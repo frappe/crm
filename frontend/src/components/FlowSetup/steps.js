@@ -134,9 +134,18 @@ export const SECTIONS = [
     label: () => __('Owners'),
     piece: 'owners',
     summary: (status, steps) => {
-      const rule = status.lead_owner_rules?.find((entry) => !entry.disabled)
-      if (!rule || steps.owners === 'skipped') return ''
-      const count = rule.users?.length ?? 0
+      if (steps.owners === 'skipped') return ''
+      // people invited count too: they join the rule when they accept
+      const picked = (rule) =>
+        (rule.disabled ? 0 : rule.users?.length ?? 0) +
+        (status.invitations ?? []).filter(
+          (invite) => invite.lead_owner_rule === rule.name,
+        ).length
+      const rules = (status.lead_owner_rules ?? []).filter(picked)
+      // setup's own rule first: other rules on leads may be on too
+      const rule = rules.find((entry) => entry.name === 'New leads') ?? rules[0]
+      if (!rule) return ''
+      const count = picked(rule)
       return count === 1
         ? __('New leads go to one person')
         : __('{0} people take turns', [count])

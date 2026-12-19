@@ -6,6 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import get_user_by_email
 
+from crm.api.setup.lead_owners import add_invitee_to_rule
 from crm.api.team.roles import add_flow_role_on_joining, validate_no_role_profile
 from crm.utils.site_url import get_site_url
 
@@ -24,6 +25,7 @@ class CRMInvitation(Document):
 		email_sent_at: DF.Datetime | None
 		invited_by: DF.Link | None
 		key: DF.Data | None
+		lead_owner_rule: DF.Link | None
 		role: DF.Literal["", "Sales User", "Sales Manager", "System Manager"]
 		status: DF.Literal["", "Pending", "Accepted", "Expired"]
 	# end: auto-generated types
@@ -89,10 +91,16 @@ class CRMInvitation(Document):
 			self.update_module_in_user(user, "FCRM")
 		user.save(ignore_permissions=True)
 
+		# the pick ends with the invite, so it never blocks deleting the rule; links are
+		# checked before validate, so a rule deleted meanwhile must not reach the save
+		lead_owner_rule = self.lead_owner_rule
+		self.lead_owner_rule = None
 		self.status = "Accepted"
 		self.accepted_at = frappe.utils.now()
 		self.key = None
 		self.save(ignore_permissions=True)
+		if lead_owner_rule:
+			add_invitee_to_rule(lead_owner_rule, user.name)
 
 		return user, is_new_user
 
@@ -152,4 +160,5 @@ def expire_invitations(emails: list[str] | None = None):
 	for invitation in invitations_to_expire:
 		invitation = frappe.get_doc("CRM Invitation", invitation.name)
 		invitation.status = "Expired"
+		invitation.lead_owner_rule = None
 		invitation.save(ignore_permissions=True)

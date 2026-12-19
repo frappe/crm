@@ -15,26 +15,68 @@ OPEN_STATUS_TYPES = ("Open", "Ongoing", "On Hold")
 MAX_LEADS = 100
 
 
-def save_lead_owner_rule(users: list[str], rule: str) -> dict:
-	"""Turn the setup rule on for `users`, or off when there are none. Its other settings stay."""
+def save_lead_owner_rule(users: list[str], rule: str, invitees: list[str] | None = None) -> dict:
+	"""Turn the setup rule on for `users`, or off when there are none. Its other settings stay.
+
+	`invitees` join the rule when they accept their invitation; with no users yet, the rule
+	stays off until the first one does.
+	"""
+	# the invitee picks are written without the rule's own check
+	frappe.has_permission("Assignment Rule", "write", throw=True)
+	invitees = list(dict.fromkeys(email.strip().lower() for email in invitees or []))
 	exists = frappe.db.exists("Assignment Rule", LEAD_OWNER_RULE)
-	if not users and not exists:
-		return {"name": None, "rule": rule, "users": [], "disabled": True}
+	if not users and not invitees and not exists:
+		set_invitee_picks([], None)
+		return {"name": None, "rule": rule, "users": [], "disabled": True, "invitees": []}
 	doc = frappe.get_doc("Assignment Rule", LEAD_OWNER_RULE) if exists else new_rule()
 	if doc.document_type != "CRM Lead":
 		frappe.throw(_("The assignment rule {0} is not for leads").format(frappe.bold(LEAD_OWNER_RULE)))
 	if users:
 		check_crm_users(users)
+	if users or invitees:
+		# with invitees only, the rule waits empty: the first to accept turns it on
 		doc.rule = rule
 		doc.set("users", [{"user": user} for user in dict.fromkeys(users)])
 	doc.disabled = 0 if users else 1
 	doc.save() if exists else doc.insert()
+	set_invitee_picks(invitees, doc.name)
 	return {
 		"name": doc.name,
 		"rule": doc.rule,
 		"users": [row.user for row in doc.users],
 		"disabled": bool(doc.disabled),
+		"invitees": invitees,
 	}
+
+
+def set_invitee_picks(invitees: list[str], rule: str | None):
+	"""Point the invitees' pending invitations at the rule, and take it off every other one."""
+	pending = frappe.get_all(
+		"CRM Invitation", filters={"status": "Pending"}, fields=["name", "email", "lead_owner_rule"]
+	)
+	missing = set(invitees) - {row.email.lower() for row in pending}
+	if missing:
+		frappe.throw(_("These people have no pending invitation: {0}").format(", ".join(sorted(missing))))
+	for row in pending:
+		picked = rule if row.email.lower() in invitees else None
+		if row.lead_owner_rule != picked:
+			frappe.db.set_value("CRM Invitation", row.name, "lead_owner_rule", picked, update_modified=False)
+
+
+def add_invitee_to_rule(rule: str, user: str):
+	"""An invitee accepted: they join the rule. A rule that waited only on invitees turns on.
+
+	A rule changed since to hand out by weight or field keeps its own people.
+	"""
+	if not frappe.db.exists("Assignment Rule", rule):
+		return
+	doc = frappe.get_doc("Assignment Rule", rule)
+	if doc.rule not in ("Round Robin", "Load Balancing") or user in (row.user for row in doc.users):
+		return
+	if not doc.users:
+		doc.disabled = 0
+	doc.append("users", {"user": user})
+	doc.save(ignore_permissions=True)
 
 
 def new_rule():

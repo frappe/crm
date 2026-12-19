@@ -7,16 +7,20 @@ from crm.api.setup import lead_owners
 
 @frappe.whitelist(methods=["POST"])
 def save_lead_owner_rule(
-	users: list[str], rule: Literal["Round Robin", "Load Balancing"] = "Round Robin"
+	users: list[str],
+	rule: Literal["Round Robin", "Load Balancing"] = "Round Robin",
+	invitees: list[str] | None = None,
 ) -> dict:
 	"""Turn on the rule that gives new leads an owner, or turn it off.
 
 	It is the Assignment Rule "New leads" on CRM Lead, for leads made with no owner. Returns
-	name (null when no rule exists), rule, users and disabled.
-	users: the CRM users who get new leads; empty turns the rule off (assign by hand).
+	name (null when no rule exists), rule, users, disabled and invitees.
+	users: the CRM users who get new leads; empty with no invitees turns the rule off (assign by hand).
 	rule: Round Robin (take turns) or Load Balancing (fewest open leads first).
+	invitees: emails with a pending CRM invitation; each joins the rule on accepting it. With no
+	users, the rule stays off until the first invitee joins. Others lose an earlier pick.
 	"""
-	return lead_owners.save_lead_owner_rule(users, rule)
+	return lead_owners.save_lead_owner_rule(users, rule, invitees)
 
 
 @frappe.whitelist(methods=["POST"])
