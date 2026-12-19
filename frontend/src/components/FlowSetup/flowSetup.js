@@ -263,7 +263,7 @@ export function createFlowSetup({
       saved[step] = value
       // the server keeps no local statuses: those stay as they are
       state.steps = { ...getLocal(state.steps), ...result.setup_steps }
-      state.left = result.setup_left
+      state.left = result?.setup_left ?? []
     }
   }
 
@@ -381,7 +381,7 @@ export function createFlowSetup({
     state.busy = true
     try {
       const result = await call('crm.api.setup.complete_setup')
-      state.left = result.setup_left
+      state.left = result?.setup_left ?? []
     } catch (error) {
       state.busy = false
       return showError(error)
