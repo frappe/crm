@@ -163,10 +163,13 @@ class CRMDeal(Document):
 
 	def validate_status(self):
 		if self.is_new() and not self.status:
-			if frappe.db.exists("CRM Deal Status", "Qualification"):
+			# Qualification while it is the Open stage; setup can make another stage first
+			if frappe.db.exists("CRM Deal Status", {"name": "Qualification", "type": "Open"}):
 				self.status = "Qualification"
 			else:
-				self.status = frappe.get_all("CRM Deal Status", {"type": "Open"}, pluck="name")[0]
+				self.status = frappe.get_all(
+					"CRM Deal Status", {"type": "Open"}, pluck="name", order_by="position asc"
+				)[0]
 
 	def set_primary_contact(self, contact=None):
 		if not self.contacts:

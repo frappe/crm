@@ -53,7 +53,8 @@ class DealStagesUpdate:
 			"CRM Deal Status", fields=["name", "type", "probability", "color"], order_by="position asc"
 		)
 		self.open = [status for status in self.existing if status.type not in CLOSED_TYPES]
-		if len(self.open) > MAX_STAGES:
+		# the piece reads at most this many statuses: any past it would be removed unseen
+		if len(self.existing) > MAX_STAGES + len(CLOSED_TYPES):
 			frappe.throw(_("This pipeline has more than {0} deal stages").format(MAX_STAGES))
 		self.closed = [status for status in self.existing if status.type in CLOSED_TYPES]
 		self.stages = self.get_clean_stages(stages)

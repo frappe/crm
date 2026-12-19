@@ -188,6 +188,16 @@ class TestSaveDealStages(IntegrationTestCase):
 		self.save(keep(second, *rest))
 		self.assertEqual(frappe.get_all("CRM Deal Status", {"type": "Open"}, pluck="name"), [second])
 
+	def test_new_deals_start_in_the_new_first_stage(self):
+		from crm.api.settings.web_forms import _default_status
+
+		# Qualification, kept but no longer first, stops taking new deals
+		self.save([{"label": "Discovery"}, *keep(*self.open)])
+		deal = frappe.new_doc("CRM Deal")
+		deal.validate_status()
+		self.assertEqual(deal.status, "Discovery")
+		self.assertEqual(_default_status("CRM Deal"), "Discovery")
+
 	def test_more_stages_than_the_piece_shows_are_refused(self):
 		for index in range(50):
 			frappe.get_doc(doctype="CRM Deal Status", deal_status=f"Extra {index}", type="Ongoing").insert()
