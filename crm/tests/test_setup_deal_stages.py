@@ -132,6 +132,7 @@ class TestSaveDealStages(IntegrationTestCase):
 		self.assertEqual(inbound.type, "Open")
 		scoping = frappe.db.get_value("CRM Deal Status", "Scoping", ["type", "probability"], as_dict=True)
 		self.assertEqual(scoping.type, "Ongoing")
+		self.assertEqual(frappe.get_all("CRM Deal Status", {"type": "Open"}, pluck="name"), ["Inbound"])
 		low, high = (frappe.db.get_value("CRM Deal Status", name, "probability") for name in (first, second))
 		self.assertEqual(scoping.probability, round((low + high) / 2))
 		colors = frappe.get_all("CRM Deal Status", {"name": ("in", get_open_stages())}, pluck="color")
@@ -174,10 +175,24 @@ class TestSaveDealStages(IntegrationTestCase):
 			[{"name": "No such stage", "label": "Any"}],
 			[*keep(first), {"name": first, "label": "Again"}],
 			[{"label": f"Stage {index}"} for index in range(51)],
+			[{"name": [first], "label": "Any"}],
+			[{"label": 5}],
 		):
 			with self.subTest(stages=stages), self.assertRaises(frappe.ValidationError):
 				self.save(stages)
 		self.assertEqual(get_open_stages(), self.open)
+
+	def test_removed_first_stage_leaves_the_next_one_open(self):
+		# a new deal with no status starts in the Open stage, so one must remain
+		first, second, *rest = self.open
+		self.save(keep(second, *rest))
+		self.assertEqual(frappe.get_all("CRM Deal Status", {"type": "Open"}, pluck="name"), [second])
+
+	def test_more_stages_than_the_piece_shows_are_refused(self):
+		for index in range(50):
+			frappe.get_doc(doctype="CRM Deal Status", deal_status=f"Extra {index}", type="Ongoing").insert()
+		with self.assertRaises(frappe.ValidationError):
+			self.save(keep(*self.open))
 
 	def test_stage_named_in_a_condition_cannot_change(self):
 		first, second, *rest = self.open

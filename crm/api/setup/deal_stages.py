@@ -44,7 +44,8 @@ class DealStagesUpdate:
 	A stage with `name` keeps that status and renames it to `label`. A new stage is inserted.
 	An open status left out is removed: its deals move to the nearest kept stage before it, or to
 	the new first stage, so a deal never moves forward. The move is one bulk update, so no deal hooks run and no status change is
-	logged. Won and Lost stay as they are, after the open stages.
+	logged. The first stage becomes Open and the others Ongoing (On Hold stays), as a new deal
+	with no status starts in the Open one. Won and Lost stay as they are, after the open stages.
 	"""
 
 	def __init__(self, stages: list[dict]):
@@ -52,6 +53,8 @@ class DealStagesUpdate:
 			"CRM Deal Status", fields=["name", "type", "probability", "color"], order_by="position asc"
 		)
 		self.open = [status for status in self.existing if status.type not in CLOSED_TYPES]
+		if len(self.open) > MAX_STAGES:
+			frappe.throw(_("This pipeline has more than {0} deal stages").format(MAX_STAGES))
 		self.closed = [status for status in self.existing if status.type in CLOSED_TYPES]
 		self.stages = self.get_clean_stages(stages)
 		kept = {stage["name"] for stage in self.stages if stage["name"]}
@@ -80,8 +83,10 @@ class DealStagesUpdate:
 		return clean
 
 	def get_clean_stage(self, stage: dict) -> dict:
-		label = (stage.get("label") or "").strip()
-		name = stage.get("name") or None
+		label, name = stage.get("label"), stage.get("name") or None
+		if not isinstance(label, str) or not isinstance(name, str | None):
+			frappe.throw(_("A deal stage's name and label must be text"))
+		label = label.strip()
 		if not label:
 			frappe.throw(_("Give every deal stage a name"))
 		if name and name not in {status.name for status in self.open}:
@@ -187,18 +192,29 @@ class DealStagesUpdate:
 		return next((color for color in STAGE_COLORS if color not in used), STAGE_COLORS[0])
 
 	def set_order(self):
-		names = [stage["label"] for stage in self.stages]
-		known = {status.name: status.probability for status in self.existing}
-		probabilities = get_probabilities([known.get(stage["name"]) for stage in self.stages])
-		for position, (name, probability) in enumerate(zip(names, probabilities, strict=True), start=1):
+		known = {status.name: status for status in self.existing}
+		probabilities = get_probabilities(
+			[known[stage["name"]].probability if stage["name"] else None for stage in self.stages]
+		)
+		for position, (stage, probability) in enumerate(
+			zip(self.stages, probabilities, strict=True), start=1
+		):
+			current = known[stage["name"]].type if stage["name"] else None
 			frappe.db.set_value(
 				"CRM Deal Status",
-				name,
-				{"position": position, "probability": probability},
+				stage["label"],
+				{"position": position, "probability": probability, "type": get_stage_type(position, current)},
 				update_modified=False,
 			)
-		for position, status in enumerate(self.closed, start=len(names) + 1):
+		for position, status in enumerate(self.closed, start=len(self.stages) + 1):
 			frappe.db.set_value("CRM Deal Status", status.name, "position", position, update_modified=False)
+
+
+def get_stage_type(position: int, current: str | None) -> str:
+	"""Only the first stage is Open: a new deal with no status starts there. On Hold stays."""
+	if position == 1:
+		return "Open"
+	return "On Hold" if current == "On Hold" else "Ongoing"
 
 
 def get_probabilities(known: list[float | None]) -> list[float]:
