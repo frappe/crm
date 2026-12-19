@@ -178,6 +178,10 @@ class TestSetupAgent(IntegrationTestCase):
 			session_id=session.name, tool="crm__get_setup_status", args={"step": "channels"}
 		)
 		self.assertEqual(set(json.loads(reply["content"])), {"setup_steps"})
+		reply = tool_callback(
+			session_id=session.name, tool="crm__get_setup_status", args={"step": "pipeline"}
+		)
+		self.assertEqual(set(json.loads(reply["content"])), {"setup_steps", "deal_stages", "currency"})
 		step = get_setup_status.parameters["properties"]["step"]
 		self.assertNotIn("step", get_setup_status.parameters.get("required", []))
 		self.assertIn("team", json.dumps(step))

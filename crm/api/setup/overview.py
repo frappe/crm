@@ -41,6 +41,7 @@ def get_step_overview(step: str) -> dict:
 			"lead_owner_rules": get_lead_owner_rules(),
 			"unowned_leads": count_unowned_leads(),
 		},
+		"pipeline": lambda: {"deal_stages": get_deal_stages(), "currency": get_currency()},
 	}
 	part = parts.get(step)
 	return {"setup_steps": SetupProgress().steps, **(part() if part else {})}
