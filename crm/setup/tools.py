@@ -1,6 +1,7 @@
 import json
 from typing import Annotated, Literal
 
+import frappe
 from frappe.flow import ToolContext, tool
 
 # The open piece of /crm/setup, in the order CRM shows them
@@ -20,6 +21,9 @@ def get_setup_status(*, ctx: ToolContext) -> dict:
 	"""What setup has saved so far: brand, email accounts, forms, users and invites, assignment rules,
 	leads with no owner, and which steps are done or skipped. Read it before you answer about a step."""
 	from crm.api.setup import get_setup_status as setup_status
+
+	# Sales Users have Flow too and could open this agent from Flow's own chat
+	frappe.only_for("System Manager")
 
 	return setup_status()
 

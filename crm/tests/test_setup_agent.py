@@ -1,4 +1,6 @@
+import importlib
 import os
+import sys
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -14,6 +16,8 @@ from frappe.tests import IntegrationTestCase
 
 from crm.setup import agent as setup_agent
 from crm.setup.tools import fill_piece
+from crm.tests.test_home import AGENT as SALES_USER
+from crm.tests.test_home import make_user
 
 AGENT = "crm/setup"
 WRITE_TOOLS = {"create", "update", "delete", "call_api", "execute", "request_secret", "submit", "cancel"}
@@ -40,6 +44,7 @@ class TestSetupAgent(IntegrationTestCase):
 
 	def tearDown(self):
 		frappe.db.rollback()
+		frappe.clear_document_cache("Flow Settings", "Flow Settings")
 
 	def test_the_hook_syncs_an_enabled_agent_with_the_skill_and_no_write_tools(self):
 		sync_agents()
@@ -126,7 +131,24 @@ class TestSetupAgent(IntegrationTestCase):
 		self.assertIn('"website": "done"', reply["content"])
 		setup.get_setup_status.assert_called_once_with()
 
-	def test_get_agents_imports_flow_only_when_called(self):
-		# a site without Flow can still import the hook's module
-		self.assertNotIn("Agent", vars(setup_agent))
+	def test_get_setup_status_is_for_system_managers_only(self):
+		sync_agents()
+		make_user(SALES_USER, "Sales User")
+		session = new_session(AGENT, approval_mode="Ask")
+		frappe.db.set_value("Flow Session", session.name, "owner", SALES_USER)
+		setup = MagicMock()
+
+		with patch.dict("sys.modules", {"crm.api.setup": setup}):
+			reply = tool_callback(session_id=session.name, tool="crm__get_setup_status")
+
+		self.assertTrue(reply["is_error"])
+		setup.get_setup_status.assert_not_called()
+
+	def test_the_hook_module_loads_on_a_site_without_flow(self):
+		with patch.dict(sys.modules, {"frappe.flow": None}):
+			sys.modules.pop("crm.setup.agent", None)
+			module = importlib.import_module("crm.setup.agent")
+			self.assertEqual(module.SKILL, "crm/crm-setup")
+			with self.assertRaises(ImportError):
+				module.get_agents()
 		self.assertEqual([agent.name for agent in setup_agent.get_agents()], [AGENT])
