@@ -124,7 +124,7 @@ export const REGIONS = {
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
   // an empty Leads page at 1:1, laid out only as wide as the clear part: its empty state is in the middle
   page: { sidebar: 'rail', zoom: 1, fill: true },
-  // the Deals board: its first columns; on a narrow pane the later ones run off the end
+  // the Deals board: its first columns, readable as the Leads list; on a narrow pane the later ones run off the end
   deals: {
     page: 'deals',
     x: 0,
@@ -132,7 +132,7 @@ export const REGIONS = {
     w: BOARD_START + 3 * (BOARD_COLUMN + BOARD_GAP),
     h: 400,
     sidebar: 'rail',
-    least: 0.7,
+    least: 0.85,
   },
   // a deal's header with its status menu open: the stages a deal moves through
   status: {
