@@ -61,7 +61,7 @@ export function getClearWidth({ rootWidth, boxLeft, scale }) {
 // the chat and the preview share the screen 55/45
 export const CHAT_SHARE = 0.55
 // the pieces whose preview needs more width (owner's list): their window grows into the chat column's empty end
-const WIDE_PIECES = ['form', 'import', 'team']
+const WIDE_PIECES = ['form', 'import', 'team', 'pipeline']
 // the chat's text column (FlowSetupTranscript: max-w-[672px] px-4)
 const TEXT_WIDTH = 672
 const TEXT_PADDING = 16

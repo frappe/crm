@@ -46,6 +46,7 @@ describe('previewCamera', () => {
     expect(getReach('form', 792)).toBe(68)
     expect(getReach('import', 792)).toBe(68)
     expect(getReach('team', 792)).toBe(68)
+    expect(getReach('pipeline', 792)).toBe(68)
     expect(getReach('email', 792)).toBe(0)
     expect(getReach('website', 792)).toBe(0)
     // 1280: 16px each side; the window still keeps 48px from the text
