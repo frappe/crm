@@ -146,6 +146,11 @@ export function createFlowSetup({ onGuided }) {
     return true
   }
 
+  /* A piece's own line in its step: the question it asked, what the user picked. */
+  function say(kind, text) {
+    add(kind, text, openSection.value)
+  }
+
   function skipPiece(key, line) {
     return finishPiece(key, { line, status: 'skipped' })
   }
@@ -259,6 +264,7 @@ export function createFlowSetup({ onGuided }) {
     setUpMyself,
     finishPiece,
     skipPiece,
+    say,
     startChange,
     cancelChange,
     send,

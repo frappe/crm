@@ -140,6 +140,19 @@ describe('Flow setup steps', () => {
     })
   })
 
+  it("adds a piece's own lines to the open step", () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    setup.say('flow', 'Where do leads come from?')
+    setup.say('me', 'Email and a spreadsheet')
+    expect(setup.state.messages.slice(-2)).toMatchObject([
+      { kind: 'flow', text: 'Where do leads come from?', section: 'leads' },
+      { kind: 'me', text: 'Email and a spreadsheet', section: 'leads' },
+    ])
+  })
+
   it('refuses Change on a step while one of its pieces waits', async () => {
     const { setup } = start({
       setup_mode: 'flow',
