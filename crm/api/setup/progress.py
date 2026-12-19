@@ -10,7 +10,7 @@ from frappe.utils.telemetry import capture
 from crm.api.me import CRM_ALLOWED_ROLES
 
 SetupMode = Literal["flow", "guided"]
-Step = Literal["website", "channels", "email", "form", "import", "team", "owners"]
+Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
 # off: a lead channel the Channels step did not pick, so it is not a to-do
 StepStatus = Literal["done", "skipped", "off"]
 
@@ -22,6 +22,7 @@ TELEMETRY_STEPS = {
 	"import": "bring_leads",
 	"team": "invite_team",
 	"owners": "lead_owners",
+	"pipeline": "deal_stages",
 }
 
 
@@ -38,7 +39,7 @@ class SetupProgress:
 		self.started_on = values.setup_started_on or None
 		self.mode = values.setup_mode or None
 		self.flow_session = values.setup_flow_session or None
-		steps = frappe.parse_json(values.setup_steps)
+		steps = frappe.parse_json(values.setup_steps or "{}")
 		self.steps = steps if isinstance(steps, dict) else {}
 
 	def as_dict(self) -> dict:
