@@ -10,14 +10,21 @@ MAX_ROWS = 100
 
 
 class SenderLink:
-	"""Move a sender's unlinked messages that the user can see onto a lead or deal."""
+	"""Move a sender's unlinked messages onto a lead or deal: by default those the user can see."""
 
-	def __init__(self, sender: str, sender_name: str | None, doctype: str, docname: str):
+	def __init__(
+		self,
+		sender: str,
+		sender_name: str | None,
+		doctype: str,
+		docname: str,
+		messages: UnlinkedMessages | None = None,
+	):
 		self.sender = sender
 		self.sender_name = sender_name
 		self.doctype = doctype
 		self.docname = docname
-		self.messages = UnlinkedMessages(sender, user=frappe.session.user)
+		self.messages = messages or UnlinkedMessages(sender, user=frappe.session.user)
 		self.is_email = "@" in sender
 
 	def move(self) -> int:

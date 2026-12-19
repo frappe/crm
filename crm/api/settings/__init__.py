@@ -139,8 +139,10 @@ def get_form_config(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def save_form(name: str | None, form: dict) -> dict:
-	"""Create or update a CRM web form; returns its name and route.
+	"""Create or update a CRM web form; returns its name, route and public links.
 
+	Returns name, route, public_url (the form's page) and embed_code (an iframe snippet; it
+	loads only on allowed_embedding_domains).
 	name: the Web Form to update, or null to create one.
 	form: title, route, document_type (CRM Lead or CRM Deal), published, description,
 	submit_button_label, success_message, redirect_url, allowed_embedding_domains, fields

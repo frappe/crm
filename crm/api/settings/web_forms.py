@@ -15,6 +15,7 @@ import re
 
 import frappe
 from frappe import _
+from frappe.utils import escape_html, get_url
 from frappe.utils.telemetry import capture
 
 ALLOWED_DOCTYPES = ("CRM Lead", "CRM Deal")
@@ -531,7 +532,19 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	doc.crm_hidden_defaults = json.dumps(hidden) if hidden else ""
 
 	doc.save(ignore_permissions=True)
-	return {"name": doc.name, "route": doc.route}
+	public_url = get_url(f"/crm-form/{doc.route}")
+	return {
+		"name": doc.name,
+		"route": doc.route,
+		"public_url": public_url,
+		"embed_code": get_embed_code(public_url, doc.title),
+	}
+
+
+def get_embed_code(public_url: str, title: str | None) -> str:
+	"""The iframe snippet the form builder shows; the form allows it only on `allowed_embedding_domains`."""
+	title = escape_html(title or _("Web form"))
+	return f'<iframe src="{escape_html(public_url)}?embed=1" width="100%" height="640" style="border:0" title="{title}"></iframe>'
 
 
 def _check_host_conditions(doc, fields: list[dict]):

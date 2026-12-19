@@ -39,13 +39,20 @@ class UnlinkedMessages:
 	Emails on the user's email accounts; WhatsApp only for managers; calls the user received, or those
 	a manager may read. Without a user there is no such limit, as the writers need. An email sender
 	has only emails, a phone sender only WhatsApp messages and calls. With a sender there is no date
-	limit: linking moves all of the sender's history.
+	limit: linking moves all of the sender's history. With an email account, only that account's emails.
 	"""
 
-	def __init__(self, sender: str | None = None, user: str | None = None, since=None):
+	def __init__(
+		self,
+		sender: str | None = None,
+		user: str | None = None,
+		since=None,
+		email_account: str | None = None,
+	):
 		self.sender = sender
 		self.user = user
 		self.since = since
+		self.email_account = email_account
 
 	def get_all(self) -> list[SenderMessage]:
 		"""Each message as an Unmatched row source, oldest first."""
@@ -63,7 +70,7 @@ class UnlinkedMessages:
 	def get_emails(self, fields=EMAIL_FIELDS, limit: int | None = None) -> list[dict]:
 		if not self.has_channel(is_email=True):
 			return []
-		accounts = get_email_accounts(self.user) if self.user else None
+		accounts = self.get_email_accounts()
 		if accounts == []:
 			return []
 		table = frappe.qb.DocType("Communication")
@@ -85,6 +92,13 @@ class UnlinkedMessages:
 		if limit:
 			query = query.limit(limit)
 		return query.run(as_dict=True)
+
+	def get_email_accounts(self) -> list[str] | None:
+		"""The accounts to read, or None for every account."""
+		accounts = get_email_accounts(self.user) if self.user else None
+		if not self.email_account:
+			return accounts
+		return [self.email_account] if accounts is None or self.email_account in accounts else []
 
 	def get_whatsapp_rows(self, fields=WHATSAPP_FIELDS, limit: int | None = None) -> list[dict]:
 		if not self.can_see_whatsapp():
