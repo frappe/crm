@@ -1,0 +1,91 @@
+<template>
+  <div class="flex h-full bg-surface-base">
+    <Sidebar
+      width="14rem"
+      :collapsed="collapsed"
+      class="shrink-0 border-e border-outline-gray-1 !duration-[400ms] !ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:!transition-none"
+    >
+      <div class="flex h-full flex-col p-2">
+        <div class="flex h-9 items-center rounded-4 px-1">
+          <Transition v-bind="SWAP">
+            <BrandLogo
+              :key="brand.logo"
+              :model-value="brand"
+              class="h-6 max-w-12 shrink-0"
+            />
+          </Transition>
+          <div
+            class="flex min-w-0 flex-1 items-center transition-opacity duration-300"
+            :class="collapsed ? 'opacity-0' : 'ms-2'"
+          >
+            <Transition v-bind="SWAP">
+              <span
+                :key="brand.name"
+                class="truncate text-base font-medium leading-none text-ink-gray-9"
+              >
+                {{ brand.name || __('CRM') }}
+              </span>
+            </Transition>
+            <span
+              class="lucide-chevron-down ms-auto size-4 shrink-0 text-ink-gray-5"
+            />
+          </div>
+        </div>
+        <nav class="mt-2 flex flex-col gap-1">
+          <SidebarItem :label="__('Search')">
+            <template #prefix>
+              <span class="lucide-search size-4 text-ink-gray-7" />
+            </template>
+          </SidebarItem>
+          <SidebarItem :label="__('Notifications')">
+            <template #prefix>
+              <span class="lucide-bell size-4 text-ink-gray-7" />
+            </template>
+          </SidebarItem>
+          <SidebarItem
+            v-for="(item, index) in navigationItems"
+            :key="item.key"
+            :label="__(item.label)"
+            :active="item.key === 'leads'"
+            :class="index === 0 && 'mt-4'"
+          >
+            <template #prefix>
+              <component :is="item.icon" class="size-4 text-ink-gray-7" />
+            </template>
+          </SidebarItem>
+        </nav>
+      </div>
+    </Sidebar>
+    <PreviewLeads
+      class="min-w-0 flex-1"
+      :rows
+      :team
+      :planned-faint="plannedFaint"
+    />
+  </div>
+</template>
+
+<script setup>
+import PreviewLeads from './PreviewLeads.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
+import { navigationItems } from '@/utils/navigation'
+import { Sidebar, SidebarItem } from 'frappe-ui'
+
+defineProps({
+  brand: { type: Object, required: true },
+  rows: { type: Array, required: true },
+  team: { type: Array, default: null },
+  collapsed: { type: Boolean, default: false },
+  plannedFaint: { type: Boolean, default: false },
+})
+
+const SWAP = {
+  mode: 'out-in',
+  enterActiveClass:
+    'transition-opacity duration-200 motion-reduce:transition-none',
+  enterFromClass: 'opacity-0',
+  leaveActiveClass:
+    'transition-opacity duration-100 motion-reduce:transition-none',
+  leaveToClass: 'opacity-0',
+}
+</script>

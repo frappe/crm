@@ -1,0 +1,180 @@
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('frappe-ui', () => ({}))
+
+const { REGIONS, getRegionKey, getZoom, getSceneStyle } = await import(
+  '@/components/FlowSetup/preview/previewCamera'
+)
+const {
+  getLeadRows,
+  getSampleRows,
+  getTeam,
+  getPlannedOwners,
+  getPerson,
+  nameOf,
+} = await import('@/components/FlowSetup/preview/previewRows')
+
+const person = (id) => ({ name: `user:${id}` })
+
+function preview(values = {}) {
+  return { leads: [], channels: [], invites: [], owners: null, ...values }
+}
+
+describe('previewCamera', () => {
+  it('frames each piece in its region, rows by default', () => {
+    expect(getRegionKey('website')).toBe('brand')
+    expect(getRegionKey('email')).toBe('rows')
+    expect(getRegionKey('form')).toBe('form')
+    expect(getRegionKey('owners')).toBe('owners')
+    expect(getRegionKey('unknown')).toBe('rows')
+  })
+
+  it('draws a fixed-zoom region at that on-screen size', () => {
+    expect(getZoom(REGIONS.form, { clear: 900, height: 700 })).toBe(1)
+    expect(getZoom(REGIONS.form, { clear: 900, height: 700, scale: 0.5 })).toBe(
+      2,
+    )
+  })
+
+  it('fits the region into the clear part of the window', () => {
+    const region = { x: 0, y: 0, w: 400, h: 200 }
+    // (clear - 8) / 400 = 0.75 is the tighter fit
+    expect(getZoom(region, { clear: 308, height: 1000 })).toBeCloseTo(0.75)
+  })
+
+  it('never shrinks text below least, never grows past most', () => {
+    const narrow = getZoom(REGIONS.rows, { clear: 100, height: 100 })
+    expect(narrow).toBe(REGIONS.rows.least)
+    const wide = getZoom(REGIONS.rows, { clear: 5000, height: 5000 })
+    expect(wide).toBe(1)
+  })
+
+  it('keeps the on-screen size when the frame draws smaller', () => {
+    const zoom = getZoom(REGIONS.rows, {
+      clear: 5000,
+      height: 5000,
+      scale: 0.5,
+    })
+    expect(zoom * 0.5).toBe(1)
+  })
+
+  it('scales the scene from its top left and moves only when asked', () => {
+    const style = getSceneStyle(0.5, false)
+    expect(style).toMatchObject({ width: '200%', transform: 'scale(0.5)' })
+    expect(style.transition).toBe('none')
+    expect(getSceneStyle(1, true).transition).toContain('transform')
+  })
+})
+
+describe('previewRows', () => {
+  it('draws no rows before anything is picked', () => {
+    expect(getLeadRows(preview(), { region: 'rows', person })).toEqual([])
+  })
+
+  it('draws one draft row per picked channel', () => {
+    const rows = getLeadRows(preview({ channels: ['email', 'form'] }), {
+      region: 'rows',
+      person,
+    })
+    expect(rows.map((row) => row.source)).toEqual(['Email', 'Website form'])
+    expect(rows.every((row) => row.draft && row.status === 'New')).toBe(true)
+  })
+
+  it('draws three draft rows in the owners region so the rule shows', () => {
+    const rows = getLeadRows(preview(), { region: 'owners', person })
+    expect(rows).toHaveLength(3)
+  })
+
+  it('shows real leads over draft rows', () => {
+    const rows = getLeadRows(
+      preview({
+        channels: ['email'],
+        leads: [{ name: 'Lena Ford', source: 'Referral', owner: 'u1' }],
+      }),
+      { region: 'rows', person },
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      name: 'Lena Ford',
+      source: 'Referral',
+      owner: { name: 'user:u1' },
+      draft: false,
+    })
+    expect(rows[0].planned).toBeUndefined()
+  })
+
+  it('hands rows without an owner out in turns, as planned', () => {
+    const owners = { mode: 'turns', users: ['a', 'b'] }
+    const rows = getLeadRows(preview({ owners }), { region: 'owners', person })
+    expect(rows.map((row) => row.owner.name)).toEqual([
+      'user:a',
+      'user:b',
+      'user:a',
+    ])
+    expect(rows.every((row) => row.planned)).toBe(true)
+  })
+
+  it('plans one owner, or none when leads are handed out by hand', () => {
+    expect(getPlannedOwners({ mode: 'one', users: ['a', 'b'] })).toEqual(['a'])
+    expect(getPlannedOwners({ mode: 'hand', users: ['a'] })).toEqual([])
+    expect(getPlannedOwners(null)).toEqual([])
+    const rows = getLeadRows(
+      preview({ owners: { mode: 'hand', users: ['a'] } }),
+      { region: 'owners', person },
+    )
+    expect(rows.every((row) => row.owner === null)).toBe(true)
+  })
+
+  it('puts the user first in the team, then each invite once', () => {
+    const me = { email: 'me@example.com', name: 'Me', image: 'me.png' }
+    const team = getTeam(
+      preview({
+        invites: [
+          { email: 'maya.rao@example.com' },
+          { email: 'me@example.com' },
+          { email: '' },
+        ],
+      }),
+      me,
+    )
+    expect(team).toEqual([
+      { key: 'me@example.com', name: 'Me', image: 'me.png' },
+      { key: 'maya.rao@example.com', name: 'Maya.rao', invited: true },
+    ])
+  })
+
+  it('names a loaded user by id or email, an invitee from the email', () => {
+    const users = [
+      { name: 'rqokdm3285', email: 'sara@example.com', user_image: 's.png' },
+      { name: 'jane@acme.com', email: 'jane@acme.com', user_image: null },
+    ]
+    const label = (id) => `label:${id}`
+    expect(getPerson('rqokdm3285', users, label)).toEqual({
+      name: 'label:rqokdm3285',
+      image: 's.png',
+    })
+    expect(getPerson('sara@example.com', users, label).name).toBe(
+      'label:rqokdm3285',
+    )
+    expect(getPerson('jane@acme.com', users, label).name).toBe(
+      'label:jane@acme.com',
+    )
+    expect(getPerson('maya.rao@example.com', users, label)).toEqual({
+      name: 'Maya.rao',
+    })
+    expect(getPerson('maya@example.com', undefined, label).name).toBe('Maya')
+    expect(getPerson('x1y2z3', undefined, label).name).toBe('label:x1y2z3')
+  })
+
+  it('names an invitee from the email', () => {
+    expect(nameOf('sam@example.com')).toBe('Sam')
+    expect(nameOf('')).toBe('')
+  })
+
+  it('draws the welcome sample CRM with owners and sources', () => {
+    const rows = getSampleRows()
+    expect(rows.length).toBeGreaterThan(2)
+    expect(rows[0].source).toBe('Email')
+    expect(rows.every((row) => row.owner.name && row.status)).toBe(true)
+  })
+})
