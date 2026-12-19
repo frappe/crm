@@ -2,7 +2,7 @@
   <div
     class="condition-group flex w-full flex-col gap-4 rounded-6 border border-outline-gray-2 p-3"
   >
-    <template v-for="(condition, i) in conditions" :key="condition.field">
+    <template v-for="(condition, i) in conditions" :key="keyFor(condition, i)">
       <CFCondition
         v-if="Array.isArray(condition)"
         :condition="condition"
@@ -49,6 +49,16 @@ const props = defineProps({
 })
 
 const conditions = reactive(props.conditions)
+
+// a stable key per condition row, so Vue keeps each row bound to its own
+// condition instead of reusing a stale one when a row is removed or grouped
+let uid = 0
+const conditionKeys = new WeakMap()
+const keyFor = (condition, i) => {
+  if (!condition || typeof condition !== 'object') return `conjunction-${i}`
+  if (!conditionKeys.has(condition)) conditionKeys.set(condition, `c${++uid}`)
+  return conditionKeys.get(condition)
+}
 
 const getConjunction = () => {
   let conjunction = 'and'
