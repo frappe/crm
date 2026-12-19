@@ -15,12 +15,13 @@ no_cache = 1
 
 def get_context():
 	from crm.api import check_app_permission
-	from crm.api.setup.entry import should_queue_demo_data
+	from crm.api.setup.entry import fall_back_to_guided_setup, should_queue_demo_data
 
 	if not check_app_permission():
 		frappe.throw(_("You do not have permission to access Frappe CRM"), frappe.PermissionError)
 
 	redirect_to_set_password()
+	fall_back_to_guided_setup()
 	if should_queue_demo_data():
 		from crm.demo.data import queue_demo_data
 

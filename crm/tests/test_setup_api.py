@@ -135,6 +135,43 @@ class TestDemoData(IntegrationTestCase):
 		self.assertFalse(entry.should_queue_demo_data())
 
 
+class TestFallBackToGuidedSetup(IntegrationTestCase):
+	def setUp(self):
+		set_settings(
+			setup_completed=0,
+			setup_started_on=now_datetime(),
+			setup_mode="flow",
+			setup_flow_session="session-1",
+		)
+		self.queue_demo_data = self.enterContext(patch("crm.demo.data.queue_demo_data"))
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_site_that_lost_flow_goes_on_in_guided_setup_once(self):
+		with patch.object(entry, "is_setup_agent_ready", return_value=False):
+			entry.fall_back_to_guided_setup()
+			entry.fall_back_to_guided_setup()
+		state = SetupProgress().as_dict()
+		self.assertEqual((state["setup_mode"], state["setup_flow_session"]), ("guided", None))
+		self.queue_demo_data.assert_called_once()
+		self.assertTrue(entry.should_queue_demo_data())
+
+	def test_flow_path_stays_while_the_agent_can_answer(self):
+		# a later admin is not eligible, but must not end the first admin's Flow setup
+		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
+		with patch.object(entry, "is_setup_agent_ready", return_value=True):
+			entry.fall_back_to_guided_setup()
+		self.assertEqual(SetupProgress().mode, "flow")
+		self.queue_demo_data.assert_not_called()
+
+	def test_finished_setup_is_left_alone(self):
+		set_settings(setup_completed=1)
+		with patch.object(entry, "is_setup_agent_ready", return_value=False):
+			entry.fall_back_to_guided_setup()
+		self.assertEqual(SetupProgress().mode, "flow")
+
+
 class TestFlowAvailable(IntegrationTestCase):
 	def test_flow_needs_the_setup_agent(self):
 		frappe.db.delete("Flow Agent", {"name": entry.SETUP_AGENT})

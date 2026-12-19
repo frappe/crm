@@ -31,6 +31,17 @@ def should_queue_demo_data() -> bool:
 	return not progress.mode and not is_setup_agent_ready()
 
 
+def fall_back_to_guided_setup() -> None:
+	"""A site that began the Flow path and lost Flow (key removed, model gone) goes on in guided
+	Setup, as `start_setup("guided")` does. The site's agent decides, not the user, so another
+	admin opening the page cannot end the first admin's Flow setup."""
+	if not will_see_guided_setup():
+		return
+	progress = SetupProgress(for_update=True)
+	if progress.mode == "flow" and not is_setup_agent_ready():
+		progress.start("guided", None)
+
+
 def get_first_system_manager() -> str | None:
 	"""The enabled System Manager made first, Administrator left out."""
 	user = frappe.qb.DocType("User")
