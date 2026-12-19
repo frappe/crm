@@ -7,6 +7,9 @@ import { defineAsyncComponent } from 'vue'
  * Change elsewhere, `change` when Change reopens it. A branch opens only when the
  * Channels piece picks it; one it leaves out is `off`. A `local` piece's status stays
  * in the browser. `todo` names the piece in Ready's "Still to do" list when it was put off.
+ * An `extra` piece is not a setup step: Ready offers it as a pill, and Ready opens
+ * again once it is done. `region` names what the live preview frames for the
+ * piece, when that is not the piece's own key.
  */
 export const PIECES = [
   {
@@ -109,12 +112,27 @@ export const PIECES = [
     change: () => __('Changing who gets new leads.'),
   },
   {
+    key: 'pipeline',
+    section: 'pipeline',
+    extra: true,
+    component: defineAsyncComponent(() => import('./pieces/PipelinePiece.vue')),
+    ask: () => [
+      __(
+        'Deal stages are the steps a deal moves through until you win or lose it. Here is a pipeline to start from. Change anything right here.',
+      ),
+    ],
+    back: () => __('Back to your deal stages.'),
+    change: () => __('Changing your deal stages.'),
+  },
+  {
     key: 'ready',
     section: 'ready',
     component: defineAsyncComponent(() => import('./pieces/ReadyPiece.vue')),
     // the piece says it: the folded step rows above it are the summary
     ask: () => [],
     back: () => __('Back to the end of setup.'),
+    // once deal stages are set, Ready shows them on a deal
+    region: (steps) => (steps.pipeline === 'done' ? 'deal_status' : 'ready'),
   },
 ]
 
@@ -186,6 +204,17 @@ export const SECTIONS = [
         : __('{0} people take turns', [count])
     },
   },
+  {
+    key: 'pipeline',
+    label: () => __('Pipeline'),
+    piece: 'pipeline',
+    header: false,
+    // Won and Lost count, as on the board
+    summary: (status) => {
+      const line = __('{0} deal stages', [status.deal_stages?.length ?? 0])
+      return status.currency ? `${line} · ${status.currency}` : line
+    },
+  },
   { key: 'ready', label: () => __('Ready') },
 ]
 
@@ -193,9 +222,17 @@ export const BRANCHES = PIECES.filter((entry) => entry.branch)
 
 /*
  * What Ready offers next, as pills: { key, icon, label, isDone(setup), open(setup) }.
- * Empty until the follow-up tickets (deal stages, Show me around, WhatsApp, Calls) ship.
+ * Show me around, WhatsApp and Calls come with their follow-up tickets.
  */
-export const NEXT = []
+export const NEXT = [
+  {
+    key: 'pipeline',
+    icon: 'lucide-kanban',
+    label: () => __('Set up deal stages'),
+    isDone: (setup) => setup.state.steps.pipeline === 'done',
+    open: (setup) => setup.openExtra('pipeline'),
+  },
+]
 
 function getLeadCountLabel(count) {
   return count === 1 ? __('1 lead') : __('{0} leads', [count.toLocaleString()])
@@ -209,11 +246,12 @@ export function getSection(key) {
   return SECTIONS.find((entry) => entry.key === key)
 }
 
-/* The first piece with no stored status; Ready when every step has one. */
+/* The first setup step with no stored status; Ready when every step has one. */
 export function getNextPieceKey(steps) {
   return (
-    PIECES.find((entry) => entry.key !== 'ready' && !steps[entry.key])?.key ??
-    'ready'
+    PIECES.find(
+      (entry) => entry.key !== 'ready' && !entry.extra && !steps[entry.key],
+    )?.key ?? 'ready'
   )
 }
 

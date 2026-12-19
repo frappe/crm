@@ -68,6 +68,16 @@ export function getQuickFilterFields() {
   ]
 }
 
+/* The quick filter's fields, as the install sets them for CRM Deal. */
+export function getDealQuickFilterFields() {
+  return [
+    field('organization', __('Organization'), 'Link', 'CRM Organization'),
+    field('status', __('Status'), 'Link', 'CRM Deal Status'),
+    field('probability', __('Probability'), 'Percent'),
+    field('email', __('Primary Email'), 'Data', 'Email'),
+  ]
+}
+
 /* The Leads page's empty state, from the Leads list script's own, as the real page reads it. */
 export function getLeadsEmptyState(script) {
   const own = script?.emptyState || {}

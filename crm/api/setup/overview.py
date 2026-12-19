@@ -4,6 +4,7 @@ import frappe
 
 from crm.api.me import CRM_ALLOWED_ROLES
 from crm.api.settings import web_forms
+from crm.api.setup.deal_stages import get_currency, get_deal_stages
 from crm.api.setup.progress import SetupProgress
 from crm.api.setup.website import get_suggested_website
 
@@ -23,6 +24,8 @@ def get_overview() -> dict:
 		"invitations": get_invitations(),
 		"lead_owner_rules": get_lead_owner_rules(),
 		"unowned_leads": count_unowned_leads(),
+		"deal_stages": get_deal_stages(),
+		"currency": get_currency(),
 	}
 
 
@@ -38,6 +41,7 @@ def get_step_overview(step: str) -> dict:
 			"lead_owner_rules": get_lead_owner_rules(),
 			"unowned_leads": count_unowned_leads(),
 		},
+		"pipeline": lambda: {"deal_stages": get_deal_stages(), "currency": get_currency()},
 	}
 	part = parts.get(step)
 	return {"setup_steps": SetupProgress().steps, **(part() if part else {})}

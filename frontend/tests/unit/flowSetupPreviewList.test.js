@@ -82,6 +82,7 @@ const {
   getLeadsEmptyState,
   getListColumns,
   getQuickFilterFields,
+  getDealQuickFilterFields,
 } = await import('@/components/FlowSetup/preview/previewList')
 const { getFormFields } = await import(
   '@/components/FlowSetup/preview/previewForm'
@@ -165,6 +166,15 @@ describe('the preview list, as the real Leads list draws it', () => {
       'organization',
       'status',
       'source',
+    ])
+  })
+
+  it('offers the quick filters the install gives CRM Deal', () => {
+    expect(getDealQuickFilterFields().map((field) => field.fieldname)).toEqual([
+      'organization',
+      'status',
+      'probability',
+      'email',
     ])
   })
 

@@ -17,8 +17,9 @@ def get_setup_status() -> dict:
 	of the user's email, empty for free mail), brand (brand_name, brand_logo, favicon),
 	email_accounts, forms (name, title, route, doc_type, published), users (name, full_name, role), invitations (pending: name, email, role,
 	lead_owner_rule: the rule the invitee joins on accepting),
-	lead_owner_rules (name, rule, disabled, users) and unowned_leads (open leads with no owner).
-	Lists hold at most 50 rows. Needs System Manager.
+	lead_owner_rules (name, rule, disabled, users), unowned_leads (open leads with no owner),
+	deal_stages (name, type, color, deals: every deal status in order, Won and Lost last) and
+	currency (null until set). Lists hold at most 50 rows; deal_stages 52. Needs System Manager.
 	"""
 	frappe.only_for("System Manager")
 	return {
@@ -65,7 +66,7 @@ def reopen_welcome() -> dict:
 def set_step(step: Step, status: StepStatus) -> dict:
 	"""Mark a setup step done or skipped; returns the setup state.
 
-	step: website, channels, email, form, import, team or owners.
+	step: website, channels, email, form, import, team, owners or pipeline.
 	status: done, skipped (put off), or off (a lead channel not picked).
 	"""
 	frappe.only_for("System Manager")

@@ -10,7 +10,7 @@ from frappe.utils.telemetry import capture
 from crm.api.me import CRM_ALLOWED_ROLES
 
 SetupMode = Literal["flow", "guided"]
-Step = Literal["website", "channels", "email", "form", "import", "team", "owners"]
+Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
 # off: a lead channel the Channels step did not pick, so it is not a to-do
 StepStatus = Literal["done", "skipped", "off"]
 
@@ -22,6 +22,7 @@ TELEMETRY_STEPS = {
 	"import": "bring_leads",
 	"team": "invite_team",
 	"owners": "lead_owners",
+	"pipeline": "deal_stages",
 }
 
 
@@ -38,7 +39,7 @@ class SetupProgress:
 		self.started_on = values.setup_started_on or None
 		self.mode = values.setup_mode or None
 		self.flow_session = values.setup_flow_session or None
-		steps = frappe.parse_json(values.setup_steps)
+		steps = frappe.parse_json(values.setup_steps or "{}")
 		self.steps = steps if isinstance(steps, dict) else {}
 
 	def as_dict(self) -> dict:
@@ -54,9 +55,12 @@ class SetupProgress:
 	def left(self) -> list[str]:
 		"""The steps still to do: those with no status while setup is pending, and the email, web form
 		and team steps the user put off until their records exist. A lead channel counts once Channels
-		is answered. A skipped import or website is an answer, not a to-do."""
+		is answered. A skipped import or website is an answer, not a to-do. Ready's next steps
+		(OPTIONAL_STEPS) are never left."""
 		left = []
 		for step in get_args(Step):
+			if step in OPTIONAL_STEPS:
+				continue
 			status = self.steps.get(step)
 			if status is None and not self.completed and (step not in BRANCHES or "channels" in self.steps):
 				left.append(step)
@@ -153,3 +157,5 @@ def has_team() -> bool:
 # a put-off step that is done another way (in Settings, say) is no longer left
 DONE_ELSEWHERE = {"email": has_inbox, "form": has_web_form, "team": has_team}
 BRANCHES = ("email", "form", "import")
+# offered from Ready as a next step (an `extra` piece in steps.js), not a setup to-do
+OPTIONAL_STEPS = ("pipeline",)
