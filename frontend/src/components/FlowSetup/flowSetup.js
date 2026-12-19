@@ -36,6 +36,10 @@ export function createFlowSetup({ onGuided }) {
     retryFirst: false,
     // guided Setup took over; it happens once
     handedOver: false,
+    // how many leads the CRM holds, for the Leads row; Ready loads it
+    leadCount: null,
+    // setup is complete and FlowSetup.vue is opening the CRM
+    opening: false,
   })
 
   // Pieces write drafts here; the preview only reads it (shape: crm#4295).
@@ -248,6 +252,31 @@ export function createFlowSetup({ onGuided }) {
     return true
   }
 
+  async function loadLeadCount() {
+    try {
+      state.leadCount = await call('frappe.client.get_count', {
+        doctype: 'CRM Lead',
+      })
+    } catch (error) {
+      console.error('Could not count leads', error)
+    }
+  }
+
+  /* "Open your CRM": setup is complete for the site, then FlowSetup.vue plays the move into the CRM. */
+  async function openCrm() {
+    if (state.busy || state.opening) return
+    state.busy = true
+    try {
+      await call('crm.api.setup.complete_setup')
+    } catch (error) {
+      state.busy = false
+      return showError(error)
+    }
+    window.crm_setup_pending = false
+    // busy stays on: no piece or Change runs while the CRM opens
+    state.opening = true
+  }
+
   async function tryAgain() {
     if (state.typing) return
     if (state.failed) {
@@ -303,6 +332,8 @@ export function createFlowSetup({ onGuided }) {
     cancelChange,
     send,
     fillPiece,
+    loadLeadCount,
+    openCrm,
     tryAgain,
     // seams setupAgent.js fills: Flow's reply to typed text, Flow back after a failure,
     // and how a piece Flow filled ended

@@ -43,6 +43,7 @@
               :team
               :collapsed="region.sidebar === 'rail' && !expanded"
               :planned-faint="shown === 'owners'"
+              :page="expanded ? 'home' : 'leads'"
             />
             <!-- the welcome window's sample CRM fades into the user's own as the window arrives -->
             <PreviewApp

@@ -12,16 +12,19 @@ const call = vi.fn((method, args) => {
 })
 const status = reactive({ data: null, reload: vi.fn() })
 
+const toast = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   createResource: () => status,
-  toast: { error: vi.fn() },
+  toast,
 }))
 
 const { createFlowSetup, getGuidedStep } = await import(
   '@/components/FlowSetup/flowSetup'
 )
-const { getNextPieceKey } = await import('@/components/FlowSetup/steps')
+const { getNextPieceKey, getSection } = await import(
+  '@/components/FlowSetup/steps'
+)
 
 // each test's watchers live in its own scope, stopped after it
 let scope
@@ -40,7 +43,10 @@ beforeEach(() => {
   call.mockClear()
   window.needs_password_setup = false
 })
-afterEach(() => scope?.stop())
+afterEach(() => {
+  scope?.stop()
+  delete window.crm_setup_pending
+})
 
 describe('Flow setup steps', () => {
   it('opens the first piece with no status, Ready when all have one', () => {
@@ -372,5 +378,78 @@ describe('guided Setup step after the Flow path', () => {
     expect(getGuidedStep({ email: 'done', import: 'done' })).toBe('invite_team')
     window.needs_password_setup = true
     expect(getGuidedStep({})).toBeUndefined()
+  })
+})
+
+describe('Ready', () => {
+  const ALL_DONE = Object.fromEntries(
+    ['website', 'channels', 'email', 'form', 'import', 'team', 'owners'].map(
+      (key) => [key, 'done'],
+    ),
+  )
+
+  it('opens Ready with no line of its own: the folded rows are the summary', () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    expect(setup.state.open.key).toBe('ready')
+    expect(
+      setup.state.messages
+        .filter((m) => m.section === 'ready')
+        .map((m) => m.text),
+    ).toEqual(["Welcome back. Let's carry on where you left off."])
+  })
+
+  it('keeps the Leads row short, with the lead count once loaded', () => {
+    const leads = getSection('leads')
+    const steps = { email: 'done', form: 'done', import: 'skipped' }
+    expect(leads.summary({}, steps)).toBe('Email · Form')
+    expect(leads.summary({}, steps, { leadCount: 14 })).toBe(
+      'Email · Form · 14 leads',
+    )
+    expect(leads.summary({}, { import: 'done' }, { leadCount: 1 })).toBe(
+      'Sheet · 1 lead',
+    )
+  })
+
+  it('loads the lead count', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    call.mockResolvedValueOnce(14)
+    await setup.loadLeadCount()
+    expect(call).toHaveBeenLastCalledWith('frappe.client.get_count', {
+      doctype: 'CRM Lead',
+    })
+    expect(setup.state.leadCount).toBe(14)
+  })
+
+  it('completes setup, then opens the CRM and keeps everything else still', async () => {
+    window.crm_setup_pending = true
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    await setup.openCrm()
+    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup')
+    expect(window.crm_setup_pending).toBe(false)
+    expect(setup.state.opening).toBe(true)
+    expect(setup.state.busy).toBe(true)
+    setup.startChange('team')
+    expect(setup.state.open.key).toBe('ready')
+  })
+
+  it('stays on Ready when setup cannot be completed', async () => {
+    window.crm_setup_pending = true
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    call.mockRejectedValueOnce(new Error('offline'))
+    await setup.openCrm()
+    expect(toast.error).toHaveBeenCalled()
+    expect(setup.state.opening).toBe(false)
+    expect(setup.state.busy).toBe(false)
+    expect(window.crm_setup_pending).toBe(true)
+  })
+
+  it('completes setup once on a double click', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    call.mockClear()
+    await Promise.all([setup.openCrm(), setup.openCrm()])
+    const completes = call.mock.calls.filter(
+      ([method]) => method === 'crm.api.setup.complete_setup',
+    )
+    expect(completes).toHaveLength(1)
   })
 })

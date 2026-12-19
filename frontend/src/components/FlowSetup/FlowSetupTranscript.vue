@@ -12,7 +12,14 @@
           :inert="row.isOpen"
         >
           <div class="min-h-0 overflow-hidden">
-            <div class="group -ms-2 flex h-9 items-center gap-1 text-base">
+            <!-- the whole row opens its exchange, or reopens the step when it has none -->
+            <div
+              class="group -ms-2 flex h-9 items-center gap-1 text-base"
+              :class="{
+                'cursor-pointer': row.messages.length || row.canChange,
+              }"
+              @click="openRow(row)"
+            >
               <Button
                 v-if="row.messages.length"
                 variant="ghost"
@@ -23,31 +30,26 @@
                 "
                 :label="row.label"
                 :aria-expanded="Boolean(expanded[row.id])"
-                @click="toggle(row)"
+                @click.stop="toggle(row)"
               />
               <!-- after a reload a step has no exchange to show: keep its lane -->
               <span v-else class="size-7 shrink-0" />
-              <span
-                class="w-20 shrink-0 truncate text-ink-gray-5"
-                :class="{ 'cursor-pointer': row.messages.length }"
-                @click="toggle(row)"
-              >
+              <span class="w-20 shrink-0 truncate text-ink-gray-5">
                 {{ row.label }}
               </span>
               <span
                 class="min-w-0 flex-1 truncate text-ink-gray-8"
-                :class="{ 'cursor-pointer': row.messages.length }"
                 :title="row.detail"
-                @click="toggle(row)"
               >
                 {{ row.summary }}
               </span>
               <Button
-                v-if="row.piece && setup.isDone(row.section)"
+                v-if="row.canChange"
                 variant="ghost"
                 :label="__('Change')"
+                :aria-label="__('Change {0}', [row.label])"
                 :class="QUIET"
-                @click="setup.startChange(row.piece)"
+                @click.stop="setup.startChange(row.piece)"
               />
             </div>
           </div>
@@ -161,7 +163,10 @@ const rows = computed(() => {
   }
   const open = rows.findIndex((row) => row.section === setup.openSection.value)
   if (open > -1) rows.push({ ...rows.splice(open, 1)[0], isOpen: true })
-  return rows.map(describe)
+  // Ready has no folded row: its lines show only while it is open
+  return rows
+    .filter((row) => row.isOpen || getSection(row.section).piece)
+    .map(describe)
 })
 
 function describe(row) {
@@ -175,6 +180,7 @@ function describe(row) {
     messages: row.messages.filter((message) => message.text),
     label: section.label(),
     piece: section.piece,
+    canChange: Boolean(section.piece) && setup.isDone(row.section),
     detail,
     summary: getSummary(section, detail),
   }
@@ -182,13 +188,20 @@ function describe(row) {
 
 function getSummary(section, detail) {
   if (!setup.isDone(section.key)) return __('In progress')
-  const summary = section.summary?.(setup.status.data ?? {}, state.steps)
+  const summary = section.summary?.(setup.status.data ?? {}, state.steps, {
+    leadCount: state.leadCount,
+  })
   if (summary || detail) return summary || detail
   return state.steps[section.piece] === 'skipped' ? __('Skipped') : __('Done')
 }
 
 function toggle(row) {
   if (row.messages.length) expanded[row.id] = !expanded[row.id]
+}
+
+function openRow(row) {
+  if (row.messages.length) return toggle(row)
+  if (row.canChange) setup.startChange(row.piece)
 }
 
 /* The chat follows its own growth for a moment after each change, so a piece unfolds in view. */

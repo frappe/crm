@@ -1,26 +1,43 @@
 <template>
-  <!-- crm#4312 builds Ready and the "Open your CRM" hand-over -->
-  <div class="flex items-center gap-2 pt-4">
-    <Button
-      variant="solid"
-      :label="__('Open your CRM')"
-      :loading="complete.loading"
-      @click="complete.submit()"
-    />
+  <!-- the folded step rows above are the summary: this only opens the CRM -->
+  <div class="pt-8">
+    <h2 class="text-3xl font-semibold text-ink-gray-9">
+      {{ __('Your CRM is ready.') }}
+    </h2>
+    <div class="mt-4 flex items-center gap-2">
+      <Button
+        variant="solid"
+        :label="__('Open your CRM')"
+        :loading="state.busy"
+        @click="setup.openCrm()"
+      />
+    </div>
+    <template v-if="next.length">
+      <p class="mt-6 text-p-base text-ink-gray-8">
+        {{ __('What do you want to do next?') }}
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          v-for="item in next"
+          :key="item.key"
+          :icon-left="item.icon"
+          :label="item.label()"
+          @click="item.open(setup)"
+        />
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { Button, createResource } from 'frappe-ui'
-import { useRouter } from 'vue-router'
+import { NEXT } from '../steps'
+import { Button } from 'frappe-ui'
+import { computed, inject, onMounted } from 'vue'
 
-const router = useRouter()
+const setup = inject('flowSetup')
+const { state } = setup
 
-const complete = createResource({
-  url: 'crm.api.setup.complete_setup',
-  onSuccess() {
-    window.crm_setup_pending = false
-    router.replace({ name: 'Home' })
-  },
-})
+const next = computed(() => NEXT.filter((item) => !item.isDone(setup)))
+
+onMounted(setup.loadLeadCount)
 </script>

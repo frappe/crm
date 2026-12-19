@@ -48,6 +48,7 @@ export const PIECES = [
     section: 'leads',
     branch: true,
     label: () => __('Website form'),
+    short: () => __('Form'),
     component: defineAsyncComponent(() => import('./pieces/FormPiece.vue')),
     ask: () => [
       __(
@@ -62,6 +63,7 @@ export const PIECES = [
     section: 'leads',
     branch: true,
     label: () => __('Spreadsheet'),
+    short: () => __('Sheet'),
     component: defineAsyncComponent(() => import('./pieces/ImportPiece.vue')),
     ask: () => [
       __(
@@ -91,14 +93,16 @@ export const PIECES = [
     key: 'ready',
     section: 'ready',
     component: defineAsyncComponent(() => import('./pieces/ReadyPiece.vue')),
-    ask: () => [__('Your CRM is ready.')],
+    // the piece says it: the folded step rows above it are the summary
+    ask: () => [],
     back: () => __('Back to the end of setup.'),
   },
 ]
 
 /*
  * The header steps. Change on a done step reopens `piece`. `summary` is the
- * step's folded line, read back from get_setup_status, so it holds after a reload.
+ * step's folded line, read back from get_setup_status, so it holds after a reload;
+ * it stays short, so it fits the row at 1280. `leadCount` is null until Ready loads it.
  */
 export const SECTIONS = [
   {
@@ -114,10 +118,13 @@ export const SECTIONS = [
     key: 'leads',
     label: () => __('Leads'),
     piece: 'channels',
-    summary: (status, steps) =>
-      BRANCHES.filter((entry) => steps[entry.key] === 'done')
-        .map((entry) => entry.label())
-        .join(' · '),
+    summary: (status, steps, { leadCount } = {}) => {
+      const parts = BRANCHES.filter((entry) => steps[entry.key] === 'done').map(
+        (entry) => (entry.short ?? entry.label)(),
+      )
+      if (leadCount) parts.push(getLeadCountLabel(leadCount))
+      return parts.join(' · ')
+    },
   },
   {
     key: 'team',
@@ -155,6 +162,16 @@ export const SECTIONS = [
 ]
 
 export const BRANCHES = PIECES.filter((entry) => entry.branch)
+
+/*
+ * What Ready offers next, as pills: { key, icon, label, isDone(setup), open(setup) }.
+ * Empty until the follow-up tickets (deal stages, Show me around, WhatsApp, Calls) ship.
+ */
+export const NEXT = []
+
+function getLeadCountLabel(count) {
+  return count === 1 ? __('1 lead') : __('{0} leads', [count.toLocaleString()])
+}
 
 export function getPiece(key) {
   return PIECES.find((entry) => entry.key === key)
