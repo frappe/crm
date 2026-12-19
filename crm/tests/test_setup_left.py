@@ -50,6 +50,11 @@ class TestStepsLeft(IntegrationTestCase):
 		set_steps({**ANSWERED, "email": "off", "form": "off", "team": "done", "owners": "done"})
 		self.assertEqual(SetupProgress().left, [])
 
+	def test_deal_stages_are_a_next_step_not_a_to_do(self):
+		set_steps({**ANSWERED, "email": "off", "form": "off", "team": "done", "owners": "done"})
+		# setup still pending and the pipeline never opened
+		self.assertEqual(SetupProgress().left, [])
+
 	def test_progress_results_carry_the_list(self):
 		with patch("crm.api.setup.progress.capture"):
 			state = setup.set_step("email", "off")
