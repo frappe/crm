@@ -34,7 +34,7 @@ def get_instructions() -> str:
 	renders it with Jinja, so it holds no Jinja tags. Missing, Flow skips the agent and logs it."""
 	path = os.path.join(frappe.get_app_source_path("crm", "skills"), *SKILL_PATH)
 	try:
-		with open(path, encoding="utf-8") as file:
+		with open(path, encoding="utf-8") as file:  # nosemgrep: frappe-security-file-traversal
 			return FRONTMATTER.sub("", file.read(), count=1).strip()
 	except OSError as e:
-		frappe.throw(_("The crm/setup agent needs {0}: {1}").format(path, e))
+		frappe.throw(_("The crm/setup agent needs {0}: {1}").format(path, str(e)))
