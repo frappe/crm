@@ -59,7 +59,8 @@
               :planned-faint="shown === 'owners' && !play.applied"
               :applied="play.applied"
               :hot="play.hot"
-              :page="expanded ? 'home' : 'leads'"
+              :page="appPage"
+              :stages="preview.stages"
             />
             <!-- while Flow applies a save, everything but the region is veiled -->
             <div
@@ -309,6 +310,13 @@ watch(target, (key) => {
   }, 150)
 })
 const region = computed(() => REGIONS[shown.value])
+// the CRM page under the region; the form page is drawn over the Leads list
+const appPage = computed(() => {
+  if (props.expanded) return 'home'
+  return ['deals', 'deal'].includes(region.value.page)
+    ? region.value.page
+    : 'leads'
+})
 
 const zoom = computed(() =>
   props.expanded
@@ -386,13 +394,15 @@ const SETTINGS = {
   team: () => __('Users'),
   owners: () => __('Assignment rules'),
 }
+const TITLES = {
+  form: () => __('Public form'),
+  deals: () => __('Deals'),
+  deal: () => __('Deal'),
+}
 const bar = computed(() => ({
   title:
-    region.value.page === 'form'
-      ? __('Public form')
-      : shown.value === 'brand'
-        ? __('Brand')
-        : __('Leads'),
+    TITLES[region.value.page]?.() ??
+    (shown.value === 'brand' ? __('Brand') : __('Leads')),
   draft: !play.applied && hasDraft(),
   stored: SETTINGS[preview.region]?.() ?? '',
 }))
@@ -406,6 +416,7 @@ function hasDraft() {
     return preview.invites.some((invite) => !sent.includes(invite.email))
   }
   if (region.value.page === 'form') return false
+  if (region.value.page) return isStagesDraft(preview.stages, saved.deal_stages)
   return rows.value.some(
     (row) => row.draft || (row.planned && shown.value === 'owners'),
   )
@@ -426,6 +437,15 @@ const page = computed(() => {
   if (region.value.page === 'form') {
     const title = preview.form.title || __('Contact us')
     return { url: `${host}/crm-form/${slugOf(title)}`, title }
+  }
+  if (region.value.page === 'deals') {
+    return {
+      url: `${host}/crm/deals/view/kanban`,
+      title: `${__('Deals')} - ${__('Kanban')}`,
+    }
+  }
+  if (region.value.page === 'deal') {
+    return { url: `${host}/crm/deals`, title: __('Deals') }
   }
   return {
     url: `${host}/crm/leads/view/list`,
@@ -553,6 +573,12 @@ function settled() {
 
 function afterPaint(callback) {
   requestAnimationFrame(() => requestAnimationFrame(callback))
+}
+
+/* The board's stages, in order, are not the saved deal statuses. */
+function isStagesDraft(stages, saved = []) {
+  const labels = (list) => list.map((stage) => stage.label ?? stage.name)
+  return labels(stages).join('\n') !== labels(saved).join('\n')
 }
 
 function isBrandDraft(draft, saved = {}) {

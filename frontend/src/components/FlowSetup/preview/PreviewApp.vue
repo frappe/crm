@@ -61,7 +61,7 @@
             v-for="(item, index) in navigationItems"
             :key="item.key"
             :label="__(item.label)"
-            :active="item.key === page"
+            :active="item.key === (page === 'deal' ? 'deals' : page)"
             :class="index === 0 && 'mt-4'"
           >
             <template #prefix>
@@ -75,6 +75,17 @@
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <Transition v-bind="SWAP">
         <SetupPreviewHome v-if="page === 'home'" />
+        <PreviewDeals
+          v-else-if="page === 'deals'"
+          :stages
+          :hot="hot === 'stages'"
+        />
+        <PreviewDeal
+          v-else-if="page === 'deal'"
+          :stages
+          :title="brand.name"
+          :hot="hot === 'stages'"
+        />
         <PreviewLeads
           v-else
           :rows
@@ -91,6 +102,8 @@
 </template>
 
 <script setup>
+import PreviewDeal from './PreviewDeal.vue'
+import PreviewDeals from './PreviewDeals.vue'
 import PreviewLeads from './PreviewLeads.vue'
 import SetupPreviewHome from '@/components/Setup/SetupPreviewHome.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -107,8 +120,10 @@ defineProps({
   applied: { type: Boolean, default: false },
   /** The part Flow just changed glows: brand, rows, owners or team. */
   hot: { type: String, default: '' },
-  /** The page in the window: leads, or home once the CRM opens. */
+  /** The page in the window: leads, deals (the board), deal, or home once the CRM opens. */
   page: { type: String, default: 'leads' },
+  /** The deal stages the deals pages show: [{ key, label, color, deals, closed }]. */
+  stages: { type: Array, default: () => [] },
   /** The welcome story's team avatars (PreviewLeads `crew`). */
   crew: { type: Array, default: null },
   /** What just changed in the welcome story: { brand, team } glow a moment. */

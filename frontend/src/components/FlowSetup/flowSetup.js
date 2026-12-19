@@ -1,6 +1,7 @@
 import { call, createResource, getCachedResource, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 import { SECTIONS, getNextPieceKey, getPiece, isSectionDone } from './steps'
+import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
 
 /*
  * Flow plays a save in the live preview before its result line comes in (ms
@@ -70,6 +71,8 @@ export function createFlowSetup({
     form: { title: '', fields: [] },
     invites: [],
     owners: { mode: '', users: [] },
+    // the deal stages piece's draft: open stages in order, as { label, color }
+    stages: [],
     region: 'website',
   })
 
@@ -100,7 +103,7 @@ export function createFlowSetup({
     const section = getPiece(key).section
     for (const text of lines ?? getPiece(key).ask()) add('flow', text, section)
     state.open = { key, change, resume, prefill: null, path: null }
-    setupPreview.region = key
+    setupPreview.region = getPiece(key).region?.(state.steps) ?? key
   }
 
   /* After the welcome, or on a reload mid-setup: folded rows for what is done, then the next piece. */
@@ -278,10 +281,18 @@ export function createFlowSetup({
     openPiece(pieceKey, { lines: [entry.change()], change: true, resume })
   }
 
-  function cancelChange() {
+  /* An extra piece from Ready's pills: it opens like a Change, so Cancel goes back to Ready. */
+  function openExtra(pieceKey) {
+    const entry = getPiece(pieceKey)
+    if (state.busy || !entry?.extra || state.open?.key === pieceKey) return
+    openPiece(pieceKey, { change: true, resume: state.open?.key ?? 'ready' })
+  }
+
+  /* `line` is what the user said: Keep it as it was, or Not now for an extra piece. */
+  function cancelChange(line = __('Keep it as it was')) {
     if (!state.open?.change) return
     setup.settle(state.open.key, { status: 'kept' })
-    add('me', __('Keep it as it was'), openSection.value)
+    add('me', line, openSection.value)
     openAfter(state.open.resume)
   }
 
@@ -319,6 +330,30 @@ export function createFlowSetup({
     state.failed = text
     state.retryFirst = !error?.isDown && !again && Boolean(error?.kind)
     state.down = !state.retryFirst
+  }
+
+  /*
+   * Flow drafts the open piece without a typed message: `request` goes to it as
+   * the user's turn and is not shown. Its reply shows (CRM's line when it has
+   * none); a failure only leaves the piece as it is. The piece stays open to edits while Flow drafts.
+   */
+  async function draftPiece(key, request) {
+    if (state.down || state.typing || state.open?.key !== key) return false
+    state.typing = true
+    try {
+      const { text, lines = [] } =
+        (await setup.answer(request, { step: key, preview: setupPreview })) ??
+        {}
+      if (state.open?.key !== key) return false
+      if (text) say('answer', text)
+      else if (lines.length) say('flow', lines[0])
+      return true
+    } catch (error) {
+      console.warn('Flow could not draft the piece', error)
+      return false
+    } finally {
+      state.typing = false
+    }
   }
 
   /* Flow fills the open piece from what the user typed (`fill_piece`). Another step stays shut. */
@@ -444,8 +479,10 @@ export function createFlowSetup({
     say,
     sayDone,
     startChange,
+    openExtra,
     cancelChange,
     send,
+    draftPiece,
     fillPiece,
     loadLeadCount,
     openCrm,
@@ -532,6 +569,10 @@ function seedPreview(preview, data) {
   preview.brand.name ||= brand.brand_name ?? ''
   preview.brand.logo ||= brand.brand_logo ?? ''
   preview.brand.favicon ||= brand.favicon ?? ''
+  if (!preview.stages.length) {
+    const stages = getSavedStages(data)
+    preview.stages = getBoard(getSavedChips(stages.open), stages)
+  }
   if (!preview.invites.length) {
     preview.invites = (data.invitations ?? []).map((row) => ({
       email: row.email,
