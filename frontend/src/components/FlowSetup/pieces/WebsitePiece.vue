@@ -90,6 +90,7 @@
         :name="draft.name"
         :options="draft.logoOptions"
         :another-label="__('Try another logo')"
+        :aria-label="__('Change logo')"
         :hint="__('Shows in the sidebar')"
       />
     </div>
@@ -102,6 +103,7 @@
         :name="draft.name"
         :options="draft.faviconOptions"
         :another-label="__('Try another icon')"
+        :aria-label="__('Change favicon')"
         :hint="__('Shows in the browser tab')"
       />
     </div>
@@ -162,6 +164,7 @@ import {
   getSavedDraft,
   getSiteChannels,
   hasFoundAnything,
+  rememberSiteChannels,
 } from '../website'
 import { getSettings } from '@/stores/settings'
 import { Button, TextInput, call, toast } from 'frappe-ui'
@@ -173,24 +176,32 @@ const LABEL = 'w-28 shrink-0 text-base text-ink-gray-5'
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
 
-const status = setup.status.data ?? {}
 const isChange = state.open.change
 const hasSavedBrand = isChange && state.steps.website === 'done'
+// the preview holds the saved brand until this piece drafts over it
+const savedBrand = { ...setupPreview.brand }
 
-const domain = ref(state.open.prefill?.domain || status.suggested_website || '')
+const suggested = ref(
+  state.open.prefill?.domain || setup.status.data?.suggested_website || '',
+)
+const domain = ref(suggested.value)
 const stage = ref(getFirstStage())
-const draft = reactive(getSavedDraft(status.brand))
+const draft = reactive(getSavedDraft(savedBrand))
 const reading = ref(false)
 const saving = ref(false)
 let saved = false
+let alive = true
+// a brand name Flow filled in before the site was read
+let pendingName = ''
 
-// asked with the domain the server suggests; a blank one asks for it
-const hasSuggestion = Boolean(domain.value)
-const question = hasSuggestion
-  ? __('Is {0} your website?')
-      .split('{0}')
-      .map((part) => part.trim())
-  : [__('What is your website?')]
+// asked with a suggested domain; with none it asks for one
+const question = computed(() =>
+  suggested.value
+    ? __('Is {0} your website?')
+        .split('{0}')
+        .map((part) => part.trim())
+    : [__('What is your website?')],
+)
 
 function getFirstStage() {
   if (state.open.path === 'no_website') return 'none'
@@ -203,16 +214,8 @@ async function readSite() {
   reading.value = true
   try {
     const found = await call('crm.api.setup.read_website', { url })
-    setup.say(
-      'flow',
-      hasSuggestion
-        ? __('Is {0} your website?', [url])
-        : __('What is your website?'),
-    )
-    setup.say('me', __('Yes, read it'))
-    Object.assign(draft, getFoundDraft(found))
-    setup.say('flow', getFoundLine(url))
-    stage.value = 'found'
+    // the user moved on to another step while the site was read
+    if (alive) showFound(url, found)
   } catch (error) {
     toast.error(error?.messages?.[0] || __('Could not read {0}', [url]))
   } finally {
@@ -220,10 +223,23 @@ async function readSite() {
   }
 }
 
-function getFoundLine(url) {
-  return hasFoundAnything(draft)
-    ? __('Here is what I found. Click any value to fix it.')
-    : __("I couldn't read much on {0}. Fill in what you know.", [url])
+function showFound(url, found) {
+  setup.say(
+    'flow',
+    suggested.value
+      ? __('Is {0} your website?', [url])
+      : __('What is your website?'),
+  )
+  setup.say('me', __('Yes, read it'))
+  Object.assign(draft, getFoundDraft(found, savedBrand))
+  if (pendingName) draft.name = pendingName
+  setup.say(
+    'flow',
+    hasFoundAnything(found)
+      ? __('Here is what I found. Click any value to fix it.')
+      : __("I couldn't read much on {0}. Fill in what you know.", [url]),
+  )
+  stage.value = 'found'
 }
 
 function skipWebsite() {
@@ -233,19 +249,21 @@ function skipWebsite() {
 
 async function saveBrand() {
   if (saving.value || state.busy) return
-  saving.value = true
+  // busy holds Change and the header still while the brand saves
+  saving.value = state.busy = true
   try {
-    const brand = await call('crm.api.setup.save_brand', {
-      brand_name: draft.name.trim(),
-      brand_logo: draft.logo,
-      favicon: draft.favicon,
-    })
-    keepSaved(brand)
+    keepSaved(
+      await call('crm.api.setup.save_brand', {
+        brand_name: draft.name.trim(),
+        brand_logo: draft.logo,
+        favicon: draft.favicon,
+      }),
+    )
   } catch (error) {
     toast.error(error?.messages?.[0] || __('Could not save. Try again.'))
     return
   } finally {
-    saving.value = false
+    saving.value = state.busy = false
   }
   setup.finishPiece('website', {
     line: isChange ? __('Brand updated') : __('Brand saved'),
@@ -255,12 +273,20 @@ async function saveBrand() {
 /* The saved brand goes into the preview, the real sidebar and tab, and ticks lead channels. */
 function keepSaved(brand) {
   saved = true
-  Object.assign(setupPreview.brand, {
-    name: brand.brand_name,
+  // copied images are files now: a retry must not download them again
+  Object.assign(draft, {
     logo: brand.brand_logo || '',
     favicon: brand.favicon || '',
   })
-  if (!isChange) setupPreview.channels = getSiteChannels(draft)
+  Object.assign(setupPreview.brand, {
+    name: brand.brand_name,
+    logo: draft.logo,
+    favicon: draft.favicon,
+  })
+  if (!isChange) {
+    setupPreview.channels = getSiteChannels(draft)
+    rememberSiteChannels(setup, setupPreview.channels)
+  }
   getSettings()._settings.reload()
 }
 
@@ -277,11 +303,13 @@ watch(
   () => state.open?.prefill,
   (prefill) => {
     if (!prefill || reading.value) return
+    if (prefill.brand_name) {
+      pendingName = prefill.brand_name
+      if (stage.value === 'found') draft.name = pendingName
+    }
     if (prefill.domain) {
-      domain.value = prefill.domain
+      domain.value = suggested.value = prefill.domain
       stage.value = 'ask'
-    } else if (prefill.brand_name && stage.value === 'found') {
-      draft.name = prefill.brand_name
     }
   },
 )
@@ -292,12 +320,7 @@ watch(
 
 // left without saving: the preview shows the saved brand again
 onBeforeUnmount(() => {
-  if (saved) return
-  const brand = setup.status.data?.brand ?? {}
-  Object.assign(setupPreview.brand, {
-    name: brand.brand_name ?? '',
-    logo: brand.brand_logo ?? '',
-    favicon: brand.favicon ?? '',
-  })
+  alive = false
+  if (!saved) Object.assign(setupPreview.brand, savedBrand)
 })
 </script>

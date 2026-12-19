@@ -19,8 +19,7 @@
         <div>
           <Checkbox padded size="md" disabled :model-value="false">
             <template #label>
-              {{ channel.label() }}
-              <span class="text-ink-gray-4">· {{ __('later') }}</span>
+              {{ __('{0} · later', [channel.label()]) }}
             </template>
           </Checkbox>
         </div>
@@ -59,6 +58,7 @@
 
 <script setup>
 import { BRANCHES } from '../steps'
+import { isTickedFromSite } from '../website'
 import { Button, Checkbox, Tooltip } from 'frappe-ui'
 import { computed, inject, reactive, ref, watch } from 'vue'
 
@@ -83,9 +83,7 @@ const picked = reactive(
   ),
 )
 const fromSite = ref(
-  !state.open.change &&
-    state.steps.website === 'done' &&
-    setupPreview.channels.length > 0,
+  !state.open.change && isTickedFromSite(setup, setupPreview.channels),
 )
 const showElsewhere = ref(false)
 

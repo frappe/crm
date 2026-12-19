@@ -9,6 +9,7 @@
           variant="ghost"
           :label="uploading ? __('Uploading {0}%', [progress]) : __('Change')"
           :tooltip="hint"
+          :aria-label="ariaLabel"
         >
           <template #prefix>
             <Avatar shape="square" :size="size" :image="image" :label="name" />
@@ -30,6 +31,7 @@ const props = defineProps({
   size: { type: String, default: 'sm' },
   hint: { type: String, default: '' },
   anotherLabel: { type: String, required: true },
+  ariaLabel: { type: String, required: true },
 })
 const image = defineModel({ type: String, default: '' })
 
