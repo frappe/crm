@@ -125,6 +125,20 @@ describe('Flow setup steps', () => {
     expect(setup.state.open.key).toBe('team')
   })
 
+  it('reopens the email piece when a sign-in from Change lands back', () => {
+    window.history.replaceState(null, '', '/crm/setup?email_oauth=connected')
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'done' },
+    })
+    expect(setup.state.open).toMatchObject({
+      key: 'email',
+      change: true,
+      resume: 'form',
+    })
+    window.history.replaceState(null, '', '/crm/setup')
+  })
+
   it('keeps a piece as it was on cancel', () => {
     const { setup } = start({
       setup_mode: 'flow',

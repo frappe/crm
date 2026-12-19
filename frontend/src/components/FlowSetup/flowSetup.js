@@ -80,6 +80,14 @@ export function createFlowSetup({ onGuided }) {
     for (const section of SECTIONS) {
       if (isSectionDone(section.key, state.steps)) add('ok', '', section.key)
     }
+    // back from a mailbox sign-in started from Change: the email piece takes the result
+    if (!greet && hasEmailSignIn() && state.steps.email) {
+      return openPiece('email', {
+        lines: [getPiece('email').change()],
+        change: true,
+        resume: getNextPieceKey(state.steps),
+      })
+    }
     const next = getNextPieceKey(state.steps)
     const first = greet
       ? __(
@@ -275,6 +283,10 @@ export function createFlowSetup({ onGuided }) {
     retry: async () => true,
   }
   return setup
+}
+
+function hasEmailSignIn() {
+  return new URLSearchParams(window.location.search).has('email_oauth')
 }
 
 /* Guided Setup's step to open: the first one the Flow path has not covered. */
