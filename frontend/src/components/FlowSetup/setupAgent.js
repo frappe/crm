@@ -5,6 +5,8 @@ import { getPiece, getSection } from './steps'
 
 export const AGENT = 'crm/setup'
 export const FIRST_EVENT_TIMEOUT = 20_000
+// a run that has started but goes quiet this long is stuck
+export const SILENCE_TIMEOUT = 90_000
 // Flow can't reach the AI: guided Setup takes over. Any other kind is retried first.
 export const DOWN_KINDS = [
   'auth',
@@ -33,30 +35,37 @@ export class SetupAgentError extends Error {
  */
 export function createSetupAgent(
   setup,
-  { timeout = FIRST_EVENT_TIMEOUT } = {},
+  { timeout = FIRST_EVENT_TIMEOUT, silence = SILENCE_TIMEOUT } = {},
 ) {
   const { state } = setup
   let lastEventAt = 0
-  // fill_piece calls already shown, and what the current turn has to say
-  const seen = new Set()
-  let turn = { lines: [], filled: false }
+  // the typed turn in flight: what CRM has to say about it
+  let turn = null
+  // a session made for a first message whose start failed: Try again reuses it
+  let newSession = null
+  let opening = Promise.resolve()
+  // fill_piece calls: the open piece each one filled, and those CRM said "not open" to
+  const filled = new Map()
+  const told = new Set()
+  const waits = new Set()
 
-  const chat = createFlowChat({
-    onRow: () => (lastEventAt = Date.now()),
-    startChat,
-  })
+  const chat = createFlowChat({ onRow: noteEvent, startChat })
 
   async function startChat(message) {
-    const { name: session } = await call('frappe.flow.api.create_session', {
-      agent: AGENT,
-      approval_mode: 'Ask',
-    })
+    newSession ??= (
+      await call('frappe.flow.api.create_session', {
+        agent: AGENT,
+        approval_mode: 'Ask',
+      })
+    ).name
+    const session = newSession
     // stored first: a reload resumes the session
     await call('crm.api.setup.start_setup', {
       setup_mode: 'flow',
       flow_session: session,
     })
     await call('frappe.flow.api.run', { session, message })
+    newSession = null
     return { session }
   }
 
@@ -64,17 +73,23 @@ export function createSetupAgent(
   async function answer(text, { step, preview }) {
     await untilIdle()
     turn = { lines: [], filled: false }
-    const since = Date.now()
-    await sendTurn(text, withContext(text, step, preview))
-    const reply = await untilSettled(since)
-    const lines = [...turn.lines]
-    if (turn.filled && !reply.trim())
-      lines.push(__('I filled it in below. Check it, then save.'))
-    return { text: reply, lines }
+    try {
+      const since = Date.now()
+      await sendTurn(text, withContext(text, step, preview))
+      const reply = await untilSettled(since)
+      const lines = [...turn.lines]
+      if (turn.filled && !reply.trim())
+        lines.push(__('I filled it in below. Check it, then save.'))
+      return { text: reply, lines }
+    } finally {
+      turn = null
+    }
   }
 
   // A run waiting on fill_piece takes the message as the call's answer.
   async function sendTurn(text, message) {
+    if (chat.state.status === 'working')
+      throw new SetupAgentError(__('Flow is still busy'), 'request')
     if (!isPaused()) {
       return chat.ask(text, { followUp: Boolean(chat.state.session), message })
     }
@@ -86,9 +101,12 @@ export function createSetupAgent(
     }
   }
 
-  /* The piece Flow filled is saved, skipped or kept: Flow carries on in the background. */
+  /*
+   * The piece ended (saved, skipped or kept). A fill waiting for it gets the outcome and
+   * Flow carries on in the background; a fill for another step waits for that step.
+   */
   function settle(key, outcome) {
-    if (!isPaused()) return
+    if (!isPaused() || !chat.state.approval.calls.some(isFillFor(key))) return
     const saved = outcome.saved ?? getPieceState(key, setup.setupPreview)
     answerAll((entry) =>
       JSON.stringify(getOutcome(entry, key, outcome, saved)),
@@ -112,26 +130,29 @@ export function createSetupAgent(
     )
   }
 
-  // a background run (after `settle`) ends before the next message goes
+  // a reload's session is read, and a background run (after `settle`) ends, first
   async function untilIdle() {
+    await opening
     if (chat.state.status !== 'working') return
-    await untilSettled(Date.now()).catch(() => {})
+    await untilSettled(Date.now(), { firstEvent: false }).catch(() => {})
   }
 
-  /* The turn's reply once the run ends or waits; fails on run_error or no event in time. */
-  function untilSettled(since) {
+  /*
+   * The turn's reply once the run ends or waits. Fails on run_error, on no event within
+   * `timeout` of sending, or on `silence` with no event after the run started.
+   */
+  function untilSettled(since, { firstEvent = true } = {}) {
     return new Promise((resolve, reject) => {
       let stop = null
       let ended = false
       const timer = setInterval(() => {
-        if (lastEventAt >= since || Date.now() - since < timeout) return
-        chat.stop()
-        end(() =>
-          reject(
-            new SetupAgentError(__('Flow did not answer in time'), 'timeout'),
-          ),
-        )
+        const started = lastEventAt >= since || !firstEvent
+        const quiet = Date.now() - Math.max(since, lastEventAt)
+        if (quiet >= (started ? silence : timeout)) giveUp()
       }, 1000)
+      const cancel = () =>
+        end(() => reject(new SetupAgentError(__('Setup closed'), 'request')))
+      waits.add(cancel)
       // the first check runs at once: a fast run can end before this is reached
       stop = watch(() => chat.state.status, onStatus, { immediate: true })
       if (ended) stop()
@@ -145,40 +166,75 @@ export function createSetupAgent(
           end(() => resolve(chat.state.answer || ''))
         }
       }
-      function end(settle) {
+      function end(finish) {
         ended = true
+        waits.delete(cancel)
         clearInterval(timer)
         stop?.()
-        settle()
+        finish()
       }
     })
   }
 
-  /* Each new fill_piece call prefills the open piece; one for another step gets a CRM line. */
+  // the run is stopped and marked failed, so the next message is not refused as busy
+  function giveUp() {
+    chat.stop()
+    Object.assign(chat.state, {
+      status: 'error',
+      error: __('Flow did not answer in time'),
+      errorKind: 'timeout',
+      label: '',
+    })
+  }
+
+  // streamed text and tool lines count as events too; they carry no log row
+  function noteEvent() {
+    lastEventAt = Date.now()
+  }
+  const stopLive = watch(
+    () => [chat.state.answer, chat.state.label],
+    ([answer, label]) => {
+      if (answer || (label && label !== __('Working'))) noteEvent()
+    },
+  )
+
+  /*
+   * A fill_piece for the open step prefills it, again whenever that step reopens; one
+   * for another step waits for it, and the typed turn says so once.
+   */
   function showFills() {
     if (!isPaused()) return
     for (const entry of chat.state.approval.calls) {
-      if (seen.has(entry.id) || !isFillPiece(entry)) continue
-      seen.add(entry.id)
-      const { step, values, path } = entry.args || entry.arguments || {}
-      if (setup.fillPiece(step, values ?? {}, path ?? null)) turn.filled = true
-      else turn.lines.push(getNotOpenLine(step, state.steps))
+      if (!isFillPiece(entry)) continue
+      const { step, values, path } = getArgs(entry)
+      if (step === state.open?.key) {
+        if (filled.get(entry.id) === state.open) continue
+        setup.fillPiece(step, values ?? {}, path ?? null)
+        filled.set(entry.id, state.open)
+        if (turn) turn.filled = true
+      } else if (turn && !told.has(entry.id)) {
+        told.add(entry.id)
+        turn.lines.push(getNotOpenLine(step, state.steps))
+      }
     }
   }
-  const stopFills = watch(() => chat.state.approval, showFills)
+  const stopFills = watch(() => [chat.state.approval, state.open], showFills)
 
   // a reload picks the stored session up again, with any fill still waiting
   const stopResume = watch(
     () => setup.status.data?.setup_flow_session,
     (session) => {
-      if (session && !chat.state.session) chat.openChat(session)
+      const busy = chat.state.session || chat.state.status === 'working'
+      if (session && !busy) opening = chat.openChat(session)
     },
     { immediate: true },
   )
 
   function dispose() {
+    stopLive()
     stopFills()
     stopResume()
+    for (const cancel of [...waits]) cancel()
     chat.dispose()
   }
 
@@ -212,17 +268,17 @@ export function withContext(text, step, preview) {
 
 /* The answer to a fill_piece call once the open piece ends. Never the bare word "Approve". */
 export function getOutcome(entry, key, { status }, saved) {
-  const { step } = entry.args || entry.arguments || {}
-  if (!isFillPiece(entry) || step !== key) {
-    return {
-      filled: false,
-      reason: 'That step was not open. CRM opens it in turn.',
-    }
-  }
-  if (status === 'done') return { filled: true, saved }
-  if (status === 'skipped') return { filled: false, skipped: true }
-  return { filled: false, kept: true }
+  if (!isFillFor(key)(entry)) return { filled: false, reason: NOT_OPEN }
+  if (status === 'done') return { filled: true, saved, next: DONT_REFILL }
+  if (status === 'skipped')
+    return { filled: false, skipped: true, next: DONT_REFILL }
+  return { filled: false, kept: true, next: DONT_REFILL }
 }
+
+// the model reads any answer but "Approve" as "change it": say the piece is finished
+const NOT_OPEN = 'That step was not open. CRM opens it in turn.'
+const DONT_REFILL =
+  'The user finished this piece with its own button. Do not call fill_piece for it again. Reply in one short sentence, or not at all.'
 
 export function getNotOpenLine(step, steps) {
   const piece = getPiece(step)
@@ -235,6 +291,14 @@ export function getNotOpenLine(step, steps) {
 
 function isFillPiece(entry) {
   return /(^|__|\/)fill_piece$/.test(entry.name || '')
+}
+
+function isFillFor(key) {
+  return (entry) => isFillPiece(entry) && getArgs(entry).step === key
+}
+
+function getArgs(entry) {
+  return entry.args || entry.arguments || {}
 }
 
 function errorText(error) {

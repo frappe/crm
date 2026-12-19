@@ -38,9 +38,8 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { createSetupAgent, withContext, FIRST_EVENT_TIMEOUT } = await import(
-  '@/components/FlowSetup/setupAgent'
-)
+const { createSetupAgent, withContext, FIRST_EVENT_TIMEOUT, SILENCE_TIMEOUT } =
+  await import('@/components/FlowSetup/setupAgent')
 
 const said = (text) => [
   { type: 'run_started' },
@@ -159,11 +158,12 @@ describe('setup agent', () => {
     )
     const [{ answers, session }] = calls('frappe.flow.api.resume')
     expect(session).toBe('S-1')
-    expect(JSON.parse(answers.c1)).toEqual({
+    expect(JSON.parse(answers.c1)).toMatchObject({
       filled: true,
       saved: { brand_name: 'Acme Inc' },
     })
     expect(answers.c1).not.toBe('Approve')
+    expect(JSON.parse(answers.c1).next).toMatch(/Do not call fill_piece/)
     expect(setup.state.open.key).toBe('channels')
   })
 
@@ -173,7 +173,7 @@ describe('setup agent', () => {
     await setup.send('Acme')
     await setup.finishPiece('website', { saved: { brand_name: 'Acme' } })
     const [{ answers }] = calls('frappe.flow.api.resume')
-    expect(JSON.parse(answers.c1)).toEqual({
+    expect(JSON.parse(answers.c1)).toMatchObject({
       filled: true,
       saved: { brand_name: 'Acme' },
     })
@@ -207,10 +207,36 @@ describe('setup agent', () => {
       { kind: 'flow', text: "That's for Team. We'll come to it in turn." },
     ])
 
-    // the open piece saves: the waiting call learns its step was not open
+    // the fill waits for its step, and prefills it when Team opens
     await setup.finishPiece('website')
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
+    await setup.finishPiece('channels', {
+      steps: { email: 'skipped', form: 'skipped', import: 'skipped' },
+    })
+    expect(setup.state.open).toMatchObject({
+      key: 'team',
+      prefill: { invites: [{ email: 'a@acme.com', role: 'user' }] },
+    })
+    await setup.finishPiece('team')
     const [{ answers }] = calls('frappe.flow.api.resume')
-    expect(JSON.parse(answers.c1)).toMatchObject({ filled: false })
+    expect(JSON.parse(answers.c1)).toMatchObject({ filled: true })
+  })
+
+  it('fills the piece again when it reopens after a Change', async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    flow.runs.push(fills([['c1', 'channels', { channels: ['email'] }]]))
+    await setup.send('Leads come by email')
+    setup.startChange('website')
+    expect(setup.state.open.key).toBe('website')
+    await setup.finishPiece('website')
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
+    expect(setup.state.open).toMatchObject({
+      key: 'channels',
+      prefill: { channels: ['email'] },
+    })
   })
 
   it('points to Change when Flow fills a step that is done', async () => {
@@ -247,7 +273,10 @@ describe('setup agent', () => {
     await setup.send('Acme')
     await setup.skipPiece('website')
     const [{ answers }] = calls('frappe.flow.api.resume')
-    expect(JSON.parse(answers.c1)).toEqual({ filled: false, skipped: true })
+    expect(JSON.parse(answers.c1)).toMatchObject({
+      filled: false,
+      skipped: true,
+    })
   })
 
   it('does not resume when no fill_piece waits', async () => {
@@ -306,6 +335,56 @@ describe('setup agent', () => {
     expect(calls('frappe.flow.api.abort')).toHaveLength(1)
   })
 
+  it('sends the message again on Try again after a timeout', async () => {
+    vi.useFakeTimers()
+    const { setup } = start()
+    flow.runs.push([])
+    const sent = setup.send('Hello')
+    await vi.advanceTimersByTimeAsync(FIRST_EVENT_TIMEOUT + 2000)
+    await sent
+    expect(setup.state.down).toBe(true)
+
+    flow.runs.push(said('Hi.'))
+    const again = setup.tryAgain()
+    await vi.advanceTimersByTimeAsync(5000)
+    await again
+    expect(calls('frappe.flow.api.run')).toHaveLength(2)
+    expect(setup.state).toMatchObject({ down: false })
+    expect(last(setup).text).toBe('Hi.')
+  })
+
+  it('gives up on a run that goes quiet', async () => {
+    vi.useFakeTimers()
+    const { setup } = start()
+    flow.runs.push([{ type: 'run_started' }])
+    const sent = setup.send('Hello')
+    await vi.advanceTimersByTimeAsync(SILENCE_TIMEOUT + 6000)
+    await sent
+    expect(setup.state).toMatchObject({ down: true, typing: false })
+  })
+
+  it('lets a background reply finish before the next message', async () => {
+    vi.useFakeTimers()
+    const { setup } = start()
+    flow.runs.push(fills([['c1', 'website', { brand_name: 'Acme' }]]))
+    const first = setup.send('Acme')
+    await vi.advanceTimersByTimeAsync(100)
+    await first
+    // the save's resume starts a run that streams for longer than 20 s
+    flow.runs.push([{ type: 'run_started' }])
+    await setup.finishPiece('website')
+    const next = setup.send('What next?')
+    await vi.advanceTimersByTimeAsync(FIRST_EVENT_TIMEOUT + 8000)
+    expect(calls('frappe.flow.api.abort')).toHaveLength(0)
+    expect(calls('frappe.flow.api.run')).toHaveLength(1)
+    play(said('Saved.').slice(1))
+    flow.runs.push(said('Leads.'))
+    await vi.advanceTimersByTimeAsync(9000)
+    await next
+    expect(calls('frappe.flow.api.run')).toHaveLength(2)
+    expect(last(setup).text).toBe('Leads.')
+  })
+
   it('waits past 20 seconds once Flow has started answering', async () => {
     vi.useFakeTimers()
     const { setup } = start()
@@ -317,6 +396,31 @@ describe('setup agent', () => {
     await vi.advanceTimersByTimeAsync(4000)
     await sent
     expect(last(setup).text).toBe('Hi.')
+  })
+
+  it('reads the stored session before the first message after a reload', async () => {
+    play(fills([['c9', 'website', { brand_name: 'Acme' }]]))
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_flow_session: 'S-1',
+      setup_steps: {},
+    })
+    flow.runs.push(said('Changed.'))
+    // typed at once: the paused call takes it, never a refused run
+    await setup.send('Call us Acme Inc')
+    expect(calls('frappe.flow.api.run')).toHaveLength(0)
+    expect(calls('frappe.flow.api.resume')).toHaveLength(1)
+    expect(last(setup).text).toBe('Changed.')
+  })
+
+  it('ends a pending wait when the page closes', async () => {
+    const { setup, agent } = start()
+    flow.runs.push([])
+    const sent = setup.send('Hello')
+    await vi.waitFor(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+    agent.dispose()
+    await sent
+    expect(setup.state.typing).toBe(false)
   })
 
   it('picks the stored session up after a reload, with its waiting fill', async () => {
@@ -346,7 +450,7 @@ describe('setup agent', () => {
     await setup.finishPiece('channels', { saved: { channels: ['email'] } })
     const [{ answers, session }] = calls('frappe.flow.api.resume')
     expect(session).toBe('S-1')
-    expect(JSON.parse(answers.c9)).toEqual({
+    expect(JSON.parse(answers.c9)).toMatchObject({
       filled: true,
       saved: { channels: ['email'] },
     })
