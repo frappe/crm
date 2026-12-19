@@ -18,6 +18,19 @@ def is_flow_setup_eligible() -> bool:
 	return frappe.session.user == get_first_system_manager() and is_flow_available()
 
 
+def should_queue_demo_data() -> bool:
+	"""Demo data fills the whole site, so a new site's own state decides, not the user.
+
+	A new site whose first System Manager can pick Flow waits for `start_setup("guided")`.
+	"""
+	if not will_see_guided_setup():
+		return False
+	progress = SetupProgress()
+	if not progress.started_on or progress.mode == "guided":
+		return True
+	return not progress.mode and not is_setup_agent_ready()
+
+
 def get_first_system_manager() -> str | None:
 	"""The enabled System Manager made first, Administrator left out."""
 	user = frappe.qb.DocType("User")
@@ -38,13 +51,16 @@ def get_first_system_manager() -> str | None:
 
 
 def is_flow_available() -> bool:
-	"""Flow is installed, the setup agent is on and its model can answer, and the user may chat."""
+	"""The setup agent can answer and the user may chat."""
+	return is_setup_agent_ready() and frappe.has_permission("Flow Session", "create")
+
+
+def is_setup_agent_ready() -> bool:
+	"""Flow is installed, the setup agent is on and its model can answer."""
 	try:
 		from frappe.flow.lib.model import agent_model, usable_chat_models
 	except ImportError:
 		return False
 	if not frappe.db.get_value("Flow Agent", SETUP_AGENT, "enabled"):
 		return False
-	if agent_model(SETUP_AGENT) not in usable_chat_models():
-		return False
-	return frappe.has_permission("Flow Session", "create")
+	return agent_model(SETUP_AGENT) in usable_chat_models()

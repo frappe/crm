@@ -15,14 +15,13 @@ no_cache = 1
 
 def get_context():
 	from crm.api import check_app_permission
-	from crm.api.setup.entry import is_flow_setup_eligible
+	from crm.api.setup.entry import should_queue_demo_data
 
 	if not check_app_permission():
 		frappe.throw(_("You do not have permission to access Frappe CRM"), frappe.PermissionError)
 
 	redirect_to_set_password()
-	# the Flow-led setup has no demo data; picking guided Setup there queues it
-	if will_see_guided_setup() and not is_flow_setup_eligible():
+	if should_queue_demo_data():
 		from crm.demo.data import queue_demo_data
 
 		queue_demo_data()

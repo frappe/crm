@@ -49,9 +49,11 @@ class SetupProgress:
 		"""Store the mode and Flow session. Guided Setup queues demo data; the Flow path has none."""
 		if self.completed:
 			frappe.throw(_("Setup is already complete"))
+		if mode == "flow" and flow_session:
+			check_own_session(flow_session)
 		changed = mode != self.mode
 		self.mode = mode
-		self.flow_session = flow_session or self.flow_session
+		self.flow_session = (flow_session or self.flow_session) if mode == "flow" else None
 		frappe.db.set_single_value(
 			"FCRM Settings", {"setup_mode": self.mode, "setup_flow_session": self.flow_session}
 		)
@@ -77,3 +79,8 @@ class SetupProgress:
 	def capture(self, event: str, **properties) -> None:
 		if self.mode == "flow":
 			capture(event, "crm", properties={**properties, "setup_mode": self.mode})
+
+
+def check_own_session(flow_session: str) -> None:
+	if frappe.db.get_value("Flow Session", flow_session, "owner") != frappe.session.user:
+		frappe.throw(_("Flow Session {0} is not yours").format(flow_session), frappe.PermissionError)

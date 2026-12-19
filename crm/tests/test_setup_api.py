@@ -20,6 +20,11 @@ def set_settings(**values):
 	frappe.db.set_single_value("FCRM Settings", values)
 
 
+def make_flow_session():
+	agent = frappe.db.get_value("Flow Agent", {}, "name")
+	return frappe.get_doc(doctype="Flow Session", agent=agent).insert(ignore_permissions=True).name
+
+
 class TestSetupStatusApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = status
 	methods = frozenset({"get_setup_status", "start_setup", "set_step", "complete_setup"})
@@ -98,6 +103,34 @@ class TestFlowSetupGate(IntegrationTestCase):
 		self.assertIs(get_boot()["flow_setup_eligible"], True)
 
 
+class TestDemoData(IntegrationTestCase):
+	"""Demo data fills the whole site, so who opens the page must not decide it."""
+
+	def setUp(self):
+		set_settings(setup_completed=0, setup_started_on=now_datetime(), setup_mode=None)
+
+	def test_new_site_waits_for_the_first_admins_pick_when_flow_can_chat(self):
+		with patch.object(entry, "is_setup_agent_ready", return_value=True):
+			self.assertFalse(entry.should_queue_demo_data())
+			set_settings(setup_mode="flow")
+			self.assertFalse(entry.should_queue_demo_data())
+			set_settings(setup_mode="guided")
+			self.assertTrue(entry.should_queue_demo_data())
+
+	def test_new_site_without_flow_gets_demo_data_as_before(self):
+		with patch.object(entry, "is_setup_agent_ready", return_value=False):
+			self.assertTrue(entry.should_queue_demo_data())
+
+	def test_old_site_gets_demo_data_as_before(self):
+		set_settings(setup_started_on=None)
+		with patch.object(entry, "is_setup_agent_ready", return_value=True):
+			self.assertTrue(entry.should_queue_demo_data())
+
+	def test_finished_setup_gets_none(self):
+		set_settings(setup_completed=1, setup_started_on=None)
+		self.assertFalse(entry.should_queue_demo_data())
+
+
 class TestFlowAvailable(IntegrationTestCase):
 	def test_flow_needs_the_setup_agent(self):
 		frappe.db.delete("Flow Agent", {"name": entry.SETUP_AGENT})
@@ -123,12 +156,25 @@ class TestSetupProgress(IntegrationTestCase):
 			patch.object(status, "is_flow_setup_eligible", return_value=True),
 			patch("crm.demo.data.queue_demo_data") as queue_demo_data,
 		):
-			state = setup.start_setup("flow", "session-1")
-			again = setup.start_setup("flow", "session-2")
+			state = setup.start_setup("flow", make_flow_session())
+			second = make_flow_session()
+			again = setup.start_setup("flow", second)
 		self.assertEqual(state["setup_mode"], "flow")
-		self.assertEqual(again["setup_flow_session"], "session-2")
+		self.assertEqual(again["setup_flow_session"], second)
 		queue_demo_data.assert_not_called()
 		self.capture.assert_called_once_with("setup_started", "crm", properties={"setup_mode": "flow"})
+
+	def test_flow_start_takes_only_the_users_own_session(self):
+		session = make_flow_session()
+		frappe.db.set_value("Flow Session", session, "owner", SALES_USER)
+		with patch.object(status, "is_flow_setup_eligible", return_value=True):
+			self.assertRaises(frappe.PermissionError, setup.start_setup, "flow", session)
+
+	def test_guided_start_drops_the_session(self):
+		set_settings(setup_mode="flow", setup_flow_session="old-session")
+		with patch("crm.demo.data.queue_demo_data"):
+			state = setup.start_setup("guided", "ignored")
+		self.assertIsNone(state["setup_flow_session"])
 
 	def test_flow_start_needs_an_eligible_user(self):
 		with patch.object(status, "is_flow_setup_eligible", return_value=False):
@@ -247,9 +293,17 @@ class TestReadWebsite(IntegrationTestCase):
 
 class TestSaveBrand(IntegrationTestCase):
 	def test_uploaded_files_are_kept_as_they_are(self):
-		saved = setup.save_brand("  Acme  ", "/files/acme.png", None)
-		self.assertEqual(saved, {"brand_name": "Acme", "brand_logo": "/files/acme.png", "favicon": None})
+		set_settings(favicon="/files/old.ico")
+		saved = setup.save_brand("  Acme  ", "/files/acme.png")
+		self.assertEqual(
+			saved, {"brand_name": "Acme", "brand_logo": "/files/acme.png", "favicon": "/files/old.ico"}
+		)
 		self.assertEqual(frappe.db.get_single_value("FCRM Settings", "brand_name"), "Acme")
+
+	def test_empty_value_removes_an_image(self):
+		set_settings(brand_logo="/files/old.png")
+		saved = setup.save_brand("Acme", "")
+		self.assertFalse(saved["brand_logo"])
 
 	def test_web_images_are_copied_into_a_file(self):
 		with patch.object(website, "download_image", return_value=(PNG, ".png")):

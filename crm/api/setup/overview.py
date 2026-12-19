@@ -10,6 +10,7 @@ ROWS_LIMIT = 50
 
 
 def get_overview() -> dict:
+	"""For System Managers only, so child rows and counts are read without permission queries."""
 	return {
 		**SetupProgress().as_dict(),
 		"brand": get_brand(),

@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 import frappe
 import requests
 from frappe import _
+from urllib3.util import Retry
 
 from crm.automation.reference_flows import FREE_EMAIL_DOMAINS
 from crm.domain_enrichment import pipeline
@@ -106,8 +107,11 @@ def download_image(url: str) -> tuple[bytes, str]:
 	from frappe.utils.safe_exec import get_safe_request_session, validate_request_url
 
 	validate_request_url(url)
+	session = get_safe_request_session()
+	for adapter in set(session.adapters.values()):
+		adapter.max_retries = Retry(total=0, read=False)  # the guarded session retries 5 times
 	try:
-		with get_safe_request_session().get(url, timeout=IMAGE_TIMEOUT, stream=True) as response:
+		with session.get(url, timeout=IMAGE_TIMEOUT, stream=True) as response:
 			extension = get_image_extension(url, response.headers.get("Content-Type", ""))
 			if not response.ok or not extension:
 				frappe.throw(_("Could not use the image at {0}. Upload it instead.").format(url))
