@@ -56,8 +56,18 @@
               :crew="welcome ? getStoryTeam(frame) : null"
               :glow="welcome ? frame.glow : {}"
               :collapsed="region.sidebar === 'rail' && !expanded"
-              :planned-faint="shown === 'owners'"
+              :planned-faint="shown === 'owners' && !play.applied"
+              :applied="play.applied"
+              :hot="play.hot"
               :page="expanded ? 'home' : 'leads'"
+            />
+            <!-- while Flow applies a save, everything but the region is veiled -->
+            <div
+              v-if="veil"
+              aria-hidden="true"
+              class="pointer-events-none absolute z-20 border-outline-gray-1 transition-opacity duration-300"
+              :class="play.on ? 'opacity-70' : 'opacity-0'"
+              :style="veil"
             />
             <!-- the welcome window's sample CRM fades into the user's own as the window arrives -->
             <PreviewApp
@@ -77,6 +87,13 @@
               <PreviewForm :form="preview.form" :brand :site="formSite" />
             </div>
           </div>
+          <!-- Flow applying a save: its cursor, in the app's pixels -->
+          <FlowSetupCursor
+            v-bind="cursorSpot"
+            :label="play.label"
+            :shown="play.on"
+            :pressed="play.pressed"
+          />
         </div>
       </SetupPreviewFrame>
     </div>
@@ -107,18 +124,61 @@
       ]"
       :style="welcome ? null : { top: `${arriveFrom.fadeTop}px` }"
     />
+    <!-- above the window: what it shows, whether that is a draft, and where the setting is kept -->
+    <div
+      v-if="!welcome"
+      class="absolute inset-x-0 top-0 flex h-9 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
+      :class="glide && 'opacity-0'"
+    >
+      <span class="truncate text-base text-ink-gray-5">
+        {{ __('Your CRM · {0}', [bar.title]) }}
+      </span>
+      <Badge v-if="bar.draft" theme="amber" :label="__('Draft')" />
+      <span
+        v-if="bar.stored"
+        class="flex shrink-0 items-center gap-1 text-base text-ink-gray-5"
+      >
+        <span class="lucide-settings size-4" aria-hidden="true" />
+        {{ __('Settings') }}
+        <span
+          class="lucide-chevron-right size-4 text-ink-gray-4 rtl:rotate-180"
+          aria-hidden="true"
+        />
+        {{ bar.stored }}
+      </span>
+    </div>
+    <!-- under the window: what Flow is doing, then Done -->
+    <div
+      v-if="!welcome"
+      role="status"
+      :aria-hidden="!play.on"
+      class="absolute bottom-0 start-10 z-40 flex h-10 items-center gap-1.5 text-base text-ink-gray-6 transition-opacity duration-200"
+      :class="!play.on && 'opacity-0'"
+    >
+      <span
+        v-if="play.done"
+        class="lucide-check size-4 text-ink-green-5"
+        aria-hidden="true"
+      />
+      <FlowIcon v-else class="size-4" aria-hidden="true" />
+      {{ play.done ? __('Done') : __('Applying…') }}
+    </div>
   </div>
 </template>
 
 <script setup>
 import CRMLogo from '@/components/Icons/CRMLogo.vue'
+import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import FlowSetupCursor from './FlowSetupCursor.vue'
 import PreviewApp from './preview/PreviewApp.vue'
 import PreviewForm from './preview/PreviewForm.vue'
+import { useApplyPlay } from './preview/applyPlay'
 import {
   REGIONS,
   getRegionKey,
   getSceneStyle,
+  getSpot,
+  getVeilStyle,
   getZoom,
 } from './preview/previewCamera'
 import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
@@ -133,7 +193,7 @@ import {
 import { usersStore } from '@/stores/users'
 import { storeToRefs } from 'pinia'
 import { SetupPreviewFrame } from '@framework/ui/components/SetupFlow'
-import { Avatar } from 'frappe-ui'
+import { Avatar, Badge } from 'frappe-ui'
 import {
   useElementSize,
   usePreferredReducedMotion,
@@ -185,6 +245,9 @@ const me = computed(() => {
 const INSET = 40
 const FADE = 80
 const HEADER = 48
+// the bar above the pane's window; it sits partly in the frame's top padding
+const BAR = 36
+const BAR_OVERLAP = 16
 
 /*
  * Both copies draw the same box, so the hand-over is a move and nothing more:
@@ -288,6 +351,22 @@ const tabBrand = computed(() => {
   return sampleLayer.value ? storyBrand.value : brand.value
 })
 const doneRows = getStoryRows(STORY_DONE)
+
+// Flow applies a save: the preview plays it (applyPlay.js)
+const setup = inject('flowSetup', null)
+const play = useApplyPlay(
+  () => (props.welcome ? null : setup?.state.working),
+  () => shown.value,
+)
+const veil = computed(() => (props.expanded ? null : getVeilStyle(shown.value)))
+const cursorSpot = computed(() =>
+  getSpot(play.region, {
+    zoom: zoom.value,
+    clear: clear.value,
+    height: metrics.height,
+  }),
+)
+
 const rows = computed(() =>
   props.welcome
     ? getStoryRows(frame.value)
@@ -296,6 +375,41 @@ const rows = computed(() =>
 const team = computed(() =>
   shown.value === 'team' ? getTeam(preview, me.value) : null,
 )
+
+/*
+ * The bar's title, Draft while the window shows a brand, rows or owners not
+ * saved yet, and where a setting kept in Settings lives (the preview shows
+ * its result).
+ */
+const SETTINGS = {
+  email: () => __('Email accounts'),
+  team: () => __('Users'),
+  owners: () => __('Assignment rules'),
+}
+const bar = computed(() => ({
+  title:
+    region.value.page === 'form'
+      ? __('Public form')
+      : shown.value === 'brand'
+        ? __('Brand')
+        : __('Leads'),
+  draft: !play.applied && hasDraft(),
+  stored: SETTINGS[preview.region]?.() ?? '',
+}))
+
+// what the window shows and the server does not hold yet
+function hasDraft() {
+  const saved = setup?.status.data ?? {}
+  if (shown.value === 'brand') return isBrandDraft(brand.value, saved.brand)
+  if (shown.value === 'team') {
+    const sent = (saved.invitations ?? []).map((invite) => invite.email)
+    return preview.invites.some((invite) => !sent.includes(invite.email))
+  }
+  if (region.value.page === 'form') return false
+  return rows.value.some(
+    (row) => row.draft || (row.planned && shown.value === 'owners'),
+  )
+}
 
 function person(id) {
   return getPerson(id, allUsers.value, getUserLabel)
@@ -411,9 +525,11 @@ onBeforeUnmount(() => {
 const boxStyle = computed(() => {
   const style = {
     insetInlineStart: `${boxLeft.value}px`,
-    top: props.welcome ? `-${INSET}px` : '0px',
+    top: props.welcome ? `-${INSET}px` : `${BAR - BAR_OVERLAP}px`,
     width: `${boxWidth.value}px`,
-    height: props.welcome ? `${viewHeight.value - HEADER}px` : '100%',
+    height: props.welcome
+      ? `${viewHeight.value - HEADER}px`
+      : `calc(100% - ${BAR - BAR_OVERLAP}px)`,
   }
   if (!glide.value) return style
   const { x, y, moving, hidden } = glide.value
@@ -437,6 +553,14 @@ function settled() {
 
 function afterPaint(callback) {
   requestAnimationFrame(() => requestAnimationFrame(callback))
+}
+
+function isBrandDraft(draft, saved = {}) {
+  return (
+    draft.name !== (saved.brand_name ?? '') ||
+    draft.logo !== (saved.brand_logo ?? '') ||
+    draft.favicon !== (saved.favicon ?? '')
+  )
 }
 
 function slugOf(title) {

@@ -10,7 +10,7 @@
         <div
           data-story="brand"
           class="flex h-9 items-center rounded-4 px-1 transition-colors duration-300 motion-reduce:transition-none"
-          :class="glow.brand && 'bg-surface-amber-2'"
+          :class="(glow.brand || hot === 'brand') && 'bg-surface-amber-2'"
         >
           <Transition v-bind="SWAP">
             <!-- a brand with no logo yet shows its letter, as the welcome story's does -->
@@ -82,6 +82,8 @@
           :planned-faint="plannedFaint"
           :crew
           :crew-glow="glow.team"
+          :applied
+          :hot
         />
       </Transition>
     </div>
@@ -101,6 +103,10 @@ defineProps({
   team: { type: Array, default: null },
   collapsed: { type: Boolean, default: false },
   plannedFaint: { type: Boolean, default: false },
+  /** Flow's save is in: drafts show as saved. */
+  applied: { type: Boolean, default: false },
+  /** The part Flow just changed glows: brand, rows, owners or team. */
+  hot: { type: String, default: '' },
   /** The page in the window: leads, or home once the CRM opens. */
   page: { type: String, default: 'leads' },
   /** The welcome story's team avatars (PreviewLeads `crew`). */

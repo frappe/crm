@@ -245,6 +245,7 @@ describe('email piece', () => {
     )
     expect(setup.finishPiece).toHaveBeenCalledWith('email', {
       line: '1 lead added from email · new senders become leads',
+      applying: 'Adding your leads',
     })
   })
 

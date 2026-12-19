@@ -61,7 +61,7 @@
           <div
             v-for="(row, index) in rows"
             :key="row.key"
-            :class="row.draft && 'opacity-60'"
+            :class="row.draft && !applied && 'opacity-60'"
           >
             <ListRows v-slot="{ item, value }" :items="[row]" row-key="key">
               <ListRow :value="value">
@@ -73,7 +73,10 @@
                   >
                     <span
                       class="-mx-1.5 flex min-w-0 items-center gap-2 rounded px-1.5 py-1 text-base text-ink-gray-9"
-                      :class="[FLASH, item.flash && 'bg-surface-amber-2']"
+                      :class="[
+                        FLASH,
+                        (item.flash || hot === 'rows') && 'bg-surface-amber-2',
+                      ]"
                     >
                       <Avatar :label="item.name" size="sm" />
                       <span class="truncate">{{ item.name }}</span>
@@ -91,7 +94,11 @@
                   <span
                     :data-story="`owner-${index}`"
                     class="-mx-1.5 flex min-h-7 min-w-0 items-center rounded px-1.5"
-                    :class="[FLASH, item.ownerFlash && 'bg-surface-amber-2']"
+                    :class="[
+                      FLASH,
+                      (item.ownerFlash || hot === 'owners') &&
+                        'bg-surface-amber-2',
+                    ]"
                   >
                     <Transition v-bind="OWNER_IN">
                       <span
@@ -163,7 +170,11 @@
             <div
               v-for="person in team"
               :key="person.key"
-              class="flex h-8 items-center gap-2 px-2 text-base text-ink-gray-8"
+              class="flex h-8 items-center gap-2 rounded px-2 text-base text-ink-gray-8"
+              :class="[
+                FLASH,
+                person.invited && hot === 'team' && 'bg-surface-amber-2',
+              ]"
             >
               <Avatar :label="person.name" :image="person.image" size="sm" />
               <span class="min-w-0 flex-1 truncate">{{ person.name }}</span>
@@ -200,6 +211,10 @@ defineProps({
   crew: { type: Array, default: null },
   /** The team avatars just changed: they glow a moment. */
   crewGlow: { type: Boolean, default: false },
+  /** Flow's save is in: draft rows show as saved. */
+  applied: { type: Boolean, default: false },
+  /** The part Flow just changed glows: rows, owners or team. */
+  hot: { type: String, default: '' },
 })
 
 // what just changed glows a moment

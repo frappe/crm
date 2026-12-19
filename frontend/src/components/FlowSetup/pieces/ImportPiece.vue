@@ -278,7 +278,10 @@ async function importLeads() {
 
 /* A failed save keeps the result on screen, with Continue to try again. */
 async function finish(outcome) {
-  const done = await setup.finishPiece('import', { line: getLine(outcome) })
+  const done = await setup.finishPiece('import', {
+    line: getLine(outcome),
+    applying: __('Adding your leads'),
+  })
   if (!done) stage.value = 'imported'
 }
 

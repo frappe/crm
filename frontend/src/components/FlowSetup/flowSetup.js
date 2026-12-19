@@ -3,6 +3,19 @@ import { computed, reactive, watch } from 'vue'
 import { SECTIONS, getNextPieceKey, getPiece, isSectionDone } from './steps'
 
 /*
+ * Flow plays a save in the live preview before its result line comes in (ms
+ * from the start): its cursor presses, the change comes in, the changed part
+ * glows; then the status line says Done and the line lands.
+ */
+export const APPLY_TIMES = {
+  press: 600,
+  applied: 720,
+  glow: 1450,
+  done: 1500,
+  after: 700,
+}
+
+/*
  * The Flow-led setup's state: the transcript, the open piece and the step
  * statuses. CRM drives the steps; the server keeps the statuses. Pieces save
  * through CRM APIs, then call `finishPiece`. FlowSetup.vue makes one with
@@ -40,6 +53,8 @@ export function createFlowSetup({ onGuided }) {
     leadCount: null,
     // setup is complete and FlowSetup.vue is opening the CRM
     opening: false,
+    // { piece, label, done }: Flow plays a save in the live preview (`sayDone`)
+    working: null,
   })
 
   // Pieces write drafts here; the preview only reads it (shape: crm#4295).
@@ -136,11 +151,20 @@ export function createFlowSetup({ onGuided }) {
 
   /*
    * A piece is saved or skipped. `steps` marks other steps too, such as the
-   * branches Channels did not pick; `queue` opens these pieces next.
+   * branches Channels did not pick; `queue` opens these pieces next. With
+   * `applying` (what Flow is doing, such as "Setting your brand"), the save
+   * plays in the live preview before the line comes in.
    */
   async function finishPiece(
     key,
-    { line, status: pieceStatus = 'done', steps = {}, queue, saved } = {},
+    {
+      line,
+      status: pieceStatus = 'done',
+      steps = {},
+      queue,
+      saved,
+      applying,
+    } = {},
   ) {
     if (state.busy || state.open?.key !== key) return false
     state.busy = true
@@ -154,11 +178,12 @@ export function createFlowSetup({ onGuided }) {
     }
     const { change, resume } = state.open
     setup.settle(key, { status: pieceStatus, saved })
-    if (line) add('ok', line, getPiece(key).section)
+    // reload under the play, so the preview's Draft badge reads fresh data when it ends
+    status.reload()
+    if (line) await sayDone(line, { applying })
     if (queue)
       state.queue = queue.filter((next) => state.steps[next] !== 'done')
     else state.queue = state.queue.filter((next) => next !== key)
-    status.reload()
     openAfter(change ? resume : null)
     return true
   }
@@ -166,6 +191,26 @@ export function createFlowSetup({ onGuided }) {
   /* A piece's own line in its step: the question it asked, what the user picked. */
   function say(kind, text) {
     add(kind, text, openSection.value)
+  }
+
+  /*
+   * A save's result line. `applying` plays the save in the live preview
+   * first, under that label; busy holds the chat still until the play ends.
+   */
+  async function sayDone(line, { applying } = {}) {
+    if (!applying) return say('ok', line)
+    state.busy = true
+    state.working = { piece: state.open?.key, label: applying, done: false }
+    const working = state.working
+    try {
+      await wait(APPLY_TIMES.done)
+      working.done = true
+      say('ok', line)
+      await wait(APPLY_TIMES.after)
+    } finally {
+      state.working = null
+      state.busy = false
+    }
   }
 
   function skipPiece(key, line) {
@@ -328,6 +373,7 @@ export function createFlowSetup({ onGuided }) {
     finishPiece,
     skipPiece,
     say,
+    sayDone,
     startChange,
     cancelChange,
     send,
@@ -367,6 +413,10 @@ function seedPreview(preview, data) {
       role: row.role,
     }))
   }
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function showError(error) {
