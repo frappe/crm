@@ -1,41 +1,61 @@
 /*
  * The live preview's camera. One CRM scene stays mounted; each region is a
  * transform on it. The scene's left edge never moves: the zoom brings the
- * region's far side inside the window.
+ * region's far side into the clear part of the window, left of the faded edge.
  *
  * Regions are in scene pixels. `least` and `most` are on-screen sizes (1 is
  * 1:1 with the screen), so text stays readable on a narrow pane: past `least`,
- * the far side of the region runs off the window's end. A region with `zoom`
- * is drawn at that on-screen size whatever its width.
+ * the far side of the region runs into the fade. A region with `zoom` is drawn
+ * at that on-screen size whatever its width.
  */
-// how large the window draws the app on screen: the whole window fits, so the CRM is drawn smaller
-export const SCALE = 0.8
-
-// the frame's padding around the window (!p-10)
+// the frame's padding (!py-10 !ps-10), the right fade and the page header above the welcome
 const INSET = 40
+const FADE = 80
+const HEADER = 48
 // the bar above the pane's window; it sits partly in the frame's top padding
 const BAR_TOP = 20
 
 /**
- * The box the frame draws the window in. The whole window shows, all four
- * corners: the welcome's spans the page's centred column and ends INSET
- * above the bottom of the welcome's slot; the pane's fills the pane under its bar.
+ * The box the frame draws the window in, in px. Both copies are as wide as
+ * from the welcome window's left edge to the screen's right edge, so the
+ * hand-over is a move and nothing more. The welcome's runs off the bottom of
+ * the screen; the pane's fills the pane under its bar and runs off the right.
  */
-export function getBoxPlace({ welcome, viewWidth }) {
+export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
+  const windowLeft = Math.max(24, Math.round((viewWidth - 1152) / 2))
+  const width = viewWidth - windowLeft + INSET
   if (!welcome) {
     return {
-      top: `${BAR_TOP}px`,
-      width: '100%',
+      left: 0,
+      top: BAR_TOP,
+      width,
       height: `calc(100% - ${BAR_TOP}px)`,
     }
   }
-  const windowLeft = Math.max(24, Math.round((viewWidth - 1152) / 2))
   return {
-    insetInlineStart: `${windowLeft - INSET}px`,
-    top: `-${INSET}px`,
-    width: `${viewWidth - 2 * windowLeft + 2 * INSET}px`,
-    height: `calc(100% + ${INSET}px)`,
+    left: windowLeft - INSET,
+    top: -INSET,
+    width,
+    height: `${viewHeight - HEADER}px`,
   }
+}
+
+/**
+ * The width the frame lays the app out at. SetupPreviewFrame draws it at
+ * width × 0.92 / 0.75 / appWidth: this keeps the app at 1:1, about 23% wider
+ * than the window, so its far side runs off the screen.
+ */
+export function getAppWidth(boxWidth) {
+  return Math.round(((boxWidth - INSET) * 0.92) / 0.75)
+}
+
+/**
+ * The window's clear width in app pixels: from the window's left edge to the
+ * fade on the screen's right edge. `rootWidth` is the pane's, `boxLeft` the
+ * box's place in it, `scale` how large the frame draws one app pixel.
+ */
+export function getClearWidth({ rootWidth, boxLeft, scale }) {
+  return (rootWidth - boxLeft - INSET - FADE) / scale
 }
 
 // the chat and the preview share the screen 55/45
@@ -67,18 +87,6 @@ export function getChatInset(reach) {
   return Math.max(0, reach - INSET)
 }
 
-/**
- * Where the pane's window starts its glide, as an offset from its own place:
- * the welcome window's place (`from`). The box keeps its start edge as it
- * resizes, so in RTL the offset is between the right edges.
- */
-export function getGlideStart(from, rect, rtl) {
-  return {
-    x: rtl ? from.left + from.width - rect.right : from.left - rect.left,
-    y: from.top - rect.top,
-  }
-}
-
 const RAIL = 48
 // the real sidebar's width (frappe-ui Sidebar's default)
 const SIDEBAR = 240
@@ -99,19 +107,17 @@ export const COLUMNS = {
 const ROWS_END = LIST_START + COLUMNS.name + GAP + COLUMNS.source
 const OWNERS_END = ROWS_END + GAP + COLUMNS.owner
 
-// the welcome screen's window: the whole CRM, as large as the window draws it
-const OVERVIEW = { sidebar: 'open', zoom: SCALE }
-
 export const REGIONS = {
-  overview: OVERVIEW,
+  // the welcome screen's window: the whole CRM at 1:1
+  overview: { sidebar: 'open', zoom: 1 },
   brand: { x: 0, y: 0, w: 248, h: 160, sidebar: 'open' },
   rows: { x: 0, y: 0, w: ROWS_END, h: 440, sidebar: 'rail', least: 0.85 },
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
-  // an empty Leads page: its empty state is in the middle, so the whole page shows
-  page: { ...OVERVIEW, sidebar: 'rail' },
-  // the open CRM, as "Open your CRM" will show it; on a narrow pane the far columns run off the end
+  // an empty Leads page at 1:1, laid out only as wide as the clear part: its empty state is in the middle
+  page: { sidebar: 'rail', zoom: 1, fill: true },
+  // the open CRM, as "Open your CRM" will show it; the far columns run into the fade
   ready: {
     x: 0,
     y: 0,
@@ -146,7 +152,7 @@ export function getEmptyRegionKey(key) {
 /*
  * Where Flow's cursor presses while it applies a save, as fractions of the
  * region: the brand name, the first lead's name, its owner, the people a lead
- * can go to. The form page has no region: the spot is in the app's width.
+ * can go to. The form page has no region: the spot is in its clear part.
  */
 export const SPOTS = {
   brand: { x: 0.4, y: 0.16 },
@@ -166,22 +172,21 @@ export const HOT = {
 }
 
 /**
- * The cursor's spot in the app's pixels, under the camera's `zoom`. `width`
- * (the app's width) and `height` (app pixels) place it on the form page,
- * which has no region.
+ * The cursor's spot in the app's pixels, under the camera's `zoom`. `clear`
+ * and `height` (app pixels) place it on the form page, which has no region.
  */
-export function getSpot(key, { zoom, width, height }) {
+export function getSpot(key, { zoom, clear, height }) {
   const region = REGIONS[key]
   const at = SPOTS[key] ?? SPOTS.rows
   const spot =
     region.w == null
-      ? { x: width * at.x, y: height * at.y }
+      ? { x: clear * at.x, y: height * at.y }
       : {
           x: (region.x + region.w * at.x) * zoom,
           y: (region.y + region.h * at.y) * zoom,
         }
-  // the pill goes left of the pointer when it would run off the window's end
-  return { ...spot, flip: spot.x + PILL > width }
+  // the pill goes left of the pointer when it would run into the fade
+  return { ...spot, flip: spot.x + PILL > clear }
 }
 const PILL = 240
 
@@ -206,22 +211,39 @@ export function getVeilStyle(key) {
 
 /**
  * The camera's zoom for a region, relative to the frame's own scale.
- * `width` and `height` are the app's size in app pixels;
+ * `clear` and `height` are the window's clear width and height in app pixels;
  * `scale` is how large the frame draws one app pixel on screen.
  */
-export function getZoom(region, { width, height, scale = 1 }) {
+export function getZoom(region, { clear, height, scale = 1 }) {
   if (region.zoom) return region.zoom / scale
   const fit = Math.min(
-    (width - 8) / (region.x + region.w),
+    (clear - 8) / (region.x + region.w),
     (height * 0.95) / (region.y + region.h),
   )
   return clamp(fit, (region.least ?? 0.5) / scale, (region.most ?? 1) / scale)
 }
 
-/* The scene's style: scaled from its top left corner, laid out large enough to fill the window. */
-export function getSceneStyle(zoom, moving) {
+// the form page's width: the embed's 416px form after its 32px padding; the public page's 560px card between 16px paddings
+const FORM_WIDTH = { embedded: 480, public: 592 }
+
+/**
+ * The form page's zoom: as large as the clear part allows, so Submit stays
+ * left of the fade, but never under 0.75 or past 1:1 on screen: on a pane
+ * under about 430 clear pixels (screens under about 1100px) the card runs
+ * into the fade.
+ */
+export function getFormZoom({ clear, embedded, scale = 1 }) {
+  const needs = FORM_WIDTH[embedded ? 'embedded' : 'public']
+  return clamp(clear / needs, 0.75 / scale, 1 / scale)
+}
+
+/*
+ * The scene's style: scaled from its top left corner, laid out large enough
+ * to fill the window, or only `clear` app pixels wide (a `fill` region).
+ */
+export function getSceneStyle(zoom, moving, clear = null) {
   return {
-    width: `${100 / zoom}%`,
+    width: clear > 0 ? `${clear / zoom}px` : `${100 / zoom}%`,
     height: `${100 / zoom}%`,
     transform: `scale(${zoom})`,
     transition: moving ? `transform ${EASE}` : 'none',

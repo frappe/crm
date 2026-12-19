@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('frappe-ui', () => ({}))
 
 const {
+  CHAT_SHARE,
   REGIONS,
-  SCALE,
+  getAppWidth,
   getBoxPlace,
   getChatInset,
-  getGlideStart,
+  getClearWidth,
+  getFormZoom,
   getReach,
   getRegionKey,
   getZoom,
@@ -59,65 +61,82 @@ describe('previewCamera', () => {
   })
 
   it('draws a fixed-zoom region at that on-screen size', () => {
-    expect(getZoom(REGIONS.form, { width: 900, height: 700 })).toBe(1)
-    expect(getZoom(REGIONS.form, { width: 900, height: 700, scale: 0.5 })).toBe(
+    expect(getZoom(REGIONS.form, { clear: 900, height: 700 })).toBe(1)
+    expect(getZoom(REGIONS.form, { clear: 900, height: 700, scale: 0.5 })).toBe(
       2,
     )
   })
 
-  it('shows the whole CRM on the welcome window, as large as the window draws it', () => {
-    expect(SCALE).toBeLessThan(1)
-    expect(REGIONS.overview).toEqual({ sidebar: 'open', zoom: SCALE })
+  it('shows the whole CRM on the welcome window at 1:1', () => {
+    expect(REGIONS.overview).toEqual({ sidebar: 'open', zoom: 1 })
   })
 
-  it('starts the glide at the welcome window, from the start edge', () => {
-    const from = { left: 144, top: 60, width: 1152, height: 800 }
-    const pane = { left: 792, right: 1440, top: 120 }
-    expect(getGlideStart(from, pane, false)).toEqual({ x: -648, y: -60 })
-    // RTL: the box keeps its right edge, 1296 is the welcome's right edge
-    expect(getGlideStart(from, pane, true)).toEqual({ x: -144, y: -60 })
+  it('runs the welcome window off the bottom of the screen', () => {
+    // the window starts at the centred column's left edge (144 at 1440)
+    expect(
+      getBoxPlace({ welcome: true, viewWidth: 1440, viewHeight: 900 }),
+    ).toEqual({ left: 104, top: -40, width: 1336, height: '852px' })
+    // a narrow screen keeps 24px on the left
+    expect(
+      getBoxPlace({ welcome: true, viewWidth: 1000, viewHeight: 800 }),
+    ).toMatchObject({ left: -16, width: 1016 })
   })
 
-  it('fits the welcome window in the centred column, all four corners on screen', () => {
-    // the frame pads the window by 40px: the window spans 144..1296 at 1440
-    expect(getBoxPlace({ welcome: true, viewWidth: 1440 })).toEqual({
-      insetInlineStart: '104px',
-      top: '-40px',
-      width: '1232px',
-      height: 'calc(100% + 40px)',
+  it("draws the pane's window as wide as the welcome's, off the screen's right edge", () => {
+    const welcome = getBoxPlace({
+      welcome: true,
+      viewWidth: 1440,
+      viewHeight: 900,
     })
-    // 64..1216 at 1280; a narrow screen keeps 24px each side
-    expect(getBoxPlace({ welcome: true, viewWidth: 1280 }).width).toBe('1232px')
-    expect(getBoxPlace({ welcome: true, viewWidth: 1000 })).toMatchObject({
-      insetInlineStart: '-16px',
-      width: '1032px',
+    const pane = getBoxPlace({
+      welcome: false,
+      viewWidth: 1440,
+      viewHeight: 900,
     })
-  })
-
-  it("fills the pane under its bar, never past the pane's end", () => {
-    expect(getBoxPlace({ welcome: false, viewWidth: 1440 })).toEqual({
-      top: '20px',
-      width: '100%',
+    expect(pane).toEqual({
+      left: 0,
+      top: 20,
+      width: 1336,
       height: 'calc(100% - 20px)',
     })
+    // the glide is a move only
+    expect(pane.width).toBe(welcome.width)
+    // a wide piece's pane starts 68px further left and still runs off the edge
+    const paneStart = 1440 * CHAT_SHARE - getReach('form', 1440 * CHAT_SHARE)
+    expect(paneStart + pane.width).toBeGreaterThan(1440)
   })
 
-  it('fits the region into the app width', () => {
+  it('lays the app out about 23% wider than the window, so it shows at 1:1', () => {
+    // the window is the box less the frame's 40px start padding
+    expect(getAppWidth(1336)).toBe(1590)
+    expect(getAppWidth(1336) / 1296).toBeCloseTo(0.92 / 0.75)
+  })
+
+  it('ends the clear part at the right fade, and grows it with the reach', () => {
+    // 1440: the pane is 648px; less the frame's padding and the 80px fade
+    expect(getClearWidth({ rootWidth: 648, boxLeft: 0, scale: 1 })).toBe(528)
+    expect(getClearWidth({ rootWidth: 648 + 68, boxLeft: 0, scale: 1 })).toBe(
+      596,
+    )
+    expect(getClearWidth({ rootWidth: 648, boxLeft: 0, scale: 0.5 })).toBe(1056)
+  })
+
+  it('fits the region into the clear part of the window', () => {
     const region = { x: 0, y: 0, w: 400, h: 200 }
-    // (width - 8) / 400 = 0.75 is the tighter fit
-    expect(getZoom(region, { width: 308, height: 1000 })).toBeCloseTo(0.75)
+    // (clear - 8) / 400 = 0.75 is the tighter fit
+    expect(getZoom(region, { clear: 308, height: 1000 })).toBeCloseTo(0.75)
   })
 
   it('never shrinks text below least, never grows past most', () => {
-    const narrow = getZoom(REGIONS.rows, { width: 100, height: 100 })
+    const narrow = getZoom(REGIONS.rows, { clear: 100, height: 100 })
     expect(narrow).toBe(REGIONS.rows.least)
-    const wide = getZoom(REGIONS.rows, { width: 5000, height: 5000 })
+    const wide = getZoom(REGIONS.rows, { clear: 5000, height: 5000 })
     expect(wide).toBe(1)
   })
 
   it('keeps the on-screen size when the frame draws smaller', () => {
     const zoom = getZoom(REGIONS.rows, {
-      width: 5000,
+      clear: 5000,
       height: 5000,
       scale: 0.5,
     })
@@ -126,17 +145,17 @@ describe('previewCamera', () => {
 
   it("puts Flow's cursor in the region, under the camera's zoom", () => {
     const { x, y, w, h } = REGIONS.owners
-    const spot = getSpot('owners', { zoom: 0.5, width: 900, height: 700 })
+    const spot = getSpot('owners', { zoom: 0.5, clear: 900, height: 700 })
     expect(spot.x).toBeCloseTo((x + w * 0.85) * 0.5)
     expect(spot.y).toBeCloseTo((y + h * 0.38) * 0.5)
-    // the form page has no region: the spot is in its width
-    expect(getSpot('form', { zoom: 1, width: 900, height: 700 })).toEqual({
+    // the form page has no region: the spot is in its clear part
+    expect(getSpot('form', { zoom: 1, clear: 900, height: 700 })).toEqual({
       x: 360,
       y: 280,
       flip: false,
     })
     // near the pane's right edge the pill flips left of the pointer
-    expect(getSpot('form', { zoom: 1, width: 300, height: 700 }).flip).toBe(
+    expect(getSpot('form', { zoom: 1, clear: 300, height: 700 }).flip).toBe(
       true,
     )
   })
@@ -156,6 +175,25 @@ describe('previewCamera', () => {
     expect(style).toMatchObject({ width: '200%', transform: 'scale(0.5)' })
     expect(style.transition).toBe('none')
     expect(getSceneStyle(1, true).transition).toContain('transform')
+  })
+
+  it('keeps the form card and Submit left of the right fade', () => {
+    // 1280: the 576px pane reaches 24px for the form, so 480 clear pixels
+    const narrow = getFormZoom({ clear: 480, embedded: false })
+    expect((16 + 560) * narrow).toBeLessThanOrEqual(480)
+    // 1440: 596 clear pixels, the card at 1:1
+    expect(getFormZoom({ clear: 596, embedded: false })).toBe(1)
+    expect(getFormZoom({ clear: 480, embedded: true })).toBe(1)
+    // never below 0.75 on screen, whatever the frame's scale
+    expect(getFormZoom({ clear: 100, embedded: false, scale: 0.5 })).toBe(1.5)
+  })
+
+  it('lays a fill region out only as wide as the clear part, so its middle is left of the fade', () => {
+    // 1440: 528 clear app pixels; at zoom 0.5 the scene is laid out twice as wide
+    expect(getSceneStyle(1, false, 528).width).toBe('528px')
+    expect(getSceneStyle(0.5, false, 528).width).toBe('1056px')
+    // before the first measure the clear part is not known yet: the window's width
+    expect(getSceneStyle(1, false, -120).width).toBe('100%')
   })
 })
 
