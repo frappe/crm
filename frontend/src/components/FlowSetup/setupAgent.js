@@ -1,9 +1,8 @@
 import { call } from 'frappe-ui'
 import { watch } from 'vue'
-import { createFlowChat } from '@/components/FlowChat/askFlow'
+import { SETUP_AGENT, createFlowChat } from '@/components/FlowChat/askFlow'
 import { getPiece, getSection } from './steps'
 
-export const AGENT = 'crm/setup'
 export const FIRST_EVENT_TIMEOUT = 20_000
 // a run that has started but goes quiet this long is stuck
 export const SILENCE_TIMEOUT = 90_000
@@ -43,6 +42,8 @@ export function createSetupAgent(
   let turn = null
   // a session made for a first message whose start failed: Try again reuses it
   let newSession = null
+  // the last typed message as Flow logged it: Try again branches from before it
+  let sentRow = null
   let opening = Promise.resolve()
   // fill_piece calls: the open piece each one filled, and those CRM said "not open" to
   const filled = new Map()
@@ -54,7 +55,7 @@ export function createSetupAgent(
   async function startChat(message) {
     newSession ??= (
       await call('frappe.flow.api.create_session', {
-        agent: AGENT,
+        agent: SETUP_AGENT,
         approval_mode: 'Ask',
       })
     ).name
@@ -69,11 +70,17 @@ export function createSetupAgent(
     return { session }
   }
 
-  /* Sends one typed message; returns Flow's reply and CRM's lines about it. */
-  async function answer(text, { step, preview }) {
+  /*
+   * Sends one typed message; returns Flow's reply and CRM's lines about it.
+   * `again` is Try again after a failure: a message Flow already logged is not sent twice.
+   */
+  async function answer(text, { step, preview, again = false }) {
     await untilIdle()
+    const failedRow = again ? sentRow : null
+    sentRow = null
     turn = { lines: [], filled: false }
     try {
+      if (failedRow) await rewindBefore(failedRow)
       const since = Date.now()
       await sendTurn(text, withContext(text, step, preview))
       const reply = await untilSettled(since)
@@ -113,6 +120,22 @@ export function createSetupAgent(
     answerAll((entry) =>
       JSON.stringify(getOutcome(entry, key, outcome, saved)),
     ).catch((error) => console.warn('Flow did not take the outcome', error))
+  }
+
+  /*
+   * The failed message leaves the chat, so the resent one is its only copy. As
+   * Flow's own Rewind: branch from the entry before the message's run_started.
+   * A refused rewind (the run is still stopping) sends it anyway.
+   */
+  async function rewindBefore(row) {
+    try {
+      await call('frappe.flow.api.rewind', {
+        session: chat.state.session,
+        target_seq: Math.max((row.parent_seq ?? 1) - 1, 0),
+      })
+    } catch (error) {
+      console.warn('Flow did not rewind the failed message', error)
+    }
   }
 
   /* Try again with no message to resend: Flow is back if it is enabled. */
@@ -190,8 +213,9 @@ export function createSetupAgent(
   }
 
   // streamed text and tool lines count as events too; they carry no log row
-  function noteEvent() {
+  function noteEvent(row) {
     lastEventAt = Date.now()
+    if (turn && row?.type === 'user_message' && !row.subagent_id) sentRow = row
   }
   const stopLive = watch(
     () => [chat.state.answer, chat.state.label],

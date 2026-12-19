@@ -17,6 +17,9 @@ const RECORD_ROUTES = {
 
 export const canAskFlow = ref(false)
 
+// First-run setup's chat: it fills setup pieces, so it never reopens from Home's history
+export const SETUP_AGENT = 'crm/setup'
+
 // The newest chats, for the sidebar. The card and the Chat page keep them current.
 export const recentChats = ref([])
 
@@ -83,9 +86,13 @@ export function messageWithContext(question, context) {
   return `Context: I am looking at ${context.doctype} ${context.name}${title}, doctype "${context.doctype}".\n\n${question}`
 }
 
-/** The user's Flow chats, newest first, as Flow's own history lists them. */
-export function listChats(query = '') {
-  return call('frappe.flow.api.list_sessions', { query, limit: 20 })
+/** The user's Flow chats, newest first, as Flow's own history lists them, without setup's. */
+export async function listChats(query = '') {
+  const chats = await call('frappe.flow.api.list_sessions', {
+    query,
+    limit: 20,
+  })
+  return chats.filter((chat) => chat.agent !== SETUP_AGENT)
 }
 
 export async function loadRecentChats() {

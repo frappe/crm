@@ -75,6 +75,7 @@ export function createFlowSetup({
 
   // statuses this page saved: a cached or in-flight GET cannot undo them
   const saved = {}
+  let leadsAsked = false
 
   const openSection = computed(() =>
     state.open ? getPiece(state.open.key).section : null,
@@ -300,6 +301,7 @@ export function createFlowSetup({
         (await setup.answer(text, {
           step: state.open?.key,
           preview: setupPreview,
+          again,
         })) ?? {}
       if (answer) say('answer', answer)
       for (const line of lines) say('flow', line)
@@ -324,6 +326,31 @@ export function createFlowSetup({
     if (state.open?.key !== key) return false
     Object.assign(state.open, { prefill: values, path })
     return true
+  }
+
+  /*
+   * A reload after a piece made leads: the preview's rows came from that piece
+   * and are gone, so it shows the CRM's newest leads instead. Asked once
+   * there are some: an inbox still syncing has none yet.
+   */
+  async function loadPreviewLeads() {
+    const madeLeads = LEAD_STEPS.some((step) => state.steps[step] === 'done')
+    if (leadsAsked || !madeLeads || setupPreview.leads.length) return
+    leadsAsked = true
+    try {
+      const leads = await call('frappe.client.get_list', {
+        doctype: 'CRM Lead',
+        fields: ['lead_name', 'organization', 'source', 'status', 'lead_owner'],
+        order_by: 'creation desc',
+        limit_page_length: PREVIEW_LEADS,
+      })
+      if (!leads.length) leadsAsked = false
+      // a piece that drew its own rows meanwhile keeps them
+      else if (!setupPreview.leads.length)
+        setupPreview.leads = leads.map(toPreviewLead)
+    } catch (error) {
+      console.error('Could not load the leads for the preview', error)
+    }
   }
 
   async function loadLeadCount() {
@@ -381,6 +408,7 @@ export function createFlowSetup({
     }
     seedPreview(setupPreview, data)
     if (data.setup_mode === 'guided') return handOver()
+    loadPreviewLeads()
     if (data.setup_mode === 'flow' && state.phase !== 'chat') {
       state.started = true
       return enterChat({ greet: false })
@@ -433,6 +461,9 @@ export function createFlowSetup({
 
 // sample data the user was never asked about: there was none
 const NOT_ASKED = 'none'
+// pieces that make leads, and how many of them the preview shows after a reload
+const LEAD_STEPS = ['email', 'import']
+const PREVIEW_LEADS = 5
 const LOCAL_STEPS_KEY = 'crm-flow-setup-local-steps'
 
 const STATUS_CACHE = 'crm-flow-setup-status'
@@ -506,6 +537,16 @@ function seedPreview(preview, data) {
       email: row.email,
       role: row.role,
     }))
+  }
+}
+
+function toPreviewLead(lead) {
+  return {
+    name: lead.lead_name,
+    organization: lead.organization,
+    source: lead.source,
+    status: lead.status,
+    owner: lead.lead_owner,
   }
 }
 

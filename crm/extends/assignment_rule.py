@@ -13,11 +13,19 @@ USER_POOL_FIELDS = {
 class CRMAssignmentRule:
 	"""Assign leads and deals to Active users first, then Away, then anyone in the rule."""
 
+	def on_update(self):
+		if parent := getattr(super(), "on_update", None):
+			parent()
+		# emptied and turned off: a pending invitee must not turn it back on when they accept.
+		# Setup's own save points its picks at the rule again after this.
+		before = self.get_doc_before_save()
+		was_waiting = before and before.disabled and not before.users
+		if self.disabled and not self.users and not was_waiting:
+			drop_invitee_picks(self.name)
+
 	def on_trash(self):
 		# pending invitees picked for this rule (CRM setup) must not block deleting it
-		frappe.db.set_value(
-			"CRM Invitation", {"lead_owner_rule": self.name}, "lead_owner_rule", None, update_modified=False
-		)
+		drop_invitee_picks(self.name)
 
 	def get_user(self, doc):
 		fieldname = USER_POOL_FIELDS.get(self.rule)
@@ -34,3 +42,9 @@ class CRMAssignmentRule:
 			return super().get_user(doc)
 		finally:
 			setattr(self, fieldname, pool)
+
+
+def drop_invitee_picks(rule: str):
+	frappe.db.set_value(
+		"CRM Invitation", {"lead_owner_rule": rule}, "lead_owner_rule", None, update_modified=False
+	)

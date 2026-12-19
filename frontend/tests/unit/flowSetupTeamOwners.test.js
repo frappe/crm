@@ -7,6 +7,7 @@ import {
 } from '@/components/FlowSetup/pieces/team'
 import {
   getOwnerLine,
+  getPendingShareUsers,
   getPeople,
   getPrefillDraft,
   getRuleType,
@@ -168,6 +169,29 @@ describe('Owners piece rules', () => {
       lead_owner_rules: [{ name: 'New leads', disabled: 1, users: [ME] }],
     }
     expect(getSavedDraft(status, people, ME).mode).toBe('hand')
+  })
+
+  it('asks the share question again while a turned-on rule leaves leads unowned', () => {
+    const rule = { name: 'New leads', disabled: 0, users: [ME] }
+    const status = { lead_owner_rules: [rule], unowned_leads: 4 }
+    expect(getPendingShareUsers(status)).toEqual([ME])
+    expect(getPendingShareUsers({ ...status, unowned_leads: 0 })).toEqual([])
+    expect(
+      getPendingShareUsers({
+        ...status,
+        lead_owner_rules: [{ ...rule, disabled: 1 }],
+      }),
+    ).toEqual([])
+    // only invitees: no one to share them with yet
+    expect(
+      getPendingShareUsers({
+        ...status,
+        lead_owner_rules: [{ ...rule, users: [] }],
+      }),
+    ).toEqual([])
+    expect(
+      getPendingShareUsers({ unowned_leads: 4, lead_owner_rules: [] }),
+    ).toEqual([])
   })
 
   it('takes a prefill from Flow, matching emails to people', () => {

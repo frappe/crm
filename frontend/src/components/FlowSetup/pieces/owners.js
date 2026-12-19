@@ -38,6 +38,16 @@ export function getSavedDraft(status, people, me) {
   return makeDraft(team.length > 1 ? 'turns' : 'one', team, people, me)
 }
 
+/*
+ * The users the rule is on for, while leads still have no owner and the piece
+ * never finished: a reload after Turn on, before Share them or Leave them.
+ */
+export function getPendingShareUsers(status) {
+  const rule = getSavedRule(status)
+  if (!rule || rule.disabled || !(status?.unowned_leads > 0)) return []
+  return rule.users
+}
+
 /* Keep a rule set to Load Balancing in Settings; anything else takes turns. */
 export function getRuleType(status) {
   const rule = getSavedRule(status)

@@ -411,8 +411,18 @@ describe('web form saved before', () => {
 
   it('opens the newest form, and says whether it is live', () => {
     const forms = [
-      { name: 'old-form', route: 'old-form', published: 1 },
-      { name: 'contact-us', route: 'contact-us', published: 0 },
+      {
+        name: 'old-form',
+        route: 'old-form',
+        doc_type: 'CRM Lead',
+        published: 1,
+      },
+      {
+        name: 'contact-us',
+        route: 'contact-us',
+        doc_type: 'CRM Lead',
+        published: 0,
+      },
     ]
     expect(getFormToOpen(forms)).toEqual({
       name: 'contact-us',
@@ -422,6 +432,28 @@ describe('web form saved before', () => {
       name: 'old-form',
       published: true,
     })
+  })
+
+  it('opens the newest lead form, past a newer Deal form', () => {
+    const forms = [
+      {
+        name: 'contact-us',
+        route: 'contact-us',
+        doc_type: 'CRM Lead',
+        published: 1,
+      },
+      {
+        name: 'deal-form',
+        route: 'deal-form',
+        doc_type: 'CRM Deal',
+        published: 1,
+      },
+    ]
+    expect(getFormToOpen(forms)).toEqual({
+      name: 'contact-us',
+      published: true,
+    })
+    expect(getFormToOpen(forms.slice(1))).toBe(null)
   })
 
   it("builds the link and snippet as the server's get_embed_code does", () => {
@@ -484,7 +516,9 @@ describe('web form piece', () => {
     expect(root.textContent).toContain('Loading fields')
     expect(button('Undo edits')).toBeNull()
 
-    status.data = { forms: [{ name: 'contact-us', published: 0 }] }
+    status.data = {
+      forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 0 }],
+    }
     status.fetched = true
     await nextTick()
     expect(config().fetch).toHaveBeenCalledWith({ name: 'contact-us' })
@@ -498,7 +532,9 @@ describe('web form piece', () => {
 
   it('on a Change, shows a failed form load with Try again, not a new form', async () => {
     const status = reactive({
-      data: { forms: [{ name: 'contact-us', published: 1 }] },
+      data: {
+        forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 1 }],
+      },
       fetched: true,
     })
     await mountPiece({ status, change: true })
@@ -517,7 +553,9 @@ describe('web form piece', () => {
 
   it('on a first run, starts a new draft when the form load fails', async () => {
     const status = reactive({
-      data: { forms: [{ name: 'contact-us', published: 0 }] },
+      data: {
+        forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 0 }],
+      },
       fetched: true,
     })
     await mountPiece({ status })

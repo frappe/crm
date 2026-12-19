@@ -47,7 +47,7 @@ def get_forms() -> list[dict]:
 			"doc_type": ["in", web_forms.ALLOWED_DOCTYPES],
 			"name": ["not in", web_forms.booking_page_forms() or [""]],
 		},
-		fields=["name", "title", "route", "crm_published as published"],
+		fields=["name", "title", "route", "doc_type", "crm_published as published"],
 		order_by="creation asc",
 		limit=ROWS_LIMIT,
 	)

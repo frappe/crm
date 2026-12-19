@@ -1,6 +1,6 @@
 <template>
   <div
-    class="-mx-2 rounded-lg px-2 pb-2 pt-4 transition-colors duration-200 motion-reduce:transition-none"
+    class="-mx-2 rounded-6 px-2 pb-2 pt-4 transition-colors duration-200 motion-reduce:transition-none"
     :class="{ 'bg-surface-gray-2': dragging }"
     @dragenter.prevent="onDragEnter"
     @dragover.prevent
@@ -213,7 +213,9 @@ watch(
   () =>
     isPicking.value
       ? null
-      : getPreviewLeads(columns.value, sheet.preview.value),
+      : getPreviewLeads(columns.value, sheet.preview.value, {
+          draft: !result.value || getResultKind(result.value) === 'failed',
+        }),
   (leads) => leads && setPreviewLeads(leads),
 )
 

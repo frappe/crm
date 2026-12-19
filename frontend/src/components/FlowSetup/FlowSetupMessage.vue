@@ -8,7 +8,7 @@
   </p>
   <div v-else-if="message.kind === 'me'" class="mt-5 flex justify-end">
     <span
-      class="max-w-[85%] rounded-lg bg-surface-gray-2 px-3 py-1.5 text-p-base text-ink-gray-8"
+      class="max-w-[85%] rounded-6 bg-surface-gray-2 px-3 py-1.5 text-p-base text-ink-gray-8"
     >
       {{ message.text }}
     </span>

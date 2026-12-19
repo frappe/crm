@@ -13,13 +13,16 @@ const DRAFT_NAMES = [
 const SAMPLE_SOURCES = ['email', 'form', 'import']
 
 /**
- * The rows: the leads the pieces drafted; with none yet, one draft row per
- * picked channel, or a few draft rows while the owner rule is open, so its
- * owners show. Rows with no owner get one from the rule.
+ * The rows: the leads the pieces drafted (`draft` until saved); with none yet,
+ * one draft row per picked channel, or a few draft rows while the owner rule
+ * is open, so its owners show. Rows with no owner get one from the rule.
  */
 export function getLeadRows(preview, { region, person }) {
   const rows = preview.leads.length
-    ? preview.leads.map((lead, index) => toRow(lead, index, false))
+    ? preview.leads.map((lead, index) => ({
+        ...toRow(lead, index, false),
+        draft: Boolean(lead.draft),
+      }))
     : getDraftRows(preview, region)
   const planned = getPlannedOwners(preview.owners)
   return rows.map((row, index) => {

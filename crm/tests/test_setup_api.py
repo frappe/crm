@@ -337,6 +337,16 @@ class TestSetupStatus(IntegrationTestCase):
 		for rule in state["lead_owner_rules"]:
 			self.assertEqual(set(rule), {"name", "rule", "disabled", "users"})
 
+	def test_forms_carry_their_doc_type(self):
+		from crm.tests.test_form_api import make_form
+
+		lead_form = make_form("setup-status-lead-form", title="Setup Status Lead Form")
+		deal_form = make_form("setup-status-deal-form", "CRM Deal", title="Setup Status Deal Form")
+		forms = {form["name"]: form for form in setup.get_setup_status()["forms"]}
+		self.assertEqual(set(forms[lead_form]), {"name", "title", "route", "doc_type", "published"})
+		self.assertEqual(forms[lead_form]["doc_type"], "CRM Lead")
+		self.assertEqual(forms[deal_form]["doc_type"], "CRM Deal")
+
 	def test_unowned_leads_counts_open_leads_with_no_owner(self):
 		from crm.api.setup.overview import count_unowned_leads
 

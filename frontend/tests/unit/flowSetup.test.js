@@ -33,6 +33,8 @@ const { getNextPieceKey, getSection } = await import(
 // each test's watchers live in its own scope, stopped after it
 let scope
 function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
+  // a test that starts twice (a reload) stops the first, so it cannot answer the shared status
+  scope?.stop()
   stored = { ...data.setup_steps }
   status.data = data
   const onGuided = vi.fn()
@@ -301,6 +303,7 @@ describe('Flow setup steps', () => {
     expect(setup.answer).toHaveBeenCalledWith('Can I add WhatsApp later?', {
       step: 'website',
       preview: setup.setupPreview,
+      again: false,
     })
     expect(setup.state.messages.slice(-2)).toMatchObject([
       { kind: 'answer', text: 'Sure, **later** works.' },
@@ -337,6 +340,74 @@ describe('Flow setup steps', () => {
     setup.startChange('website')
     setup.cancelChange()
     expect(setup.settle).toHaveBeenLastCalledWith('website', { status: 'kept' })
+  })
+})
+
+describe('preview leads after a reload', () => {
+  const LEADS = [
+    {
+      lead_name: 'Meenal Joshi',
+      organization: 'Greenfield',
+      source: null,
+      status: 'New',
+      lead_owner: 'a@example.com',
+    },
+  ]
+  const base = call.getMockImplementation()
+  // what get_list answers, call by call; the last answer repeats
+  let lists = []
+  const listCalls = () =>
+    call.mock.calls.filter(([method]) => method === 'frappe.client.get_list')
+
+  beforeEach(() => {
+    call.mockImplementation((method, args) => {
+      if (method !== 'frappe.client.get_list') return base(method, args)
+      return Promise.resolve(lists.length > 1 ? lists.shift() : lists[0])
+    })
+  })
+  afterEach(() => call.mockImplementation(base))
+
+  it('shows the newest leads once an import made them', async () => {
+    lists = [LEADS]
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', import: 'done' },
+    })
+    await vi.waitFor(() => expect(setup.setupPreview.leads).toHaveLength(1))
+    expect(setup.setupPreview.leads[0]).toEqual({
+      name: 'Meenal Joshi',
+      organization: 'Greenfield',
+      source: null,
+      status: 'New',
+      owner: 'a@example.com',
+    })
+    expect(listCalls()[0][1]).toMatchObject({
+      doctype: 'CRM Lead',
+      order_by: 'creation desc',
+    })
+    status.data = { ...status.data }
+    await nextTick()
+    expect(listCalls()).toHaveLength(1)
+  })
+
+  it('asks again on the next status while the CRM has none yet', async () => {
+    lists = [[], LEADS]
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'done' },
+    })
+    await vi.waitFor(() => expect(listCalls()).toHaveLength(1))
+    await nextTick()
+    status.data = { ...status.data }
+    await vi.waitFor(() => expect(setup.setupPreview.leads).toHaveLength(1))
+    expect(listCalls()).toHaveLength(2)
+  })
+
+  it('asks for none before a piece made leads', async () => {
+    lists = [LEADS]
+    start({ setup_mode: 'flow', setup_steps: { website: 'done' } })
+    await nextTick()
+    expect(listCalls()).toHaveLength(0)
   })
 })
 
@@ -391,6 +462,7 @@ describe('typed text', () => {
     expect(setup.answer).toHaveBeenCalledWith('Our site is acme.com', {
       step: 'website',
       preview: setup.setupPreview,
+      again: true,
     })
     expect(setup.state).toMatchObject({ down: false, failed: null })
     expect(setup.state.messages.at(-1)).toMatchObject({ text: 'Filled it in.' })

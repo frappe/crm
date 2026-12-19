@@ -315,8 +315,39 @@ describe('setup agent', () => {
     const runs = calls('frappe.flow.api.run')
     expect(runs).toHaveLength(2)
     expect(runs[1].message).toBe(runs[0].message)
+    expect(calls('frappe.flow.api.rewind')).toEqual([])
     expect(setup.state).toMatchObject({ down: false, retryFirst: false })
     expect(last(setup).text).toBe('Hi.')
+  })
+
+  it('takes a message Flow logged back out before Try again sends it', async () => {
+    // a follow-up's log is read on a 4 s timer
+    vi.useFakeTimers()
+    const { setup } = start()
+    const settled = async (promise) => {
+      await vi.advanceTimersByTimeAsync(5000)
+      await promise
+    }
+    flow.runs.push(said('Hi.'))
+    await settled(setup.send('Hello'))
+    // seqs 1–3 are the first turn; this run_started is 4
+    flow.runs.push([
+      { type: 'run_started', parent_seq: 3 },
+      { type: 'user_message', parent_seq: 4, content: 'Add my team' },
+      ...fails('rate_limit').slice(1),
+    ])
+    await settled(setup.send('Add my team'))
+    expect(setup.state.retryFirst).toBe(true)
+
+    flow.runs.push(said('Done.'))
+    await settled(setup.tryAgain())
+    expect(calls('frappe.flow.api.rewind')).toEqual([
+      { session: 'S-1', target_seq: 3 },
+    ])
+    const runs = calls('frappe.flow.api.run')
+    expect(runs).toHaveLength(3)
+    expect(runs[2].message).toBe(runs[1].message)
+    expect(last(setup).text).toBe('Done.')
   })
 
   it('treats an unknown error like a rate limit, and a second one as down', async () => {
