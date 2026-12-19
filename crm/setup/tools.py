@@ -43,8 +43,12 @@ def fill_piece(
 	*,
 	ctx: ToolContext,
 ) -> dict:
-	"""Prefill the open setup piece from what the user typed. Nothing is saved: the user checks the
-	piece and presses its button, which saves through CRM. Then wait for their answer."""
+	"""Prefill the open setup piece from values the user typed. Call it only when the message gives
+	values for the open step; answer questions with text. Never call it with empty values, except to
+	switch `path`. Nothing is saved: the user checks the piece and presses its button, which saves
+	through CRM. The answer comes back as a redirect whose `user_feedback` is CRM's outcome JSON:
+	`{"filled": true, "saved": {...}}` means saved (acknowledge in one line, never ask to save),
+	`{"filled": false, "message": "..."}` means the user typed instead (answer the message)."""
 	# runs only when the answer is the bare word "Approve", which CRM never sends
 	return {
 		"filled": False,

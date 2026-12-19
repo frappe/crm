@@ -1,9 +1,11 @@
 import importlib
+import json
 import os
 import sys
 from unittest.mock import MagicMock, patch
 
 import frappe
+from flow_harness.agent.loop import _redirect
 from flow_harness.session.skills import load_skill
 from frappe.flow.daemon.callback import tool_callback
 from frappe.flow.daemon.client import DaemonClient
@@ -59,6 +61,26 @@ class TestSetupAgent(IntegrationTestCase):
 		self.assertEqual([row.skill for row in doc.skills], ["crm/crm-setup"])
 		self.assertIn("Never write", doc.instructions)
 		self.assertIn("password", doc.instructions)
+
+	def test_the_agent_is_told_how_to_read_outcomes_and_when_not_to_fill(self):
+		"""Found with a live model in #4313: it read a saved outcome as a request for changes, and
+		called fill_piece for questions and with empty values."""
+		sync_agents()
+		skill = frappe.db.get_value("Flow Skill", "crm/crm-setup", "instructions")
+		# the wording Flow wraps an answer in, which the agent is told to ignore for fill_piece
+		redirect = json.loads(_redirect("{}"))
+		for text in (setup_agent.INSTRUCTIONS, skill):
+			flat = " ".join(text.split())
+			self.assertIn(redirect["message"].rstrip("."), flat)
+			self.assertIn(redirect["instruction"], flat)
+			self.assertIn("user_feedback", flat)
+			self.assertIn('{"filled": true, "saved": {...}}', flat)
+			self.assertIn('{"filled": false, "message": "..."}', flat)
+			self.assertIn("never ask", flat.lower())
+			self.assertIn("empty values", flat)
+			self.assertIn("text only", flat)
+		self.assertIn("answer questions with text", fill_piece.description)
+		self.assertIn("Never call it with empty values", fill_piece.description)
 
 	def test_the_shipped_skill_is_valid_and_synced(self):
 		path = os.path.join(frappe.get_app_source_path("crm"), "skills", "crm-setup", "SKILL.md")
