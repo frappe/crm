@@ -112,7 +112,7 @@
     <!-- the left edge stays crisp; the window runs off the screen's right edge and fades there -->
     <div
       aria-hidden="true"
-      class="pointer-events-none absolute inset-y-0 end-0 z-40 w-20 bg-gradient-to-l from-surface-base transition-opacity duration-300"
+      class="pointer-events-none absolute inset-y-0 end-0 z-40 w-20 bg-gradient-to-l from-surface-base transition-opacity duration-300 rtl:bg-gradient-to-r"
       :class="expanded && 'opacity-0'"
     />
     <!-- the welcome window fades out at the bottom of the screen; it lifts as the window arrives -->
