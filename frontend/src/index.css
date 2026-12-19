@@ -50,3 +50,15 @@
     background-color: var(--surface-gray-2);
   }
 }
+
+/* a value Flow filled in the setup chat's open piece (transcriptMotion.js):
+   the amber of the preview's glow, fading out */
+.fill-glow,
+.fill-glow :is(input:not([type='checkbox'], [type='radio']), textarea) {
+  animation: fill-glow 1.5s ease-out;
+}
+@keyframes fill-glow {
+  from {
+    background-color: var(--surface-amber-2);
+  }
+}

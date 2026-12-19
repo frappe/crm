@@ -8,7 +8,7 @@
       <div
         v-for="(invite, index) in draft"
         :key="invite.email"
-        class="flex h-10 items-center gap-2"
+        class="fill-part -mx-2 flex h-10 items-center gap-2 rounded-4 px-2"
       >
         <Avatar size="sm" :label="nameOf(invite.email)" />
         <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8">

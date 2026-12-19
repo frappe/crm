@@ -20,7 +20,7 @@
       v-model="draft.mode"
       size="md"
       padded
-      class="-mx-2"
+      class="fill-part -mx-2 rounded-4"
       :aria-label="__('Who gets new leads')"
     >
       <Radio value="turns" :label="__('Take turns')" />
@@ -38,7 +38,7 @@
         <Checkbox
           v-for="person in shownPeople"
           :key="person.id"
-          class="h-8 justify-center"
+          class="fill-part h-8 justify-center rounded-4"
           size="md"
           :label="labelOf(person)"
           :model-value="draft.turns.includes(person.id)"
@@ -59,7 +59,7 @@
       </span>
       <Select
         v-model="draft.one"
-        class="w-56"
+        class="fill-part w-56 rounded-4"
         variant="ghost"
         :options="personOptions"
         :aria-label="__('Who gets new leads')"

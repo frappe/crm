@@ -1,6 +1,6 @@
 <template>
   <div ref="scroller" class="overflow-y-auto">
-    <div ref="content" class="mx-auto w-full max-w-[672px] px-4 pt-1">
+    <div ref="content" class="relative mx-auto w-full max-w-[672px] px-4 pt-1">
       <div class="flex h-7 items-center gap-1.5 text-sm text-ink-gray-5">
         <FlowIcon class="size-3.5" />Flow
       </div>
@@ -70,6 +70,7 @@
               <FlowSetupMessage
                 v-for="(message, at) in row.messages"
                 :key="message.id"
+                :data-message="message.id"
                 :message="message"
                 :first="at === 0"
               />
@@ -97,12 +98,15 @@
 
       <FlowSetupDown v-if="(state.down || state.retryFirst) && !state.typing" />
 
-      <!-- the open piece, at the bottom; it still saves while Flow is away.
-           It folds away while Flow applies its save in the preview, and stays
-           mounted: a piece with a next stage (the form's embed) opens again. -->
+      <!-- the open piece, under Flow's newest line; it still saves while Flow is away.
+           A question and Flow's reply come in above it and it slides down under
+           them, keeping its edits. It folds away while Flow applies its save in
+           the preview, and stays mounted: a piece with a next stage (the form's
+           embed) opens again. -->
       <Transition :enter-active-class="RISE_IN" :enter-from-class="RISE_FROM">
         <div
           v-if="state.open"
+          ref="piece"
           :key="pieceKey"
           class="grid"
           :class="[FOLD, state.working ? CLOSED : OPENED]"
@@ -124,13 +128,22 @@ import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import FlowSetupDown from './FlowSetupDown.vue'
 import FlowSetupMessage from './FlowSetupMessage.vue'
 import { getPiece, getSection } from './steps'
-import { useResizeObserver } from '@vueuse/core'
+import {
+  getFilledParts,
+  getFillSnapshot,
+  getScrollTop,
+  glow,
+  slide,
+} from './transcriptMotion'
+import { usePreferredReducedMotion, useResizeObserver } from '@vueuse/core'
 import { Button } from 'frappe-ui'
 import {
   computed,
   inject,
   nextTick,
+  onBeforeUpdate,
   onMounted,
+  onUpdated,
   reactive,
   ref,
   watch,
@@ -215,15 +228,69 @@ function openRow(row) {
   if (row.canChange) setup.startChange(row.piece)
 }
 
-/* The chat follows its own growth for a moment after each change, so a piece unfolds in view. */
+/*
+ * The chat follows its own growth for a moment after each change, so a piece
+ * unfolds in view. After a question under the open piece it keeps the
+ * exchange and the piece's top in view instead of its end.
+ */
 const scroller = ref(null)
 const content = ref(null)
+const piece = ref(null)
 let followUntil = 0
-function toEnd() {
-  if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
+// the newest message when the open piece opened: later ones are its exchange
+let openedAt = 0
+watch(
+  () => state.open,
+  () => (openedAt = state.messages.at(-1)?.id ?? 0),
+  { flush: 'sync', immediate: true },
+)
+
+function follow() {
+  const element = scroller.value
+  if (!element) return
+  element.scrollTop = getScrollTop({
+    end: element.scrollHeight - element.clientHeight,
+    view: element.clientHeight,
+    ...getExchangeOffsets(),
+  })
 }
+
+function getExchangeOffsets() {
+  const exchange = state.messages.filter(
+    (message) => message.id > openedAt && message.text,
+  )
+  const question = exchange.findLast((message) => message.kind === 'me')
+  if (!question || !piece.value) return {}
+  return {
+    question: getMessageOffset(question),
+    newest: getMessageOffset(exchange.at(-1)),
+    piece: getLayoutOffset(piece.value),
+  }
+}
+
+function getMessageOffset(message) {
+  const element = content.value?.querySelector(`[data-message="${message.id}"]`)
+  return element ? getLayoutOffset(element) : null
+}
+
+/* Where the element sits in the content, without the slide or a message's rise in. */
+function getLayoutOffset(element) {
+  let top = 0
+  for (let at = element; at && at !== content.value; at = at.offsetParent)
+    top += at.offsetTop
+  return top
+}
+
+/* Where the element shows now, mid-slide or not. */
+function getOffset(element) {
+  return (
+    element.getBoundingClientRect().top -
+    content.value.getBoundingClientRect().top
+  )
+}
+
 useResizeObserver(content, () => {
-  if (Date.now() < followUntil) toEnd()
+  if (Date.now() < followUntil) follow()
 })
 watch(
   () => [
@@ -236,8 +303,53 @@ watch(
   async () => {
     followUntil = Date.now() + 1500
     await nextTick()
-    toEnd()
+    follow()
   },
 )
-onMounted(() => nextTick(toEnd))
+onMounted(() => nextTick(follow))
+
+/* Lines that come in above the open piece push it down: it slides there from where it was. */
+const motion = usePreferredReducedMotion()
+let pieceWas = null
+let sliding = null
+onBeforeUpdate(() => {
+  pieceWas = piece.value && {
+    element: piece.value,
+    top: getOffset(piece.value),
+  }
+})
+onUpdated(() => {
+  const element = piece.value
+  if (!pieceWas || pieceWas.element !== element || state.working) return
+  if (motion.value === 'reduce') return
+  // from where it shows now, mid-slide or not
+  sliding?.cancel()
+  sliding = slide(element, getOffset(element) - pieceWas.top)
+})
+
+/*
+ * The values Flow filled in the open piece glow a moment, as its saves do in
+ * the preview. A fill that opens a new piece does not glow (the piece rises in
+ * whole), nor one a piece applies later, once its data loads (Form, Website).
+ */
+let beforeFill = null
+watch(
+  () => state.open?.prefill,
+  (prefill) => {
+    beforeFill = prefill && {
+      element: piece.value,
+      snapshot: getFillSnapshot(piece.value),
+    }
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => state.open?.prefill,
+  () => {
+    if (beforeFill?.element && beforeFill.element === piece.value)
+      glow(getFilledParts(piece.value, beforeFill.snapshot))
+    beforeFill = null
+  },
+  { flush: 'post' },
+)
 </script>
