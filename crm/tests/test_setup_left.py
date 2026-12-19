@@ -10,6 +10,7 @@ from crm.api.setup.progress import SetupProgress
 from crm.tests.test_form_api import make_form
 from crm.tests.test_home import make_user
 from crm.tests.test_inbox_unmatched import make_email_account
+from crm.tests.test_setup_api import make_flow_session
 
 LATE_ADMIN = "setup-left.admin@example.com"
 SELLER = "setup-left.seller@example.com"
@@ -73,6 +74,15 @@ class TestDoneElsewhere(IntegrationTestCase):
 		make_user(SELLER, "Sales User")
 		self.assertTrue(progress.has_team())
 
+	def test_steps_stay_left_without_their_records(self):
+		with patch.object(frappe.db, "exists", return_value=None):
+			self.assertFalse(progress.has_inbox())
+			self.assertFalse(progress.has_web_form())
+
+	def test_a_pending_invitation_does_the_team_step(self):
+		with patch.object(frappe.db, "exists", return_value="invitation"):
+			self.assertTrue(progress.has_team())
+
 
 class TestSetupChatAfterCompletion(IntegrationTestCase):
 	def setUp(self):
@@ -122,8 +132,16 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 	def test_completed_setup_still_refuses_a_new_start_or_the_welcome(self):
 		frappe.set_user(self.first_admin)
 		self.assertRaises(frappe.ValidationError, setup.start_setup, "flow")
+		self.assertRaises(frappe.ValidationError, setup.start_setup, "guided")
 		self.assertRaises(frappe.ValidationError, setup.reopen_welcome)
 		self.assertEqual(SetupProgress().mode, "flow")
+
+	def test_reopened_chat_keeps_its_new_session(self):
+		frappe.set_user(self.first_admin)
+		session = make_flow_session()
+		state = setup.start_setup("flow", session)
+		self.assertEqual((state["setup_flow_session"], state["setup_completed"]), (session, True))
+		self.capture.assert_not_called()
 
 	def test_open_your_crm_again_finishes_once(self):
 		set_settings(setup_completed=0)

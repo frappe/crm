@@ -4,7 +4,6 @@ from typing import Literal, get_args
 
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Count
 from frappe.utils import cint
 from frappe.utils.telemetry import capture
 
@@ -39,7 +38,8 @@ class SetupProgress:
 		self.started_on = values.setup_started_on or None
 		self.mode = values.setup_mode or None
 		self.flow_session = values.setup_flow_session or None
-		self.steps = frappe.parse_json(values.setup_steps) or {}
+		steps = frappe.parse_json(values.setup_steps)
+		self.steps = steps if isinstance(steps, dict) else {}
 
 	def as_dict(self) -> dict:
 		return {
@@ -65,8 +65,11 @@ class SetupProgress:
 		return left
 
 	def start(self, mode: SetupMode, flow_session: str | None) -> None:
-		"""Store the mode and Flow session. Guided Setup queues demo data; the Flow path has none."""
-		if self.completed:
+		"""Store the mode and Flow session. Guided Setup queues demo data; the Flow path has none.
+
+		After completion only the Flow path's session may change: the setup chat reopened from Home
+		starts a new one on the first typed message."""
+		if self.completed and (mode != "flow" or self.mode != "flow" or not flow_session):
 			frappe.throw(_("Setup is already complete"))
 		if mode == "flow" and flow_session:
 			check_own_session(flow_session)
@@ -136,13 +139,15 @@ def has_team() -> bool:
 		frappe.qb.from_(user)
 		.join(has_role)
 		.on((has_role.parent == user.name) & (has_role.parenttype == "User"))
-		.select(Count(user.name).distinct())
+		.select(user.name)
+		.distinct()
 		.where(has_role.role.isin(CRM_ALLOWED_ROLES))
 		.where(user.enabled == 1)
 		.where(user.name.notin(["Administrator", "Guest"]))
-		.run()
+		.limit(2)
+		.run(pluck=True)
 	)
-	return users[0][0] > 1
+	return len(users) > 1
 
 
 # a put-off step that is done another way (in Settings, say) is no longer left

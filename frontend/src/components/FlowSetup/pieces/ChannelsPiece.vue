@@ -115,15 +115,17 @@ watch(
   { immediate: true },
 )
 
-/* Branches not picked are off (not a to-do) unless already set up; picked ones open next. */
+/* Branches not picked are off (not a to-do) unless already set up; picked ones open next, and
+   one that was off stays a to-do (put off) until it is answered. */
 function save() {
   const queue = setupPreview.channels
   const steps = Object.fromEntries(
-    BRANCHES.filter(
-      (branch) =>
-        !picked[branch.key] &&
-        !['done', 'off'].includes(state.steps[branch.key]),
-    ).map((branch) => [branch.key, 'off']),
+    BRANCHES.flatMap((branch) => {
+      const status = state.steps[branch.key]
+      if (picked[branch.key])
+        return status === 'off' ? [[branch.key, 'skipped']] : []
+      return ['done', 'off'].includes(status) ? [] : [[branch.key, 'off']]
+    }),
   )
   const labels = BRANCHES.filter((branch) => picked[branch.key]).map((branch) =>
     branch.label(),

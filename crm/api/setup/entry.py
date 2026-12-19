@@ -14,25 +14,28 @@ def is_flow_setup_eligible() -> bool:
 
 	Old sites have no `setup_started_on`, so they keep guided Setup.
 	"""
-	if "System Manager" not in frappe.get_roles():
-		return False
-	progress = SetupProgress()
-	if not progress.started_on:
-		return False
-	if progress.completed and (progress.mode != "flow" or not progress.left):
-		return False
-	return frappe.session.user == get_first_system_manager() and is_flow_available()
+	return get_flow_setup_state()[0]
 
 
 def get_flow_setup_left() -> list[str]:
-	"""The steps left for Home's setup line: for the user who may open the setup chat, on the Flow
-	path only. Guided Setup keeps no steps."""
+	"""The steps left for Home's setup line, for the user who may open the setup chat."""
+	return get_flow_setup_state()[1]
+
+
+def get_flow_setup_state() -> tuple[bool, list[str]]:
+	"""Whether the user may open the setup chat, and the steps left on the Flow path (guided Setup
+	keeps no steps). Boot reads both, so the cheap checks run first and `left` once."""
 	if "System Manager" not in frappe.get_roles():
-		return []
+		return False, []
 	progress = SetupProgress()
-	if progress.mode != "flow" or not progress.left:
-		return []
-	return progress.left if is_flow_setup_eligible() else []
+	if not progress.started_on or (progress.completed and progress.mode != "flow"):
+		return False, []
+	if frappe.session.user != get_first_system_manager() or not is_flow_available():
+		return False, []
+	left = progress.left if progress.mode == "flow" else []
+	if progress.completed and not left:
+		return False, []
+	return True, left
 
 
 def should_queue_demo_data() -> bool:
