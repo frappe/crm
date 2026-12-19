@@ -9,13 +9,30 @@ SETUP_AGENT = "crm/setup"
 
 
 def is_flow_setup_eligible() -> bool:
-	"""Setup is pending on a new site, the user is its first System Manager, and Flow can chat.
+	"""The user is a new site's first System Manager, Flow can chat, and setup is pending, or
+	complete with steps left on the Flow path (Home's "Continue" opens the setup chat again).
 
 	Old sites have no `setup_started_on`, so they keep guided Setup.
 	"""
-	if not will_see_guided_setup() or not SetupProgress().started_on:
+	if "System Manager" not in frappe.get_roles():
+		return False
+	progress = SetupProgress()
+	if not progress.started_on:
+		return False
+	if progress.completed and (progress.mode != "flow" or not progress.left):
 		return False
 	return frappe.session.user == get_first_system_manager() and is_flow_available()
+
+
+def get_flow_setup_left() -> list[str]:
+	"""The steps left for Home's setup line: for the user who may open the setup chat, on the Flow
+	path only. Guided Setup keeps no steps."""
+	if "System Manager" not in frappe.get_roles():
+		return []
+	progress = SetupProgress()
+	if progress.mode != "flow" or not progress.left:
+		return []
+	return progress.left if is_flow_setup_eligible() else []
 
 
 def should_queue_demo_data() -> bool:

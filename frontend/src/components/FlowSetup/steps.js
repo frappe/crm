@@ -5,7 +5,8 @@ import { defineAsyncComponent } from 'vue'
  * the server stores (`setup_steps`), `section` the header step it belongs to.
  * `ask` is what Flow says when the piece opens, `back` when it opens again after a
  * Change elsewhere, `change` when Change reopens it. A branch opens only when the
- * Channels piece picks it. A `local` piece's status stays in the browser.
+ * Channels piece picks it; one it leaves out is `off`. A `local` piece's status stays
+ * in the browser. `todo` names the piece in Ready's "Still to do" list when it was put off.
  */
 export const PIECES = [
   {
@@ -49,6 +50,7 @@ export const PIECES = [
     section: 'leads',
     branch: true,
     label: () => __('Email'),
+    todo: () => __('Connect your inbox'),
     component: defineAsyncComponent(() => import('./pieces/EmailPiece.vue')),
     ask: () => [
       __(
@@ -64,6 +66,7 @@ export const PIECES = [
     branch: true,
     label: () => __('Website form'),
     short: () => __('Form'),
+    todo: () => __('Put a form on your website'),
     component: defineAsyncComponent(() => import('./pieces/FormPiece.vue')),
     ask: () => [
       __(
@@ -92,6 +95,7 @@ export const PIECES = [
     key: 'team',
     section: 'team',
     component: defineAsyncComponent(() => import('./pieces/TeamPiece.vue')),
+    todo: () => __('Invite your team'),
     ask: () => [__("Next, your team. Who sells with you? I'll invite them.")],
     back: () => __('Back to your team.'),
     change: () => __('Changing your team.'),

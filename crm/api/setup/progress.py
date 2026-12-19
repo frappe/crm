@@ -1,15 +1,19 @@
 """The first-run setup progress, kept in hidden FCRM Settings fields."""
 
-from typing import Literal
+from typing import Literal, get_args
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Count
 from frappe.utils import cint
 from frappe.utils.telemetry import capture
 
+from crm.api.me import CRM_ALLOWED_ROLES
+
 SetupMode = Literal["flow", "guided"]
 Step = Literal["website", "channels", "email", "form", "import", "team", "owners"]
-StepStatus = Literal["done", "skipped"]
+# off: a lead channel the Channels step did not pick, so it is not a to-do
+StepStatus = Literal["done", "skipped", "off"]
 
 # the step names guided Setup's events use, so both funnels line up
 TELEMETRY_STEPS = {
@@ -43,7 +47,22 @@ class SetupProgress:
 			"setup_mode": self.mode,
 			"setup_flow_session": self.flow_session,
 			"setup_steps": self.steps,
+			"setup_left": self.left,
 		}
+
+	@property
+	def left(self) -> list[str]:
+		"""The steps still to do: those with no status while setup is pending, and the email, web form
+		and team steps the user put off until their records exist. A lead channel counts once Channels
+		is answered. A skipped import or website is an answer, not a to-do."""
+		left = []
+		for step in get_args(Step):
+			status = self.steps.get(step)
+			if status is None and not self.completed and (step not in BRANCHES or "channels" in self.steps):
+				left.append(step)
+			elif status == "skipped" and step in DONE_ELSEWHERE and not DONE_ELSEWHERE[step]():
+				left.append(step)
+		return left
 
 	def start(self, mode: SetupMode, flow_session: str | None) -> None:
 		"""Store the mode and Flow session. Guided Setup queues demo data; the Flow path has none."""
@@ -79,6 +98,9 @@ class SetupProgress:
 			self.capture(event, step=TELEMETRY_STEPS[step])
 
 	def complete(self) -> None:
+		"""Setup ends once; "Open your CRM" after the steps left were done ends nothing new."""
+		if self.completed:
+			return
 		self.completed = True
 		frappe.db.set_single_value("FCRM Settings", "setup_completed", 1)
 		self.capture("setup_finished")
@@ -91,3 +113,38 @@ class SetupProgress:
 def check_own_session(flow_session: str) -> None:
 	if frappe.db.get_value("Flow Session", flow_session, "owner") != frappe.session.user:
 		frappe.throw(_("Flow Session {0} is not yours").format(flow_session), frappe.PermissionError)
+
+
+def has_inbox() -> bool:
+	return bool(frappe.db.exists("Email Account", {"enable_incoming": 1}))
+
+
+def has_web_form() -> bool:
+	from crm.api.settings.web_forms import ALLOWED_DOCTYPES, FORM_MODULE
+
+	filters = {"module": FORM_MODULE, "doc_type": ["in", ALLOWED_DOCTYPES], "crm_published": 1}
+	return bool(frappe.db.exists("Web Form", filters))
+
+
+def has_team() -> bool:
+	"""Someone is invited, or a second enabled user has a CRM role."""
+	if frappe.db.exists("CRM Invitation", {"status": "Pending"}):
+		return True
+	user = frappe.qb.DocType("User")
+	has_role = frappe.qb.DocType("Has Role")
+	users = (
+		frappe.qb.from_(user)
+		.join(has_role)
+		.on((has_role.parent == user.name) & (has_role.parenttype == "User"))
+		.select(Count(user.name).distinct())
+		.where(has_role.role.isin(CRM_ALLOWED_ROLES))
+		.where(user.enabled == 1)
+		.where(user.name.notin(["Administrator", "Guest"]))
+		.run()
+	)
+	return users[0][0] > 1
+
+
+# a put-off step that is done another way (in Settings, say) is no longer left
+DONE_ELSEWHERE = {"email": has_inbox, "form": has_web_form, "team": has_team}
+BRANCHES = ("email", "form", "import")

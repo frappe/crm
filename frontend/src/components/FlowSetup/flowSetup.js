@@ -44,6 +44,8 @@ export function createFlowSetup({
     // branches picked by Channels that open next
     queue: [],
     steps: {},
+    // steps still to do (server rule, `setup_left`): Ready's "Still to do" and Home's line
+    left: [],
     busy: false,
     typing: false,
     // Flow cannot reach the AI: retry, or guided Setup at the next undone step
@@ -258,6 +260,7 @@ export function createFlowSetup({
       saved[step] = value
       // the server keeps no local statuses: those stay as they are
       state.steps = { ...getLocal(state.steps), ...result.setup_steps }
+      state.left = result.setup_left
     }
   }
 
@@ -267,6 +270,12 @@ export function createFlowSetup({
       return openPiece(next, { lines: [getPiece(next).back()] })
     }
     openPiece(next)
+  }
+
+  /* Ready's "Still to do": a piece put off opens at the bottom; Ready comes back after it. */
+  function openLeft(key) {
+    if (state.busy || state.open?.key !== 'ready') return
+    openPiece(key)
   }
 
   /* Change on a done step: its piece opens again at the bottom, prefilled by the piece itself. */
@@ -368,12 +377,15 @@ export function createFlowSetup({
     if (state.busy || state.opening) return
     state.busy = true
     try {
-      await call('crm.api.setup.complete_setup')
+      const result = await call('crm.api.setup.complete_setup')
+      state.left = result.setup_left
     } catch (error) {
       state.busy = false
       return showError(error)
     }
     window.crm_setup_pending = false
+    // with steps left, Home's line can bring the setup chat back
+    window.flow_setup_eligible = state.left.length > 0
     // busy stays on: no piece or Change runs while the CRM opens
     state.opening = true
   }
@@ -406,16 +418,24 @@ export function createFlowSetup({
       ...getLocalSteps(hasSampleData.value),
       ...saved,
     }
+    state.left = data.setup_left ?? []
     seedPreview(setupPreview, data)
     if (data.setup_mode === 'guided') return handOver()
     loadPreviewLeads()
-    if (data.setup_mode === 'flow' && state.phase !== 'chat') {
+    // a completed setup reopened from Home goes straight back to the chat, never the welcome
+    const inChat = data.setup_mode === 'flow' || data.setup_completed
+    if (inChat && state.phase !== 'chat') {
       state.started = true
       return enterChat({ greet: false })
     }
     if (state.phase === 'loading') state.phase = 'welcome'
   }
   watch(() => status.data, load, { immediate: true })
+  // Home reads it after "Finish later" or "Open your CRM", with no request of its own
+  watch(
+    () => state.left,
+    (left) => (window.flow_setup_left = left),
+  )
   // demo data that lands after the chat opened (guided Setup queues it): ask after all
   watch(hasSampleData, (has) => {
     if (has && state.steps.sample_data === NOT_ASKED) {
@@ -444,6 +464,7 @@ export function createFlowSetup({
     say,
     sayDone,
     startChange,
+    openLeft,
     cancelChange,
     send,
     fillPiece,

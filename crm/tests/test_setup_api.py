@@ -317,6 +317,7 @@ class TestSetupStatus(IntegrationTestCase):
 			"setup_mode": (str, type(None)),
 			"setup_flow_session": (str, type(None)),
 			"setup_steps": dict,
+			"setup_left": list,
 			"flow_setup_eligible": bool,
 			"suggested_website": str,
 			"brand": dict,

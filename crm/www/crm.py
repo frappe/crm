@@ -82,7 +82,7 @@ def get_boot():
 	from frappe.core.doctype.user.user import needs_password_setup
 
 	from crm.api.connector import has_pending_return
-	from crm.api.setup.entry import is_flow_setup_eligible
+	from crm.api.setup.entry import get_flow_setup_left, is_flow_setup_eligible
 	from crm.fcrm.sidebar import get_items_for_boot
 
 	return frappe._dict(
@@ -101,6 +101,7 @@ def get_boot():
 			"needs_password_setup": frappe.session.user != "Guest" and needs_password_setup(),
 			"crm_setup_pending": will_see_guided_setup(),
 			"flow_setup_eligible": is_flow_setup_eligible(),
+			"flow_setup_left": get_flow_setup_left(),
 			"connector_return_pending": has_pending_return(),
 			"cloud_settings": get_cloud_settings(),
 			"translated_doctypes": get_translated_doctypes(),
