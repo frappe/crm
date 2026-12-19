@@ -80,7 +80,13 @@ export function getGlideStart(from, rect, rtl) {
 }
 
 const RAIL = 48
-const LIST_START = RAIL + 20
+// the real sidebar's width (frappe-ui Sidebar's default)
+const SIDEBAR = 240
+// the real list's gutter, checkbox column and column gap
+const GUTTER = 20
+const CHECKBOX = 32
+const GAP = 8
+const LIST_START = RAIL + GUTTER + CHECKBOX + GAP
 // the Leads list's columns, in the order PreviewLeads draws them
 export const COLUMNS = {
   name: 160,
@@ -89,8 +95,8 @@ export const COLUMNS = {
   status: 112,
   organization: 160,
 }
-const ROWS_END = LIST_START + COLUMNS.name + COLUMNS.source
-const OWNERS_END = ROWS_END + COLUMNS.owner
+const ROWS_END = LIST_START + COLUMNS.name + GAP + COLUMNS.source
+const OWNERS_END = ROWS_END + GAP + COLUMNS.owner
 
 export const REGIONS = {
   // the welcome screen's window: the whole CRM, as large as the window draws it
@@ -104,7 +110,7 @@ export const REGIONS = {
   ready: {
     x: 0,
     y: 0,
-    w: 224 + OWNERS_END - RAIL,
+    w: SIDEBAR + OWNERS_END - RAIL,
     h: 440,
     sidebar: 'open',
     least: 0.85,
@@ -213,6 +219,17 @@ export function getSceneStyle(zoom, moving) {
 }
 
 export const EASE = '400ms cubic-bezier(.2,.8,.2,1)'
+
+/* A value the preview swaps, such as the brand or the page: the old fades out, then the new in. */
+export const SWAP = {
+  mode: 'out-in',
+  enterActiveClass:
+    'transition-opacity duration-200 motion-reduce:transition-none',
+  enterFromClass: 'opacity-0',
+  leaveActiveClass:
+    'transition-opacity duration-100 motion-reduce:transition-none',
+  leaveToClass: 'opacity-0',
+}
 
 function clamp(value, least, most) {
   return Math.min(most, Math.max(least, value))
