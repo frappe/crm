@@ -5,8 +5,14 @@ vi.mock('frappe-ui', () => ({}))
 const { REGIONS, getRegionKey, getZoom, getSceneStyle } = await import(
   '@/components/FlowSetup/preview/previewCamera'
 )
-const { getLeadRows, getSampleRows, getTeam, getPlannedOwners, nameOf } =
-  await import('@/components/FlowSetup/preview/previewRows')
+const {
+  getLeadRows,
+  getSampleRows,
+  getTeam,
+  getPlannedOwners,
+  getPerson,
+  nameOf,
+} = await import('@/components/FlowSetup/preview/previewRows')
 
 const person = (id) => ({ name: `user:${id}` })
 
@@ -135,6 +141,29 @@ describe('previewRows', () => {
       { key: 'me@example.com', name: 'Me', image: 'me.png' },
       { key: 'maya.rao@example.com', name: 'Maya.rao', invited: true },
     ])
+  })
+
+  it('names a loaded user by id or email, an invitee from the email', () => {
+    const users = [
+      { name: 'rqokdm3285', email: 'sara@example.com', user_image: 's.png' },
+      { name: 'jane@acme.com', email: 'jane@acme.com', user_image: null },
+    ]
+    const label = (id) => `label:${id}`
+    expect(getPerson('rqokdm3285', users, label)).toEqual({
+      name: 'label:rqokdm3285',
+      image: 's.png',
+    })
+    expect(getPerson('sara@example.com', users, label).name).toBe(
+      'label:rqokdm3285',
+    )
+    expect(getPerson('jane@acme.com', users, label).name).toBe(
+      'label:jane@acme.com',
+    )
+    expect(getPerson('maya.rao@example.com', users, label)).toEqual({
+      name: 'Maya.rao',
+    })
+    expect(getPerson('maya@example.com', undefined, label).name).toBe('Maya')
+    expect(getPerson('x1y2z3', undefined, label).name).toBe('label:x1y2z3')
   })
 
   it('names an invitee from the email', () => {

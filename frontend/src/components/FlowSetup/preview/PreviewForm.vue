@@ -10,7 +10,7 @@
       <span class="text-ink-gray-5">{{ __('Pricing') }}</span>
       <span class="text-ink-gray-9">{{ __('Contact') }}</span>
     </div>
-    <div class="w-[30rem] pt-10">
+    <div class="w-[26rem] pt-10">
       <PreviewFormBody :form />
     </div>
   </div>
@@ -18,7 +18,7 @@
   <!-- the public page at /crm-form/<route>, as crm/www/crm_form.html draws it -->
   <div v-else class="h-full bg-surface-gray-2 px-6 pt-10">
     <div
-      class="w-[35rem] rounded-[14px] border border-outline-gray-2 bg-surface-base p-7 shadow-sm"
+      class="w-[30rem] rounded-[14px] border border-outline-gray-2 bg-surface-base p-7 shadow-sm"
     >
       <PreviewFormBody :form />
     </div>

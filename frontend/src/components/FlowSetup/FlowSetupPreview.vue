@@ -1,5 +1,10 @@
 <template>
-  <div ref="root" class="relative" :class="welcome && '-mx-6 h-full'">
+  <div
+    ref="root"
+    class="relative"
+    :class="welcome && '-mx-6 h-full'"
+    @animationend="measure"
+  >
     <div
       ref="box"
       class="absolute start-0 top-0"
@@ -25,7 +30,7 @@
         </template>
         <div
           ref="app"
-          class="absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none"
+          class="absolute inset-0 transition-opacity duration-150"
           :class="fading && 'opacity-0'"
         >
           <div
@@ -94,9 +99,10 @@ import {
   getLeadRows,
   getSampleRows,
   getTeam,
-  nameOf,
+  getPerson,
 } from './preview/previewRows'
 import { usersStore } from '@/stores/users'
+import { storeToRefs } from 'pinia'
 import { SetupPreviewFrame } from '@framework/ui/components/SetupFlow'
 import {
   useElementSize,
@@ -131,7 +137,9 @@ const emit = defineEmits(['place', 'expanded'])
 
 const preview = inject('setupPreview')
 const brand = computed(() => preview.brand)
-const { getUser, getUserLabel } = usersStore()
+const users = usersStore()
+const { getUser, getUserLabel } = users
+const { allUsers } = storeToRefs(users)
 const me = computed(() => {
   const user = getUser() || {}
   return { email: user.email, name: user.full_name, image: user.user_image }
@@ -169,7 +177,9 @@ const { width: rootWidth } = useElementSize(root)
 /* The app area in app pixels, and how large the frame draws one of them on screen. */
 const metrics = reactive({ scale: 1, height: 0 })
 const ready = ref(false)
-useResizeObserver(app, () => {
+useResizeObserver(app, measure)
+// the frame opens from 0.98: measure again once it stands still
+function measure() {
   const element = app.value
   if (!element?.offsetWidth) return
   metrics.scale =
@@ -177,7 +187,7 @@ useResizeObserver(app, () => {
   metrics.height = element.offsetHeight
   // motion starts once the first frame is in place: no slide-in on load
   if (!ready.value) afterPaint(() => (ready.value = true))
-})
+}
 const clear = computed(
   () => (rootWidth.value - boxLeft.value - INSET - FADE) / metrics.scale,
 )
@@ -213,11 +223,11 @@ const zoom = computed(() =>
 const moving = computed(() => ready.value && !reducedMotion.value)
 const sceneStyle = computed(() => getSceneStyle(zoom.value, moving.value))
 
-// the form page is drawn as large as the clear part allows, never under the readable size
+// the form page is drawn as large as the clear part allows, so Submit stays left of the fade
 const formSite = computed(() => preview.form.site || '')
 const formStyle = computed(() => {
-  const needs = formSite.value ? 544 : 608
-  const least = 0.85 / metrics.scale
+  const needs = formSite.value ? 480 : 528
+  const least = 0.75 / metrics.scale
   const most = 1 / metrics.scale
   return getSceneStyle(
     Math.min(most, Math.max(least, clear.value / needs)),
@@ -235,12 +245,8 @@ const team = computed(() =>
   shown.value === 'team' ? getTeam(preview, me.value) : null,
 )
 
-/* An owner to show: the user, a teammate by id, or someone invited by email. */
 function person(id) {
-  if (id === me.value.email)
-    return { name: me.value.name, image: me.value.image }
-  if (id.includes('@')) return { name: nameOf(id) }
-  return { name: getUserLabel(id), image: getUser(id).user_image }
+  return getPerson(id, allUsers.value, getUserLabel)
 }
 
 const host = window.location.host

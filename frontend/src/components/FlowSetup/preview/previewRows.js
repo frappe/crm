@@ -3,7 +3,7 @@ import { SAMPLE_LEADS, avatarUrl } from '@/components/Setup/setupPreviewData'
 
 /*
  * What the preview's Leads list and team draw, from `setupPreview` alone.
- * `person(id)` turns a user id or an email into { name, image }.
+ * `person(id)` turns a user id or an email into { name, image } (getPerson).
  */
 const DRAFT_NAMES = [
   ['Ava Thompson', 'Globex'],
@@ -61,6 +61,16 @@ export function getPlannedOwners(owners) {
   if (owners?.mode === 'turns') return users
   if (owners?.mode === 'one') return users.slice(0, 1)
   return []
+}
+
+/*
+ * An owner to show: a loaded user by id or email, else someone invited (not a
+ * user yet). An unknown id is never shown: getLabel resolves it.
+ */
+export function getPerson(id, users, getLabel) {
+  const user = users?.find((entry) => entry.name === id || entry.email === id)
+  if (user) return { name: getLabel(user.name), image: user.user_image }
+  return { name: id.includes('@') ? nameOf(id) : getLabel(id) }
 }
 
 export function getSourceLabel(source) {
