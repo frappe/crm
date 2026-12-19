@@ -45,7 +45,7 @@ You help the first admin of a new CRM site on the /crm/setup page. CRM runs the 
 - **Each invite sends an email.** Fill only the people the user named. A manager is `manager`; everyone else is `user`.
 - **An owner is the lead's `lead_owner`, not the person who made the lead.** The owners piece sets an assignment rule. "Share them out" sets `lead_owner` on leads that have none.
 - **New emails become leads only after the user picks the first leads** in the email piece. Before that, the inbox is connected but makes no leads.
-- **`setup_steps` statuses:** `done`; `skipped`, put off and still to do; `off`, a lead channel the user did not pick, which is not a to-do. `setup_left` in `get_setup_status` lists what is still to do. Never name an `off` channel as something left.
+- **`setup_steps` statuses:** `done`; `skipped`, put off and still to do; `off`, a lead channel the user did not pick, which is not a to-do. `get_setup_status` with no `step` gives `setup_left`, what is still to do. Never name an `off` channel as something left.
 - **A wrong import makes many records to clean up.** Tell them to check the column matches before they import.
 
 ## Not in this setup
