@@ -67,6 +67,47 @@ class CompanyInfoTest(UnitTestCase):
 		info = extractors.extract_company_info(page, soup)
 		self.assertEqual(info["logo"].value, "https://x.example/touch.png")
 
+	def test_brand_name_skips_a_product_title(self):
+		# shaped like erpnext.com: a SoftwareApplication block named after the page title
+		page, soup = fixtures.make_page(
+			"https://erpnext.example",
+			"<html><head><title>Open Source Cloud ERP Software | ERPNext</title>"
+			"<meta property='og:title' content='Open Source Cloud ERP Software | ERPNext'>"
+			"<script type='application/ld+json'>"
+			'{"@type": "SoftwareApplication", "name": "Open Source Cloud ERP Software | ERPNext"}'
+			"</script></head><body></body></html>",
+		)
+		brand = extractors.extract_brand_name(page, soup)
+		self.assertEqual((brand.value, brand.method), ("ERPNext", Method.TITLE_TAG))
+		# erpnext.com redirects to frappe.io/erpnext: the address asked for names the brand
+		page.url = "https://frappe.example/erpnext"
+		self.assertEqual(
+			extractors.extract_brand_name(page, soup, "https://erpnext.example").value, "ERPNext"
+		)
+
+	def test_brand_name_order(self):
+		head = (
+			"<title>Home - Acme Tools</title>"
+			'<script type=\'application/ld+json\'>{"@type": "Organization", "name": "Acme Corp"}</script>'
+		)
+		cases = [
+			(
+				head
+				+ "<meta property='og:site_name' content='Acme'><meta name='application-name' content='Acme App'>",
+				"Acme",
+			),
+			(head + "<meta name='application-name' content='Acme App'>", "Acme App"),
+			(head, "Acme Corp"),
+			("<title>Pricing: Acme Tools</title>", "Acme Tools"),
+			("<title>Pricing · Acme</title>", "Acme"),
+			("<title>Widgets Co – Pricing</title>", "Widgets Co"),
+		]
+		for html, expected in cases:
+			page, soup = fixtures.make_page(
+				"https://acme.example", f"<html><head>{html}</head><body></body></html>"
+			)
+			self.assertEqual(extractors.extract_brand_name(page, soup).value, expected, html)
+
 	def test_meta_fallback_when_no_json_ld(self):
 		page, soup = fixtures.make_page(
 			"https://x.example",

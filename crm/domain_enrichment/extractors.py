@@ -426,6 +426,30 @@ def extract_company_info(homepage, soup):
 	return info
 
 
+# a product's JSON-LD name is a page or product title, not the brand
+_BRAND_LD_TYPES = _ORG_TYPES - {"softwareapplication"}
+
+
+def extract_brand_name(homepage, soup, website: str = "") -> Field:
+	"""The name a site gives itself: og:site_name, application-name, a JSON-LD organization name,
+	then the page title cut at its first separator (the part that matches the domain if any).
+
+	website: the address asked for; its domain names the brand even when it redirects elsewhere.
+	"""
+	url = homepage.url
+	domain_url = website or url
+	content, _name = _meta_with_method(soup, "og:site_name", "application-name")
+	if content:
+		return Field(content, url, Method.META_TAG)
+	for block in parse_json_ld(soup):
+		name = block.get("name")
+		if _ld_type_matches(block, _BRAND_LD_TYPES) and isinstance(name, str) and name.strip():
+			return Field(_clean_company_name(name, domain_url), url, Method.JSON_LD)
+	if homepage.title:
+		return Field(_clean_company_name(homepage.title, domain_url), url, Method.TITLE_TAG)
+	return Field()
+
+
 _NON_CONTENT_PARENTS = {"nav", "header", "footer", "aside", "form"}
 _MIN_PARAGRAPH_LEN = 80
 _MAX_PARAGRAPHS_SCANNED = 6
