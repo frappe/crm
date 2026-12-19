@@ -324,22 +324,17 @@ describe('Flow setup steps', () => {
     })
   })
 
-  it('tells the settle seam how a piece ended', async () => {
+  it('tells the settle seam when a piece ends', async () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: {} })
     setup.settle = vi.fn()
-    await setup.finishPiece('website', { saved: { brand_name: 'Acme' } })
-    expect(setup.settle).toHaveBeenLastCalledWith('website', {
-      status: 'done',
-      saved: { brand_name: 'Acme' },
-    })
+    await setup.finishPiece('website')
+    expect(setup.settle).toHaveBeenLastCalledWith('website')
     await setup.skipPiece('channels')
-    expect(setup.settle).toHaveBeenLastCalledWith('channels', {
-      status: 'skipped',
-      saved: undefined,
-    })
+    expect(setup.settle).toHaveBeenLastCalledWith('channels')
     setup.startChange('website')
     setup.cancelChange()
-    expect(setup.settle).toHaveBeenLastCalledWith('website', { status: 'kept' })
+    expect(setup.settle).toHaveBeenCalledTimes(3)
+    expect(setup.settle).toHaveBeenLastCalledWith('website')
   })
 })
 

@@ -16,6 +16,8 @@ const call = vi.fn(async (method, args) => {
       return { run: 'R-1', status: 'started' }
     case 'frappe.flow.api.entries':
       return { entries: flow.log.filter((row) => row.seq > args.since) }
+    case 'frappe.flow.api.cancel_pending':
+      return { status: 'cancelled' }
     case 'frappe.flow.api.is_enabled':
       return true
     case 'crm.api.setup.set_step':
@@ -133,11 +135,10 @@ describe('setup agent', () => {
     expect(last(setup).text).toBe('Two.')
   })
 
-  it('prefills the open piece, then answers fill_piece with what was saved', async () => {
-    const { setup } = start()
+  it('prefills the open piece, then closes the fill with no model turn once saved', async () => {
+    const { setup, agent } = start()
     flow.runs.push(
       fills([['c1', 'website', { domain: 'acme.com', brand_name: 'Acme' }]]),
-      said('Done.'),
     )
     await setup.send('We are Acme, acme.com')
     expect(setup.state.open).toMatchObject({
@@ -151,32 +152,20 @@ describe('setup agent', () => {
       text: 'I filled it in below. Check it, then save.',
     })
 
-    setup.setupPreview.brand.name = 'Acme Inc'
     await setup.finishPiece('website', { line: 'Saved' })
     await vi.waitFor(() =>
-      expect(calls('frappe.flow.api.resume')).toHaveLength(1),
+      expect(calls('frappe.flow.api.cancel_pending')).toEqual([
+        { session: 'S-1' },
+      ]),
     )
-    const [{ answers, session }] = calls('frappe.flow.api.resume')
-    expect(session).toBe('S-1')
-    expect(JSON.parse(answers.c1)).toMatchObject({
-      filled: true,
-      saved: { brand_name: 'Acme Inc' },
+    // CRM's own line says it: Flow is not woken to say "Saved"
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
+    expect(setup.state.messages.some((row) => row.text === 'Saved')).toBe(true)
+    expect(agent.chat.state).toMatchObject({
+      status: 'answered',
+      approval: null,
     })
-    expect(answers.c1).not.toBe('Approve')
-    expect(JSON.parse(answers.c1).next).toMatch(/Do not call fill_piece/)
     expect(setup.state.open.key).toBe('channels')
-  })
-
-  it('takes the saved values a piece passes over the preview draft', async () => {
-    const { setup } = start()
-    flow.runs.push(fills([['c1', 'website', { brand_name: 'Acme' }]]))
-    await setup.send('Acme')
-    await setup.finishPiece('website', { saved: { brand_name: 'Acme' } })
-    const [{ answers }] = calls('frappe.flow.api.resume')
-    expect(JSON.parse(answers.c1)).toMatchObject({
-      filled: true,
-      saved: { brand_name: 'Acme' },
-    })
   })
 
   it('switches the piece to the path Flow picked', async () => {
@@ -217,9 +206,10 @@ describe('setup agent', () => {
       key: 'team',
       prefill: { invites: [{ email: 'a@acme.com', role: 'user' }] },
     })
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(0)
     await setup.finishPiece('team')
-    const [{ answers }] = calls('frappe.flow.api.resume')
-    expect(JSON.parse(answers.c1)).toMatchObject({ filled: true })
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(1)
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
   })
 
   it('fills the piece again when it reopens after a Change', async () => {
@@ -281,22 +271,20 @@ describe('setup agent', () => {
     expect(last(setup).text).toBe('Updated.')
   })
 
-  it('tells Flow when a filled piece is skipped or kept', async () => {
+  it('closes the fill when a filled piece is skipped', async () => {
     const { setup } = start()
     flow.runs.push(fills([['c1', 'website', { brand_name: 'Acme' }]]))
     await setup.send('Acme')
     await setup.skipPiece('website')
-    const [{ answers }] = calls('frappe.flow.api.resume')
-    expect(JSON.parse(answers.c1)).toMatchObject({
-      filled: false,
-      skipped: true,
-    })
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(1)
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
   })
 
-  it('does not resume when no fill_piece waits', async () => {
+  it('leaves Flow alone when no fill_piece waits', async () => {
     const { setup } = start()
     await setup.finishPiece('website')
     expect(calls('frappe.flow.api.resume')).toHaveLength(0)
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(0)
   })
 
   it('shows the AI-failure state on a provider that is down', async () => {
@@ -408,25 +396,18 @@ describe('setup agent', () => {
     expect(setup.state).toMatchObject({ down: true, typing: false })
   })
 
-  it('lets a background reply finish before the next message', async () => {
-    vi.useFakeTimers()
+  it('sends the next message as a new run once a save closed the fill', async () => {
     const { setup } = start()
     flow.runs.push(fills([['c1', 'website', { brand_name: 'Acme' }]]))
-    const first = setup.send('Acme')
-    await vi.advanceTimersByTimeAsync(100)
-    await first
-    // the save's resume starts a run that streams for longer than 20 s
-    flow.runs.push([{ type: 'run_started' }])
+    await setup.send('Acme')
     await setup.finishPiece('website')
-    const next = setup.send('What next?')
-    await vi.advanceTimersByTimeAsync(FIRST_EVENT_TIMEOUT + 8000)
-    expect(calls('frappe.flow.api.abort')).toHaveLength(0)
-    expect(calls('frappe.flow.api.run')).toHaveLength(1)
-    play(said('Saved.').slice(1))
+    await vi.waitFor(() =>
+      expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(1),
+    )
     flow.runs.push(said('Leads.'))
-    await vi.advanceTimersByTimeAsync(9000)
-    await next
+    await setup.send('What next?')
     expect(calls('frappe.flow.api.run')).toHaveLength(2)
+    expect(calls('frappe.flow.api.resume')).toHaveLength(0)
     expect(last(setup).text).toBe('Leads.')
   })
 
@@ -492,13 +473,10 @@ describe('setup agent', () => {
       expect(setup.state.open.prefill).toEqual({ channels: ['email'] }),
     )
     expect(calls('frappe.flow.api.create_session')).toHaveLength(0)
-    await setup.finishPiece('channels', { saved: { channels: ['email'] } })
-    const [{ answers, session }] = calls('frappe.flow.api.resume')
-    expect(session).toBe('S-1')
-    expect(JSON.parse(answers.c9)).toMatchObject({
-      filled: true,
-      saved: { channels: ['email'] },
-    })
+    await setup.finishPiece('channels')
+    expect(calls('frappe.flow.api.cancel_pending')).toEqual([
+      { session: 'S-1' },
+    ])
   })
 })
 

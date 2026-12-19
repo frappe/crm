@@ -185,14 +185,7 @@ export function createFlowSetup({
    */
   async function finishPiece(
     key,
-    {
-      line,
-      status: pieceStatus = 'done',
-      steps = {},
-      queue,
-      saved,
-      applying,
-    } = {},
+    { line, status: pieceStatus = 'done', steps = {}, queue, applying } = {},
   ) {
     if (state.busy || state.open?.key !== key) return false
     state.busy = true
@@ -205,7 +198,7 @@ export function createFlowSetup({
       state.busy = false
     }
     const { change, resume } = state.open
-    setup.settle(key, { status: pieceStatus, saved })
+    setup.settle(key)
     // reload under the play, so the preview's Draft badge reads fresh data when it ends
     status.reload()
     if (line) await sayDone(line, { applying })
@@ -292,7 +285,7 @@ export function createFlowSetup({
 
   function cancelChange() {
     if (!state.open?.change) return
-    setup.settle(state.open.key, { status: 'kept' })
+    setup.settle(state.open.key)
     add('me', __('Keep it as it was'), openSection.value)
     openAfter(state.open.resume)
   }

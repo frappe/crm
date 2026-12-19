@@ -28,8 +28,8 @@ export class SetupAgentError extends Error {
 
 /*
  * The setup chat with Flow's crm/setup agent, behind the shell's seams:
- * `answer` sends a typed message and waits for the reply, `settle` tells Flow
- * how the piece it filled ended, `retry` checks that Flow is back. Flow fills
+ * `answer` sends a typed message and waits for the reply, `settle` closes the
+ * fill of a piece that ended, `retry` checks that Flow is back. Flow fills
  * the open piece through `fill_piece`; the piece's own button saves.
  */
 export function createSetupAgent(
@@ -111,15 +111,14 @@ export function createSetupAgent(
   }
 
   /*
-   * The piece ended (saved, skipped or kept). A fill waiting for it gets the outcome and
-   * Flow carries on in the background; a fill for another step waits for that step.
+   * The piece ended (saved, skipped or kept) and CRM said so. A fill waiting for it is closed
+   * with no model turn; a fill for another step waits for that step.
    */
-  function settle(key, outcome) {
+  function settle(key) {
     if (!isPaused() || !chat.state.approval.calls.some(isFillFor(key))) return
-    const saved = outcome.saved ?? getPieceState(key, setup.setupPreview)
-    answerAll((entry) =>
-      JSON.stringify(getOutcome(entry, key, outcome, saved)),
-    ).catch((error) => console.warn('Flow did not take the outcome', error))
+    chat
+      .cancelApproval()
+      .catch((error) => console.warn('Flow did not close the fill', error))
   }
 
   /*
@@ -293,20 +292,6 @@ export function withContext(text, step, preview) {
   const piece = JSON.stringify(getPieceState(step, preview))
   return `Context: the open setup step is "${step}". Its piece holds ${piece}.\n\n${text}`
 }
-
-/* The answer to a fill_piece call once the open piece ends. Never the bare word "Approve". */
-export function getOutcome(entry, key, { status }, saved) {
-  if (!isFillFor(key)(entry)) return { filled: false, reason: NOT_OPEN }
-  if (status === 'done') return { filled: true, saved, next: DONT_REFILL }
-  if (status === 'skipped')
-    return { filled: false, skipped: true, next: DONT_REFILL }
-  return { filled: false, kept: true, next: DONT_REFILL }
-}
-
-// the model reads any answer but "Approve" as "change it": say the piece is finished
-const NOT_OPEN = 'That step was not open. CRM opens it in turn.'
-const DONT_REFILL =
-  'The user finished this piece with its own button. Do not call fill_piece for it again. Reply in one short sentence, or not at all.'
 
 export function getNotOpenLine(step, steps) {
   const piece = getPiece(step)

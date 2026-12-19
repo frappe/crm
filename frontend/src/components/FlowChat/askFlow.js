@@ -200,6 +200,13 @@ export function createFlowChat({
     return sendApproval(approval)
   }
 
+  /** Closes the waiting batch with no model turn: Flow answers each call "cancelled". */
+  async function cancelApproval() {
+    if (!state.approval) return
+    await call('frappe.flow.api.cancel_pending', { session: state.session })
+    Object.assign(state, { status: 'answered', label: '', approval: null })
+  }
+
   async function sendApproval(approval) {
     Object.assign(state, { status: 'working', label: __('Working') })
     try {
@@ -375,6 +382,7 @@ export function createFlowChat({
     newChat,
     openChat,
     answerApproval,
+    cancelApproval,
     approveAll,
     rate,
     stop,
