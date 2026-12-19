@@ -56,7 +56,7 @@
         </Popover>
       </div>
     </div>
-    <!-- crm#4308: the CRM window that glides into the preview pane -->
+    <!-- the CRM window: the same preview as the pane beside the chat, which "Set up with Flow" glides into -->
     <div
       v-if="$slots.window"
       class="h-[56%] shrink-0 overflow-hidden px-6 pt-6"

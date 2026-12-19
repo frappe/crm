@@ -1,6 +1,10 @@
 <template>
-  <div class="h-screen bg-surface-base">
-    <FlowSetupWelcome v-if="state.phase === 'welcome'" />
+  <div class="h-screen overflow-hidden bg-surface-base">
+    <FlowSetupWelcome v-if="state.phase === 'welcome'">
+      <template #window>
+        <FlowSetupPreview welcome @place="arriveFrom = $event" />
+      </template>
+    </FlowSetupWelcome>
     <div v-else-if="state.phase === 'chat'" class="flex h-full flex-col">
       <FlowSetupHeader />
       <div class="flex min-h-0 flex-1">
@@ -8,7 +12,7 @@
           <FlowSetupTranscript class="min-h-0 flex-1" />
           <FlowSetupComposer />
         </div>
-        <FlowSetupPreview class="min-w-0 flex-1" />
+        <FlowSetupPreview class="min-w-0 flex-1" :arrive-from="arriveFrom" />
       </div>
     </div>
     <div v-else-if="slow" class="grid h-full place-items-center">
@@ -36,6 +40,8 @@ provide('setupPreview', setup.setupPreview)
 
 // a quick status load shows nothing; a slow one shows a spinner
 const slow = ref(false)
+// the welcome window's place: the preview pane's window glides in from there
+const arriveFrom = ref(null)
 const slowTimer = setTimeout(() => (slow.value = true), 400)
 onBeforeUnmount(() => clearTimeout(slowTimer))
 
