@@ -80,6 +80,29 @@ class TestOwnerRuleInvitees(IntegrationTestCase):
 		self.assertTrue(rule.disabled)
 		self.assertEqual([row.user for row in rule.users], [SELLER, INVITEE])
 
+	def test_a_rule_emptied_and_turned_off_stays_off(self):
+		owners.save_lead_owner_rule([SELLER], invitees=[INVITEE])
+		rule = get_rule()
+		rule.set("users", [])
+		rule.disabled = 1
+		rule.save()
+		self.assertIsNone(get_pick(self.invitation))
+		self.invitation.reload()
+		self.invitation.accept()
+		rule = get_rule()
+		self.assertTrue(rule.disabled)
+		self.assertEqual(rule.users, [])
+
+	def test_a_waiting_rule_saved_again_keeps_its_picks(self):
+		owners.save_lead_owner_rule([], invitees=[INVITEE])
+		get_rule().save()
+		self.assertEqual(get_pick(self.invitation), LEAD_OWNER_RULE)
+
+	def test_setup_can_empty_a_running_rule_to_wait_for_invitees(self):
+		owners.save_lead_owner_rule([SELLER])
+		owners.save_lead_owner_rule([], invitees=[INVITEE])
+		self.assertEqual(get_pick(self.invitation), LEAD_OWNER_RULE)
+
 	def test_an_invitee_not_picked_does_not_join(self):
 		owners.save_lead_owner_rule([SELLER], invitees=[INVITEE])
 		self.other.reload()
