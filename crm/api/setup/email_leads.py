@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Lower
 
 from crm.api.inbox.unmatched.link import MAX_ROWS, SenderLink
 from crm.api.inbox.unmatched.senders import Audience, from_email, get_email_key
@@ -35,7 +36,8 @@ def get_lead_candidates(email_account: str, limit: int) -> list[dict]:
 
 	Machine mail, the site's own users and senders that already have a lead are left out.
 	"""
-	frappe.has_permission("Email Account", "read", email_account, throw=True)
+	# Email Account read is open to every Inbox User; the setup reads another's mail only with write
+	frappe.has_permission("Email Account", "write", email_account, throw=True)
 	candidates = {}
 	audience = Audience()
 	rows = UnlinkedMessages(email_account=email_account).get_emails(limit=MAX_MESSAGES)
@@ -99,9 +101,12 @@ def new_candidate(message) -> dict:
 
 
 def get_senders_with_lead(senders: list[str]) -> set[str]:
+	"""The senders (lowercase keys) that a lead has as its email, whatever its case."""
 	if not senders:
 		return set()
-	emails = frappe.get_all("CRM Lead", filters={"email": ("in", senders)}, pluck="email")
+	table = frappe.qb.DocType("CRM Lead")
+	column = Lower(table.email) if frappe.db.db_type == "postgres" else table.email
+	emails = frappe.qb.from_(table).select(table.email).where(column.isin(senders)).run(pluck=True)
 	return {get_email_key(email) for email in emails}
 
 

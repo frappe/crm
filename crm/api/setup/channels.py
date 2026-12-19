@@ -52,8 +52,9 @@ def add_import_notes(data_import: str, column: str) -> dict:
 	"""Add a note to each lead a lead import made, from one column of its file.
 
 	The note's title is the column name. A lead that already has a note with that title is
-	skipped, so calling again is safe. Returns notes (how many) and queued (true when there
-	are more than 500, which a background job adds).
+	skipped, so calling again is safe. Returns notes (how many were added) and queued: an
+	import of more than 500 leads adds its notes in a background job, and notes is then the
+	number of leads it looks at.
 	data_import: the finished Data Import of CRM Lead.
 	column: the column's title as it is in the file.
 	"""

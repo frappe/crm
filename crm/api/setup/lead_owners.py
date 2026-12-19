@@ -10,9 +10,9 @@ LEAD_OWNER_RULE = "New leads"
 # "Lead Owner is not set", in the condition editor's form: leads made with an owner keep theirs
 NO_OWNER_CONDITION = [["lead_owner", "is", "not set"]]
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-UNOWNED_LEADS = {"lead_owner": ("is", "not set"), "converted": 0}
+OPEN_STATUS_TYPES = ("Open", "Ongoing", "On Hold")
 # leads given owners per call; the rest wait for the next one
-MAX_LEADS = 500
+MAX_LEADS = 100
 
 
 def save_lead_owner_rule(users: list[str], rule: str) -> dict:
@@ -21,6 +21,8 @@ def save_lead_owner_rule(users: list[str], rule: str) -> dict:
 	if not users and not exists:
 		return {"name": None, "rule": rule, "users": [], "disabled": True}
 	doc = frappe.get_doc("Assignment Rule", LEAD_OWNER_RULE) if exists else new_rule()
+	if doc.document_type != "CRM Lead":
+		frappe.throw(_("The assignment rule {0} is not for leads").format(frappe.bold(LEAD_OWNER_RULE)))
 	if users:
 		check_crm_users(users)
 		doc.rule = rule
@@ -53,25 +55,47 @@ def new_rule():
 def assign_unowned_leads(users: list[str]) -> dict:
 	"""Give open leads with no owner to `users` in turn, oldest first.
 
-	Setting `lead_owner` lets the lead share and assign itself.
+	Setting `lead_owner` lets the lead share and assign itself. A lead that fails to save
+	(its email is the owner's, say) keeps no owner and is named in `failed`.
 	"""
 	if not users:
 		frappe.throw(_("Pick at least one person"))
 	check_crm_users(users)
 	users = list(dict.fromkeys(users))
+	filters = get_unowned_lead_filters()
 	leads = frappe.get_list(
-		"CRM Lead", filters=UNOWNED_LEADS, pluck="name", order_by="creation asc", limit=MAX_LEADS
+		"CRM Lead", filters=filters, pluck="name", order_by="creation asc", limit=MAX_LEADS
 	)
-	for index, name in enumerate(leads):
-		lead = frappe.get_doc("CRM Lead", name)
-		lead.lead_owner = users[index % len(users)]
-		lead.save()
-	return {"assigned": len(leads), "remaining": count_unowned_leads()}
+	failed = [name for index, name in enumerate(leads) if not set_owner(name, users[index % len(users)])]
+	return {
+		"assigned": len(leads) - len(failed),
+		"failed": failed,
+		"remaining": count_leads(filters) - len(failed),
+	}
 
 
-def count_unowned_leads() -> int:
-	"""The open leads with no owner that the user can see."""
-	rows = frappe.get_list("CRM Lead", filters=UNOWNED_LEADS, fields=[{"COUNT": "*", "as": "count"}])
+def set_owner(lead: str, owner: str) -> bool:
+	frappe.db.savepoint("set_lead_owner")
+	try:
+		doc = frappe.get_doc("CRM Lead", lead)
+		doc.lead_owner = owner
+		doc.save()
+	except frappe.ValidationError:
+		frappe.db.rollback(save_point="set_lead_owner")
+		frappe.clear_messages()
+		return False
+	return True
+
+
+def get_unowned_lead_filters() -> dict:
+	"""Leads with no owner whose status is not won or lost."""
+	statuses = frappe.get_all("CRM Lead Status", filters={"type": ("in", OPEN_STATUS_TYPES)}, pluck="name")
+	return {"lead_owner": ("is", "not set"), "converted": 0, "status": ("in", statuses or [""])}
+
+
+def count_leads(filters: dict) -> int:
+	"""The leads the user can see that match the filters."""
+	rows = frappe.get_list("CRM Lead", filters=filters, fields=[{"COUNT": "*", "as": "count"}])
 	return rows[0].count if rows else 0
 
 

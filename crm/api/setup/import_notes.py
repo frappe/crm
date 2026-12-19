@@ -1,3 +1,4 @@
+import datetime
 import json
 
 import frappe
@@ -5,8 +6,9 @@ from frappe import _
 from frappe.core.doctype.data_import.importer import Importer
 from frappe.utils import escape_html
 
-# more notes than this go to a background job
-INLINE_NOTES = 500
+# imports with more leads than this add their notes in a background job
+INLINE_LEADS = 500
+TITLE_LENGTH = 140
 
 
 def add_import_notes(data_import: str, column: str) -> dict:
@@ -19,13 +21,33 @@ def add_import_notes(data_import: str, column: str) -> dict:
 	if doc.reference_doctype != "CRM Lead":
 		frappe.throw(_("Notes can be added only for an import of leads"))
 	frappe.has_permission("FCRM Note", "create", throw=True)
-	notes = get_pending_notes(doc, column)
-	queued = len(notes) > INLINE_NOTES
-	if queued:
-		frappe.enqueue(insert_notes, queue="long", notes=notes, title=column)
-	else:
-		insert_notes(notes, column)
-	return {"notes": len(notes), "queued": queued}
+	leads = frappe.db.count("Data Import Log", {"data_import": doc.name, "success": 1})
+	if leads <= INLINE_LEADS:
+		return {"notes": add_notes(doc.name, column), "queued": False}
+	frappe.enqueue(
+		add_notes,
+		queue="long",
+		job_id=f"crm-import-notes:{doc.name}:{column}",
+		deduplicate=True,
+		data_import=doc.name,
+		column=column,
+	)
+	return {"notes": leads, "queued": True}
+
+
+def add_notes(data_import: str, column: str) -> int:
+	notes = get_pending_notes(frappe.get_doc("Data Import", data_import), column)
+	for lead, text in notes:
+		frappe.get_doc(
+			{
+				"doctype": "FCRM Note",
+				"title": get_title(column),
+				"content": f"<p>{escape_html(text)}</p>",
+				"reference_doctype": "CRM Lead",
+				"reference_docname": lead,
+			}
+		).insert()
+	return len(notes)
 
 
 def get_pending_notes(doc, column: str) -> list[tuple[str, str]]:
@@ -37,7 +59,7 @@ def get_pending_notes(doc, column: str) -> list[tuple[str, str]]:
 		fields=["docname", "row_indexes"],
 		order_by="log_index",
 	)
-	noted = get_leads_with_note([log.docname for log in logs], column)
+	noted = get_leads_with_note([log.docname for log in logs], get_title(column))
 	notes = []
 	for log in logs:
 		text = next((values.get(row) for row in json.loads(log.row_indexes or "[]") if values.get(row)), None)
@@ -53,11 +75,12 @@ def get_column_values(doc, column: str) -> dict[int, str]:
 	if column not in titles:
 		frappe.throw(_("The file has no column {0}").format(frappe.bold(column)))
 	index = titles.index(column)
-	return {
-		row.row_number: str(row.data[index]).strip()
-		for row in import_file.data
-		if index < len(row.data) and row.data[index] not in (None, "")
-	}
+	values = {}
+	for row in import_file.data:
+		text = get_text(row.data[index]) if index < len(row.data) else ""
+		if text:
+			values[row.row_number] = text
+	return values
 
 
 def get_leads_with_note(leads: list[str], title: str) -> set[str]:
@@ -72,14 +95,16 @@ def get_leads_with_note(leads: list[str], title: str) -> set[str]:
 	)
 
 
-def insert_notes(notes: list[tuple[str, str]], title: str):
-	for lead, text in notes:
-		frappe.get_doc(
-			{
-				"doctype": "FCRM Note",
-				"title": title,
-				"content": f"<p>{escape_html(text)}</p>",
-				"reference_doctype": "CRM Lead",
-				"reference_docname": lead,
-			}
-		).insert()
+def get_text(value) -> str:
+	"""A cell as the sheet shows it: spreadsheets read 12 as 12.0 and a date as a midnight datetime."""
+	if value is None:
+		return ""
+	if isinstance(value, float) and value.is_integer():
+		return str(int(value))
+	if isinstance(value, datetime.datetime) and value.time() == datetime.time():
+		return str(value.date())
+	return str(value).strip()
+
+
+def get_title(column: str) -> str:
+	return column[:TITLE_LENGTH]

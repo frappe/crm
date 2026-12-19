@@ -4,7 +4,7 @@ from frappe.tests import IntegrationTestCase
 
 from crm.api import settings
 from crm.api.setup import channels, owners
-from crm.api.setup.lead_owners import LEAD_OWNER_RULE, UNOWNED_LEADS
+from crm.api.setup.lead_owners import LEAD_OWNER_RULE
 from crm.tests.test_home import make_user
 from crm.tests.test_inbox_unmatched import make_email_account, receive_email
 from crm.tests.test_record_api import AgentApiRules
@@ -64,6 +64,18 @@ class TestEmailLeads(IntegrationTestCase):
 		receive_email(self.account, sender="cy@gamma.example")
 		receive_email(make_email_account(), sender="di@delta.example")
 		self.assertEqual(channels.get_lead_candidates(self.account), [])
+
+	def test_candidates_match_a_lead_email_in_any_case(self):
+		self.turn_off_new_senders()
+		frappe.get_doc({"doctype": "CRM Lead", "first_name": "Ana", "email": "Ana@Acme.example"}).insert()
+		receive_email(self.account, sender="ana@acme.example")
+		self.assertEqual(channels.get_lead_candidates(self.account), [])
+
+	def test_candidates_need_write_on_the_mailbox(self):
+		frappe.set_user(make_user(SELLER, "Sales User", "Inbox User"))
+		self.addCleanup(frappe.set_user, "Administrator")
+		with self.assertRaises(frappe.PermissionError):
+			channels.get_lead_candidates(self.account)
 
 	def test_create_leads_moves_mail_and_turns_on_new_senders(self):
 		self.turn_off_new_senders()
@@ -177,17 +189,38 @@ class TestLeadOwners(IntegrationTestCase):
 				owners.assign_unowned_leads(users)
 
 	def test_unowned_leads_are_shared_out_in_turn(self):
-		frappe.db.set_value("CRM Lead", UNOWNED_LEADS, "lead_owner", "Administrator")
+		frappe.db.set_value("CRM Lead", {"lead_owner": ("is", "not set")}, "lead_owner", "Administrator")
 		names = [
 			frappe.get_doc({"doctype": "CRM Lead", "first_name": f"L{i}"}).insert().name for i in range(3)
 		]
 		result = owners.assign_unowned_leads([SELLER, OTHER_SELLER])
-		self.assertEqual(result, {"assigned": 3, "remaining": 0})
+		self.assertEqual(result, {"assigned": 3, "failed": [], "remaining": 0})
 		owners_by_lead = dict(
 			frappe.get_all("CRM Lead", {"name": ("in", names)}, ["name", "lead_owner"], as_list=True)
 		)
 		self.assertEqual([owners_by_lead[name] for name in names], [SELLER, OTHER_SELLER, SELLER])
 		self.assertTrue(frappe.db.exists("ToDo", {"reference_name": names[1], "allocated_to": OTHER_SELLER}))
+
+	def test_lost_leads_are_left_and_a_failing_lead_does_not_stop_the_rest(self):
+		frappe.db.set_value("CRM Lead", {"lead_owner": ("is", "not set")}, "lead_owner", "Administrator")
+		lost = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Lost"}).insert()
+		lost_status = frappe.db.get_value("CRM Lead Status", {"type": "Lost"}) or make_lost_status()
+		frappe.db.set_value("CRM Lead", lost.name, "status", lost_status)
+		own_email = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Self", "email": SELLER}).insert()
+		other = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Other"}).insert()
+		result = owners.assign_unowned_leads([SELLER])
+		self.assertEqual(result, {"assigned": 1, "failed": [own_email.name], "remaining": 0})
+		self.assertEqual(frappe.db.get_value("CRM Lead", other.name, "lead_owner"), SELLER)
+		self.assertFalse(frappe.db.get_value("CRM Lead", own_email.name, "lead_owner"))
+		self.assertFalse(frappe.db.get_value("CRM Lead", lost.name, "lead_owner"))
+
+
+def make_lost_status() -> str:
+	return (
+		frappe.get_doc({"doctype": "CRM Lead Status", "lead_status": "Setup Lost", "type": "Lost"})
+		.insert()
+		.name
+	)
 
 
 def import_leads(csv: str) -> str:

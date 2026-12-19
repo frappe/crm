@@ -23,8 +23,9 @@ def save_lead_owner_rule(
 def assign_unowned_leads(users: list[str]) -> dict:
 	"""Give open leads with no owner to these users in turn, oldest lead first.
 
-	At most 500 leads a call. Returns assigned (how many now) and remaining (still with no
-	owner; call again to go on).
+	Open means not converted and not won or lost. At most 100 leads a call. Returns assigned
+	(how many now), failed (leads that could not take the owner, such as a lead whose email
+	is the owner's) and remaining (the others still with no owner; call again to go on).
 	users: the CRM users to share the leads between.
 	"""
 	return lead_owners.assign_unowned_leads(users)

@@ -544,7 +544,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 def get_embed_code(public_url: str, title: str | None) -> str:
 	"""The iframe snippet the form builder shows; the form allows it only on `allowed_embedding_domains`."""
 	title = escape_html(title or _("Web form"))
-	return f'<iframe src="{public_url}?embed=1" width="100%" height="640" style="border:0" title="{title}"></iframe>'
+	return f'<iframe src="{escape_html(public_url)}?embed=1" width="100%" height="640" style="border:0" title="{title}"></iframe>'
 
 
 def _check_host_conditions(doc, fields: list[dict]):
