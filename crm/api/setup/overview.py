@@ -7,6 +7,7 @@ from crm.api.settings import web_forms
 from crm.api.setup.progress import SetupProgress
 
 ROWS_LIMIT = 50
+OPEN_STATUS_TYPES = ("Open", "Ongoing", "On Hold")
 
 
 def get_overview() -> dict:
@@ -103,4 +104,8 @@ def get_lead_owner_rules() -> list[dict]:
 
 
 def count_unowned_leads() -> int:
-	return frappe.db.count("CRM Lead", {"lead_owner": ["is", "not set"], "converted": 0})
+	"""Open leads with no owner: not converted, and a status that is not won or lost."""
+	# TODO: use crm.api.setup.lead_owners.get_unowned_lead_filters once #4315 and this PR are merged
+	statuses = frappe.get_all("CRM Lead Status", filters={"type": ("in", OPEN_STATUS_TYPES)}, pluck="name")
+	filters = {"lead_owner": ("is", "not set"), "converted": 0, "status": ("in", statuses or [""])}
+	return frappe.db.count("CRM Lead", filters)

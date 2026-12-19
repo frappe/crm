@@ -21,8 +21,12 @@ def set_settings(**values):
 
 
 def make_flow_session():
-	agent = frappe.db.get_value("Flow Agent", {}, "name")
-	return frappe.get_doc(doctype="Flow Session", agent=agent).insert(ignore_permissions=True).name
+	# a plain row: Flow's controller wants a chat model, and only the owner matters here
+	session = frappe.get_doc(doctype="Flow Session", agent=frappe.db.get_value("Flow Agent", {}, "name"))
+	session.name = frappe.generate_hash(length=10)
+	session.owner = frappe.session.user
+	session.db_insert()
+	return session.name
 
 
 class TestSetupStatusApiRules(AgentApiRules, IntegrationTestCase):
@@ -247,6 +251,16 @@ class TestSetupStatus(IntegrationTestCase):
 			self.assertNotEqual(user["name"], "Administrator")
 		for rule in state["lead_owner_rules"]:
 			self.assertEqual(set(rule), {"name", "rule", "disabled", "users"})
+
+	def test_unowned_leads_counts_open_leads_with_no_owner(self):
+		from crm.api.setup.overview import count_unowned_leads
+
+		before = count_unowned_leads()
+		lost = frappe.db.get_value("CRM Lead Status", {"type": "Lost"}, "name")
+		for lead_status in (frappe.db.get_value("CRM Lead Status", {"type": "Open"}, "name"), lost):
+			lead = frappe.get_doc(doctype="CRM Lead", first_name="Unowned", status=lead_status)
+			lead.db_insert()
+		self.assertEqual(count_unowned_leads(), before + 1)
 
 	def test_lists_are_bounded(self):
 		state = setup.get_setup_status()
