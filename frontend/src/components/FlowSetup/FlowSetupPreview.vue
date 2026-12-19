@@ -182,6 +182,7 @@ import {
   getBoxPlace,
   getClearWidth,
   getEmptyRegionKey,
+  getFormZoom,
   getRegionKey,
   getSceneStyle,
   getSpot,
@@ -345,17 +346,17 @@ const reachStyle = computed(() => {
   }
 })
 
-// the form page is drawn as large as the clear part allows, so Submit stays left of the fade
 const formSite = computed(() => preview.form.site || '')
-const formStyle = computed(() => {
-  const needs = formSite.value ? 480 : 528
-  const least = 0.75 / metrics.scale
-  const most = 1 / metrics.scale
-  return getSceneStyle(
-    Math.min(most, Math.max(least, clear.value / needs)),
+const formStyle = computed(() =>
+  getSceneStyle(
+    getFormZoom({
+      clear: clear.value,
+      embedded: Boolean(formSite.value),
+      scale: metrics.scale,
+    }),
     false,
-  )
-})
+  ),
+)
 
 /*
  * The welcome story: the sample CRM fills in, its brand comes in, and Flow's

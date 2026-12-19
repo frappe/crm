@@ -223,6 +223,18 @@ export function getZoom(region, { clear, height, scale = 1 }) {
   return clamp(fit, (region.least ?? 0.5) / scale, (region.most ?? 1) / scale)
 }
 
+// the form page's width: the embed's 416px form after its 32px padding; the public page's 560px card between 16px paddings
+const FORM_WIDTH = { embedded: 480, public: 592 }
+
+/**
+ * The form page's zoom: as large as the clear part allows, so Submit stays
+ * left of the fade, but never under 0.75 or past 1:1 on screen.
+ */
+export function getFormZoom({ clear, embedded, scale = 1 }) {
+  const needs = FORM_WIDTH[embedded ? 'embedded' : 'public']
+  return clamp(clear / needs, 0.75 / scale, 1 / scale)
+}
+
 /*
  * The scene's style: scaled from its top left corner, laid out large enough
  * to fill the window, or only `clear` app pixels wide (a `fill` region).

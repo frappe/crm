@@ -9,6 +9,7 @@ const {
   getBoxPlace,
   getChatInset,
   getClearWidth,
+  getFormZoom,
   getReach,
   getRegionKey,
   getZoom,
@@ -174,6 +175,17 @@ describe('previewCamera', () => {
     expect(style).toMatchObject({ width: '200%', transform: 'scale(0.5)' })
     expect(style.transition).toBe('none')
     expect(getSceneStyle(1, true).transition).toContain('transform')
+  })
+
+  it('keeps the form card and Submit left of the right fade', () => {
+    // 1280: the 576px pane reaches 24px for the form, so 480 clear pixels
+    const narrow = getFormZoom({ clear: 480, embedded: false })
+    expect((16 + 560) * narrow).toBeLessThanOrEqual(480)
+    // 1440: 596 clear pixels, the card at 1:1
+    expect(getFormZoom({ clear: 596, embedded: false })).toBe(1)
+    expect(getFormZoom({ clear: 480, embedded: true })).toBe(1)
+    // never below 0.75 on screen, whatever the frame's scale
+    expect(getFormZoom({ clear: 100, embedded: false, scale: 0.5 })).toBe(1.5)
   })
 
   it('lays a fill region out only as wide as the clear part, so its middle is left of the fade', () => {
