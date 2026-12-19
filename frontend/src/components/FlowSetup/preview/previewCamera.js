@@ -38,6 +38,20 @@ export function getBoxPlace({ welcome, viewWidth }) {
   }
 }
 
+// pieces whose framed part is wide: the pane's window grows into the chat column's empty end
+const WIDE_PIECES = ['form', 'import', 'team']
+// the least space kept between the chat's text and the window
+const TEXT_SPACE = 48
+
+/**
+ * How far the pane's window reaches into the chat column for this piece.
+ * `room` is the empty space after the chat's text, in px; with none, it stays put.
+ */
+export function getReach(piece, room) {
+  if (!WIDE_PIECES.includes(piece)) return 0
+  return Math.max(0, Math.round(room + INSET - TEXT_SPACE))
+}
+
 const RAIL = 48
 const LIST_START = RAIL + 20
 // the Leads list's columns, in the order PreviewLeads draws them

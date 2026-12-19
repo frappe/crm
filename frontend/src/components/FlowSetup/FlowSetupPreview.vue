@@ -3,6 +3,7 @@
     ref="root"
     class="relative text-start"
     :class="welcome && '-mx-6 h-full'"
+    :style="reachStyle"
     @animationend="settled"
   >
     <div
@@ -157,9 +158,11 @@ import PreviewApp from './preview/PreviewApp.vue'
 import PreviewForm from './preview/PreviewForm.vue'
 import { useApplyPlay } from './preview/applyPlay'
 import {
+  EASE,
   REGIONS,
   SCALE,
   getBoxPlace,
+  getReach,
   getRegionKey,
   getSceneStyle,
   getSpot,
@@ -212,6 +215,8 @@ const props = defineProps({
   forward: { type: Boolean, default: false },
   /** The website the welcome story reads: the one guessed from the user's email. */
   site: { type: String, default: '' },
+  /** The empty space after the chat's text, in px: a wide piece's window grows into it. */
+  room: { type: Number, default: 0 },
 })
 const emit = defineEmits(['place', 'expanded'])
 
@@ -283,6 +288,16 @@ const zoom = computed(() =>
 )
 const moving = computed(() => ready.value && !reducedMotion.value)
 const sceneStyle = computed(() => getSceneStyle(zoom.value, moving.value))
+
+// a wide piece's window grows back over the chat column's empty end; the chat's text stays put
+const reachStyle = computed(() => {
+  if (props.welcome) return null
+  const reach = props.expanded ? 0 : getReach(preview.region, props.room)
+  return {
+    marginInlineStart: `-${reach}px`,
+    transition: moving.value ? `margin-inline-start ${EASE}` : 'none',
+  }
+})
 
 // the form page is drawn as large as the window allows, so Submit stays inside it
 const formSite = computed(() => preview.form.site || '')

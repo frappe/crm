@@ -19,7 +19,11 @@
     >
       <FlowSetupHeader :style="leave.header" />
       <div class="flex min-h-0 flex-1">
-        <div class="flex w-[60%] min-w-0 shrink-0 flex-col" :style="leave.chat">
+        <div
+          ref="chat"
+          class="flex w-[55%] min-w-0 shrink-0 flex-col"
+          :style="leave.chat"
+        >
           <FlowSetupTranscript class="min-h-0 flex-1" />
           <FlowSetupComposer />
         </div>
@@ -28,6 +32,7 @@
           :arrive-from="arriveFrom"
           :site="suggestedSite"
           :expanded="expanded"
+          :room="chatRoom"
           @expanded="openHome"
         />
       </div>
@@ -52,7 +57,7 @@ import {
   returnToConnector,
 } from '@/components/Setup/handOver'
 import { useDemoData } from '@/composables/demoData'
-import { usePreferredReducedMotion } from '@vueuse/core'
+import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -84,6 +89,10 @@ const slow = ref(false)
 const arriveFrom = ref(null)
 // the website the welcome story reads: the one guessed from the user's email
 const suggestedSite = computed(() => setup.status.data?.suggested_website || '')
+// the empty space after the chat's text (FlowSetupTranscript: max-w-[672px] px-4): wide pieces' windows grow into it
+const chat = ref(null)
+const { width: chatWidth } = useElementSize(chat)
+const chatRoom = computed(() => Math.max(0, chatWidth.value - 672) / 2 + 16)
 const slowTimer = setTimeout(() => (slow.value = true), 400)
 
 /*

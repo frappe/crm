@@ -6,6 +6,7 @@ const {
   REGIONS,
   SCALE,
   getBoxPlace,
+  getReach,
   getRegionKey,
   getZoom,
   getSceneStyle,
@@ -34,6 +35,18 @@ describe('previewCamera', () => {
     expect(getRegionKey('form')).toBe('form')
     expect(getRegionKey('owners')).toBe('owners')
     expect(getRegionKey('unknown')).toBe('rows')
+  })
+
+  it('grows the window of a wide piece into the empty space after the chat text', () => {
+    // 1440: the 792px chat column leaves 60 + 16px after its 672px text
+    expect(getReach('form', 76)).toBe(68)
+    expect(getReach('import', 76)).toBe(68)
+    expect(getReach('team', 76)).toBe(68)
+    expect(getReach('email', 76)).toBe(0)
+    expect(getReach('website', 76)).toBe(0)
+    // 1280: the 704px chat column leaves 16 + 16px; the window keeps 48px from the text
+    expect(getReach('form', 32)).toBe(24)
+    expect(getReach('form', 0)).toBe(0)
   })
 
   it('draws a fixed-zoom region at that on-screen size', () => {
