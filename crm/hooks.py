@@ -520,6 +520,9 @@ after_migrate = [
 	"crm.search_sqlite.refresh_parent_doctypes",
 ]
 
+# Flow (Frappe develop only) syncs these after migrate and app installs
+flow_agents = ["crm.setup.agent.get_agents"]
+
 sqlite_search = [
 	"crm.search_sqlite.CRMSearch",
 	"crm.record_search.CRMLeadSearch",
