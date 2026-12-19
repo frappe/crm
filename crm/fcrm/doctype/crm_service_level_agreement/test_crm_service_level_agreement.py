@@ -2,6 +2,7 @@
 # See license.txt
 
 from datetime import datetime, time
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -64,6 +65,44 @@ class TestCRMServiceLevelAgreement(IntegrationTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			sla.insert()
+
+	def test_condition_can_use_date_and_number_utils(self):
+		condition = "frappe.utils.getdate(frappe.utils.nowdate()) and frappe.utils.flt('1.5') > 1"
+		sla = create_test_sla(sla_name="Utils SLA", apply_on="CRM Lead", condition=condition)
+
+		self.assertTrue(sla.name)
+
+	def test_condition_cannot_read_files_or_users(self):
+		for helper in ("get_user_info_for_avatar('Administrator')", "pdf_to_base64('x.pdf')"):
+			sla = frappe.get_doc(
+				{
+					"doctype": "CRM Service Level Agreement",
+					"apply_on": "CRM Lead",
+					"condition": f"frappe.utils.{helper}",
+				}
+			)
+			with self.assertRaises(frappe.ValidationError) as error:
+				sla.validate_condition()
+			self.assertNotIn("admin@example.com", str(error.exception))
+			self.assertNotIn("No such file", str(error.exception))
+
+	def test_a_failing_stored_condition_skips_the_sla(self):
+		from crm.fcrm.doctype.crm_service_level_agreement.utils import matches_condition
+
+		sla = create_test_sla(sla_name="Broken SLA", apply_on="CRM Lead", condition="doc.lead_owner")
+		frappe.db.set_value(sla.doctype, sla.name, "condition", "frappe.utils.pdf_to_base64('x.pdf')")
+		stored = frappe._dict(
+			name=sla.name, condition=frappe.db.get_value(sla.doctype, sla.name, "condition")
+		)
+
+		with patch.object(frappe, "log_error") as log_error:
+			self.assertFalse(matches_condition(stored, frappe.new_doc("CRM Lead")))
+		log_error.assert_called_once_with(title=f"SLA condition of {sla.name} failed")
+		# the SLA's priority matches, so saving runs its condition
+		lead = frappe.get_doc(
+			{"doctype": "CRM Lead", "first_name": "Broken SLA Lead", "communication_status": "Medium"}
+		).insert()
+		self.assertNotEqual(lead.sla, sla.name)
 
 	def test_get_priorities(self):
 		"""Test get_priorities returns dict with priority as key"""
