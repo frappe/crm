@@ -17,17 +17,23 @@ VALUES_HELP = (
 
 
 @tool
-def get_setup_status(*, ctx: ToolContext) -> dict:
-	"""What setup has saved so far: brand, email accounts, forms, users and invites, assignment rules,
-	leads with no owner, and each step's status: done, skipped (put off, so still to do) or off (a lead
-	channel the user did not pick, not a to-do). `setup_left` lists what is still to do. Read it before
-	you answer about a step."""
-	from crm.api.setup import get_setup_status as setup_status
+def get_setup_status(
+	step: Annotated[Step | None, "Only this step's part. Leave it out for everything."] = None,
+	*,
+	ctx: ToolContext,
+) -> dict:
+	"""What setup has saved so far, and each step's status: done, skipped (put off) or off (a lead
+	channel not picked). With `step`, only that step's part: brand (website), email accounts (email),
+	forms (form), users and invites (team), users, assignment rules and leads with no owner (owners).
+	The other steps have only their status. Without it, all of them, and `setup_left`: what is still
+	to do."""
+	from crm.api.setup.overview import get_step_overview
+	from crm.api.setup.status import get_setup_status as setup_status
 
 	# Sales Users have Flow too and could open this agent from Flow's own chat
 	frappe.only_for("System Manager")
 
-	return setup_status()
+	return get_step_overview(step) if step else setup_status()
 
 
 def _confirm_prompt(call: dict) -> str:
@@ -45,15 +51,10 @@ def fill_piece(
 	*,
 	ctx: ToolContext,
 ) -> dict:
-	"""Prefill the open setup piece from values the user typed. Call it only when the message gives
-	values for the open step; answer questions with text. Never call it with empty values, except to
-	switch `path`. Nothing is saved: the user checks the piece and presses its button, which saves
-	through CRM. The answer comes back as a redirect whose `user_feedback` is CRM's outcome JSON:
-	`{"filled": true, "saved": {...}}` means saved (acknowledge in one line, never ask to save),
-	`{"filled": false, "message": "..."}` means the user typed instead (answer the message),
-	`{"filled": false, "skipped": true, "next": "..."}` means skipped and
-	`{"filled": false, "kept": true, "next": "..."}` means kept (move on, never fill it again),
-	`{"filled": false, "reason": "..."}` means that piece was not open (do not retry)."""
+	"""Prefill the open setup piece from values the user typed; answer questions with text. Never
+	call it with empty values, except to switch `path`. Nothing is saved: the user checks the piece and
+	presses its button. A typed answer comes back as a redirect whose `user_feedback` is
+	`{"filled": false, "message": "..."}`; a finished piece comes back cancelled (done, never fill it again)."""
 	# runs only when the answer is the bare word "Approve", which CRM never sends
 	return {
 		"filled": False,
