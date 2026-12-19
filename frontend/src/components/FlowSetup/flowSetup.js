@@ -388,6 +388,13 @@ export function createFlowSetup({
     if (state.phase === 'loading') state.phase = 'welcome'
   }
   watch(() => status.data, load, { immediate: true })
+  // demo data that lands after the chat opened (guided Setup queues it): ask after all
+  watch(hasSampleData, (has) => {
+    if (has && state.steps.sample_data === NOT_ASKED) {
+      const { sample_data, ...steps } = state.steps
+      state.steps = steps
+    }
+  })
 
   function handOver() {
     if (state.handedOver) return

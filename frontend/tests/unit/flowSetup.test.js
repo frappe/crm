@@ -25,9 +25,7 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { APPLY_TIMES, createFlowSetup, getGuidedStep, reopenWelcome } =
-  await import(
-  '@/components/FlowSetup/flowSetup'
-)
+  await import('@/components/FlowSetup/flowSetup')
 const { getNextPieceKey, getSection } = await import(
   '@/components/FlowSetup/steps'
 )
@@ -613,6 +611,20 @@ describe('Sample data from guided Setup', () => {
       kind: 'ok',
       section: 'sample_data',
     })
+  })
+
+  it('asks after all when the sample data lands after the chat opened', async () => {
+    const hasSampleData = ref(false)
+    const { setup } = start(
+      { setup_mode: 'flow', setup_steps: {} },
+      { hasSampleData },
+    )
+    expect(setup.state.open.key).toBe('website')
+    hasSampleData.value = true
+    await nextTick()
+    expect(setup.state.open.key).toBe('website')
+    await setup.finishPiece('website', { status: 'skipped' })
+    expect(setup.state.open.key).toBe('sample_data')
   })
 
   it('is not asked, and has no row, when there is no sample data', () => {
