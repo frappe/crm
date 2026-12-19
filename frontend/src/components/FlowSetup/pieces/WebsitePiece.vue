@@ -163,6 +163,7 @@ import {
   getFoundDraft,
   getSavedDraft,
   getSiteChannels,
+  getWebsiteDomain,
   hasFoundAnything,
   rememberSiteChannels,
 } from '../website'
@@ -179,7 +180,7 @@ const { state, setupPreview } = setup
 const isChange = state.open.change
 const hasSavedBrand = isChange && state.steps.website === 'done'
 // the preview holds the saved brand until this piece drafts over it
-const savedBrand = { ...setupPreview.brand }
+const savedBrand = { website: '', ...setupPreview.brand }
 
 const suggested = ref(
   state.open.prefill?.domain || setup.status.data?.suggested_website || '',
@@ -232,6 +233,9 @@ function showFound(url, found) {
   )
   setup.say('me', __('Yes, read it'))
   Object.assign(draft, getFoundDraft(found, savedBrand))
+  draft.website ||= getWebsiteDomain(url)
+  // the Website form piece offers it for embedding
+  setupPreview.brand.website = draft.website
   if (pendingName) draft.name = pendingName
   setup.say(
     'flow',
@@ -244,6 +248,9 @@ function showFound(url, found) {
 
 function skipWebsite() {
   setup.say('me', __("I don't have a website"))
+  // no website: the saved brand stays, and nothing is offered for embedding
+  Object.assign(setupPreview.brand, savedBrand, { website: '' })
+  saved = true
   setup.skipPiece('website')
 }
 
@@ -282,6 +289,7 @@ function keepSaved(brand) {
     name: brand.brand_name,
     logo: draft.logo,
     favicon: draft.favicon,
+    website: draft.website || savedBrand.website,
   })
   if (!isChange) {
     setupPreview.channels = getSiteChannels(draft)

@@ -4,6 +4,7 @@ import {
   getNextOption,
   getSavedDraft,
   getSiteChannels,
+  getWebsiteDomain,
   hasFoundAnything,
   isTickedFromSite,
   rememberSiteChannels,
@@ -87,6 +88,16 @@ describe('Flow setup website piece', () => {
     expect(isTickedFromSite(setup, ['email'])).toBe(false)
     expect(isTickedFromSite(setup, ['email', 'form', 'import'])).toBe(false)
     expect(isTickedFromSite({}, ['email', 'form'])).toBe(false)
+  })
+
+  it('gives the confirmed site as a domain, for the form piece to embed on', () => {
+    expect(getFoundDraft(FOUND).website).toBe('acme.example')
+    expect(getWebsiteDomain('https://www.erpnext.com/about')).toBe(
+      'erpnext.com',
+    )
+    expect(getWebsiteDomain('erpnext.com')).toBe('erpnext.com')
+    expect(getWebsiteDomain(' www.acme.example/ ')).toBe('acme.example')
+    expect(getWebsiteDomain('')).toBe('')
   })
 
   it('tries the next logo, round and round', () => {

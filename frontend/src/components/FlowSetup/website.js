@@ -6,7 +6,7 @@
 export function getFoundDraft(found = {}, saved = {}) {
   const logoOptions = found.logo_options ?? []
   return {
-    website: getHost(found.website),
+    website: getWebsiteDomain(found.website),
     // what the site lacks keeps the saved value: "" would remove it on save
     name: found.brand_name || saved.name || '',
     logo: found.brand_logo || saved.logo || '',
@@ -61,12 +61,16 @@ export function isTickedFromSite(setup, channels) {
   )
 }
 
-function getHost(website) {
+/* The domain of a site URL, such as erpnext.com; a bare domain stays as it is. */
+export function getWebsiteDomain(website) {
   if (!website) return ''
   try {
     return new URL(website).host.replace(/^www\./, '')
   } catch {
     return website
+      .trim()
+      .replace(/^www\./, '')
+      .replace(/\/+$/, '')
   }
 }
 
