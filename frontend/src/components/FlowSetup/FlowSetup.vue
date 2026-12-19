@@ -51,14 +51,20 @@ import {
   preloadHome,
   returnToConnector,
 } from '@/components/Setup/handOver'
+import { useDemoData } from '@/composables/demoData'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-const emit = defineEmits(['guided'])
+const emit = defineEmits(['guided', 'welcome'])
 
-const setup = createFlowSetup({ onGuided: (step) => emit('guided', step) })
+const { isDemoDataCreated } = useDemoData()
+const setup = createFlowSetup({
+  onGuided: (step) => emit('guided', step),
+  onWelcome: () => emit('welcome'),
+  hasSampleData: isDemoDataCreated,
+})
 const { state } = setup
 provide('flowSetup', setup)
 provide('setupPreview', setup.setupPreview)

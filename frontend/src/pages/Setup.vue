@@ -6,11 +6,24 @@
     @finish="finishSetup"
   >
     <template #brand>
-      <div class="flex items-center gap-2">
+      <!-- grows, so Use Flow sits next to the kit's Skip setup -->
+      <div class="flex flex-1 items-center gap-2">
         <CRMLogo class="size-6 shrink-0" aria-hidden="true" />
         <span class="text-base font-medium text-ink-gray-9">{{
           __('Frappe CRM')
         }}</span>
+        <Button
+          v-if="canUseFlow"
+          variant="ghost"
+          class="ms-auto"
+          :label="__('Use Flow instead')"
+          :loading="reopening"
+          @click="useFlow"
+        >
+          <template #prefix>
+            <FlowIcon class="size-4" />
+          </template>
+        </Button>
       </div>
     </template>
     <template #step="{ step, done, skip, handleBack }">
@@ -53,6 +66,7 @@
 
 <script setup>
 import CRMLogo from '@/components/Icons/CRMLogo.vue'
+import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import SetupPreview from '@/components/Setup/SetupPreview.vue'
 import SetupPassword from '@/components/Setup/SetupPassword.vue'
 import SetupEmail from '@/components/Setup/SetupEmail.vue'
@@ -63,12 +77,31 @@ import {
   preloadHome,
   returnToConnector,
 } from '@/components/Setup/handOver'
-import { call, usePageMeta } from 'frappe-ui'
+import { reopenWelcome } from '@/components/FlowSetup/flowSetup'
+import { Button, call, toast, usePageMeta } from 'frappe-ui'
 import { SetupFlow, TelemetryConsent } from '@framework/ui/components/SetupFlow'
 import { markRaw, provide, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+const emit = defineEmits(['flow'])
 const router = useRouter()
+
+// the Flow-led setup's first System Manager can go back to its welcome
+const canUseFlow = Boolean(window.flow_setup_eligible)
+const reopening = ref(false)
+
+async function useFlow() {
+  if (reopening.value) return
+  reopening.value = true
+  try {
+    await reopenWelcome()
+    emit('flow')
+  } catch (error) {
+    toast.error(error?.messages?.[0] || __('Could not open Flow. Try again.'))
+  } finally {
+    reopening.value = false
+  }
+}
 
 // the Flow-led setup hands over at the next step it did not cover (?step=);
 // a password to set comes first

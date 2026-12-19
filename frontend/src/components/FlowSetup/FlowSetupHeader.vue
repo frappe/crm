@@ -75,7 +75,7 @@ const brandLogo = computed(() => ({ logo: setupPreview.brand.logo }))
 
 /* Done steps light up; a done step reopens its piece, except the one being changed. */
 const steps = computed(() =>
-  SECTIONS.map((section) => {
+  SECTIONS.filter((section) => section.header !== false).map((section) => {
     const current = setup.openSection.value === section.key
     const done = section.key === 'ready' ? current : setup.isDone(section.key)
     return {
@@ -93,6 +93,12 @@ const steps = computed(() =>
 const menu = computed(() => {
   const dark = resolvedColorScheme.value === 'dark'
   return [
+    {
+      label: __('Back to start'),
+      icon: 'lucide-undo-2',
+      disabled: state.busy,
+      onClick: () => setup.backToStart(),
+    },
     {
       label: __('Finish later'),
       icon: 'lucide-clock',

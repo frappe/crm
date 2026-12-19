@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, reactive } from 'vue'
+import { effectScope, nextTick, reactive, ref } from 'vue'
 
 // set_step echoes the stored statuses back, as the server does
 let stored = {}
@@ -10,16 +10,22 @@ const call = vi.fn((method, args) => {
   }
   return Promise.resolve({ setup_steps: stored })
 })
-const status = reactive({ data: null, reload: vi.fn() })
+const status = reactive({
+  data: null,
+  reload: vi.fn(),
+  setData: (update) => (status.data = update(status.data)),
+})
 
 const toast = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   createResource: () => status,
+  getCachedResource: () => status,
   toast,
 }))
 
-const { APPLY_TIMES, createFlowSetup, getGuidedStep } = await import(
+const { APPLY_TIMES, createFlowSetup, getGuidedStep, reopenWelcome } =
+  await import(
   '@/components/FlowSetup/flowSetup'
 )
 const { getNextPieceKey, getSection } = await import(
@@ -28,12 +34,16 @@ const { getNextPieceKey, getSection } = await import(
 
 // each test's watchers live in its own scope, stopped after it
 let scope
-function start(data = { setup_mode: null, setup_steps: {} }) {
+function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
   stored = { ...data.setup_steps }
   status.data = data
   const onGuided = vi.fn()
+  const onWelcome = vi.fn()
   scope = effectScope()
-  return { setup: scope.run(() => createFlowSetup({ onGuided })), onGuided }
+  const setup = scope.run(() =>
+    createFlowSetup({ onGuided, onWelcome, ...options }),
+  )
+  return { setup, onGuided, onWelcome }
 }
 
 const okLines = (setup) =>
@@ -45,6 +55,7 @@ beforeEach(() => {
   call.mockClear()
   status.reload.mockClear()
   window.needs_password_setup = false
+  localStorage.clear()
 })
 afterEach(() => {
   scope?.stop()
@@ -53,12 +64,26 @@ afterEach(() => {
 
 describe('Flow setup steps', () => {
   it('opens the first piece with no status, Ready when all have one', () => {
-    expect(getNextPieceKey({})).toBe('website')
-    expect(getNextPieceKey({ website: 'done', channels: 'done' })).toBe('email')
+    expect(getNextPieceKey({})).toBe('sample_data')
+    expect(getNextPieceKey({ sample_data: 'none' })).toBe('website')
+    expect(
+      getNextPieceKey({
+        sample_data: 'none',
+        website: 'done',
+        channels: 'done',
+      }),
+    ).toBe('email')
     const all = Object.fromEntries(
-      ['website', 'channels', 'email', 'form', 'import', 'team', 'owners'].map(
-        (key) => [key, 'skipped'],
-      ),
+      [
+        'sample_data',
+        'website',
+        'channels',
+        'email',
+        'form',
+        'import',
+        'team',
+        'owners',
+      ].map((key) => [key, 'skipped']),
     )
     expect(getNextPieceKey(all)).toBe('ready')
   })
@@ -495,5 +520,109 @@ describe('Ready', () => {
     await setup.finishPiece('website', { line: 'No website' })
     expect(setup.state.working).toBe(null)
     expect(okLines(setup)).toEqual(['No website'])
+  })
+})
+
+describe('Back to the welcome', () => {
+  it('reopens the welcome and clears the cached mode', async () => {
+    const { setup, onWelcome } = start({
+      setup_mode: 'flow',
+      setup_flow_session: 'session-1',
+      setup_steps: { website: 'done' },
+    })
+    call.mockImplementationOnce(() =>
+      Promise.resolve({
+        setup_mode: null,
+        setup_flow_session: null,
+        setup_steps: { website: 'done' },
+      }),
+    )
+    await setup.backToStart()
+    expect(call).toHaveBeenCalledWith('crm.api.setup.reopen_welcome')
+    expect(onWelcome).toHaveBeenCalledOnce()
+    expect(status.data).toMatchObject({
+      setup_mode: null,
+      setup_flow_session: null,
+    })
+  })
+
+  it('stays in the chat when the server refuses', async () => {
+    const { setup, onWelcome } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    call.mockImplementationOnce(() => Promise.reject(new Error('refused')))
+    await setup.backToStart()
+    expect(onWelcome).not.toHaveBeenCalled()
+    expect(setup.state.phase).toBe('chat')
+    expect(toast.error).toHaveBeenCalled()
+  })
+
+  it('carries on with done steps folded when Flow is picked again', async () => {
+    const { setup } = start({
+      setup_mode: null,
+      setup_steps: { website: 'done', channels: 'done', email: 'skipped' },
+    })
+    expect(setup.state.phase).toBe('welcome')
+    await setup.startWithFlow()
+    expect(setup.state.open.key).toBe('form')
+    expect(flowLines(setup)[0]).toBe(
+      "Welcome back. Let's carry on where you left off.",
+    )
+    const folded = setup.state.messages.filter((m) => m.kind === 'ok')
+    expect(folded.map((m) => m.section)).toEqual(['website'])
+  })
+
+  it('leaves the cache alone when it has none', async () => {
+    status.data = null
+    call.mockImplementationOnce(() => Promise.resolve({ setup_mode: null }))
+    await reopenWelcome()
+    expect(status.data).toBe(null)
+  })
+})
+
+describe('Sample data from guided Setup', () => {
+  const withSample = { hasSampleData: ref(true) }
+
+  it('asks first, then goes on to the first step', async () => {
+    const { setup } = start(undefined, withSample)
+    await setup.startWithFlow()
+    expect(setup.state.open.key).toBe('sample_data')
+    await setup.finishPiece('sample_data', {
+      line: 'Sample data kept',
+      status: 'skipped',
+    })
+    expect(setup.state.open.key).toBe('website')
+    expect(setup.isDone('sample_data')).toBe(true)
+    // kept in the browser, never sent as a server step
+    expect(call).not.toHaveBeenCalledWith(
+      'crm.api.setup.set_step',
+      expect.objectContaining({ step: 'sample_data' }),
+    )
+  })
+
+  it('is asked once: a reload remembers the answer', async () => {
+    const first = start(undefined, withSample)
+    await first.setup.startWithFlow()
+    await first.setup.finishPiece('sample_data', { status: 'skipped' })
+    scope.stop()
+
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} }, withSample)
+    expect(setup.state.open.key).toBe('website')
+    expect(setup.state.messages[0]).toMatchObject({
+      kind: 'ok',
+      section: 'sample_data',
+    })
+  })
+
+  it('is not asked, and has no row, when there is no sample data', () => {
+    const { setup } = start(
+      { setup_mode: 'flow', setup_steps: { website: 'done' } },
+      { hasSampleData: ref(false) },
+    )
+    expect(setup.state.open.key).toBe('channels')
+    expect(
+      setup.state.messages.filter((m) => m.section === 'sample_data'),
+    ).toEqual([])
   })
 })
