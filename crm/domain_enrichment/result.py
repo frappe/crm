@@ -84,6 +84,7 @@ class EnrichmentResult:
 	website: str = ""
 	# Scalar fields carry their own provenance via Field.
 	company_name: Field = field(default_factory=Field)
+	brand_name: Field = field(default_factory=Field)  # what the site calls itself, for branding
 	description: Field = field(default_factory=Field)
 	logo: Field = field(default_factory=Field)  # the company link icon (favicon / apple-touch)
 	image: Field = field(default_factory=Field)  # larger social/JSON-LD image; kept, not the logo

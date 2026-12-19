@@ -99,6 +99,7 @@ jinja = {"methods": ["crm.utils.site_url.get_site_url"]}
 before_install = "crm.install.before_install"
 after_install = [
 	"crm.install.after_install",
+	"crm.install.mark_setup_started",
 	"crm.api.connector.ensure_gateway_client",
 	"frappe.search.sqlite_search.build_index_in_background",
 ]
