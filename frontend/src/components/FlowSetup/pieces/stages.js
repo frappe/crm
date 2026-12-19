@@ -73,16 +73,25 @@ export function getMoves(draft, open) {
   const chips = resolve(draft, open)
   const kept = new Set(chips.map((chip) => chip.name).filter(Boolean))
   const labelOf = (name) => chips.find((chip) => chip.name === name)?.label
+  const first = chips.find((chip) => chip.label.trim())
   const firstKept = chips.find((chip) => chip.name)
+  // a new first stage named like a status that stays falls back to the first kept stage
+  const taken = new Set(
+    open
+      .filter((stage) => kept.has(stage.name))
+      .map((stage) => stage.name.toLowerCase()),
+  )
+  const start =
+    first?.name || !taken.has(first?.label.trim().toLowerCase())
+      ? first?.label
+      : firstKept?.label
   return open
     .map((stage, index) => {
       if (kept.has(stage.name) || !stage.deals) return null
       const before = open
         .slice(0, index)
         .findLast((entry) => kept.has(entry.name))
-      const to = before
-        ? labelOf(before.name)
-        : (firstKept?.label ?? chips[0]?.label)
+      const to = before ? labelOf(before.name) : start
       return { status: stage.name, to, deals: stage.deals }
     })
     .filter((move) => move?.to)

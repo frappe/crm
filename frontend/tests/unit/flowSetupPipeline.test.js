@@ -24,8 +24,9 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { NEXT, getNextPieceKey, getSection } =
-  await import('@/components/FlowSetup/steps')
+const { NEXT, getNextPieceKey, getSection } = await import(
+  '@/components/FlowSetup/steps'
+)
 const {
   getBoard,
   getChipsFromLabels,
@@ -235,10 +236,18 @@ describe('Deal stage drafts', () => {
     ])
   })
 
-  it('moves to the first kept stage when none is before it', () => {
+  it('moves back to the new first stage when no kept stage is before it', () => {
     expect(getMoves(chips('Lead in', 'Proposal'), saved.open)).toEqual([
-      { status: 'Qualification', to: 'Proposal', deals: 2 },
-      { status: 'Demo', to: 'Proposal', deals: 3 },
+      { status: 'Qualification', to: 'Lead in', deals: 2 },
+      { status: 'Demo', to: 'Lead in', deals: 3 },
+    ])
+  })
+
+  it('moves to the first kept stage when a kept stage still has the new first name', () => {
+    const list = [newChip('Proposal'), newChip('Pitch', 'Proposal')]
+    expect(getMoves(list, saved.open)).toEqual([
+      { status: 'Qualification', to: 'Pitch', deals: 2 },
+      { status: 'Demo', to: 'Pitch', deals: 3 },
     ])
   })
 
@@ -266,8 +275,8 @@ describe('Deal stage drafts', () => {
         Boolean(closed),
       ]),
     ).toEqual([
-      ['Lead in', 'gray', 0, false],
-      ['Demo', 'orange', 5, false],
+      ['Lead in', 'gray', 2, false],
+      ['Demo', 'orange', 3, false],
       ['Pitch', 'blue', 0, false],
       ['Won', 'green', 1, true],
       ['Lost', 'red', 0, true],

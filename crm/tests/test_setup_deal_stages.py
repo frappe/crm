@@ -40,7 +40,7 @@ class TestDealStagesApiRules(AgentApiRules, IntegrationTestCase):
 class TestSaveDealStages(IntegrationTestCase):
 	def setUp(self):
 		# the site's own filters and conditions may name a stage; each test rolls back
-		for doctype, for_field, _fields in TEXT_SOURCES:
+		for doctype, _kind, for_field, _fields in TEXT_SOURCES:
 			frappe.db.delete(doctype, {for_field: "CRM Deal"})
 		self.open = get_open_stages()
 		self.assertGreaterEqual(len(self.open), 3, "the default deal statuses")
@@ -96,11 +96,24 @@ class TestSaveDealStages(IntegrationTestCase):
 		columns = json.loads(frappe.db.get_value("CRM View Settings", view.name, "kanban_columns"))
 		self.assertEqual([column["name"] for column in columns], [first])
 
-	def test_removed_first_stage_moves_to_the_first_kept_stage(self):
+	def test_removed_first_stage_moves_back_to_the_new_first_stage(self):
 		first, second, *rest = self.open
 		deal = make_deal(first)
-		self.save([{"label": "Inbound"}, *keep(second, *rest)])
-		self.assertEqual(frappe.db.get_value("CRM Deal", deal, "status"), second)
+		result = self.save([{"label": "Inbound"}, *keep(second, *rest)])
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal, "status"), "Inbound")
+		self.assertEqual(get_order(), ["Inbound", second, *rest, *self.closed])
+		self.assertEqual(frappe.db.get_value("CRM Deal Status", "Inbound", "type"), "Open")
+		self.assertEqual(result["moved"][0]["to"], "Inbound")
+		colors = frappe.get_all("CRM Deal Status", {"name": ("in", get_open_stages())}, pluck="color")
+		self.assertEqual(len(colors), len(set(colors)))
+
+	def test_removed_first_stage_moves_to_the_first_kept_stage_when_its_name_is_taken(self):
+		first, second, third, *rest = self.open
+		deal = make_deal(first)
+		# the new first stage takes the name `second` gives up
+		self.save([{"label": second}, {"name": second, "label": "Scoping"}, *keep(third, *rest)])
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal, "status"), "Scoping")
+		self.assertEqual(get_order(), [second, "Scoping", third, *rest, *self.closed])
 
 	def test_new_pipeline_replaces_every_open_stage(self):
 		deal = make_deal(self.open[1])
@@ -178,7 +191,7 @@ class TestSaveDealStages(IntegrationTestCase):
 		for stages in (keep(first, *rest), [*keep(first), {"name": second, "label": "Other"}, *keep(*rest)]):
 			with self.subTest(stages=stages), self.assertRaises(frappe.ValidationError) as caught:
 				self.save(stages)
-			self.assertIn("CRM View Settings", str(caught.exception))
+			self.assertIn("Deals view <strong>Late deals</strong>", str(caught.exception))
 		self.assertEqual(get_open_stages(), self.open)
 		# moving it around is fine
 		self.save(keep(second, first, *rest))

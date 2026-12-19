@@ -43,7 +43,7 @@ class DealStagesUpdate:
 
 	A stage with `name` keeps that status and renames it to `label`. A new stage is inserted.
 	An open status left out is removed: its deals move to the nearest kept stage before it, or to
-	the first stage. The move is one bulk update, so no deal hooks run and no status change is
+	the new first stage, so a deal never moves forward. The move is one bulk update, so no deal hooks run and no status change is
 	logged. Won and Lost stay as they are, after the open stages.
 	"""
 
@@ -98,8 +98,6 @@ class DealStagesUpdate:
 	def apply(self) -> list[dict]:
 		"""Returns the moves: [{status, to, deals}]."""
 		stage_references.check_unused(list(self.renamed) + self.removed)
-		if not any(stage["name"] for stage in self.stages):
-			self.insert_new_stages()
 		self.remove_statuses()
 		self.rename_statuses()
 		self.insert_new_stages()
@@ -107,8 +105,12 @@ class DealStagesUpdate:
 		return self.moved
 
 	def remove_statuses(self):
+		start = None
 		for status in self.removed:
-			target = self.get_move_target(status)
+			target = self.get_kept_stage_before(status)
+			if not target:
+				start = start or self.get_start_stage()
+				target = start
 			deals = frappe.db.count("CRM Deal", {"status": status})
 			if deals:
 				Deal = frappe.qb.DocType("CRM Deal")
@@ -117,15 +119,24 @@ class DealStagesUpdate:
 			stage_references.drop_kanban_column(status)
 			frappe.delete_doc("CRM Deal Status", status, ignore_permissions=True)
 
-	def get_move_target(self, status: str) -> str:
-		"""The nearest kept stage before `status`, else the first kept stage, else the first stage."""
+	def get_kept_stage_before(self, status: str) -> str | None:
 		order = [entry.name for entry in self.open]
 		kept = {stage["name"] for stage in self.stages if stage["name"]}
 		before = [name for name in order[: order.index(status)] if name in kept]
-		if before:
-			return before[-1]
-		first_kept = next((stage["name"] for stage in self.stages if stage["name"]), None)
-		return first_kept or self.stages[0]["label"]
+		return before[-1] if before else None
+
+	def get_start_stage(self) -> str:
+		"""Where deals go with no kept stage before them: the new first stage, so a deal never moves forward.
+
+		A new first stage is inserted now, unless a status still holds its name: then the first kept stage.
+		"""
+		first = self.stages[0]
+		if first["name"]:
+			return first["name"]
+		if not frappe.db.exists("CRM Deal Status", first["label"]):
+			self.insert_stage(first["label"], "Open")
+			return first["label"]
+		return next(stage["name"] for stage in self.stages if stage["name"])
 
 	def get_label(self, name: str) -> str:
 		return next((stage["label"] for stage in self.stages if stage["name"] == name), name)
@@ -160,16 +171,19 @@ class DealStagesUpdate:
 
 	def insert_new_stages(self):
 		for index, stage in enumerate(self.stages):
-			if stage["name"] or frappe.db.exists("CRM Deal Status", stage["label"]):
-				continue
-			status = frappe.new_doc("CRM Deal Status")
-			status.deal_status = stage["label"]
-			status.type = "Open" if index == 0 else "Ongoing"
-			status.color = self.get_free_color()
-			status.insert(ignore_permissions=True)
+			if not stage["name"] and not frappe.db.exists("CRM Deal Status", stage["label"]):
+				self.insert_stage(stage["label"], "Open" if index == 0 else "Ongoing")
+
+	def insert_stage(self, label: str, status_type: str):
+		status = frappe.new_doc("CRM Deal Status")
+		status.deal_status = label
+		status.type = status_type
+		status.color = self.get_free_color()
+		status.insert(ignore_permissions=True)
 
 	def get_free_color(self) -> str:
-		used = set(frappe.get_all("CRM Deal Status", {"type": ("not in", CLOSED_TYPES)}, pluck="color"))
+		filters = {"type": ("not in", CLOSED_TYPES), "name": ("not in", self.removed or [""])}
+		used = set(frappe.get_all("CRM Deal Status", filters, pluck="color"))
 		return next((color for color in STAGE_COLORS if color not in used), STAGE_COLORS[0])
 
 	def set_order(self):
