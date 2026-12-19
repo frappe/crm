@@ -29,7 +29,11 @@ function needsSetup() {
 }
 
 function getSetupRedirect(to) {
-  if (to.name === 'Setup') return needsSetup() ? null : { name: 'Home' }
+  if (to.name === 'Setup') {
+    // landing on Setup counts as the check, so "Finish later" can leave it
+    setupChecked = true
+    return needsSetup() ? null : { name: 'Home' }
+  }
   if (setupChecked) return null
   setupChecked = true
   return needsSetup() ? { name: 'Setup' } : null
@@ -243,7 +247,7 @@ const routes = [
   {
     path: '/setup',
     name: 'Setup',
-    component: () => import('@/pages/Setup.vue'),
+    component: () => import('@/pages/SetupEntry.vue'),
   },
   {
     path: '/:invalidpath(.*)*',
