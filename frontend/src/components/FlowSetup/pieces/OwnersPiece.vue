@@ -110,6 +110,7 @@ import {
   getPicked,
   getRuleType,
   getPrefillDraft,
+  getPendingShareUsers,
   getSavedDraft,
   splitPicks,
 } from './owners'
@@ -138,13 +139,17 @@ const me = sessionStore().user
 const people = getPeople(setup.status.data, me)
 const savedDraft = getSavedDraft(setup.status.data, people, me)
 const draft = reactive({ ...savedDraft, turns: [...savedDraft.turns] })
+const stage = ref('pick')
+// Share them shares among the users the rule was saved with
+let shareUsers = []
 watch(
   () => state.open?.prefill,
   (prefill) =>
-    prefill && Object.assign(draft, getPrefillDraft(prefill, draft, people)),
+    prefill &&
+    stage.value === 'pick' &&
+    Object.assign(draft, getPrefillDraft(prefill, draft, people)),
   { immediate: true },
 )
-const stage = ref('pick')
 const splitting = ref(false)
 const showAll = ref(people.length <= SHOWN_PEOPLE + 2)
 const saving = ref(false)
@@ -185,6 +190,24 @@ watch(
   { immediate: true, deep: true },
 )
 
+// a reload between Turn on and the share question asks it again, from the fresh status
+watch(
+  () => setup.status.fetched || Boolean(setup.status.error),
+  (isFresh) => {
+    const data = setup.status.data
+    if (!isFresh || isChange || saved) return
+    shareUsers = getPendingShareUsers(data)
+    if (!shareUsers.length) return
+    const freshPeople = getPeople(data, me)
+    Object.assign(draft, getSavedDraft(data, freshPeople, me))
+    saved = true
+    setup.say('ok', getOwnerLine(draft, freshPeople))
+    setup.say('flow', getShareQuestion(data.unowned_leads))
+    stage.value = 'share'
+  },
+  { immediate: true },
+)
+
 function labelOf(person) {
   return person.invited ? __('{0} (invited)', [person.name]) : person.name
 }
@@ -215,6 +238,9 @@ async function save() {
       await setup.finishPiece('owners', { line, applying })
       return
     }
+    shareUsers = users
+    // the cached status takes the rule, so a reload asks the share question again
+    setup.status.reload().catch(() => {})
     await setup.sayDone(line, { applying })
     setup.say('flow', getShareQuestion(count))
     stage.value = 'share'
@@ -237,7 +263,7 @@ function getShareQuestion(count) {
 async function share() {
   if (saving.value) return
   saving.value = true
-  const { users } = splitPicks(picked.value, people)
+  const users = shareUsers
   try {
     let assigned = 0
     let remaining = 0
