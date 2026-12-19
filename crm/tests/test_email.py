@@ -25,6 +25,12 @@ class TestCancelScheduledEmail(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 
+	def send_now(self, name):
+		"""Send without committing: EmailQueue.send() commits, but a muted send returns first"""
+		self.addCleanup(setattr, frappe.flags, "mute_emails", frappe.flags.mute_emails)
+		frappe.flags.mute_emails = True
+		send_scheduled_email_now(name)
+
 	def schedule(self):
 		return make(
 			doctype="CRM Lead",
@@ -125,7 +131,7 @@ class TestCancelScheduledEmail(IntegrationTestCase):
 	def test_send_now_clears_schedule(self):
 		name = self.schedule()
 
-		send_scheduled_email_now(name)
+		self.send_now(name)
 
 		self.assertIsNone(frappe.db.get_value("Communication", name, "send_after"))
 		self.assertNotEqual(frappe.db.get_value("Communication", name, "delivery_status"), "Scheduled")
@@ -135,7 +141,7 @@ class TestCancelScheduledEmail(IntegrationTestCase):
 		name = self.schedule()
 		frappe.db.set_value("Communication", name, "communication_date", "2026-01-01 10:00:00")
 
-		send_scheduled_email_now(name)
+		self.send_now(name)
 
 		self.assertGreater(
 			frappe.db.get_value("Communication", name, "communication_date"),
