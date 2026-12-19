@@ -215,8 +215,16 @@ describe('mapping checks and lines', () => {
       organization: 'Greenfield Public School',
       source: 'import',
       status: 'New',
+      draft: true,
     })
     expect(leads).toHaveLength(3)
+  })
+
+  it('marks them saved once the import has made them', () => {
+    const leads = getPreviewLeads(getColumns(SCHOOL, FIELDS), SCHOOL, {
+      draft: false,
+    })
+    expect(leads.every((lead) => lead.draft === false)).toBe(true)
   })
 })
 

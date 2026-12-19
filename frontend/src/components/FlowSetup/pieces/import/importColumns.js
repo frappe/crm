@@ -123,8 +123,11 @@ export function getSummary(columns, rows) {
   return parts.join(' · ')
 }
 
-/* The first rows as the live preview's leads, from the mapped name and organization. */
-export function getPreviewLeads(columns, preview) {
+/*
+ * The first rows as the live preview's leads, from the mapped name and
+ * organization; `draft` until the import has made them.
+ */
+export function getPreviewLeads(columns, preview, { draft = true } = {}) {
   const valueOf = (row, fieldname) => {
     const column = columns.find((entry) => entry.target === fieldname)
     return column ? String(row[column.index + 1] ?? '').trim() : ''
@@ -138,6 +141,7 @@ export function getPreviewLeads(columns, preview) {
       organization: valueOf(row, 'organization'),
       source: 'import',
       status: 'New',
+      draft,
     }))
     .filter((lead) => lead.name)
 }

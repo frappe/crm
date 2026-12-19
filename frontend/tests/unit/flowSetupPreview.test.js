@@ -106,6 +106,21 @@ describe('previewRows', () => {
     expect(rows.every((row) => row.draft && row.status === 'New')).toBe(true)
   })
 
+  it('keeps a drafted lead a draft, under the same key once saved', () => {
+    const lead = { name: 'Meenal Joshi', source: 'import', draft: true }
+    const [draft] = getLeadRows(preview({ leads: [lead] }), {
+      region: 'import',
+      person,
+    })
+    const [saved] = getLeadRows(
+      preview({ leads: [{ ...lead, draft: false }] }),
+      { region: 'import', person },
+    )
+    expect(draft.draft).toBe(true)
+    expect(saved.draft).toBe(false)
+    expect(saved.key).toBe(draft.key)
+  })
+
   it('draws three draft rows in the owners region so the rule shows', () => {
     const rows = getLeadRows(preview(), { region: 'owners', person })
     expect(rows).toHaveLength(3)

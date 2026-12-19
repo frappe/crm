@@ -213,7 +213,9 @@ watch(
   () =>
     isPicking.value
       ? null
-      : getPreviewLeads(columns.value, sheet.preview.value),
+      : getPreviewLeads(columns.value, sheet.preview.value, {
+          draft: !result.value || getResultKind(result.value) === 'failed',
+        }),
   (leads) => leads && setPreviewLeads(leads),
 )
 
