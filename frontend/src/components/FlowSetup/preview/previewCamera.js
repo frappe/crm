@@ -19,7 +19,7 @@ const BAR_TOP = 20
 /**
  * The box the frame draws the window in. The whole window shows, all four
  * corners: the welcome's spans the page's centred column and ends INSET
- * above the screen's bottom; the pane's fills the pane under its bar.
+ * above the bottom of the welcome's slot; the pane's fills the pane under its bar.
  */
 export function getBoxPlace({ welcome, viewWidth }) {
   if (!welcome) {
@@ -50,6 +50,18 @@ const TEXT_SPACE = 48
 export function getReach(piece, room) {
   if (!WIDE_PIECES.includes(piece)) return 0
   return Math.max(0, Math.round(room + INSET - TEXT_SPACE))
+}
+
+/**
+ * Where the pane's window starts its glide, as an offset from its own place:
+ * the welcome window's place (`from`). The box keeps its start edge as it
+ * resizes, so in RTL the offset is between the right edges.
+ */
+export function getGlideStart(from, rect, rtl) {
+  return {
+    x: rtl ? from.left + from.width - rect.right : from.left - rect.left,
+    y: from.top - rect.top,
+  }
 }
 
 const RAIL = 48
@@ -123,22 +135,22 @@ export const HOT = {
 }
 
 /**
- * The cursor's spot in the app's pixels, under the camera's `zoom`. `clear`
+ * The cursor's spot in the app's pixels, under the camera's `zoom`. `width`
  * (the app's width) and `height` (app pixels) place it on the form page,
  * which has no region.
  */
-export function getSpot(key, { zoom, clear, height }) {
+export function getSpot(key, { zoom, width, height }) {
   const region = REGIONS[key]
   const at = SPOTS[key] ?? SPOTS.rows
   const spot =
     region.w == null
-      ? { x: clear * at.x, y: height * at.y }
+      ? { x: width * at.x, y: height * at.y }
       : {
           x: (region.x + region.w * at.x) * zoom,
           y: (region.y + region.h * at.y) * zoom,
         }
   // the pill goes left of the pointer when it would run off the window's end
-  return { ...spot, flip: spot.x + PILL > clear }
+  return { ...spot, flip: spot.x + PILL > width }
 }
 const PILL = 240
 
@@ -163,13 +175,13 @@ export function getVeilStyle(key) {
 
 /**
  * The camera's zoom for a region, relative to the frame's own scale.
- * `clear` and `height` are the app's width and height in app pixels;
+ * `width` and `height` are the app's size in app pixels;
  * `scale` is how large the frame draws one app pixel on screen.
  */
-export function getZoom(region, { clear, height, scale = 1 }) {
+export function getZoom(region, { width, height, scale = 1 }) {
   if (region.zoom) return region.zoom / scale
   const fit = Math.min(
-    (clear - 8) / (region.x + region.w),
+    (width - 8) / (region.x + region.w),
     (height * 0.95) / (region.y + region.h),
   )
   return clamp(fit, (region.least ?? 0.5) / scale, (region.most ?? 1) / scale)

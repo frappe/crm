@@ -6,6 +6,7 @@ const {
   REGIONS,
   SCALE,
   getBoxPlace,
+  getGlideStart,
   getReach,
   getRegionKey,
   getZoom,
@@ -50,20 +51,23 @@ describe('previewCamera', () => {
   })
 
   it('draws a fixed-zoom region at that on-screen size', () => {
-    expect(getZoom(REGIONS.form, { clear: 900, height: 700 })).toBe(1)
-    expect(getZoom(REGIONS.form, { clear: 900, height: 700, scale: 0.5 })).toBe(
+    expect(getZoom(REGIONS.form, { width: 900, height: 700 })).toBe(1)
+    expect(getZoom(REGIONS.form, { width: 900, height: 700, scale: 0.5 })).toBe(
       2,
     )
   })
 
   it('shows the whole CRM on the welcome window, as large as the window draws it', () => {
     expect(SCALE).toBeLessThan(1)
-    const zoom = getZoom(REGIONS.overview, {
-      clear: 1440,
-      height: 600,
-      scale: SCALE,
-    })
-    expect(zoom).toBe(1)
+    expect(REGIONS.overview).toEqual({ sidebar: 'open', zoom: SCALE })
+  })
+
+  it('starts the glide at the welcome window, from the start edge', () => {
+    const from = { left: 144, top: 60, width: 1152, height: 800 }
+    const pane = { left: 792, right: 1440, top: 120 }
+    expect(getGlideStart(from, pane, false)).toEqual({ x: -648, y: -60 })
+    // RTL: the box keeps its right edge, 1296 is the welcome's right edge
+    expect(getGlideStart(from, pane, true)).toEqual({ x: -144, y: -60 })
   })
 
   it('fits the welcome window in the centred column, all four corners on screen', () => {
@@ -90,22 +94,22 @@ describe('previewCamera', () => {
     })
   })
 
-  it('fits the region into the clear part of the window', () => {
+  it('fits the region into the app width', () => {
     const region = { x: 0, y: 0, w: 400, h: 200 }
-    // (clear - 8) / 400 = 0.75 is the tighter fit
-    expect(getZoom(region, { clear: 308, height: 1000 })).toBeCloseTo(0.75)
+    // (width - 8) / 400 = 0.75 is the tighter fit
+    expect(getZoom(region, { width: 308, height: 1000 })).toBeCloseTo(0.75)
   })
 
   it('never shrinks text below least, never grows past most', () => {
-    const narrow = getZoom(REGIONS.rows, { clear: 100, height: 100 })
+    const narrow = getZoom(REGIONS.rows, { width: 100, height: 100 })
     expect(narrow).toBe(REGIONS.rows.least)
-    const wide = getZoom(REGIONS.rows, { clear: 5000, height: 5000 })
+    const wide = getZoom(REGIONS.rows, { width: 5000, height: 5000 })
     expect(wide).toBe(1)
   })
 
   it('keeps the on-screen size when the frame draws smaller', () => {
     const zoom = getZoom(REGIONS.rows, {
-      clear: 5000,
+      width: 5000,
       height: 5000,
       scale: 0.5,
     })
@@ -114,17 +118,17 @@ describe('previewCamera', () => {
 
   it("puts Flow's cursor in the region, under the camera's zoom", () => {
     const { x, y, w, h } = REGIONS.owners
-    const spot = getSpot('owners', { zoom: 0.5, clear: 900, height: 700 })
+    const spot = getSpot('owners', { zoom: 0.5, width: 900, height: 700 })
     expect(spot.x).toBeCloseTo((x + w * 0.85) * 0.5)
     expect(spot.y).toBeCloseTo((y + h * 0.38) * 0.5)
-    // the form page has no region: the spot is in its clear part
-    expect(getSpot('form', { zoom: 1, clear: 900, height: 700 })).toEqual({
+    // the form page has no region: the spot is in its width
+    expect(getSpot('form', { zoom: 1, width: 900, height: 700 })).toEqual({
       x: 360,
       y: 280,
       flip: false,
     })
     // near the pane's right edge the pill flips left of the pointer
-    expect(getSpot('form', { zoom: 1, clear: 300, height: 700 }).flip).toBe(
+    expect(getSpot('form', { zoom: 1, width: 300, height: 700 }).flip).toBe(
       true,
     )
   })

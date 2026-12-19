@@ -162,6 +162,7 @@ import {
   REGIONS,
   SCALE,
   getBoxPlace,
+  getGlideStart,
   getReach,
   getRegionKey,
   getSceneStyle,
@@ -184,8 +185,8 @@ import { SetupPreviewFrame } from '@framework/ui/components/SetupFlow'
 import { Avatar, Badge } from 'frappe-ui'
 import {
   usePreferredReducedMotion,
+  useElementSize,
   useResizeObserver,
-  useWindowSize,
 } from '@vueuse/core'
 import {
   computed,
@@ -230,13 +231,15 @@ const me = computed(() => {
   return { email: user.email, name: user.full_name, image: user.user_image }
 })
 
-// the box around the window (previewCamera.js); the app inside is drawn at SCALE (see the style)
-const { width: viewWidth } = useWindowSize()
-
 const motion = usePreferredReducedMotion()
 const reducedMotion = computed(() => motion.value === 'reduce')
 
 const root = ref(null)
+// the box around the window (previewCamera.js); the app inside is drawn at SCALE (see the style)
+const { width: rootWidth } = useElementSize(root, {
+  width: window.innerWidth,
+  height: 0,
+})
 const box = ref(null)
 const app = ref(null)
 
@@ -255,8 +258,6 @@ function measure() {
   // motion starts once the first frame is in place: no slide-in on load
   if (!ready.value) afterPaint(() => (ready.value = true))
 }
-// the whole app area shows: nothing runs off the window
-const clear = computed(() => metrics.width)
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
 const target = computed(() =>
@@ -281,7 +282,7 @@ const zoom = computed(() =>
   props.expanded
     ? 1
     : getZoom(region.value, {
-        clear: clear.value,
+        width: metrics.width,
         height: metrics.height,
         scale: metrics.scale,
       }),
@@ -306,7 +307,7 @@ const formStyle = computed(() => {
   const least = 0.75 / metrics.scale
   const most = 1 / metrics.scale
   return getSceneStyle(
-    Math.min(most, Math.max(least, clear.value / needs)),
+    Math.min(most, Math.max(least, metrics.width / needs)),
     false,
   )
 })
@@ -339,7 +340,7 @@ const veil = computed(() => (props.expanded ? null : getVeilStyle(shown.value)))
 const cursorSpot = computed(() =>
   getSpot(play.region, {
     zoom: zoom.value,
-    clear: clear.value,
+    width: metrics.width,
     height: metrics.height,
   }),
 )
@@ -470,12 +471,10 @@ onMounted(() => {
   const from = props.arriveFrom
   if (props.welcome || !from) return
   const rect = box.value.getBoundingClientRect()
-  // the box keeps its start edge as it resizes: in RTL that is its right edge
   const rtl = getComputedStyle(box.value).direction === 'rtl'
   sampleLayer.value = true
   glide.value = {
-    x: rtl ? from.left + from.width - rect.right : from.left - rect.left,
-    y: from.top - rect.top,
+    ...getGlideStart(from, rect, rtl),
     width: from.width,
     height: from.height,
     moving: false,
@@ -506,7 +505,7 @@ onBeforeUnmount(() => {
 const boxStyle = computed(() => {
   const style = {
     '--flow-setup-scale': SCALE,
-    ...getBoxPlace({ welcome: props.welcome, viewWidth: viewWidth.value }),
+    ...getBoxPlace({ welcome: props.welcome, viewWidth: rootWidth.value }),
   }
   if (!glide.value) return style
   const { x, y, width, height, moving, hidden } = glide.value
@@ -560,8 +559,10 @@ function slugOf(title) {
 }
 
 /*
- * The shared frame draws a stack of windows, the front one flush against the
- * screen's end edge, and lays the app out wider than it shows. On the Flow
+ * The shared frame (@framework/ui SetupFlow/SetupPreviewFrame.vue) draws a
+ * stack of windows, the front one flush against the screen's end edge, and
+ * lays the app out wider than it shows: its drawing's inline width, height
+ * and transform come from its own scale, which these rules override. On the Flow
  * screens one window stands alone with four rounded corners, and the app is
  * laid out exactly as wide and tall as the window over --flow-setup-scale.
  */
@@ -580,6 +581,8 @@ function slugOf(title) {
 /*
  * "Open your CRM" grows the window to the screen while the frame eases the
  * scale to 1: laid out a screen wide, the app fills the window all the way.
+ * At the end the drawing is taller than the screen; Home is drawn from the
+ * top, so the part below is clipped.
  */
 .flow-setup-window-expanded :deep([data-slot='setup-preview-drawing']) {
   width: 100vw !important;
