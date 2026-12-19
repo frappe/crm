@@ -1,3 +1,5 @@
+import frappe
+
 from crm.api.availability import get_user_categories
 
 CRM_DOCTYPES = ("CRM Lead", "CRM Deal")
@@ -10,6 +12,12 @@ USER_POOL_FIELDS = {
 
 class CRMAssignmentRule:
 	"""Assign leads and deals to Active users first, then Away, then anyone in the rule."""
+
+	def on_trash(self):
+		# pending invitees picked for this rule (CRM setup) must not block deleting it
+		frappe.db.set_value(
+			"CRM Invitation", {"lead_owner_rule": self.name}, "lead_owner_rule", None, update_modified=False
+		)
 
 	def get_user(self, doc):
 		fieldname = USER_POOL_FIELDS.get(self.rule)

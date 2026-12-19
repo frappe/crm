@@ -12,7 +12,8 @@
   "column_break_dsuz",
   "status",
   "email_sent_at",
-  "accepted_at"
+  "accepted_at",
+  "lead_owner_rule"
  ],
  "fields": [
   {
@@ -66,11 +67,19 @@
    "fieldname": "accepted_at",
    "fieldtype": "Datetime",
    "label": "Accepted At"
+  },
+  {
+   "description": "Set by CRM setup: the invitee joins this rule on accept.",
+   "fieldname": "lead_owner_rule",
+   "fieldtype": "Link",
+   "label": "Joins Assignment Rule",
+   "options": "Assignment Rule",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-02 15:00:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Invitation",

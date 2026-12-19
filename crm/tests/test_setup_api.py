@@ -543,6 +543,7 @@ class TestLeadOwners(IntegrationTestCase):
 				"rule": "Round Robin",
 				"users": [SELLER, OTHER_SELLER],
 				"disabled": False,
+				"invitees": [],
 			},
 		)
 		rule = frappe.get_doc("Assignment Rule", LEAD_OWNER_RULE)

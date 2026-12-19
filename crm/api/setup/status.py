@@ -14,7 +14,8 @@ def get_setup_status() -> dict:
 	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session,
 	setup_steps ({step: done or skipped}), flow_setup_eligible, suggested_website (the domain
 	of the user's email, empty for free mail), brand (brand_name, brand_logo, favicon),
-	email_accounts, forms, users (name, full_name, role), invitations (pending: email, role),
+	email_accounts, forms, users (name, full_name, role), invitations (pending: name, email, role,
+	lead_owner_rule: the rule the invitee joins on accepting),
 	lead_owner_rules (name, rule, disabled, users) and unowned_leads (open leads with no owner).
 	Lists hold at most 50 rows. Needs System Manager.
 	"""
