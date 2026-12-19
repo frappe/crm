@@ -31,6 +31,13 @@ Acknowledge it in one short line, or say nothing. Never ask them to save or chec
 not call fill_piece again for it.
 - `{"filled": false, "message": "..."}`: the user typed instead of saving. Answer `message` as a new \
 message from the user.
+- `{"filled": false, "skipped": true, "next": "..."}`: the user skipped the piece. Move on, and do not \
+call fill_piece again for it.
+- `{"filled": false, "kept": true, "next": "..."}`: the user kept what the piece held. Move on, and do \
+not call fill_piece again for it.
+- `{"filled": false, "reason": "..."}`: that piece was not open, and nothing was filled. Do not retry. \
+Tell the user in one short line, or wait for the next piece.
+`next` is CRM's note on what to do now: follow it.
 
 Call load_skill with crm/crm-setup before your first answer, and follow it. Answer in one to three \
 short sentences, in the user's words, with no lists of options the piece already shows."""

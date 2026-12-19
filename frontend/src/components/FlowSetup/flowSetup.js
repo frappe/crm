@@ -30,6 +30,10 @@ export function createFlowSetup({ onGuided }) {
     typing: false,
     // Flow cannot reach the AI: retry, or guided Setup at the next undone step
     down: false,
+    // Flow failed on this typed message; Try again sends it again
+    failed: null,
+    // the failure may pass (rate limit, unknown): Try again comes before guided Setup
+    retryFirst: false,
     // guided Setup took over; it happens once
     handedOver: false,
   })
@@ -132,7 +136,7 @@ export function createFlowSetup({ onGuided }) {
    */
   async function finishPiece(
     key,
-    { line, status: pieceStatus = 'done', steps = {}, queue } = {},
+    { line, status: pieceStatus = 'done', steps = {}, queue, saved } = {},
   ) {
     if (state.busy || state.open?.key !== key) return false
     state.busy = true
@@ -145,6 +149,7 @@ export function createFlowSetup({ onGuided }) {
       state.busy = false
     }
     const { change, resume } = state.open
+    setup.settle(key, { status: pieceStatus, saved })
     if (line) add('ok', line, getPiece(key).section)
     if (queue)
       state.queue = queue.filter((next) => state.steps[next] !== 'done')
@@ -196,38 +201,59 @@ export function createFlowSetup({ onGuided }) {
 
   function cancelChange() {
     if (!state.open?.change) return
+    setup.settle(state.open.key, { status: 'kept' })
     add('me', __('Keep it as it was'), openSection.value)
     openAfter(state.open.resume)
   }
 
-  /* Typed text goes to Flow through `answer`, which crm#4313 fills; it returns Markdown or nothing. */
+  /* Typed text goes to Flow through the `answer` seam (setupAgent.js). */
   async function send(text) {
     if (!text || state.down || state.typing) return false
     add('me', text, openSection.value)
-    state.typing = true
-    try {
-      const reply = await setup.answer(text, {
-        step: state.open?.key,
-        preview: setupPreview,
-      })
-      if (reply) add('answer', reply, openSection.value)
-    } catch (error) {
-      console.error('Flow could not answer', error)
-      state.down = true
-    } finally {
-      state.typing = false
-    }
+    await reply(text)
     return true
   }
 
-  /* Flow fills the open piece from what the user typed (crm#4313's `fill_piece`). */
+  // Flow's reply, then CRM's lines about it; a failure keeps the text for Try again
+  async function reply(text, again = false) {
+    Object.assign(state, { typing: true, failed: null })
+    try {
+      const { text: answer, lines = [] } =
+        (await setup.answer(text, {
+          step: state.open?.key,
+          preview: setupPreview,
+        })) ?? {}
+      if (answer) say('answer', answer)
+      for (const line of lines) say('flow', line)
+      state.retryFirst = false
+    } catch (error) {
+      console.error('Flow could not answer', error)
+      fail(text, error, again)
+    } finally {
+      state.typing = false
+    }
+  }
+
+  // Flow down, or a second failure of the same message, shows the AI-failure state
+  function fail(text, error, again) {
+    state.failed = text
+    state.retryFirst = !error?.isDown && !again && Boolean(error?.kind)
+    state.down = !state.retryFirst
+  }
+
+  /* Flow fills the open piece from what the user typed (`fill_piece`). Another step stays shut. */
   function fillPiece(key, values, path = null) {
-    if (state.open?.key !== key) openPiece(key)
+    if (state.open?.key !== key) return false
     Object.assign(state.open, { prefill: values, path })
+    return true
   }
 
   async function tryAgain() {
     if (state.typing) return
+    if (state.failed) {
+      state.down = false
+      return reply(state.failed, true)
+    }
     state.typing = true
     try {
       if (!state.started) {
@@ -278,9 +304,11 @@ export function createFlowSetup({ onGuided }) {
     send,
     fillPiece,
     tryAgain,
-    // seams crm#4313 replaces
+    // seams setupAgent.js fills: Flow's reply to typed text, Flow back after a failure,
+    // and how a piece Flow filled ended
     answer: async () => null,
     retry: async () => true,
+    settle: () => {},
   }
   return setup
 }

@@ -76,11 +76,19 @@ class TestSetupAgent(IntegrationTestCase):
 			self.assertIn("user_feedback", flat)
 			self.assertIn('{"filled": true, "saved": {...}}', flat)
 			self.assertIn('{"filled": false, "message": "..."}', flat)
+			# the other answers setupAgent.js's getOutcome sends
+			self.assertIn('{"filled": false, "skipped": true, "next": "..."}', flat)
+			self.assertIn('{"filled": false, "kept": true, "next": "..."}', flat)
+			self.assertIn('{"filled": false, "reason": "..."}', flat)
+			self.assertIn("Do not retry", flat)
 			self.assertIn("never ask", flat.lower())
 			self.assertIn("empty values", flat)
 			self.assertIn("text only", flat)
 		self.assertIn("answer questions with text", fill_piece.description)
 		self.assertIn("Never call it with empty values", fill_piece.description)
+		description = " ".join(fill_piece.description.split())
+		for answer in ('"skipped": true', '"kept": true', '"reason": "..."'):
+			self.assertIn(answer, description)
 
 	def test_the_shipped_skill_is_valid_and_synced(self):
 		path = os.path.join(frappe.get_app_source_path("crm"), "skills", "crm-setup", "SKILL.md")

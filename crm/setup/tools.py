@@ -48,7 +48,10 @@ def fill_piece(
 	switch `path`. Nothing is saved: the user checks the piece and presses its button, which saves
 	through CRM. The answer comes back as a redirect whose `user_feedback` is CRM's outcome JSON:
 	`{"filled": true, "saved": {...}}` means saved (acknowledge in one line, never ask to save),
-	`{"filled": false, "message": "..."}` means the user typed instead (answer the message)."""
+	`{"filled": false, "message": "..."}` means the user typed instead (answer the message),
+	`{"filled": false, "skipped": true, "next": "..."}` means skipped and
+	`{"filled": false, "kept": true, "next": "..."}` means kept (move on, never fill it again),
+	`{"filled": false, "reason": "..."}` means that piece was not open (do not retry)."""
 	# runs only when the answer is the bare word "Approve", which CRM never sends
 	return {
 		"filled": False,

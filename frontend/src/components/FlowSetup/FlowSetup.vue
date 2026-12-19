@@ -28,6 +28,7 @@ import FlowSetupPreview from './FlowSetupPreview.vue'
 import FlowSetupTranscript from './FlowSetupTranscript.vue'
 import FlowSetupWelcome from './FlowSetupWelcome.vue'
 import { createFlowSetup } from './flowSetup'
+import { createSetupAgent } from './setupAgent'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { onBeforeUnmount, provide, ref } from 'vue'
 
@@ -37,6 +38,15 @@ const setup = createFlowSetup({ onGuided: (step) => emit('guided', step) })
 const { state } = setup
 provide('flowSetup', setup)
 provide('setupPreview', setup.setupPreview)
+
+// typed messages go to Flow's crm/setup agent, which can fill the open piece
+const agent = createSetupAgent(setup)
+Object.assign(setup, {
+  answer: agent.answer,
+  retry: agent.retry,
+  settle: agent.settle,
+})
+onBeforeUnmount(agent.dispose)
 
 // a quick status load shows nothing; a slow one shows a spinner
 const slow = ref(false)
