@@ -7,9 +7,23 @@
       class="shrink-0 border-e border-outline-gray-1 !duration-[400ms] !ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:!transition-none"
     >
       <div class="flex h-full flex-col p-2">
-        <div class="flex h-9 items-center rounded-4 px-1">
+        <div
+          data-story="brand"
+          class="flex h-9 items-center rounded-4 px-1 transition-colors duration-300 motion-reduce:transition-none"
+          :class="glow.brand && 'bg-surface-amber-2'"
+        >
           <Transition v-bind="SWAP">
+            <!-- a brand with no logo yet shows its letter, as the welcome story's does -->
+            <Avatar
+              v-if="brand.mark"
+              :key="`mark-${brand.name}`"
+              shape="square"
+              size="md"
+              :label="brand.name"
+              class="shrink-0"
+            />
             <BrandLogo
+              v-else
               :key="brand.logo"
               :model-value="brand"
               class="h-6 max-w-12 shrink-0"
@@ -61,7 +75,14 @@
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <Transition v-bind="SWAP">
         <SetupPreviewHome v-if="page === 'home'" />
-        <PreviewLeads v-else :rows :team :planned-faint="plannedFaint" />
+        <PreviewLeads
+          v-else
+          :rows
+          :team
+          :planned-faint="plannedFaint"
+          :crew
+          :crew-glow="glow.team"
+        />
       </Transition>
     </div>
   </div>
@@ -72,7 +93,7 @@ import PreviewLeads from './PreviewLeads.vue'
 import SetupPreviewHome from '@/components/Setup/SetupPreviewHome.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import { navigationItems } from '@/utils/navigation'
-import { Sidebar, SidebarItem } from 'frappe-ui'
+import { Avatar, Sidebar, SidebarItem } from 'frappe-ui'
 
 defineProps({
   brand: { type: Object, required: true },
@@ -82,6 +103,10 @@ defineProps({
   plannedFaint: { type: Boolean, default: false },
   /** The page in the window: leads, or home once the CRM opens. */
   page: { type: String, default: 'leads' },
+  /** The welcome story's team avatars (PreviewLeads `crew`). */
+  crew: { type: Array, default: null },
+  /** What just changed in the welcome story: { brand, team } glow a moment. */
+  glow: { type: Object, default: () => ({}) },
 })
 
 const SWAP = {

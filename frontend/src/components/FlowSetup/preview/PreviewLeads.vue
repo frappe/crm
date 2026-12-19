@@ -29,6 +29,23 @@
         icon-left="lucide-arrow-down-up"
         tabindex="-1"
       />
+      <!-- the welcome story's team, joining one by one -->
+      <div
+        v-if="crew"
+        data-story="team"
+        class="ms-2 flex items-center -space-x-1.5 rounded-full p-0.5"
+        :class="[FLASH, crewGlow && 'bg-surface-amber-2']"
+      >
+        <Avatar
+          v-for="person in crew"
+          :key="person.key"
+          :label="person.name"
+          :image="person.image"
+          size="md"
+          class="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+          :class="!person.shown && 'translate-y-1 opacity-0'"
+        />
+      </div>
     </div>
 
     <div class="relative min-h-0 flex-1 px-5">
@@ -42,54 +59,84 @@
         </ListHeader>
         <TransitionGroup v-bind="ROW_FADE">
           <div
-            v-for="row in rows"
+            v-for="(row, index) in rows"
             :key="row.key"
             :class="row.draft && 'opacity-60'"
           >
             <ListRows v-slot="{ item, value }" :items="[row]" row-key="key">
               <ListRow :value="value">
                 <ListCell>
-                  <span
-                    class="flex min-w-0 items-center gap-2 text-base text-ink-gray-9"
+                  <PreviewFill
+                    :data-story="`row-${index}`"
+                    :ghost="item.ghost"
+                    bar="w-28"
                   >
-                    <Avatar :label="item.name" size="sm" />
-                    <span class="truncate">{{ item.name }}</span>
-                  </span>
-                </ListCell>
-                <ListCell>
-                  <span class="truncate text-base text-ink-gray-8">
-                    {{ item.source }}
-                  </span>
-                </ListCell>
-                <ListCell>
-                  <Transition v-bind="OWNER_IN">
                     <span
-                      v-if="item.owner"
-                      :key="item.owner.name"
-                      class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-8"
-                      :class="item.planned && plannedFaint && 'opacity-60'"
+                      class="-mx-1.5 flex min-w-0 items-center gap-2 rounded px-1.5 py-1 text-base text-ink-gray-9"
+                      :class="[FLASH, item.flash && 'bg-surface-amber-2']"
                     >
-                      <Avatar
-                        :label="item.owner.name"
-                        :image="item.owner.image"
-                        size="sm"
-                      />
-                      <span class="truncate">{{ item.owner.name }}</span>
+                      <Avatar :label="item.name" size="sm" />
+                      <span class="truncate">{{ item.name }}</span>
                     </span>
-                  </Transition>
+                  </PreviewFill>
+                </ListCell>
+                <ListCell>
+                  <PreviewFill :ghost="item.ghost" bar="w-16">
+                    <span class="truncate text-base text-ink-gray-8">
+                      {{ item.source }}
+                    </span>
+                  </PreviewFill>
                 </ListCell>
                 <ListCell>
                   <span
-                    class="flex items-center gap-1.5 text-base text-ink-gray-8"
+                    :data-story="`owner-${index}`"
+                    class="-mx-1.5 flex min-h-7 min-w-0 items-center rounded px-1.5"
+                    :class="[FLASH, item.ownerFlash && 'bg-surface-amber-2']"
                   >
-                    <StatusDot :class="STATUS_COLOR[item.status]" />
-                    {{ __(item.status) }}
+                    <Transition v-bind="OWNER_IN">
+                      <span
+                        v-if="item.owner"
+                        :key="item.owner.name"
+                        class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-8"
+                        :class="item.planned && plannedFaint && 'opacity-60'"
+                      >
+                        <Avatar
+                          :label="item.owner.name"
+                          :image="item.owner.image"
+                          size="sm"
+                        />
+                        <span class="truncate">{{ item.owner.name }}</span>
+                      </span>
+                    </Transition>
                   </span>
                 </ListCell>
                 <ListCell>
-                  <span class="truncate text-base text-ink-gray-8">
-                    {{ item.organization }}
-                  </span>
+                  <PreviewFill
+                    :data-story="`status-${index}`"
+                    :ghost="item.ghost"
+                    bar="w-14"
+                  >
+                    <span
+                      class="flex items-center gap-1.5 text-base text-ink-gray-8"
+                    >
+                      <StatusDot
+                        class="transition-colors duration-200 motion-reduce:transition-none"
+                        :class="
+                          item.muted
+                            ? 'text-ink-gray-3'
+                            : STATUS_COLOR[item.status]
+                        "
+                      />
+                      {{ __(item.status) }}
+                    </span>
+                  </PreviewFill>
+                </ListCell>
+                <ListCell>
+                  <PreviewFill :ghost="item.ghost" bar="w-24">
+                    <span class="truncate text-base text-ink-gray-8">
+                      {{ item.organization }}
+                    </span>
+                  </PreviewFill>
                 </ListCell>
               </ListRow>
             </ListRows>
@@ -130,6 +177,7 @@
 </template>
 
 <script setup>
+import PreviewFill from './PreviewFill.vue'
 import { COLUMNS } from './previewCamera'
 import { STATUS_COLOR, StatusDot } from '@/components/Setup/setupPreviewData'
 import { Avatar, Badge, Button } from 'frappe-ui'
@@ -148,7 +196,14 @@ defineProps({
   team: { type: Array, default: null },
   /** Owners the rule would give show faint while the rule is a draft. */
   plannedFaint: { type: Boolean, default: false },
+  /** The welcome story's team avatars in the header: { key, name, image, shown }. */
+  crew: { type: Array, default: null },
+  /** The team avatars just changed: they glow a moment. */
+  crewGlow: { type: Boolean, default: false },
 })
+
+// what just changed glows a moment
+const FLASH = 'transition-colors duration-300 motion-reduce:transition-none'
 
 const WIDTHS = Object.values(COLUMNS).map((width) => `${width}px`)
 
