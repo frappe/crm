@@ -24,6 +24,11 @@ Flow gives you the user's answer as a "redirect" that says "Tool not executed" a
 
 - `{"filled": true, "saved": {...}}`: the user saved those values with the piece's button. The step is done. Acknowledge it in one short line, or say nothing. Never ask them to check or save it, and do not call `fill_piece` again for it.
 - `{"filled": false, "message": "..."}`: the user typed instead of saving. Treat `message` as a new message from the user, from step 1.
+- `{"filled": false, "skipped": true, "next": "..."}`: the user skipped the piece. Move on, and do not call `fill_piece` again for it.
+- `{"filled": false, "kept": true, "next": "..."}`: the user kept what the piece held. Move on, and do not call `fill_piece` again for it.
+- `{"filled": false, "reason": "..."}`: that piece was not open, and nothing was filled. Do not retry. Tell the user in one short line, or wait for the next piece.
+
+`next` is CRM's note on what to do now. Follow it.
 
 ## Pieces
 
