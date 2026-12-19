@@ -243,7 +243,7 @@ const routes = [
   {
     path: '/setup',
     name: 'Setup',
-    component: () => import('@/pages/Setup.vue'),
+    component: () => import('@/pages/SetupEntry.vue'),
   },
   {
     path: '/:invalidpath(.*)*',

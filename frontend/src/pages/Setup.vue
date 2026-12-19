@@ -62,11 +62,12 @@ import { preloadLayout } from '@/components/Layouts/layouts'
 import { call, usePageMeta } from 'frappe-ui'
 import { SetupFlow, TelemetryConsent } from '@framework/ui/components/SetupFlow'
 import { markRaw, provide, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const router = useRouter()
 
-const stepName = ref()
+// the Flow-led setup hands over at the next step it did not cover (?step=)
+const stepName = ref(useRoute().query.step)
 
 const steps = [
   window.needs_password_setup && {
