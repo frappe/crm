@@ -39,6 +39,14 @@ export async function openSettings(page = '', { setting } = {}) {
   return goToHash(getSettingsHash(page), !isPhone.value)
 }
 
+/** Back from an email provider sign-in (?email_oauth), opens Email Accounts; Setup reads it itself. */
+export async function openEmailAccountsAfterSignIn() {
+  await router.isReady()
+  const route = router.currentRoute.value
+  if (route.query.email_oauth && route.name !== 'Setup')
+    return openSettings('email-accounts')
+}
+
 export function replaceSettingsPage(page) {
   return goToHash(getSettingsHash(page), true)
 }

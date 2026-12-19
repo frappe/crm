@@ -28,6 +28,7 @@ import { usePageRoute } from '@/composables/pageRoute'
 import { useDialogSubmitKey } from '@/composables/dialogSubmitKey'
 import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
 import { isDataImportUsed } from '@/composables/dataImportDialog'
+import { openEmailAccountsAfterSignIn } from '@/composables/settings'
 import { computed, defineAsyncComponent, provide } from 'vue'
 
 // the import wizard loads with the first import dialog, not with the app
@@ -44,6 +45,8 @@ const Layout = computed(() => layoutFor(window.innerWidth))
 const pageRoute = usePageRoute()
 // ⌘↵ presses the primary button of the dialog on top
 useDialogSubmitKey()
+
+openEmailAccountsAfterSignIn()
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)
