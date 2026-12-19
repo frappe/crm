@@ -188,10 +188,11 @@ const { dealStatuses } = statusesStore()
 
 // applied before: Change on its folded row, not the first open from Ready
 const isApplied = state.steps.pipeline === 'done'
-const saved = getSavedStages(setup.status.data)
+// what the site holds: after a save, Apply again starts from it
+const saved = ref(getSavedStages(setup.status.data))
 const savedCurrency = setup.status.data?.currency || ''
 // what the piece opened with, or Flow's last fill: Undo goes back to it
-const base = ref(getSavedChips(saved.open))
+const base = ref(getSavedChips(saved.value.open))
 const chips = ref(copy(base.value))
 const currency = ref(savedCurrency || window.sysdefaults?.currency || '')
 const isEdited = ref(false)
@@ -202,15 +203,15 @@ const root = ref(null)
 let done = false
 const boardAtOpen = setupPreview.stages
 
-const moves = computed(() => getMoves(chips.value, saved.open))
+const moves = computed(() => getMoves(chips.value, saved.value.open))
 const canSave = computed(
   () =>
     !saving.value &&
     chips.value.some((chip) => chip.label.trim()) &&
-    (!isApplied || !isSameDraft(chips.value, getSavedChips(saved.open))),
+    (!isApplied || !isSameDraft(chips.value, getSavedChips(saved.value.open))),
 )
 
-watch(chips, (list) => (setupPreview.stages = getBoard(list, saved)), {
+watch(chips, (list) => (setupPreview.stages = getBoard(list, saved.value)), {
   immediate: true,
   deep: true,
 })
@@ -221,7 +222,7 @@ watch(
   (prefill) => {
     if (!prefill || (drafting.value && isEdited.value)) return
     if (prefill.deal_stages?.length) {
-      base.value = getChipsFromLabels(prefill.deal_stages, saved.open)
+      base.value = getChipsFromLabels(prefill.deal_stages, saved.value.open)
       chips.value = copy(base.value)
       isEdited.value = false
     }
@@ -334,10 +335,11 @@ async function apply() {
     })
     done = true
     dealStatuses.reload()
-    setupPreview.stages = getBoard(
-      getSavedChips(getSavedStages(result).open),
-      getSavedStages(result),
-    )
+    saved.value = getSavedStages(result)
+    base.value = getSavedChips(saved.value.open)
+    chips.value = copy(base.value)
+    isEdited.value = false
+    setupPreview.stages = getBoard(chips.value, saved.value)
     await setup.finishPiece('pipeline', {
       line: getAppliedLine(result),
       applying: __('Applying your pipeline'),
