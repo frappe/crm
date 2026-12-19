@@ -297,6 +297,8 @@ class TestSetupStatus(IntegrationTestCase):
 		for lead_status in (frappe.db.get_value("CRM Lead Status", {"type": "Open"}, "name"), lost):
 			lead = frappe.get_doc(doctype="CRM Lead", first_name="Unowned", status=lead_status)
 			lead.db_insert()
+			# other modules count every lead (test_dashboard), so never leave these behind
+			self.addCleanup(frappe.db.delete, "CRM Lead", {"name": lead.name})
 		self.assertEqual(count_unowned_leads(), before + 1)
 
 	def test_system_manager_without_website_manager_can_read_it(self):
