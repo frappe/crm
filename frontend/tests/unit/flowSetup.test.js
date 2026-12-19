@@ -140,15 +140,34 @@ describe('Flow setup steps', () => {
     })
   })
 
-  it('refuses Change on a step still in progress', async () => {
+  it('refuses Change on a step while one of its pieces waits', async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: {
+        website: 'done',
+        channels: 'done',
+        email: 'skipped',
+        form: 'skipped',
+        import: 'skipped',
+      },
+    })
+    expect(setup.isDone('leads')).toBe(true)
+    setup.startChange('channels')
+    await setup.finishPiece('channels', { queue: ['form'] })
+    expect(setup.state.open.key).toBe('form')
+    expect(setup.isDone('leads')).toBe(false)
+    setup.startChange('channels')
+    expect(setup.state.open).toMatchObject({ key: 'form' })
+  })
+
+  it('takes a fresh server status over the cached one', async () => {
     const { setup } = start({
       setup_mode: 'flow',
       setup_steps: { website: 'done' },
     })
-    await setup.finishPiece('channels', { queue: ['form'] })
-    expect(setup.state.open.key).toBe('form')
-    setup.startChange('channels')
-    expect(setup.state.open).toMatchObject({ key: 'form', change: false })
+    status.data = { setup_mode: 'flow', setup_steps: { website: 'skipped' } }
+    await nextTick()
+    expect(setup.state.steps.website).toBe('skipped')
   })
 
   it('keeps saved statuses when an older status arrives in the chat', async () => {
@@ -179,11 +198,14 @@ describe('Flow setup steps', () => {
       setup_mode: 'flow',
       setup_steps: { website: 'done' },
     })
+    // the branch saves, then the piece's own status fails
+    call.mockImplementationOnce(call.getMockImplementation())
     call.mockRejectedValueOnce(new Error('offline'))
     const saved = await setup.finishPiece('channels', {
       steps: { email: 'skipped' },
     })
     expect(saved).toBe(false)
+    expect(setup.state.steps).toMatchObject({ email: 'skipped' })
     expect(setup.state.steps.channels).toBeUndefined()
     expect(setup.state.open.key).toBe('channels')
   })

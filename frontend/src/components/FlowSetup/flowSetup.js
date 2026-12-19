@@ -45,6 +45,9 @@ export function createFlowSetup({ onGuided }) {
     region: 'website',
   })
 
+  // statuses this page saved: a cached or in-flight GET cannot undo them
+  const saved = {}
+
   const openSection = computed(() =>
     state.open ? getPiece(state.open.key).section : null,
   )
@@ -156,6 +159,7 @@ export function createFlowSetup({ onGuided }) {
         step,
         status: value,
       })
+      saved[step] = value
       state.steps = result.setup_steps
     }
   }
@@ -228,9 +232,7 @@ export function createFlowSetup({ onGuided }) {
   // The cached status draws the first frame; the fresh one can still move it on.
   function load(data) {
     if (!data) return
-    // statuses only grow: an older GET in the chat must not drop a saved one
-    const steps = data.setup_steps ?? {}
-    state.steps = state.phase === 'chat' ? { ...steps, ...state.steps } : steps
+    state.steps = { ...data.setup_steps, ...saved }
     seedPreview(setupPreview, data)
     if (data.setup_mode === 'guided') return handOver()
     if (data.setup_mode === 'flow' && state.phase !== 'chat') {

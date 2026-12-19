@@ -6,7 +6,7 @@
         size="lg"
         variant="outline"
         :aria-label="__('Message Flow')"
-        :disabled="isClosed"
+        :disabled="state.down"
         :placeholder="placeholder"
         @keydown.enter.prevent="send"
       >
@@ -33,7 +33,7 @@ const setup = inject('flowSetup')
 const { state } = setup
 const text = ref('')
 
-// Flow is offline or still answering: the text waits in the field
+// Flow is offline or still answering: the next message can be typed, not sent
 const isClosed = computed(() => state.down || state.typing)
 
 // typing is the last option under a piece, never the first
@@ -46,7 +46,9 @@ const placeholder = computed(() => {
 
 function send(event) {
   const message = text.value.trim()
-  if (!message || isClosed.value || event?.isComposing) return
+  // Enter that confirms an IME word (Safari reports it as keyCode 229)
+  if (event?.isComposing || event?.keyCode === 229) return
+  if (!message || isClosed.value) return
   text.value = ''
   setup.send(message)
 }
