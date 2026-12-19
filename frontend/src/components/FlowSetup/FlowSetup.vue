@@ -39,7 +39,11 @@ import FlowSetupTranscript from './FlowSetupTranscript.vue'
 import FlowSetupWelcome from './FlowSetupWelcome.vue'
 import { createFlowSetup } from './flowSetup'
 import { createSetupAgent } from './setupAgent'
-import { preloadHome, returnToConnector } from '@/components/Setup/handOver'
+import {
+  openHome as openHomeAfter,
+  preloadHome,
+  returnToConnector,
+} from '@/components/Setup/handOver'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
@@ -107,9 +111,8 @@ const leave = computed(() => {
   return { header: faded, chat: { ...faded, transform: 'translateX(-96px)' } }
 })
 
-async function openHome() {
-  await shellReady
-  router.replace({ name: 'Home' })
+function openHome() {
+  return openHomeAfter(router, shellReady)
 }
 
 onBeforeUnmount(() => {

@@ -58,7 +58,11 @@ import SetupPassword from '@/components/Setup/SetupPassword.vue'
 import SetupEmail from '@/components/Setup/SetupEmail.vue'
 import SetupLeads from '@/components/Setup/SetupLeads.vue'
 import SetupInvite from '@/components/Setup/SetupInvite.vue'
-import { preloadHome, returnToConnector } from '@/components/Setup/handOver'
+import {
+  openHome as openHomeAfter,
+  preloadHome,
+  returnToConnector,
+} from '@/components/Setup/handOver'
 import { call, usePageMeta } from 'frappe-ui'
 import { SetupFlow, TelemetryConsent } from '@framework/ui/components/SetupFlow'
 import { markRaw, provide, reactive, ref } from 'vue'
@@ -135,9 +139,8 @@ async function finishSetup() {
   handingOver.value = true
 }
 
-async function openHome() {
-  await shellReady
-  router.replace({ name: 'Home' })
+function openHome() {
+  return openHomeAfter(router, shellReady)
 }
 
 async function markSetupDone() {

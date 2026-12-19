@@ -12,10 +12,11 @@ const call = vi.fn((method, args) => {
 })
 const status = reactive({ data: null, reload: vi.fn() })
 
+const toast = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   createResource: () => status,
-  toast: { error: vi.fn() },
+  toast,
 }))
 
 const { createFlowSetup, getGuidedStep } = await import(
@@ -42,7 +43,10 @@ beforeEach(() => {
   call.mockClear()
   window.needs_password_setup = false
 })
-afterEach(() => scope?.stop())
+afterEach(() => {
+  scope?.stop()
+  delete window.crm_setup_pending
+})
 
 describe('Flow setup steps', () => {
   it('opens the first piece with no status, Ready when all have one', () => {
@@ -433,8 +437,19 @@ describe('Ready', () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
     call.mockRejectedValueOnce(new Error('offline'))
     await setup.openCrm()
+    expect(toast.error).toHaveBeenCalled()
     expect(setup.state.opening).toBe(false)
     expect(setup.state.busy).toBe(false)
     expect(window.crm_setup_pending).toBe(true)
+  })
+
+  it('completes setup once on a double click', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    call.mockClear()
+    await Promise.all([setup.openCrm(), setup.openCrm()])
+    const completes = call.mock.calls.filter(
+      ([method]) => method === 'crm.api.setup.complete_setup',
+    )
+    expect(completes).toHaveLength(1)
   })
 })

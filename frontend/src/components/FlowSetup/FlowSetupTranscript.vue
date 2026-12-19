@@ -47,6 +47,7 @@
                 v-if="row.canChange"
                 variant="ghost"
                 :label="__('Change')"
+                :aria-label="__('Change {0}', [row.label])"
                 :class="QUIET"
                 @click.stop="setup.startChange(row.piece)"
               />

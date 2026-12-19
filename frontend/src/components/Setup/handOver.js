@@ -14,3 +14,14 @@ export function preloadHome() {
     import('@/pages/Home.vue'),
   ]).catch(() => {})
 }
+
+/* Opens Home once `ready` settles; a failed move loads it afresh, so setup never stays on screen. */
+export async function openHome(router, ready) {
+  await ready
+  try {
+    const failure = await router.replace({ name: 'Home' })
+    if (failure) window.location.replace('/crm')
+  } catch {
+    window.location.replace('/crm')
+  }
+}
