@@ -1,7 +1,7 @@
 <template>
   <!-- the Leads page as GenericList draws it, from CRM's own parts -->
   <div class="flex h-full flex-col">
-    <PreviewHeader>
+    <SetupPreviewHeader>
       <template #left>
         <ViewBreadcrumbs
           :model-value="VIEW_CRUMB"
@@ -23,7 +23,7 @@
           tabindex="-1"
         />
       </template>
-    </PreviewHeader>
+    </SetupPreviewHeader>
 
     <!-- GenericListControls: the quick filter, then Filter and More -->
     <div class="flex items-start justify-between gap-2 px-5 pb-2 pt-3">
@@ -112,22 +112,28 @@
             >
               {{ __('Assign to') }}
             </div>
-            <ItemListRow
-              v-for="person in team"
-              :key="person.key"
-              :class="[
-                FLASH,
-                person.invited && hot === 'team' && 'bg-surface-amber-2',
-              ]"
-            >
-              <template #prefix>
-                <Avatar :label="person.name" :image="person.image" size="sm" />
-              </template>
-              <span class="block truncate">{{ person.name }}</span>
-              <template v-if="person.invited" #suffix>
-                <Badge :label="__('Invited')" />
-              </template>
-            </ItemListRow>
+            <TransitionGroup v-bind="ROW_FADE">
+              <ItemListRow
+                v-for="person in team"
+                :key="person.key"
+                :class="[
+                  FLASH,
+                  person.invited && hot === 'team' && 'bg-surface-amber-2',
+                ]"
+              >
+                <template #prefix>
+                  <Avatar
+                    :label="person.name"
+                    :image="person.image"
+                    size="sm"
+                  />
+                </template>
+                <span class="block truncate">{{ person.name }}</span>
+                <template v-if="person.invited" #suffix>
+                  <Badge :label="__('Invited')" />
+                </template>
+              </ItemListRow>
+            </TransitionGroup>
           </div>
         </div>
       </Transition>
@@ -137,12 +143,12 @@
 
 <script setup>
 import PreviewCell from './PreviewCell.vue'
-import PreviewHeader from './PreviewHeader.vue'
 import {
-  getEmptyState,
+  getLeadsEmptyState,
   getListColumns,
   getQuickFilterFields,
 } from './previewList'
+import SetupPreviewHeader from '@/components/Setup/SetupPreviewHeader.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
@@ -179,7 +185,7 @@ const VIEW_CRUMB = {
 }
 const COLUMNS = getListColumns()
 const QUICK_FILTERS = getQuickFilterFields()
-const emptyState = getEmptyState(leadList)
+const emptyState = getLeadsEmptyState(leadList)
 // bound, so the headers draw as the real list's sortable ones
 const sort = ref([])
 
@@ -190,6 +196,13 @@ const records = computed(() =>
 // what just changed glows a moment
 const FLASH = 'transition-colors duration-300 motion-reduce:transition-none'
 
+// a person invited joins the menu
+const ROW_FADE = {
+  enterActiveClass:
+    'transition duration-500 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',
+  enterFromClass: 'opacity-0 -translate-y-2',
+  leaveActiveClass: 'hidden',
+}
 const MENU_IN = {
   enterActiveClass:
     'transition duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none',

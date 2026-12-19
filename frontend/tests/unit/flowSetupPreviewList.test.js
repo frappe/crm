@@ -79,12 +79,17 @@ const {
   LEAD_STATUS_COLORS,
   getCellOptions,
   getCellRecord,
-  getEmptyState,
-  getFormFields,
+  getLeadsEmptyState,
   getListColumns,
   getQuickFilterFields,
 } = await import('@/components/FlowSetup/preview/previewList')
-const { COLUMNS, REGIONS } = await import(
+const { getFormFields } = await import(
+  '@/components/FlowSetup/preview/previewForm'
+)
+const { hasLeadRows } = await import(
+  '@/components/FlowSetup/preview/previewRows'
+)
+const { COLUMNS, REGIONS, getEmptyRegionKey } = await import(
   '@/components/FlowSetup/preview/previewCamera'
 )
 const PreviewLeads = (
@@ -132,12 +137,23 @@ describe('the preview list, as the real Leads list draws it', () => {
 
   it('frames the columns behind the real gutter and checkbox column', () => {
     // rail 48, gutter 20, checkbox 32, gap 8, then Full Name, gap, Source
-    expect(REGIONS.rows.w).toBe(
-      48 + 20 + 32 + 8 + COLUMNS.name + 8 + COLUMNS.source,
-    )
+    // Full Name starts 52px into the list: its 12px padding (gutter less the
+    // row's 8px inset), the 32px checkbox track and the 8px column gap
+    expect(REGIONS.rows.w).toBe(48 + 52 + COLUMNS.name + 8 + COLUMNS.source)
     expect(REGIONS.owners.w).toBe(REGIONS.rows.w + 8 + COLUMNS.owner)
     // the open sidebar is the real one's 15rem
     expect(REGIONS.ready.w).toBe(240 + REGIONS.owners.w - 48)
+  })
+
+  it('frames the whole page while the list is empty', () => {
+    const preview = { leads: [], channels: [], owners: null }
+    expect(hasLeadRows(preview, 'rows')).toBe(false)
+    expect(getEmptyRegionKey('rows')).toBe('page')
+    expect(REGIONS.page.w).toBeUndefined()
+    // a picked channel or the owner rule draws draft rows; the team keeps its menu
+    expect(hasLeadRows({ ...preview, channels: ['email'] }, 'rows')).toBe(true)
+    expect(hasLeadRows(preview, 'owners')).toBe(true)
+    expect(getEmptyRegionKey('team')).toBe('team')
   })
 
   it('offers the quick filters the install gives CRM Lead', () => {
@@ -151,11 +167,11 @@ describe('the preview list, as the real Leads list draws it', () => {
   })
 
   it("takes the empty state's words from the Leads list script", () => {
-    const state = getEmptyState({
+    const state = getLeadsEmptyState({
       emptyState: { title: () => 'Nobody yet', docsLink: 'https://x' },
     })
     expect(state).toMatchObject({ title: 'Nobody yet', docsLink: 'https://x' })
-    expect(getEmptyState(null).title).toBe('No leads yet')
+    expect(getLeadsEmptyState(null).title).toBe('No CRM Lead yet')
   })
 
   it('draws each web form fieldtype as crm_form_fields.html does', () => {

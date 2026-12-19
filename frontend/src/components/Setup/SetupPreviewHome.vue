@@ -1,7 +1,7 @@
 <template>
   <!-- Built from Home's own parts and data, so the preview is the page setup opens. -->
   <div class="flex h-full flex-col">
-    <PreviewHeader>
+    <SetupPreviewHeader>
       <template #left>
         <ViewBreadcrumbs route-name="Home" />
       </template>
@@ -14,7 +14,7 @@
           tabindex="-1"
         />
       </template>
-    </PreviewHeader>
+    </SetupPreviewHeader>
 
     <div class="flex flex-1 flex-col overflow-hidden">
       <div
@@ -56,7 +56,7 @@
 </template>
 
 <script setup>
-import PreviewHeader from '@/components/FlowSetup/preview/PreviewHeader.vue'
+import SetupPreviewHeader from '@/components/Setup/SetupPreviewHeader.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
 import AskFlow from '@/components/Home/AskFlow.vue'

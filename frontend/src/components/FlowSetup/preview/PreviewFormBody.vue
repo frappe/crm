@@ -9,12 +9,13 @@
     </h1>
     <TransitionGroup tag="div" class="flex flex-col gap-4" v-bind="FIELD_IN">
       <div v-for="field in fields" :key="field.key">
-        <Checkbox
-          v-if="field.kind === 'check'"
-          size="md"
-          :label="field.label"
-          tabindex="-1"
-        />
+        <span v-if="field.kind === 'check'" class="flex items-center gap-2">
+          <Checkbox size="md" tabindex="-1" />
+          <span class="text-base text-ink-gray-8">
+            {{ field.label
+            }}<span v-if="field.required" class="ms-0.5 text-ink-red-7">*</span>
+          </span>
+        </span>
         <template v-else>
           <span class="mb-1.5 block text-sm text-ink-gray-5">
             {{ field.label
@@ -62,7 +63,7 @@
 </template>
 
 <script setup>
-import { getFormFields } from './previewList'
+import { getFormFields } from './previewForm'
 import { Button, Checkbox, Textarea, TextInput } from 'frappe-ui'
 import { computed } from 'vue'
 

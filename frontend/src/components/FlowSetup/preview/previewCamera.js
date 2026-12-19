@@ -82,11 +82,12 @@ export function getGlideStart(from, rect, rtl) {
 const RAIL = 48
 // the real sidebar's width (frappe-ui Sidebar's default)
 const SIDEBAR = 240
-// the real list's gutter, checkbox column and column gap
+// the kit List: its gutter is where the checkbox's ink lands, a row's own inset before it
 const GUTTER = 20
+const ROW_PADDING = 8
 const CHECKBOX = 32
 const GAP = 8
-const LIST_START = RAIL + GUTTER + CHECKBOX + GAP
+const LIST_START = RAIL + GUTTER - ROW_PADDING + CHECKBOX + GAP
 // the Leads list's columns, in the order PreviewLeads draws them
 export const COLUMNS = {
   name: 160,
@@ -106,6 +107,8 @@ export const REGIONS = {
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
+  // an empty Leads page: its empty state is in the middle, so the whole page shows
+  page: { sidebar: 'rail', zoom: SCALE },
   // the open CRM, as "Open your CRM" will show it; on a narrow pane the far columns run off the end
   ready: {
     x: 0,
@@ -131,6 +134,11 @@ const PIECE_REGIONS = {
 
 export function getRegionKey(piece) {
   return PIECE_REGIONS[piece] || 'rows'
+}
+
+/* With no leads to frame, the rows region frames the whole page. */
+export function getEmptyRegionKey(key) {
+  return key === 'rows' ? 'page' : key
 }
 
 /*

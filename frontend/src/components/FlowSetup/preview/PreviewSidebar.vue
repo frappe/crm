@@ -122,6 +122,7 @@
 </template>
 
 <script setup>
+import { SWAP } from './previewCamera'
 import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
@@ -131,7 +132,6 @@ import { getSidebarLayout } from '@/utils/navigation'
 import { Avatar, KeyboardShortcut, Sidebar, SidebarItem } from 'frappe-ui'
 import { computed } from 'vue'
 import LucideSearch from '~icons/lucide/search'
-import { SWAP } from './previewCamera'
 
 defineProps({
   brand: { type: Object, required: true },
