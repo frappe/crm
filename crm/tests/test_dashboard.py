@@ -7,6 +7,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.tests.utils import make_test_records
+from frappe.tests.utils.generators import load_test_records_for
 from frappe.utils import add_days, get_first_day, get_last_day, nowdate
 
 from crm.api.dashboard import get_chart
@@ -58,11 +59,22 @@ class TestDashboard(IntegrationTestCase):
 		make_test_records("CRM Lead")
 		make_test_records("CRM Deal")
 
+		# Leads other modules on the worker leave committed also land in the dashboard counts
+		cls.fixture_lead_emails = {lead["email"] for lead in load_test_records_for("CRM Lead")["CRM Lead"]}
+
 	@classmethod
 	def tearDownClass(cls):
 		"""Clean up test records after all tests"""
 		frappe.db.rollback()
 		super().tearDownClass()
+
+	def expected_lead_count(self, fixture_count, owner=None):
+		"""Return the fixture count plus leads in the period that are not from test_records.json"""
+		filters = {"creation": ["between", [self.from_date, self.to_date]]}
+		if owner:
+			filters["lead_owner"] = owner
+		emails = frappe.get_all("CRM Lead", filters=filters, pluck="email")
+		return fixture_count + sum(email not in self.fixture_lead_emails for email in emails)
 
 	def test_get_total_leads(self):
 		"""Test get_total_leads returns correct lead count and delta calculation"""
@@ -70,13 +82,13 @@ class TestDashboard(IntegrationTestCase):
 
 		# Verify actual count from test data
 		self.assertEqual(result["title"], "Total leads")
-		self.assertEqual(result["value"], 35)  # 35 leads from test_records.json
+		self.assertEqual(result["value"], self.expected_lead_count(35))  # 35 leads from test_records.json
 		self.assertIsInstance(result["delta"], (int, float))
 		self.assertEqual(result["deltaSuffix"], "%")
 
 		# Test with user filter - crm.user1@example.com owns 3 leads
 		result_user = get_total_leads(self.from_date, self.to_date, self.user2_email)
-		self.assertEqual(result_user["value"], 3)
+		self.assertEqual(result_user["value"], self.expected_lead_count(3, self.user2_email))
 		self.assertLessEqual(result_user["value"], result["value"])
 
 		# Verify user's leads are subset of total
@@ -264,7 +276,7 @@ class TestDashboard(IntegrationTestCase):
 
 		# Verify funnel starts with Leads
 		self.assertEqual(result["data"][0]["stage"], "Leads")
-		self.assertEqual(result["data"][0]["count"], 35)  # 35 leads from test_records.json
+		self.assertEqual(result["data"][0]["count"], self.expected_lead_count(35))
 
 		# Verify funnel stages are in order and counts decrease or stay same (funnel effect)
 		for i in range(len(result["data"]) - 1):
@@ -282,7 +294,7 @@ class TestDashboard(IntegrationTestCase):
 		self.assertIn("data", result_user)
 		self.assertGreater(len(result_user["data"]), 0)
 		self.assertEqual(result_user["data"][0]["stage"], "Leads")
-		self.assertEqual(result_user["data"][0]["count"], 3)
+		self.assertEqual(result_user["data"][0]["count"], self.expected_lead_count(3, self.user2_email))
 
 		# User's funnel should be subset of total
 		for i in range(min(len(result["data"]), len(result_user["data"]))):
@@ -345,12 +357,12 @@ class TestDashboard(IntegrationTestCase):
 		# Should have source data
 		if result["data"]:
 			total_leads = sum(entry.get("count", 0) for entry in result["data"])  # API uses 'count'
-			self.assertEqual(total_leads, 35)  # Total leads from test data
+			self.assertEqual(total_leads, self.expected_lead_count(35))
 
 		result_user = get_leads_by_source(self.from_date, self.to_date, self.user2_email)
 		if result_user["data"]:
 			user_total = sum(entry.get("count", 0) for entry in result_user["data"])  # API uses 'count'
-			self.assertEqual(user_total, 3)  # user1 owns 3 leads
+			self.assertEqual(user_total, self.expected_lead_count(3, self.user2_email))  # user1 owns 3 leads
 
 	def test_get_deals_by_source(self):
 		"""Test get_deals_by_source returns source distribution"""
@@ -425,7 +437,7 @@ class TestDashboard(IntegrationTestCase):
 		"""Test get_chart returns correct chart data for valid chart names"""
 		result = get_chart("total_leads", "number", self.from_date, self.to_date)
 
-		self.assertEqual(result["value"], 35)  # Should match get_total_leads
+		self.assertEqual(result["value"], self.expected_lead_count(35))  # Should match get_total_leads
 		self.assertIsInstance(result["value"], (int, float))
 		self.assertIsNotNone(result.get("title"))
 
@@ -476,8 +488,8 @@ class TestDashboard(IntegrationTestCase):
 		result_crm_user = get_total_leads(self.from_date, self.to_date, self.user2_email)
 		result_all = get_total_leads(self.from_date, self.to_date, "")
 
-		self.assertEqual(result_crm_user["value"], 3)  # crm.user1@example.com owns 3 leads
-		self.assertEqual(result_all["value"], 35)  # 35 total leads
+		self.assertEqual(result_crm_user["value"], self.expected_lead_count(3, self.user2_email))
+		self.assertEqual(result_all["value"], self.expected_lead_count(35))
 		self.assertGreater(result_all["value"], result_crm_user["value"])
 
 	def test_date_range_filtering(self):
@@ -622,7 +634,7 @@ class TestDashboard(IntegrationTestCase):
 		self.assertLessEqual(user_won, total_won)
 
 		# Verify specific user data matches expected
-		self.assertEqual(user_leads, 3)  # crm.user1 owns 3 leads
+		self.assertEqual(user_leads, self.expected_lead_count(3, user))  # crm.user1 owns 3 leads
 		self.assertEqual(user_ongoing, 2)  # crm.user1 owns 2 ongoing deals
 		self.assertEqual(user_won, 0)  # crm.user1 owns 0 won deals
 
