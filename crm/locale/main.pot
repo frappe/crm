@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Frappe CRM VERSION\n"
 "Report-Msgid-Bugs-To: shariq@frappe.io\n"
-"POT-Creation-Date: 2026-12-14 01:13+0000\n"
-"PO-Revision-Date: 2026-12-14 01:13+0000\n"
+"POT-Creation-Date: 2026-12-20 15:24+0000\n"
+"PO-Revision-Date: 2026-12-20 15:24+0000\n"
 "Last-Translator: shariq@frappe.io\n"
 "Language-Team: shariq@frappe.io\n"
 "MIME-Version: 1.0\n"
@@ -55,6 +55,10 @@ msgstr ""
 msgid "1 earlier message"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:47
+msgid "1 file"
+msgstr ""
+
 #: crm/api/digest.py:117
 msgid "1 follow-up"
 msgstr ""
@@ -69,6 +73,11 @@ msgstr ""
 
 #: frontend/src/components/Settings/AppMenu/AppMenuRow.vue:125
 msgid "1 link"
+msgstr ""
+
+#: crm/api/whatsapp_number_change.py:123
+#: frontend/src/composables/whatsappChatElsewhere.js:53
+msgid "1 message"
 msgstr ""
 
 #: frontend/src/utils/index.js:200
@@ -211,8 +220,12 @@ msgstr ""
 msgid "@John, can you please check this?"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:147
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:154
 msgid "A Lead requires either a person's name or an organization's name"
+msgstr ""
+
+#: crm/api/whatsapp.py:176
+msgid "A customer"
 msgstr ""
 
 #: frontend/src/pages/Deals.vue:233
@@ -253,15 +266,15 @@ msgstr ""
 msgid "A trigger runs only when these filters match."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:316
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:345
 msgid "A valid call log is required."
 msgstr ""
 
-#: crm/integrations/trial_feedback.py:181
+#: crm/integrations/trial_feedback.py:95
 msgid "A valid email is required."
 msgstr ""
 
-#: crm/integrations/trial_feedback.py:179
+#: crm/integrations/trial_feedback.py:93
 msgid "A valid submission ID is required."
 msgstr ""
 
@@ -280,7 +293,7 @@ msgstr ""
 #. Label of the api_key (Data) field in DocType 'ERPNext CRM Settings'
 #: crm/fcrm/doctype/crm_exotel_settings/crm_exotel_settings.json:55
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:40
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:29
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:34
 #: frontend/src/components/Settings/ERPNextSettings.vue:80
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:45
 #: frontend/src/components/Settings/emailConfig.js:87
@@ -290,7 +303,7 @@ msgstr ""
 #. Label of the api_secret (Password) field in DocType 'CRM Twilio Settings'
 #. Label of the api_secret (Password) field in DocType 'ERPNext CRM Settings'
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:48
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:36
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:41
 #: frontend/src/components/Settings/ERPNextSettings.vue:88
 #: frontend/src/components/Settings/emailConfig.js:93
 msgid "API Secret"
@@ -302,12 +315,12 @@ msgstr ""
 msgid "API Token"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:774
+#: frontend/src/components/Settings/ERPNextSettings.vue:839
 #: frontend/src/components/Settings/emailConfig.js:193
 msgid "API key is required"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:777
+#: frontend/src/components/Settings/ERPNextSettings.vue:842
 msgid "API secret is required"
 msgstr ""
 
@@ -348,12 +361,12 @@ msgstr ""
 msgid "Access Key"
 msgstr ""
 
-#: crm/api/exchange_rate.py:98 crm/api/exchange_rate.py:114
+#: crm/api/exchange_rate.py:118 crm/api/exchange_rate.py:134
 #, python-brace-format
 msgid "Access Key is required for Service Provider: {0}"
 msgstr ""
 
-#. Label of the access_token (Small Text) field in DocType 'Facebook Page'
+#. Label of the access_token (Password) field in DocType 'Facebook Page'
 #. Label of the access_token (Password) field in DocType 'Lead Sync Source'
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:39
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:43
@@ -362,7 +375,7 @@ msgstr ""
 msgid "Access Token"
 msgstr ""
 
-#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:165
+#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:164
 msgid "Access token is required"
 msgstr ""
 
@@ -422,8 +435,8 @@ msgstr ""
 
 #: frontend/src/components/Home/Widgets/RecentlyOpened.vue:31
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:144
-#: frontend/src/pages/Deal.vue:757 frontend/src/pages/Lead.vue:592
-#: frontend/src/pages/MobileDeal.vue:440 frontend/src/pages/MobileLead.vue:305
+#: frontend/src/pages/Deal.vue:758 frontend/src/pages/Lead.vue:592
+#: frontend/src/pages/MobileDeal.vue:441 frontend/src/pages/MobileLead.vue:305
 msgid "Activity"
 msgstr ""
 
@@ -579,6 +592,10 @@ msgstr ""
 msgid "Add a Task"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:642
+msgid "Add a caption..."
+msgstr ""
+
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:69
 msgid "Add a description to help people fill out this form"
 msgstr ""
@@ -587,8 +604,24 @@ msgstr ""
 msgid "Add a label."
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:595
+msgid "Add a mobile number to send WhatsApp messages."
+msgstr ""
+
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:145
+msgid "Add a mobile number to send a template."
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:1174
+msgid "Add a mobile number to start a WhatsApp conversation."
+msgstr ""
+
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:25
 msgid "Add a name for your source"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:1176
+msgid "Add a primary contact to this deal to message them on WhatsApp."
 msgstr ""
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:45
@@ -647,6 +680,11 @@ msgstr ""
 
 #: frontend/src/components/DealContactDetails.vue:80
 msgid "Add mobile no..."
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:558
+#: frontend/src/components/Modals/AddMobileNumberModal.vue:2
+msgid "Add mobile number"
 msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:11
@@ -796,6 +834,16 @@ msgstr ""
 msgid "Allowlist (subdomain-aware). If you add any domains here, the crawler may ONLY visit those domains and their subdomains — everything else is rejected by the SSRF guard. Leave empty (the normal case) to allow any public site; this is for locked-down deployments that should reach only specific domains."
 msgstr ""
 
+#: frontend/src/components/Settings/InviteUserPage.vue:190
+#, python-brace-format
+msgid "Already a user: {0}"
+msgstr ""
+
+#: frontend/src/components/Settings/InviteUserPage.vue:194
+#, python-brace-format
+msgid "Already invited: {0}"
+msgstr ""
+
 #. Option for the 'Write Policy' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:70
@@ -819,7 +867,7 @@ msgstr ""
 msgid "Amount is required"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:457
+#: frontend/src/pages/Deal.vue:458
 msgid "An Error Occurred"
 msgstr ""
 
@@ -834,7 +882,7 @@ msgstr ""
 msgid "An error occurred"
 msgstr ""
 
-#: frontend/src/data/document.js:117
+#: frontend/src/data/document.js:123 frontend/src/data/document.js:199
 msgid "An error occurred while updating the document"
 msgstr ""
 
@@ -960,7 +1008,7 @@ msgstr ""
 msgid "Are you sure you want to delete this task?"
 msgstr ""
 
-#: frontend/src/components/DeleteLinkedDocModal.vue:246
+#: frontend/src/components/DeleteLinkedDocModal.vue:251
 #, python-brace-format
 msgid "Are you sure you want to delete {0} linked item(s)?"
 msgstr ""
@@ -988,7 +1036,7 @@ msgstr ""
 msgid "Are you sure you want to set the currency as {0}? This cannot be changed later."
 msgstr ""
 
-#: frontend/src/components/DeleteLinkedDocModal.vue:259
+#: frontend/src/components/DeleteLinkedDocModal.vue:264
 #, python-brace-format
 msgid "Are you sure you want to unlink {0} linked item(s)?"
 msgstr ""
@@ -1016,7 +1064,7 @@ msgstr ""
 msgid "Ask for changes"
 msgstr ""
 
-#: crm/api/exchange_rate.py:145
+#: crm/api/exchange_rate.py:165
 #, python-brace-format
 msgid "Ask your manager to set up the Exchange Rate Provider, as default provider does not support currency conversion for {0} to {1}."
 msgstr ""
@@ -1195,8 +1243,8 @@ msgstr ""
 msgid "Attach file…"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:799 frontend/src/pages/Lead.vue:634
-#: frontend/src/pages/MobileDeal.vue:483 frontend/src/pages/MobileLead.vue:347
+#: frontend/src/pages/Deal.vue:800 frontend/src/pages/Lead.vue:634
+#: frontend/src/pages/MobileDeal.vue:484 frontend/src/pages/MobileLead.vue:347
 msgid "Attachments"
 msgstr ""
 
@@ -1323,15 +1371,15 @@ msgstr ""
 msgid "Average"
 msgstr ""
 
-#: crm/api/dashboard.py:364
+#: crm/api/dashboard.py:385
 msgid "Average deal value of non won/lost deals"
 msgstr ""
 
-#: crm/api/dashboard.py:531
+#: crm/api/dashboard.py:565
 msgid "Average deal value of ongoing & won deals"
 msgstr ""
 
-#: crm/api/dashboard.py:477
+#: crm/api/dashboard.py:506
 msgid "Average deal value of won deals"
 msgstr ""
 
@@ -1339,11 +1387,11 @@ msgstr ""
 msgid "Average first response time, in red when an SLA was missed"
 msgstr ""
 
-#: crm/api/dashboard.py:657
+#: crm/api/dashboard.py:697
 msgid "Average time taken from deal creation to deal closure"
 msgstr ""
 
-#: crm/api/dashboard.py:594
+#: crm/api/dashboard.py:631
 msgid "Average time taken from lead creation to deal closure"
 msgstr ""
 
@@ -1367,23 +1415,23 @@ msgstr ""
 msgid "Avg Won Deal Value"
 msgstr ""
 
-#: crm/api/dashboard.py:530
+#: crm/api/dashboard.py:564
 msgid "Avg. deal value"
 msgstr ""
 
-#: crm/api/dashboard.py:363
+#: crm/api/dashboard.py:384
 msgid "Avg. ongoing deal value"
 msgstr ""
 
-#: crm/api/dashboard.py:656
+#: crm/api/dashboard.py:696
 msgid "Avg. time to close a deal"
 msgstr ""
 
-#: crm/api/dashboard.py:593
+#: crm/api/dashboard.py:630
 msgid "Avg. time to close a lead"
 msgstr ""
 
-#: crm/api/dashboard.py:476
+#: crm/api/dashboard.py:505
 msgid "Avg. won deal value"
 msgstr ""
 
@@ -1456,7 +1504,7 @@ msgstr ""
 msgid "Basic settings for this form."
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:889
+#: frontend/src/components/Activities/Activities.vue:1151
 msgid "Be the first to add one."
 msgstr ""
 
@@ -1474,7 +1522,7 @@ msgid "Between"
 msgstr ""
 
 #. Label of the sync_products (Check) field in DocType 'ERPNext CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:92
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:97
 #: frontend/src/components/Settings/ERPNextSettings.vue:216
 msgid "Bidirectional Product Sync"
 msgstr ""
@@ -1565,7 +1613,7 @@ msgstr ""
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_dashboard/crm_dashboard.json:59
-#: frontend/src/pages/Dashboard.vue:318
+#: frontend/src/pages/Dashboard.vue:331
 msgid "CRM Dashboard"
 msgstr ""
 
@@ -1810,7 +1858,7 @@ msgstr ""
 msgid "Call connected, but the call log could not be saved. Please contact your administrator."
 msgstr ""
 
-#: crm/integrations/api.py:284 crm/integrations/twilio/api.py:197
+#: crm/integrations/api.py:397 crm/integrations/twilio/api.py:197
 #: crm/integrations/twilio/api.py:215
 msgid "Call log not found"
 msgstr ""
@@ -1834,8 +1882,8 @@ msgstr ""
 msgid "Calling..."
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:781 frontend/src/pages/Lead.vue:616
-#: frontend/src/pages/MobileDeal.vue:464 frontend/src/pages/MobileLead.vue:329
+#: frontend/src/pages/Deal.vue:782 frontend/src/pages/Lead.vue:616
+#: frontend/src/pages/MobileDeal.vue:465 frontend/src/pages/MobileLead.vue:329
 msgid "Calls"
 msgstr ""
 
@@ -1870,7 +1918,7 @@ msgstr ""
 #: frontend/src/components/ViewControls.vue:85
 #: frontend/src/components/ViewControls.vue:182
 #: frontend/src/pages/Dashboard.vue:34 frontend/src/pages/Home.vue:27
-#: frontend/src/pages/Setup.vue:89
+#: frontend/src/pages/Setup.vue:89 frontend/src/utils/whatsappRecipient.js:79
 msgid "Cancel"
 msgstr ""
 
@@ -1881,7 +1929,7 @@ msgstr ""
 msgid "Canceled"
 msgstr ""
 
-#: crm/api/user.py:92
+#: crm/api/user.py:94
 msgid "Cannot assign this role"
 msgstr ""
 
@@ -1889,7 +1937,7 @@ msgstr ""
 msgid "Cannot change role of user with Admin access"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:575
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:582
 #, python-brace-format
 msgid "Cannot convert a lead with status {0}"
 msgstr ""
@@ -1898,7 +1946,7 @@ msgstr ""
 msgid "Cannot convert a lost lead to deal"
 msgstr ""
 
-#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:77
+#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:81
 #, python-brace-format
 msgid "Cannot delete standard items {0}"
 msgstr ""
@@ -1912,7 +1960,7 @@ msgstr ""
 msgid "Cannot enable rule without adding users in it"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:128
+#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:129
 msgid "Cannot invite for this role"
 msgstr ""
 
@@ -1968,12 +2016,26 @@ msgstr ""
 msgid "Change Status"
 msgstr ""
 
+#: crm/api/whatsapp_number_change.py:75
+#: frontend/src/utils/whatsappRecipient.js:24
+msgid "Change WhatsApp recipient?"
+msgstr ""
+
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1381
 msgid "Change form type?"
 msgstr ""
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:60
 msgid "Change language of the application."
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:536
+#: frontend/src/components/Activities/Activities.vue:678
+msgid "Change mobile number"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:565
+msgid "Change number"
 msgstr ""
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:71
@@ -2014,6 +2076,10 @@ msgstr ""
 #: frontend/src/components/FlowChat/ChatHistory.vue:7
 #: frontend/src/components/FlowChat/ChatHistory.vue:8
 msgid "Chats"
+msgstr ""
+
+#: crm/api/__init__.py:65
+msgid "Check at most 200 email addresses at a time"
 msgstr ""
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:24
@@ -2081,6 +2147,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/EmailAdd.vue:9
 msgid "Choose the email service provider you want to configure."
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:925
+msgid "Choose the number to send from. Replies come back to the same number."
 msgstr ""
 
 #: frontend/src/components/Settings/Profile/ProfileSettings.vue:119
@@ -2151,7 +2221,7 @@ msgstr ""
 msgid "Clear sample data"
 msgstr ""
 
-#: frontend/src/components/ListViews/EmptyState.vue:73
+#: frontend/src/components/ListViews/EmptyState.vue:74
 msgid "Clear the filters to see all records."
 msgstr ""
 
@@ -2185,6 +2255,18 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
+#. Label of the close_deals_from_erpnext (Check) field in DocType 'ERPNext CRM
+#. Settings'
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:132
+#: frontend/src/components/Settings/ERPNextSettings.vue:329
+#: frontend/src/components/Settings/ERPNextSettings.vue:343
+msgid "Close Deals from ERPNext"
+msgstr ""
+
+#: frontend/src/components/Settings/ERPNextSettings.vue:333
+msgid "Close deals when a linked quotation is converted to a sales order, or is lost or cancelled with no open quotation left."
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowAutomationBuilder.vue:120
 msgid "Close inspector"
 msgstr ""
@@ -2192,6 +2274,16 @@ msgstr ""
 #. Label of the closed_date (Date) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:448
 msgid "Closed Date"
+msgstr ""
+
+#: crm/integrations/erpnext/deal_outcomes.py:143
+#, python-brace-format
+msgid "Closed as Lost after ERPNext Quotation {0} was marked Lost."
+msgstr ""
+
+#: crm/integrations/erpnext/deal_outcomes.py:140
+#, python-brace-format
+msgid "Closed as Won after ERPNext Sales Order {0} was submitted."
 msgstr ""
 
 #. Option for the 'Lead Temperature' (Select) field in DocType 'CRM Lead'
@@ -2243,7 +2335,7 @@ msgstr ""
 
 #. Label of the comment (Link) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:56
-#: frontend/src/components/Activities/ActivityHeader.vue:118
+#: frontend/src/components/Activities/ActivityHeader.vue:103
 #: frontend/src/components/CommentBox.vue:73
 #: frontend/src/components/CommunicationArea.vue:28
 msgid "Comment"
@@ -2258,12 +2350,12 @@ msgid "Commented"
 msgstr ""
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:48
-#: frontend/src/pages/Deal.vue:769 frontend/src/pages/Lead.vue:604
-#: frontend/src/pages/MobileDeal.vue:452 frontend/src/pages/MobileLead.vue:317
+#: frontend/src/pages/Deal.vue:770 frontend/src/pages/Lead.vue:604
+#: frontend/src/pages/MobileDeal.vue:453 frontend/src/pages/MobileLead.vue:317
 msgid "Comments"
 msgstr ""
 
-#: crm/api/dashboard.py:1042
+#: crm/api/dashboard.py:1103
 msgid "Common reasons for losing deals"
 msgstr ""
 
@@ -2309,7 +2401,7 @@ msgid "Company description discovered by Domain Enrichment."
 msgstr ""
 
 #. Label of the erpnext_company (Data) field in DocType 'ERPNext CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:60
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:65
 msgid "Company in ERPNext site"
 msgstr ""
 
@@ -2322,7 +2414,7 @@ msgstr ""
 msgid "Company logo discovered by Domain Enrichment."
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:791
+#: frontend/src/components/Settings/ERPNextSettings.vue:856
 msgid "Company name is required"
 msgstr ""
 
@@ -2366,6 +2458,11 @@ msgstr ""
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:181
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:208
 msgid "Configure"
+msgstr ""
+
+#: crm/integrations/erpnext/deal_outcomes.py:126
+#, python-brace-format
+msgid "Configure a valid {0} stage for ERPNext Deal closure."
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowGraph.js:131
@@ -2425,7 +2522,7 @@ msgstr ""
 msgid "Confirm {0}"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:436
+#: frontend/src/components/Settings/ERPNextSettings.vue:486
 msgid "Connect ERPNext to Frappe CRM"
 msgstr ""
 
@@ -2450,19 +2547,20 @@ msgstr ""
 #. Label of the contact (Link) field in DocType 'CRM Deal'
 #: crm/fcrm/doctype/crm_contacts/crm_contacts.json:23
 #: crm/fcrm/doctype/crm_deal/crm_deal.json:358
+#: frontend/src/components/Activities/Activities.vue:890
 #: frontend/src/components/Modals/ConvertToDealModal.vue:46
 msgid "Contact"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:901 frontend/src/pages/MobileDeal.vue:569
+#: frontend/src/pages/Deal.vue:905 frontend/src/pages/MobileDeal.vue:573
 msgid "Contact Added"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:891 frontend/src/pages/MobileDeal.vue:559
+#: frontend/src/pages/Deal.vue:892 frontend/src/pages/MobileDeal.vue:560
 msgid "Contact Already Added"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:357
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:364
 msgid "Contact Already Exists"
 msgstr ""
 
@@ -2470,7 +2568,7 @@ msgstr ""
 msgid "Contact Image Updated"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:912 frontend/src/pages/MobileDeal.vue:580
+#: frontend/src/pages/Deal.vue:919 frontend/src/pages/MobileDeal.vue:587
 msgid "Contact Removed"
 msgstr ""
 
@@ -2487,7 +2585,7 @@ msgstr ""
 msgid "Contact added to {0}"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:356
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:363
 #, python-brace-format
 msgid "Contact already exists with {0}"
 msgstr ""
@@ -2550,11 +2648,21 @@ msgstr ""
 #: frontend/src/components/Setup/SetupImportReview.vue:70
 #: frontend/src/components/Setup/SetupLeads.vue:46
 #: frontend/src/components/Setup/SetupPreviewLogin.vue:32
+#: frontend/src/utils/whatsappRecipient.js:28
 msgid "Continue"
 msgstr ""
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:75
 msgid "Controls how numbers are displayed (e.g., commas, decimal separators)"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:515
+msgid "Conversation continued on another record"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:514
+#, python-brace-format
+msgid "Conversation continued on another {0}"
 msgstr ""
 
 #: frontend/src/components/ListBulkActions.vue:87
@@ -2629,7 +2737,7 @@ msgstr ""
 msgid "Could not create form"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:163
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:177
 #, python-brace-format
 msgid "Could not create the Frappe CRM custom fields on {0} automatically. If it is running the latest ERPNext, enable <b>Frappe CRM Data Synchronization</b> in its CRM Settings, Otherwise check the Error Log."
 msgstr ""
@@ -2670,6 +2778,10 @@ msgstr ""
 msgid "Could not make it the default account"
 msgstr ""
 
+#: frontend/src/composables/whatsappChatElsewhere.js:83
+msgid "Could not move the WhatsApp chat"
+msgstr ""
+
 #: frontend/src/components/ViewControls.vue:1425
 msgid "Could not move the card. Reverting."
 msgstr ""
@@ -2690,6 +2802,7 @@ msgstr ""
 msgid "Could not reset the dashboard"
 msgstr ""
 
+#: frontend/src/components/Modals/AddMobileNumberModal.vue:73
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:1524
 msgid "Could not save"
 msgstr ""
@@ -2790,8 +2903,8 @@ msgstr ""
 msgid "Could not upload the file."
 msgstr ""
 
-#: crm/api/dashboard.py:758 crm/api/dashboard.py:899 crm/api/dashboard.py:956
-#: crm/api/dashboard.py:1049
+#: crm/api/dashboard.py:803 crm/api/dashboard.py:949 crm/api/dashboard.py:1009
+#: crm/api/dashboard.py:1110
 msgid "Count"
 msgstr ""
 
@@ -2813,7 +2926,7 @@ msgstr ""
 msgid "Crawl-ordering hints (not extraction). Links whose URL path or anchor text contain one of these are fetched first; higher weight = sooner. Lets the crawler spend its page budget on company pages (about/contact/team) before the cap. Defaults are seeded; edit or remove as needed."
 msgstr ""
 
-#: frontend/src/components/ListViews/EmptyState.vue:24
+#: frontend/src/components/ListViews/EmptyState.vue:25
 #: frontend/src/components/Modals/ContactModal.vue:45
 #: frontend/src/components/Modals/CreateDocumentModal.vue:88
 #: frontend/src/components/Modals/DealModal.vue:70
@@ -2822,6 +2935,7 @@ msgstr ""
 #: frontend/src/components/Modals/LeadModal.vue:42
 #: frontend/src/components/Modals/OrganizationModal.vue:45
 #: frontend/src/components/Modals/ViewModal.vue:63
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:21
 #: frontend/src/components/Settings/EmailAdd.vue:86
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:30
 #: frontend/src/components/Setup/SetupPreviewLeads.vue:16
@@ -2853,7 +2967,6 @@ msgstr ""
 
 #: frontend/src/components/Controls/Link.vue:60
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:59
-#: frontend/src/components/Modals/WhatsappTemplateSelectorModal.vue:61
 #: frontend/src/components/PrimaryDropdown.vue:49
 msgid "Create New"
 msgstr ""
@@ -2862,13 +2975,21 @@ msgstr ""
 msgid "Create New Holiday List"
 msgstr ""
 
-#: frontend/src/components/Modals/WhatsappTemplateSelectorModal.vue:20
-msgid "Create New Template"
-msgstr ""
-
 #: frontend/src/components/Modals/ViewModal.vue:9
 #: frontend/src/components/ViewControls.vue:959
 msgid "Create View"
+msgstr ""
+
+#: frontend/src/components/Settings/WhatsAppNewSenders.vue:36
+msgid "Create a deal"
+msgstr ""
+
+#: frontend/src/components/Settings/WhatsAppNewSenders.vue:35
+msgid "Create a lead"
+msgstr ""
+
+#: frontend/src/components/Settings/WhatsAppNewSenders.vue:10
+msgid "Create a lead or deal from a reply by a number not in CRM"
 msgstr ""
 
 #: frontend/src/components/Activities/QuotationsList.vue:14
@@ -2881,7 +3002,7 @@ msgstr ""
 
 #. Label of the create_customer_on_status_change (Check) field in DocType
 #. 'ERPNext CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:103
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:108
 msgid "Create customer on status change"
 msgstr ""
 
@@ -2899,7 +3020,7 @@ msgstr ""
 msgid "Create products as Items in ERPNext"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:661
+#: frontend/src/components/Settings/ERPNextSettings.vue:726
 msgid "Create quotation button on deal page and auto customer creation on deal status change will be disabled. Are you sure?"
 msgstr ""
 
@@ -2962,7 +3083,7 @@ msgstr ""
 msgid "Current icon"
 msgstr ""
 
-#: crm/api/dashboard.py:1000
+#: crm/api/dashboard.py:1056
 msgid "Current pipeline distribution"
 msgstr ""
 
@@ -2982,7 +3103,7 @@ msgstr ""
 msgid "Custom event"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:506
+#: frontend/src/pages/Deal.vue:507
 msgid "Customer Created Successfully"
 msgstr ""
 
@@ -3014,7 +3135,7 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
-#: crm/api/dashboard.py:750
+#: crm/api/dashboard.py:795
 msgid "Daily performance of leads, deals, and wins"
 msgstr ""
 
@@ -3042,7 +3163,7 @@ msgstr ""
 msgid "Dashboard settings updated successfully"
 msgstr ""
 
-#: crm/api/dashboard.py:134
+#: crm/api/dashboard.py:135
 #, python-brace-format
 msgid "Dashboard {0} is not added to CRM"
 msgstr ""
@@ -3058,8 +3179,8 @@ msgid "Dashboards people can switch between on the Dashboard page. The starred o
 msgstr ""
 
 #: frontend/src/components/Activities/DataFields.vue:7
-#: frontend/src/pages/Deal.vue:775 frontend/src/pages/Lead.vue:610
-#: frontend/src/pages/MobileDeal.vue:458 frontend/src/pages/MobileLead.vue:323
+#: frontend/src/pages/Deal.vue:776 frontend/src/pages/Lead.vue:610
+#: frontend/src/pages/MobileDeal.vue:459 frontend/src/pages/MobileLead.vue:323
 msgid "Data"
 msgstr ""
 
@@ -3077,7 +3198,7 @@ msgid "Data Imports"
 msgstr ""
 
 #. Label of the date (Date) field in DocType 'CRM Holiday'
-#: crm/api/dashboard.py:752 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
+#: crm/api/dashboard.py:797 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
 msgid "Date"
 msgstr ""
 
@@ -3114,6 +3235,12 @@ msgstr ""
 msgid "Deal"
 msgstr ""
 
+#. Label of the deal_closure_section (Section Break) field in DocType 'ERPNext
+#. CRM Settings'
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:126
+msgid "Deal Closure"
+msgstr ""
+
 #: frontend/src/components/Settings/Profile/EmailSubjectSettings.vue:84
 msgid "Deal ID"
 msgstr ""
@@ -3127,7 +3254,7 @@ msgid "Deal Owner"
 msgstr ""
 
 #. Label of the deal_status (Link) field in DocType 'ERPNext CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:113
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:118
 #: frontend/src/components/Settings/ERPNextSettings.vue:300
 msgid "Deal Status"
 msgstr ""
@@ -3146,23 +3273,23 @@ msgstr ""
 msgid "Deal field overrides must be a JSON object"
 msgstr ""
 
-#: crm/api/dashboard.py:1127
+#: crm/api/dashboard.py:1198
 msgid "Deal generation channel analysis"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:796
+#: frontend/src/components/Settings/ERPNextSettings.vue:861
 msgid "Deal status is required"
 msgstr ""
 
-#: crm/api/dashboard.py:1182 crm/api/dashboard.py:1245
+#: crm/api/dashboard.py:1258 crm/api/dashboard.py:1324
 msgid "Deal value"
 msgstr ""
 
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:86
 #: frontend/src/components/Home/Widgets/TeamOverview.vue:93
-#: frontend/src/pages/Deal.vue:522 frontend/src/pages/MobileContact.vue:303
-#: frontend/src/pages/MobileDeal.vue:388
+#: frontend/src/pages/Deal.vue:523 frontend/src/pages/MobileContact.vue:303
+#: frontend/src/pages/MobileDeal.vue:389
 #: frontend/src/pages/MobileOrganization.vue:338 frontend/src/utils/home.js:27
 msgid "Deals"
 msgstr ""
@@ -3187,23 +3314,23 @@ msgstr ""
 msgid "Deals by Territory"
 msgstr ""
 
-#: crm/api/dashboard.py:950
+#: crm/api/dashboard.py:1003
 msgid "Deals by ongoing & won stage"
 msgstr ""
 
-#: crm/api/dashboard.py:1234
+#: crm/api/dashboard.py:1313
 msgid "Deals by salesperson"
 msgstr ""
 
-#: crm/api/dashboard.py:1126
+#: crm/api/dashboard.py:1197
 msgid "Deals by source"
 msgstr ""
 
-#: crm/api/dashboard.py:999
+#: crm/api/dashboard.py:1055
 msgid "Deals by stage"
 msgstr ""
 
-#: crm/api/dashboard.py:1171
+#: crm/api/dashboard.py:1247
 msgid "Deals by territory"
 msgstr ""
 
@@ -3226,6 +3353,7 @@ msgstr ""
 
 #. Label of the default (Check) field in DocType 'CRM Service Level Agreement'
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json:47
+#: frontend/src/components/Activities/Activities.vue:930
 #: frontend/src/components/ViewBreadcrumbs.vue:59
 msgid "Default"
 msgstr ""
@@ -3236,6 +3364,13 @@ msgstr ""
 
 #: frontend/src/components/Settings/emailConfig.js:42
 msgid "Default Incoming"
+msgstr ""
+
+#. Label of the default_deal_loss_reason (Link) field in DocType 'ERPNext CRM
+#. Settings'
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:152
+#: frontend/src/components/Settings/ERPNextSettings.vue:368
+msgid "Default Loss Reason"
 msgstr ""
 
 #. Label of the default_medium (Select) field in DocType 'CRM Telephony Agent'
@@ -3340,7 +3475,7 @@ msgstr ""
 #: frontend/src/pages/Contact.vue:104 frontend/src/pages/Deal.vue:131
 #: frontend/src/pages/Lead.vue:185 frontend/src/pages/MobileContact.vue:80
 #: frontend/src/pages/MobileContact.vue:276
-#: frontend/src/pages/MobileDeal.vue:540
+#: frontend/src/pages/MobileDeal.vue:541
 #: frontend/src/pages/MobileOrganization.vue:73
 #: frontend/src/pages/MobileOrganization.vue:271
 #: frontend/src/pages/Notes.vue:64 frontend/src/pages/Organization.vue:127
@@ -3369,7 +3504,7 @@ msgstr ""
 msgid "Delete Invitation"
 msgstr ""
 
-#: frontend/src/components/DeleteLinkedDocModal.vue:245
+#: frontend/src/components/DeleteLinkedDocModal.vue:250
 msgid "Delete Linked Item"
 msgstr ""
 
@@ -3490,7 +3625,7 @@ msgstr ""
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:203
 #: frontend/src/components/Setup/SetupPreviewLead.vue:126
 #: frontend/src/pages/MobileContact.vue:297
-#: frontend/src/pages/MobileDeal.vue:433 frontend/src/pages/MobileLead.vue:298
+#: frontend/src/pages/MobileDeal.vue:434 frontend/src/pages/MobileLead.vue:298
 #: frontend/src/pages/MobileOrganization.vue:332
 msgid "Details"
 msgstr ""
@@ -3510,7 +3645,7 @@ msgstr ""
 
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.js:30
 #: frontend/src/components/Settings/ERPNextSettings.vue:32
-#: frontend/src/components/Settings/ERPNextSettings.vue:666
+#: frontend/src/components/Settings/ERPNextSettings.vue:731
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:31
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:320
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:29
@@ -3518,7 +3653,7 @@ msgstr ""
 msgid "Disable"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:660
+#: frontend/src/components/Settings/ERPNextSettings.vue:725
 msgid "Disable ERPNext Integration"
 msgstr ""
 
@@ -3562,6 +3697,10 @@ msgstr ""
 msgid "Discount Amount"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:645
+msgid "Dismiss reply"
+msgstr ""
+
 #. Label of the dismissed (Check) field in DocType 'CRM Product Sync Issue'
 #: crm/fcrm/doctype/crm_product_sync_issue/crm_product_sync_issue.json:49
 msgid "Dismissed"
@@ -3573,6 +3712,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/AppMenu/AppMenuRow.vue:30
 msgid "Divider"
+msgstr ""
+
+#: frontend/src/components/Settings/WhatsAppNewSenders.vue:34
+msgid "Do nothing"
 msgstr ""
 
 #. Label of the dt (Link) field in DocType 'CRM Form Script'
@@ -3588,7 +3731,7 @@ msgstr ""
 msgid "DocType resolved at runtime"
 msgstr ""
 
-#: crm/api/doc.py:884
+#: crm/api/doc.py:909
 msgid "Doctype is required"
 msgstr ""
 
@@ -3596,7 +3739,7 @@ msgstr ""
 msgid "Document ID, not the full name"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:454 frontend/src/pages/MobileLead.vue:220
+#: frontend/src/pages/Deal.vue:455 frontend/src/pages/MobileLead.vue:220
 msgid "Document Not Found"
 msgstr ""
 
@@ -3610,20 +3753,20 @@ msgstr ""
 msgid "Document created successfully"
 msgstr ""
 
-#: frontend/src/data/document.js:81
+#: frontend/src/data/document.js:86
 msgid "Document does not exist"
 msgstr ""
 
 #: crm/api/activities.py:22 frontend/src/pages/Lead.vue:375
-#: frontend/src/pages/MobileDeal.vue:353
+#: frontend/src/pages/MobileDeal.vue:354
 msgid "Document not found"
 msgstr ""
 
-#: frontend/src/data/document.js:95
+#: frontend/src/data/document.js:169
 msgid "Document updated successfully"
 msgstr ""
 
-#: frontend/src/components/ListViews/EmptyState.vue:37
+#: frontend/src/components/ListViews/EmptyState.vue:38
 #: frontend/src/components/Modals/AboutModal.vue:63
 msgid "Documentation"
 msgstr ""
@@ -3793,12 +3936,17 @@ msgid "ERPNext"
 msgstr ""
 
 #. Name of a DocType
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:124
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:162
 msgid "ERPNext CRM Settings"
 msgstr ""
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:220
 msgid "ERPNext Items always sync into CRM Products. Turn this on to also sync CRM Product changes back to ERPNext Items."
+msgstr ""
+
+#: crm/integrations/erpnext/deal_outcomes.py:154
+#, python-brace-format
+msgid "ERPNext Quotation {0} was marked Lost."
 msgstr ""
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:3
@@ -3808,16 +3956,16 @@ msgstr ""
 
 #. Label of the section_break_oubd (Section Break) field in DocType 'ERPNext
 #. CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:43
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:48
 msgid "ERPNext Site API's"
 msgstr ""
 
 #. Label of the erpnext_site_url (Data) field in DocType 'ERPNext CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:53
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:58
 msgid "ERPNext Site URL"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:167
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:181
 msgid "ERPNext custom fields not created"
 msgstr ""
 
@@ -3825,13 +3973,13 @@ msgstr ""
 msgid "ERPNext integration is active. Create an Item in ERPNext and it will appear in CRM Product automatically."
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:226
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:243
 msgid "ERPNext integration must be enabled on the same site"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:76
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:93
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:709
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:90
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:107
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:727
 msgid "ERPNext is not installed in the current site"
 msgstr ""
 
@@ -3839,7 +3987,7 @@ msgstr ""
 msgid "ERPNext is not installed on this site either install it or enter the URL of your ERPNext site to connect"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:28
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:30
 msgid "ERPNext is not integrated with the CRM"
 msgstr ""
 
@@ -3975,7 +4123,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_contacts/crm_contacts.json:39
 #: crm/fcrm/doctype/crm_invitation/crm_invitation.json:22
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:137
-#: frontend/src/components/Activities/ActivityHeader.vue:113
+#: frontend/src/components/Activities/ActivityHeader.vue:98
 #: frontend/src/components/DealContactDetails.vue:73
 #: frontend/src/components/Home/HomeCell.vue:73
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:71
@@ -4036,15 +4184,15 @@ msgstr ""
 msgid "Email actions"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:67
+#: frontend/src/composables/useContactFields.ts:71
 msgid "Email address added"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:98
+#: frontend/src/composables/useContactFields.ts:111
 msgid "Email address removed"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:88
+#: frontend/src/composables/useContactFields.ts:95
 msgid "Email address updated"
 msgstr ""
 
@@ -4085,8 +4233,8 @@ msgstr ""
 #: frontend/src/components/NotificationFilters.vue:34
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:54
 #: frontend/src/components/Setup/SetupPreviewLead.vue:41
-#: frontend/src/pages/Deal.vue:763 frontend/src/pages/Lead.vue:598
-#: frontend/src/pages/MobileDeal.vue:446 frontend/src/pages/MobileLead.vue:311
+#: frontend/src/pages/Deal.vue:764 frontend/src/pages/Lead.vue:598
+#: frontend/src/pages/MobileDeal.vue:447 frontend/src/pages/MobileLead.vue:311
 msgid "Emails"
 msgstr ""
 
@@ -4120,7 +4268,7 @@ msgid "Empty, so not shown"
 msgstr ""
 
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.js:30
-#: frontend/src/components/Settings/ERPNextSettings.vue:449
+#: frontend/src/components/Settings/ERPNextSettings.vue:499
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:72
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:115
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:124
@@ -4167,7 +4315,7 @@ msgstr ""
 msgid "Enable enrichment"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:440
+#: frontend/src/components/Settings/ERPNextSettings.vue:490
 msgid "Enable the integration to create quotations and more in ERPNext."
 msgstr ""
 
@@ -4188,7 +4336,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_form_script/crm_form_script.json:39
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json:41
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:95
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:71
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:76
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:32
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRulesList.vue:18
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:18
@@ -4389,7 +4537,12 @@ msgstr ""
 msgid "Equals"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:455 frontend/src/pages/MobileLead.vue:221
+#: frontend/src/components/Activities/Activities.vue:941
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:151
+msgid "Error"
+msgstr ""
+
+#: frontend/src/pages/Deal.vue:456 frontend/src/pages/MobileLead.vue:221
 msgid "Error Occurred"
 msgstr ""
 
@@ -4412,7 +4565,7 @@ msgstr ""
 msgid "Error creating lead: {0}"
 msgstr ""
 
-#: frontend/src/pages/Lead.vue:376 frontend/src/pages/MobileDeal.vue:354
+#: frontend/src/pages/Lead.vue:376 frontend/src/pages/MobileDeal.vue:355
 msgid "Error occurred"
 msgstr ""
 
@@ -4548,11 +4701,11 @@ msgstr ""
 msgid "Expected Deal Value"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:281
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:286
 msgid "Expected closure date is required."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:279
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:284
 msgid "Expected deal value is required."
 msgstr ""
 
@@ -4677,10 +4830,6 @@ msgstr ""
 msgid "Failed to Add Users"
 msgstr ""
 
-#: frontend/src/components/Activities/WhatsAppArea.vue:247
-msgid "Failed to add reaction to the message"
-msgstr ""
-
 #: crm/integrations/twilio/api.py:203
 msgid "Failed to capture Twilio recording"
 msgstr ""
@@ -4722,7 +4871,7 @@ msgstr ""
 msgid "Failed to edit scheduled email"
 msgstr ""
 
-#: crm/api/exchange_rate.py:156
+#: crm/api/exchange_rate.py:176
 #, python-brace-format
 msgid "Failed to fetch exchange rate from {0} to {1} on {2}. Please check your internet connection or try again later."
 msgstr ""
@@ -4731,7 +4880,7 @@ msgstr ""
 msgid "Failed to import"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:647
+#: frontend/src/components/Activities/Activities.vue:844
 msgid "Failed to load activities"
 msgstr ""
 
@@ -4754,7 +4903,7 @@ msgid "Failed to rename template"
 msgstr ""
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:169
-#: frontend/src/components/Settings/ERPNextSettings.vue:510
+#: frontend/src/components/Settings/ERPNextSettings.vue:560
 msgid "Failed to save settings"
 msgstr ""
 
@@ -4765,14 +4914,6 @@ msgstr ""
 
 #: frontend/src/components/CommunicationArea.vue:378
 msgid "Failed to schedule email!"
-msgstr ""
-
-#: frontend/src/components/Activities/WhatsAppBox.vue:144
-msgid "Failed to send WhatsApp message"
-msgstr ""
-
-#: frontend/src/components/Activities/Activities.vue:746
-msgid "Failed to send WhatsApp template"
 msgstr ""
 
 #: frontend/src/components/CommunicationArea.vue:407
@@ -4787,7 +4928,11 @@ msgstr ""
 msgid "Failed to send email!"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:501
+#: frontend/src/components/Activities/Activities.vue:38
+msgid "Failed to send message"
+msgstr ""
+
+#: frontend/src/components/Settings/ERPNextSettings.vue:551
 msgid "Failed to start sync"
 msgstr ""
 
@@ -5087,7 +5232,7 @@ msgstr ""
 msgid "Forecasted Revenue"
 msgstr ""
 
-#: crm/api/dashboard.py:829
+#: crm/api/dashboard.py:879
 msgid "Forecasted revenue"
 msgstr ""
 
@@ -5124,6 +5269,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/Forms/FormsList.vue:254
 msgid "Form published"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:41
+msgid "Form submitted"
 msgstr ""
 
 #: frontend/src/components/Settings/Forms/FormBuilderPanel.vue:61
@@ -5233,7 +5382,7 @@ msgstr ""
 msgid "Funnel Conversion"
 msgstr ""
 
-#: crm/api/dashboard.py:891
+#: crm/api/dashboard.py:941
 msgid "Funnel conversion"
 msgstr ""
 
@@ -5259,7 +5408,7 @@ msgstr ""
 msgid "General Settings"
 msgstr ""
 
-#: crm/api/dashboard.py:1172
+#: crm/api/dashboard.py:1248
 msgid "Geographic distribution of deals and revenue"
 msgstr ""
 
@@ -5415,8 +5564,12 @@ msgstr ""
 msgid "Hidden required fields"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:218
-#: frontend/src/components/Activities/Activities.vue:320
+#: frontend/src/components/Activities/Activities.vue:43
+msgid "Hidden: the form marks this answer as sensitive"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:251
+#: frontend/src/components/Activities/Activities.vue:353
 #: frontend/src/components/Settings/AppMenu/AppMenuRow.vue:66
 msgid "Hide"
 msgstr ""
@@ -5578,7 +5731,7 @@ msgstr ""
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.json:28
 #: crm/lead_syncing/doctype/facebook_lead_form_question/facebook_lead_form_question.json:43
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:24
-#: frontend/src/components/Settings/ERPNextSettings.vue:408
+#: frontend/src/components/Settings/ERPNextSettings.vue:458
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:112
 msgid "ID"
 msgstr ""
@@ -5634,7 +5787,7 @@ msgstr ""
 msgid "Image"
 msgstr ""
 
-#: frontend/src/components/ListViews/EmptyState.vue:30
+#: frontend/src/components/ListViews/EmptyState.vue:31
 #: frontend/src/components/ViewControls.vue:246
 msgid "Import"
 msgstr ""
@@ -5718,7 +5871,7 @@ msgstr ""
 msgid "Incoming call..."
 msgstr ""
 
-#: crm/api/user.py:36
+#: crm/api/user.py:37
 msgid "Incorrect current password. Please try again."
 msgstr ""
 
@@ -5825,7 +5978,7 @@ msgstr ""
 msgid "Interactions"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:57
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:58
 msgid "Invalid Account SID or Auth Token."
 msgstr ""
 
@@ -5861,11 +6014,11 @@ msgstr ""
 msgid "Invalid Website URL"
 msgstr ""
 
-#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:169
+#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:168
 msgid "Invalid access token provided for Facebook."
 msgstr ""
 
-#: crm/api/dashboard.py:200
+#: crm/api/dashboard.py:207
 msgid "Invalid chart name"
 msgstr ""
 
@@ -5873,7 +6026,17 @@ msgstr ""
 msgid "Invalid credentials"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:409
+#: crm/api/exchange_rate.py:14
+#, python-brace-format
+msgid "Invalid currency code: {0}"
+msgstr ""
+
+#: crm/api/exchange_rate.py:23
+#, python-brace-format
+msgid "Invalid date: {0}. Use YYYY-MM-DD."
+msgstr ""
+
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:426
 msgid "Invalid deal"
 msgstr ""
 
@@ -5886,7 +6049,7 @@ msgstr ""
 msgid "Invalid email address"
 msgstr ""
 
-#: crm/api/contact.py:72 crm/api/contact.py:100
+#: crm/api/contact.py:92 crm/api/contact.py:120
 msgid "Invalid field"
 msgstr ""
 
@@ -5907,7 +6070,7 @@ msgstr ""
 msgid "Invalid format. Try: 1h 30m 45s, 1:30:45, 90s"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:328
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:357
 msgid "Invalid lead details supplied."
 msgstr ""
 
@@ -5915,8 +6078,8 @@ msgstr ""
 msgid "Invalid maximum pages"
 msgstr ""
 
-#: crm/api/__init__.py:106 crm/api/__init__.py:110
-#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:73
+#: crm/api/__init__.py:111 crm/api/__init__.py:115
+#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:74
 msgid "Invalid or expired key"
 msgstr ""
 
@@ -5924,21 +6087,20 @@ msgstr ""
 msgid "Invalid page or not permitted to access"
 msgstr ""
 
-#: crm/integrations/api.py:201 crm/integrations/api.py:205
-#: crm/integrations/api.py:243
+#: crm/integrations/api.py:314 crm/integrations/api.py:318
+#: crm/integrations/api.py:356
 msgid "Invalid recording URL"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:769
+#: frontend/src/components/Settings/ERPNextSettings.vue:834
 msgid "Invalid site URL"
 msgstr ""
 
-#: crm/integrations/trial_feedback.py:132
-#: crm/integrations/trial_feedback.py:135
+#: crm/integrations/trial_feedback.py:45 crm/integrations/trial_feedback.py:48
 msgid "Invalid team identity token."
 msgstr ""
 
-#: frontend/src/components/Settings/InviteUserPage.vue:188
+#: frontend/src/components/Settings/InviteUserPage.vue:197
 msgid "Invitations sent successfully"
 msgstr ""
 
@@ -6004,7 +6166,7 @@ msgstr ""
 
 #. Label of the is_erpnext_in_different_site (Check) field in DocType 'ERPNext
 #. CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:85
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:90
 msgid "Is ERPNext installed on a different site?"
 msgstr ""
 
@@ -6036,7 +6198,7 @@ msgstr ""
 msgid "Is Standard"
 msgstr ""
 
-#: frontend/src/components/ListViews/EmptyState.vue:76
+#: frontend/src/components/ListViews/EmptyState.vue:77
 #, python-brace-format
 msgid "It appears that there are currently no {0} available. You can create more {0} by using the Create button."
 msgstr ""
@@ -6065,15 +6227,15 @@ msgstr ""
 msgid "It won't be sent. This can't be undone."
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:405
+#: frontend/src/components/Settings/ERPNextSettings.vue:455
 msgid "Item Group"
 msgstr ""
 
-#: crm/api/doc.py:887
+#: crm/api/doc.py:912
 msgid "Items are required"
 msgstr ""
 
-#: crm/api/doc.py:891
+#: crm/api/doc.py:916
 msgid "Items must be a list"
 msgstr ""
 
@@ -6364,7 +6526,7 @@ msgstr ""
 msgid "Lead Owner"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:164
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:171
 msgid "Lead Owner cannot be same as the Lead Email Address"
 msgstr ""
 
@@ -6411,12 +6573,12 @@ msgstr ""
 msgid "Lead field for {0}"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:346
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:375
 #, python-brace-format
 msgid "Lead from call {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:1089
+#: crm/api/dashboard.py:1155
 msgid "Lead generation channel analysis"
 msgstr ""
 
@@ -6451,11 +6613,11 @@ msgstr ""
 msgid "Lead temperature must be one of {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:892
+#: crm/api/dashboard.py:942
 msgid "Lead to deal conversion pipeline"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:605
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:614
 #, python-brace-format
 msgid "Lead {0} is already converted to Deal {1}"
 msgstr ""
@@ -6491,7 +6653,7 @@ msgstr ""
 msgid "Leads by Source"
 msgstr ""
 
-#: crm/api/dashboard.py:1088
+#: crm/api/dashboard.py:1154
 msgid "Leads by source"
 msgstr ""
 
@@ -6612,7 +6774,7 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:19
+#: frontend/src/components/Activities/Activities.vue:17
 #: frontend/src/components/Activities/DataFields.vue:37
 #: frontend/src/components/Activities/QuotationsList.vue:8
 #: frontend/src/components/CommandPalette/CommandPalette.vue:218
@@ -6632,8 +6794,8 @@ msgstr ""
 msgid "Log ID"
 msgstr ""
 
-#: frontend/src/components/Activities/ActivityHeader.vue:123
-#: frontend/src/components/Activities/ActivityHeader.vue:162
+#: frontend/src/components/Activities/ActivityHeader.vue:108
+#: frontend/src/components/Activities/ActivityHeader.vue:147
 msgid "Log a Call"
 msgstr ""
 
@@ -6712,7 +6874,13 @@ msgstr ""
 msgid "Lost Reason is required"
 msgstr ""
 
-#: crm/api/dashboard.py:1041
+#. Label of the lost_deal_status (Link) field in DocType 'ERPNext CRM Settings'
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:145
+#: frontend/src/components/Settings/ERPNextSettings.vue:360
+msgid "Lost Stage"
+msgstr ""
+
+#: crm/api/dashboard.py:1102
 msgid "Lost deal reasons"
 msgstr ""
 
@@ -6740,10 +6908,10 @@ msgstr ""
 msgid "Make Public"
 msgstr ""
 
-#: frontend/src/components/Activities/ActivityHeader.vue:128
-#: frontend/src/components/Activities/ActivityHeader.vue:167
+#: frontend/src/components/Activities/ActivityHeader.vue:113
+#: frontend/src/components/Activities/ActivityHeader.vue:152
 #: frontend/src/pages/Deal.vue:89 frontend/src/pages/Deals.vue:532
-#: frontend/src/pages/Lead.vue:137 frontend/src/pages/Leads.vue:559
+#: frontend/src/pages/Lead.vue:137 frontend/src/pages/Leads.vue:562
 #: frontend/src/pages/MobileContact.vue:73
 msgid "Make a Call"
 msgstr ""
@@ -6773,6 +6941,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/ERPNextSettings.vue:4
 msgid "Manage ERPNext integration settings."
+msgstr ""
+
+#: frontend/src/components/Settings/WhatsAppSettings.vue:21
+msgid "Manage WhatsApp templates, Flows and accounts for your CRM."
 msgstr ""
 
 #: frontend/src/utils/trialCard.js:31
@@ -6810,7 +6982,7 @@ msgid "Manager default"
 msgstr ""
 
 #: frontend/src/components/Modals/DoctypeModal.vue:136
-#: frontend/src/data/document.js:108
+#: frontend/src/data/document.js:114
 #, python-brace-format
 msgid "Mandatory field error: {0}"
 msgstr ""
@@ -6821,7 +6993,7 @@ msgid "Mandatory field(s) {0} must be mapped"
 msgstr ""
 
 #: frontend/src/components/Modals/FieldLayoutDialog.vue:208
-#: frontend/src/data/document.js:266 frontend/src/data/document.js:268
+#: frontend/src/data/document.js:320 frontend/src/data/document.js:322
 #, python-brace-format
 msgid "Mandatory fields required: {0}"
 msgstr ""
@@ -6972,6 +7144,11 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:924
+#, python-brace-format
+msgid "Message {0} on WhatsApp"
+msgstr ""
+
 #. Label of the middle_name (Data) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:110
 msgid "Middle Name"
@@ -7000,6 +7177,7 @@ msgid "Missing mandatory fields: {0}"
 msgstr ""
 
 #: frontend/src/components/DealContactDetails.vue:78
+#: frontend/src/components/Modals/AddMobileNumberModal.vue:8
 msgid "Mobile No"
 msgstr ""
 
@@ -7024,11 +7202,11 @@ msgstr ""
 msgid "Mobile Number Missing"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:68
+#: frontend/src/composables/useContactFields.ts:72
 msgid "Mobile number added"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:99
+#: frontend/src/composables/useContactFields.ts:112
 msgid "Mobile number removed"
 msgstr ""
 
@@ -7038,7 +7216,7 @@ msgstr ""
 msgid "Mobile number should be a number"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:89
+#: frontend/src/composables/useContactFields.ts:96
 msgid "Mobile number updated"
 msgstr ""
 
@@ -7049,7 +7227,7 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
-#: crm/api/dashboard.py:832
+#: crm/api/dashboard.py:882
 msgid "Month"
 msgstr ""
 
@@ -7098,8 +7276,24 @@ msgstr ""
 msgid "Move Last Column to Previous Tab"
 msgstr ""
 
+#: crm/api/whatsapp_number_change.py:75
+#: frontend/src/utils/whatsappRecipient.js:23
+#: frontend/src/utils/whatsappRecipient.js:34
+msgid "Move WhatsApp chat?"
+msgstr ""
+
 #: frontend/src/components/ViewControls.vue:1440
 msgid "Move cancelled: a lost reason is required for this status."
+msgstr ""
+
+#: frontend/src/utils/whatsappRecipient.js:50
+msgid "Move chat"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:541
+#: frontend/src/components/Activities/Activities.vue:623
+#, python-brace-format
+msgid "Move chat to this {0}"
 msgstr ""
 
 #: frontend/src/components/FieldLayoutEditor.vue:545
@@ -7214,7 +7408,7 @@ msgstr ""
 msgid "Net Total"
 msgstr ""
 
-#: frontend/src/components/Activities/ActivityHeader.vue:70
+#: frontend/src/components/Activities/ActivityHeader.vue:59
 #: frontend/src/components/Home/Widgets/LeadsAndDeals.vue:48
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRules.vue:29
 #: frontend/src/components/Settings/EmailTemplate/EmailTemplates.vue:19
@@ -7258,12 +7452,8 @@ msgstr ""
 msgid "New Lead Sync Source"
 msgstr ""
 
-#: frontend/src/components/Activities/ActivityHeader.vue:56
-msgid "New Message"
-msgstr ""
-
 #: frontend/src/components/Activities/ActivityHeader.vue:31
-#: frontend/src/pages/Deals.vue:538 frontend/src/pages/Leads.vue:565
+#: frontend/src/pages/Deals.vue:538 frontend/src/pages/Leads.vue:568
 msgid "New Note"
 msgstr ""
 
@@ -7293,7 +7483,7 @@ msgid "New Tab"
 msgstr ""
 
 #: frontend/src/components/Activities/ActivityHeader.vue:38
-#: frontend/src/pages/Deals.vue:543 frontend/src/pages/Leads.vue:570
+#: frontend/src/pages/Deals.vue:543 frontend/src/pages/Leads.vue:573
 msgid "New Task"
 msgstr ""
 
@@ -7324,6 +7514,11 @@ msgstr ""
 msgid "New industry, created on save"
 msgstr ""
 
+#: crm/api/whatsapp_number_change.py:102
+#, python-brace-format
+msgid "New messages will go to {0}."
+msgstr ""
+
 #: frontend/src/components/Modals/ConvertToDealModal.vue:37
 msgid "New organization will be created based on the data in details section"
 msgstr ""
@@ -7332,8 +7527,13 @@ msgstr ""
 msgid "New password cannot be the same as current password"
 msgstr ""
 
-#: crm/api/user.py:29
+#: crm/api/user.py:30
 msgid "New password cannot be the same as current password. Please choose a different password."
+msgstr ""
+
+#: frontend/src/components/Settings/WhatsAppNewSenders.vue:7
+#: frontend/src/components/Settings/WhatsAppNewSenders.vue:16
+msgid "New replies"
 msgstr ""
 
 #: frontend/src/utils/brief.js:320
@@ -7400,11 +7600,12 @@ msgstr ""
 msgid "Next week"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:46
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:295
 msgid "No"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:859
+#: frontend/src/components/Activities/Activities.vue:1119
 msgid "No Activities Found"
 msgstr ""
 
@@ -7418,15 +7619,15 @@ msgstr ""
 msgid "No Assignment Rules Found"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:873
+#: frontend/src/components/Activities/Activities.vue:1133
 msgid "No Attachments Found"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:867
+#: frontend/src/components/Activities/Activities.vue:1127
 msgid "No Call History"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:863
+#: frontend/src/components/Activities/Activities.vue:1123
 msgid "No Comments Found"
 msgstr ""
 
@@ -7439,7 +7640,7 @@ msgstr ""
 msgid "No Data"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:865
+#: frontend/src/components/Activities/Activities.vue:1125
 msgid "No Data Fields Added Yet"
 msgstr ""
 
@@ -7451,7 +7652,7 @@ msgstr ""
 msgid "No Email Communications"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:861
+#: frontend/src/components/Activities/Activities.vue:1121
 msgid "No Emails Found"
 msgstr ""
 
@@ -7463,7 +7664,7 @@ msgstr ""
 msgid "No Label"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:958
+#: frontend/src/pages/Deal.vue:968
 msgid "No Mobile Number Set"
 msgstr ""
 
@@ -7472,11 +7673,11 @@ msgstr ""
 msgid "No New Notifications"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:869
+#: frontend/src/components/Activities/Activities.vue:1129
 msgid "No Notes Found"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:951
+#: frontend/src/pages/Deal.vue:961
 msgid "No Primary Contact Set"
 msgstr ""
 
@@ -7496,12 +7697,11 @@ msgstr ""
 msgid "No SLA due in this period"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:871
+#: frontend/src/components/Activities/Activities.vue:1131
 msgid "No Tasks Found"
 msgstr ""
 
 #: frontend/src/components/Modals/EmailTemplateSelectorModal.vue:57
-#: frontend/src/components/Modals/WhatsappTemplateSelectorModal.vue:58
 msgid "No Templates Found"
 msgstr ""
 
@@ -7525,8 +7725,12 @@ msgstr ""
 msgid "No Website Found"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:875
-msgid "No WhatsApp Messages Found"
+#: frontend/src/components/Activities/Activities.vue:1136
+msgid "No WhatsApp messages yet"
+msgstr ""
+
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:76
+msgid "No WhatsApp templates yet"
 msgstr ""
 
 #: frontend/src/components/Settings/Sla/SlaHolidays.vue:156
@@ -7550,7 +7754,7 @@ msgstr ""
 msgid "No chats yet"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:490
+#: frontend/src/components/Settings/ERPNextSettings.vue:540
 msgid "No companies found in the given site"
 msgstr ""
 
@@ -7562,7 +7766,7 @@ msgstr ""
 msgid "No dashboards to show. Ask an admin to add one."
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:891
+#: frontend/src/components/Activities/Activities.vue:1153
 msgid "No data fields have been added yet."
 msgstr ""
 
@@ -7578,11 +7782,11 @@ msgstr ""
 msgid "No domains added. The embed will only work on this site until you add one."
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:885
+#: frontend/src/components/Activities/Activities.vue:1147
 msgid "No emails found in your inbox. New messages will appear here soon."
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:905
+#: frontend/src/components/Activities/Activities.vue:1167
 msgid "No files have been attached yet. Upload files to see them here."
 msgstr ""
 
@@ -7602,8 +7806,16 @@ msgstr ""
 msgid "No leads yet"
 msgstr ""
 
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:66
+msgid "No matching templates"
+msgstr ""
+
 #: frontend/src/components/Settings/Hierarchy/Hierarchy.vue:107
 msgid "No matching users"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:1137
+msgid "No mobile number"
 msgstr ""
 
 #: frontend/src/components/Home/Widgets/NoNextStep.vue:3
@@ -7651,7 +7863,7 @@ msgstr ""
 msgid "No quotations yet"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:893
+#: frontend/src/components/Activities/Activities.vue:1155
 msgid "No recent calls to display. Log a call or call someone now!"
 msgstr ""
 
@@ -7710,8 +7922,8 @@ msgstr ""
 msgid "No workflow automations yet"
 msgstr ""
 
-#: frontend/src/components/ListViews/EmptyState.vue:68
 #: frontend/src/components/ListViews/EmptyState.vue:69
+#: frontend/src/components/ListViews/EmptyState.vue:70
 #: frontend/src/pages/MobileOrganization.vue:137
 #, python-brace-format
 msgid "No {0} Found"
@@ -7744,7 +7956,7 @@ msgstr ""
 msgid "Normal"
 msgstr ""
 
-#: crm/utils/__init__.py:173
+#: crm/utils/__init__.py:189
 msgid "Not Allowed"
 msgstr ""
 
@@ -7765,6 +7977,7 @@ msgstr ""
 #: frontend/src/components/Settings/Telephony/ExotelSettings.vue:15
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:12
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:15
+#: frontend/src/components/Settings/WhatsAppSettings.vue:15
 msgid "Not Saved"
 msgstr ""
 
@@ -7780,19 +7993,19 @@ msgstr ""
 msgid "Not a CRM form"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:383
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:388
 msgid "Not allowed to add contact to Deal"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:589
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:598
 msgid "Not allowed to convert Lead to Deal"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:394
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:399
 msgid "Not allowed to remove contact from Deal"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:405
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:410
 msgid "Not allowed to set primary contact for Deal"
 msgstr ""
 
@@ -7825,24 +8038,15 @@ msgstr ""
 msgid "Not like"
 msgstr ""
 
-#: crm/api/activities.py:27 crm/api/activities.py:196 crm/api/contact.py:34
-#: crm/api/contact.py:61 crm/api/contact.py:82 crm/api/form.py:239
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:249
+#: crm/api/activities.py:27 crm/api/activities.py:196 crm/api/contact.py:54
+#: crm/api/contact.py:81 crm/api/contact.py:102 crm/api/form.py:239
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:264
 #: crm/fcrm/doctype/crm_deal/api.py:8
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:146
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:175
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:415
-#: crm/integrations/api.py:90 crm/integrations/api.py:115
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:432
+#: crm/integrations/api.py:91 crm/integrations/api.py:116
 msgid "Not permitted"
-msgstr ""
-
-#: crm/api/whatsapp.py:27
-#, python-brace-format
-msgid "Not permitted to access reference document {0} {1}."
-msgstr ""
-
-#: crm/api/whatsapp.py:277 crm/api/whatsapp.py:329
-msgid "Not permitted to access the referenced WhatsApp message."
 msgstr ""
 
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.py:197
@@ -7860,7 +8064,7 @@ msgstr ""
 
 #. Label of the note (Link) field in DocType 'CRM Call Log'
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:108
-#: frontend/src/components/Activities/ActivityHeader.vue:134
+#: frontend/src/components/Activities/ActivityHeader.vue:119
 msgid "Note"
 msgstr ""
 
@@ -7871,8 +8075,8 @@ msgstr ""
 #. Label of the notes (Small Text) field in DocType 'CRM Enrichment Run'
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:184
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:46
-#: frontend/src/pages/Deal.vue:793 frontend/src/pages/Lead.vue:628
-#: frontend/src/pages/MobileDeal.vue:477 frontend/src/pages/MobileLead.vue:341
+#: frontend/src/pages/Deal.vue:794 frontend/src/pages/Lead.vue:628
+#: frontend/src/pages/MobileDeal.vue:478 frontend/src/pages/MobileLead.vue:341
 msgid "Notes"
 msgstr ""
 
@@ -7900,7 +8104,7 @@ msgstr ""
 msgid "Nothing here"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:897
+#: frontend/src/components/Activities/Activities.vue:1159
 msgid "Nothing here for now. Add a note to keep track of things."
 msgstr ""
 
@@ -7916,7 +8120,7 @@ msgstr ""
 msgid "Nothing on Home yet"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:901
+#: frontend/src/components/Activities/Activities.vue:1163
 msgid "Nothing to do at the moment. Start organizing by adding one here."
 msgstr ""
 
@@ -7980,11 +8184,11 @@ msgstr ""
 msgid "Number Format"
 msgstr ""
 
-#: crm/api/dashboard.py:1179 crm/api/dashboard.py:1242
+#: crm/api/dashboard.py:1255 crm/api/dashboard.py:1321
 msgid "Number of deals"
 msgstr ""
 
-#: crm/api/dashboard.py:1235
+#: crm/api/dashboard.py:1314
 msgid "Number of deals and total value per salesperson"
 msgstr ""
 
@@ -8076,39 +8280,39 @@ msgstr ""
 msgid "Ongoing Deals"
 msgstr ""
 
-#: crm/api/dashboard.py:301
+#: crm/api/dashboard.py:319
 msgid "Ongoing deals"
 msgstr ""
 
-#: crm/api/user.py:72 crm/api/user.py:107
+#: crm/api/user.py:74 crm/api/user.py:109
 msgid "Only System Managers can assign the Sales Manager role"
 msgstr ""
 
-#: crm/api/user.py:69 crm/api/user.py:101
+#: crm/api/user.py:71 crm/api/user.py:103
 msgid "Only System Managers can assign the System Manager role"
 msgstr ""
 
-#: crm/api/user.py:104 crm/api/user.py:149
+#: crm/api/user.py:106 crm/api/user.py:151
 msgid "Only System Managers can modify other System Managers"
-msgstr ""
-
-#: crm/api/trial_feedback.py:22
-msgid "Only a Frappe Cloud trial can send feedback to Frappe."
 msgstr ""
 
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.py:58
 msgid "Only a completed enrichment run can be undone."
 msgstr ""
 
-#: crm/api/dashboard.py:39
+#: crm/api/dashboard.py:40
 msgid "Only a dashboard shipped with an app can be customized"
+msgstr ""
+
+#: crm/api/whatsapp_conversation.py:195
+msgid "Only a lead or deal holds a WhatsApp chat."
 msgstr ""
 
 #: frontend/src/utils/index.js:509
 msgid "Only image files are allowed"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:153
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:158
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.py:68
 #, python-brace-format
 msgid "Only one {0} can be set as primary."
@@ -8118,7 +8322,7 @@ msgstr ""
 msgid "Only run when"
 msgstr ""
 
-#: crm/api/whatsapp.py:16
+#: crm/api/whatsapp.py:36
 msgid "Only sales users can access WhatsApp features."
 msgstr ""
 
@@ -8285,11 +8489,11 @@ msgstr ""
 msgid "Organization Name"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:507
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:524
 msgid "Organization does not match the CRM Deal"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:689
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:707
 msgid "Organization or a primary Contact is required to create a customer"
 msgstr ""
 
@@ -8386,7 +8590,7 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
-#: crm/api/user.py:42
+#: crm/api/user.py:44
 msgid "Password Updated Successfully"
 msgstr ""
 
@@ -8399,7 +8603,7 @@ msgstr ""
 msgid "Password is required"
 msgstr ""
 
-#: crm/api/user.py:56
+#: crm/api/user.py:58
 #, python-brace-format
 msgid "Password is too weak. {0}"
 msgstr ""
@@ -8627,7 +8831,7 @@ msgstr ""
 msgid "Playback Speed"
 msgstr ""
 
-#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:189
+#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:188
 msgid "Please check your access token"
 msgstr ""
 
@@ -8639,11 +8843,11 @@ msgstr ""
 msgid "Please enter a valid URL"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:104
+#: frontend/src/composables/useContactFields.ts:117
 msgid "Please enter a valid email address"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:107
+#: frontend/src/composables/useContactFields.ts:120
 msgid "Please enter a valid phone number"
 msgstr ""
 
@@ -8696,19 +8900,19 @@ msgstr ""
 msgid "Please setup Exotel integration"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:289
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:294
 msgid "Please specify a reason for losing the deal."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:182
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:189
 msgid "Please specify a reason for losing the lead."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_deal/crm_deal.py:291
+#: crm/fcrm/doctype/crm_deal/crm_deal.py:296
 msgid "Please specify the reason for losing the deal."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:184
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:191
 msgid "Please specify the reason for losing the lead."
 msgstr ""
 
@@ -8761,7 +8965,7 @@ msgstr ""
 msgid "Primary"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:923 frontend/src/pages/MobileDeal.vue:591
+#: frontend/src/pages/Deal.vue:933 frontend/src/pages/MobileDeal.vue:601
 msgid "Primary Contact Set"
 msgstr ""
 
@@ -8770,7 +8974,7 @@ msgstr ""
 msgid "Primary email"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:52
+#: frontend/src/composables/useContactFields.ts:56
 msgid "Primary email address updated"
 msgstr ""
 
@@ -8779,7 +8983,7 @@ msgstr ""
 msgid "Primary mobile no"
 msgstr ""
 
-#: frontend/src/composables/useContactFields.ts:53
+#: frontend/src/composables/useContactFields.ts:57
 msgid "Primary mobile number updated"
 msgstr ""
 
@@ -8853,11 +9057,11 @@ msgid "Product Name"
 msgstr ""
 
 #. Label of the sync_issues (Table) field in DocType 'ERPNext CRM Settings'
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:76
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:81
 msgid "Product Sync Issues"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:497
+#: frontend/src/components/Settings/ERPNextSettings.vue:547
 msgid "Product sync started."
 msgstr ""
 
@@ -8880,7 +9084,7 @@ msgstr ""
 msgid "Profile updated successfully"
 msgstr ""
 
-#: crm/api/dashboard.py:830
+#: crm/api/dashboard.py:880
 msgid "Projected vs actual revenue based on deal probability"
 msgstr ""
 
@@ -8943,7 +9147,7 @@ msgstr ""
 msgid "Quick filters updated successfully"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:812 frontend/src/pages/MobileDeal.vue:496
+#: frontend/src/pages/Deal.vue:813 frontend/src/pages/MobileDeal.vue:497
 msgid "Quotations"
 msgstr ""
 
@@ -8975,6 +9179,14 @@ msgstr ""
 msgid "Re: Pricing for 40 seats"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:37
+msgid "React"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:34
+msgid "Reacted by"
+msgstr ""
+
 #. Label of the read (Check) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:63
 msgid "Read"
@@ -8984,12 +9196,12 @@ msgstr ""
 msgid "Read-only if"
 msgstr ""
 
-#: crm/api/dashboard.py:1044
+#: crm/api/dashboard.py:1105
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:30
 msgid "Reason"
 msgstr ""
 
-#: crm/integrations/trial_feedback.py:183
+#: crm/integrations/trial_feedback.py:97
 msgid "Reasons must be a list."
 msgstr ""
 
@@ -9043,11 +9255,11 @@ msgstr ""
 msgid "Recording URL"
 msgstr ""
 
-#: crm/integrations/api.py:209
+#: crm/integrations/api.py:322
 msgid "Recording URL is not allowed"
 msgstr ""
 
-#: crm/integrations/api.py:290
+#: crm/integrations/api.py:403
 msgid "Recording URL not found"
 msgstr ""
 
@@ -9101,15 +9313,6 @@ msgstr ""
 #: crm/domain_enrichment/doctype/crm_enrichment_run/crm_enrichment_run.json:49
 #: crm/fcrm/doctype/crm_call_log/crm_call_log.json:135
 msgid "Reference Name"
-msgstr ""
-
-#: crm/api/whatsapp.py:21
-#, python-brace-format
-msgid "Reference document {0} {1} does not exist."
-msgstr ""
-
-#: crm/api/whatsapp.py:273 crm/api/whatsapp.py:325
-msgid "Referenced WhatsApp message does not exist."
 msgstr ""
 
 #: frontend/src/components/ViewControls.vue:33
@@ -9169,7 +9372,7 @@ msgstr ""
 #: frontend/src/components/Settings/InsightsDashboardList.vue:198
 #: frontend/src/components/Settings/Profile/UserEmailSettings.vue:87
 #: frontend/src/components/Settings/Users.vue:228
-#: frontend/src/pages/Deal.vue:872
+#: frontend/src/pages/Deal.vue:873
 msgid "Remove"
 msgstr ""
 
@@ -9230,7 +9433,7 @@ msgstr ""
 msgid "Remove teammate {0}"
 msgstr ""
 
-#: crm/api/user.py:123
+#: crm/api/user.py:125
 msgid "Remove this user from the sales hierarchy before changing their role to Sales User"
 msgstr ""
 
@@ -9267,12 +9470,27 @@ msgstr ""
 msgid "Replies"
 msgstr ""
 
+#: crm/api/whatsapp_number_change.py:96
+#, python-brace-format
+msgid "Replies from {0} will stop coming to this {1}. Its {2} stay here."
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:520
+msgid "Replies to this number arrive on a record you cannot open."
+msgstr ""
+
+#: frontend/src/composables/whatsappChatElsewhere.js:65
+#, python-brace-format
+msgid "Replies to this number arrive on {0} ({1}). Move the chat here to message them from this {2}."
+msgstr ""
+
 #: crm/api/digest.py:167
 msgid "Replies waiting"
 msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
+#: frontend/src/components/Activities/Activities.vue:35
 #: frontend/src/components/Activities/EmailArea.vue:42
 #: frontend/src/components/CommunicationArea.vue:22
 #: frontend/src/utils/brief.js:253
@@ -9286,6 +9504,11 @@ msgstr ""
 #: frontend/src/utils/brief.js:72
 #, python-brace-format
 msgid "Reply to {0}"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:36
+#: frontend/src/components/Activities/Activities.vue:644
+msgid "Replying to"
 msgstr ""
 
 #: frontend/src/components/Modals/AboutModal.vue:68
@@ -9456,7 +9679,7 @@ msgstr ""
 msgid "Reused Deal {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:838
+#: crm/api/dashboard.py:888
 msgid "Revenue"
 msgstr ""
 
@@ -9508,7 +9731,7 @@ msgstr ""
 msgid "Role"
 msgstr ""
 
-#: crm/api/user.py:181
+#: crm/api/user.py:183
 msgid "Role Profile Assigned"
 msgstr ""
 
@@ -9521,7 +9744,7 @@ msgstr ""
 msgid "Role for teammate {0}"
 msgstr ""
 
-#: crm/api/user.py:178
+#: crm/api/user.py:180
 #, python-brace-format
 msgid "Roles of user {0} are managed by a Role Profile. Update the Role Profile instead."
 msgstr ""
@@ -9569,7 +9792,7 @@ msgstr ""
 msgid "Row {0}"
 msgstr ""
 
-#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:93
+#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:97
 #, python-brace-format
 msgid "Row {0}: {1} can't go in {2}."
 msgstr ""
@@ -9745,7 +9968,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:116
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:157
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:228
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:143
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:181
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:103
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:251
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.json:82
@@ -9788,7 +10011,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:139
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:128
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:240
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:151
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:189
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:115
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:259
 #: frontend/src/components/Modals/AddExistingUserModal.vue:94
@@ -9819,11 +10042,11 @@ msgstr ""
 msgid "Sales playbook"
 msgstr ""
 
-#: crm/api/dashboard.py:749
+#: crm/api/dashboard.py:794
 msgid "Sales trend"
 msgstr ""
 
-#: crm/api/dashboard.py:1237
+#: crm/api/dashboard.py:1316
 msgid "Salesperson"
 msgstr ""
 
@@ -9849,6 +10072,7 @@ msgstr ""
 #: frontend/src/components/Controls/GeolocationControl.vue:66
 #: frontend/src/components/Controls/GridFieldsEditorModal.vue:88
 #: frontend/src/components/Controls/GridRowFieldsModal.vue:26
+#: frontend/src/components/Modals/AddMobileNumberModal.vue:25
 #: frontend/src/components/Modals/DataFieldsModal.vue:26
 #: frontend/src/components/Modals/LostReasonModal.vue:45
 #: frontend/src/components/Modals/QuickEntryModal.vue:26
@@ -10066,12 +10290,24 @@ msgstr ""
 msgid "Select Workday"
 msgstr ""
 
+#: crm/api/__init__.py:62
+msgid "Select a CRM lead or deal"
+msgstr ""
+
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:71
 msgid "Select a Twilio app for your CRM"
 msgstr ""
 
 #: frontend/src/components/Filter.vue:647
 msgid "Select a Value"
+msgstr ""
+
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:81
+msgid "Select a Won stage and a Lost stage for automatic Deal closure."
+msgstr ""
+
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:85
+msgid "Select a default loss reason for automatic Deal closure."
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowTrialRun.vue:11
@@ -10120,8 +10356,10 @@ msgstr ""
 msgid "Select {0}"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:643
 #: frontend/src/components/EmailEditor.vue:190
 #: frontend/src/components/FlowChat/AnswerActions.vue:60
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:93
 msgid "Send"
 msgstr ""
 
@@ -10133,8 +10371,13 @@ msgstr ""
 msgid "Send Invites To"
 msgstr ""
 
-#: frontend/src/components/Activities/ActivityHeader.vue:51
+#: frontend/src/components/Activities/Activities.vue:572
+#: frontend/src/components/Activities/Activities.vue:651
 msgid "Send Template"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:1172
+msgid "Send a template to start the conversation."
 msgstr ""
 
 #: frontend/src/pages/Deal.vue:95 frontend/src/pages/Lead.vue:150
@@ -10272,7 +10515,7 @@ msgstr ""
 msgid "Set as Default"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:880 frontend/src/pages/MobileDeal.vue:548
+#: frontend/src/pages/Deal.vue:881 frontend/src/pages/MobileDeal.vue:549
 msgid "Set as Primary Contact"
 msgstr ""
 
@@ -10316,7 +10559,7 @@ msgstr ""
 msgid "Set status to {0}"
 msgstr ""
 
-#: frontend/src/pages/Deal.vue:681 frontend/src/pages/Lead.vue:519
+#: frontend/src/pages/Deal.vue:682 frontend/src/pages/Lead.vue:519
 #, python-brace-format
 msgid "Set status: {0}"
 msgstr ""
@@ -10337,7 +10580,7 @@ msgstr ""
 msgid "Set the name of your brand. Appears in the left sidebar."
 msgstr ""
 
-#: frontend/src/pages/Setup.vue:156
+#: frontend/src/pages/Setup.vue:162
 msgid "Set up Frappe CRM"
 msgstr ""
 
@@ -10408,7 +10651,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:507
+#: frontend/src/components/Settings/ERPNextSettings.vue:557
 msgid "Settings saved"
 msgstr ""
 
@@ -10426,7 +10669,7 @@ msgstr ""
 msgid "Setup Email"
 msgstr ""
 
-#: crm/api/exchange_rate.py:150
+#: crm/api/exchange_rate.py:170
 #, python-brace-format
 msgid "Setup the Exchange Rate Provider other than 'Frankfurter' in settings, as default provider does not support currency conversion for {0} to {1}."
 msgstr ""
@@ -10435,8 +10678,8 @@ msgstr ""
 msgid "Share"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:218
-#: frontend/src/components/Activities/Activities.vue:320
+#: frontend/src/components/Activities/Activities.vue:251
+#: frontend/src/components/Activities/Activities.vue:353
 #: frontend/src/components/CommandPalette/CommandPalette.vue:297
 #: frontend/src/components/Home/Widgets/TeamOverview.vue:29
 #: frontend/src/components/Settings/AppMenu/AppMenuRow.vue:66
@@ -10545,11 +10788,11 @@ msgstr ""
 msgid "Site URL"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:764
+#: frontend/src/components/Settings/ERPNextSettings.vue:829
 msgid "Site URL is required"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:747
+#: frontend/src/components/Settings/ERPNextSettings.vue:812
 msgid "Site connection validated"
 msgstr ""
 
@@ -10703,7 +10946,7 @@ msgstr ""
 msgid "Split the run into two arms on a condition."
 msgstr ""
 
-#: crm/api/dashboard.py:894 crm/api/dashboard.py:952
+#: crm/api/dashboard.py:944 crm/api/dashboard.py:1005
 msgid "Stage"
 msgstr ""
 
@@ -10737,10 +10980,6 @@ msgstr ""
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:31
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:32
 msgid "Start Time"
-msgstr ""
-
-#: frontend/src/components/Activities/Activities.vue:909
-msgid "Start a conversation now!"
 msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/workflowTriggers.js:48
@@ -11058,7 +11297,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:104
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:137
 #: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:216
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:133
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:171
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:91
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:241
 #: crm/lead_syncing/doctype/facebook_lead_form/facebook_lead_form.json:70
@@ -11105,7 +11344,7 @@ msgstr ""
 
 #. Option for the 'Type' (Select) field in DocType 'CRM Notification'
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
-#: frontend/src/components/Activities/ActivityHeader.vue:139
+#: frontend/src/components/Activities/ActivityHeader.vue:124
 #: frontend/src/components/Home/columns.js:26
 msgid "Task"
 msgstr ""
@@ -11116,8 +11355,8 @@ msgid "Task due {0}"
 msgstr ""
 
 #: frontend/src/components/Kanban/KanbanActivityCounts.vue:47
-#: frontend/src/pages/Deal.vue:787 frontend/src/pages/Lead.vue:622
-#: frontend/src/pages/MobileDeal.vue:471 frontend/src/pages/MobileLead.vue:335
+#: frontend/src/pages/Deal.vue:788 frontend/src/pages/Lead.vue:622
+#: frontend/src/pages/MobileDeal.vue:472 frontend/src/pages/MobileLead.vue:335
 msgid "Tasks"
 msgstr ""
 
@@ -11216,6 +11455,10 @@ msgstr ""
 msgid "Templates"
 msgstr ""
 
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:78
+msgid "Templates are pre-approved messages you can send to start a conversation on WhatsApp."
+msgstr ""
+
 #. Label of a shortcut in the Frappe CRM Workspace
 #: crm/fcrm/workspace/frappe_crm/frappe_crm.json:70
 msgid "Territories"
@@ -11224,7 +11467,7 @@ msgstr ""
 #. Label of the territory (Link) field in DocType 'CRM Deal'
 #. Label of the territory (Link) field in DocType 'CRM Lead'
 #. Label of the territory (Link) field in DocType 'CRM Organization'
-#: crm/api/dashboard.py:1174 crm/fcrm/doctype/crm_deal/crm_deal.json:248
+#: crm/api/dashboard.py:1250 crm/fcrm/doctype/crm_deal/crm_deal.json:248
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:324
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:72
 msgid "Territory"
@@ -11285,6 +11528,12 @@ msgstr ""
 #: crm/fcrm/doctype/crm_dashboard/brief.py:298
 #, python-brace-format
 msgid "The brief does not show {0}"
+msgstr ""
+
+#: crm/api/whatsapp_number_change.py:108
+#: frontend/src/composables/whatsappChatElsewhere.js:75
+#, python-brace-format
+msgid "The chat with this number is on {0} ({1}). It will move to this {2}, and new replies will come here."
 msgstr ""
 
 #. Description of the 'Reminded For' (Datetime) field in DocType 'CRM Task'
@@ -11349,7 +11598,7 @@ msgstr ""
 msgid "Theme"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:881
+#: frontend/src/components/Activities/Activities.vue:1143
 msgid "There are no activities to display here. Go ahead and make some changes."
 msgstr ""
 
@@ -11390,7 +11639,7 @@ msgstr ""
 msgid "This alias is not available at this step"
 msgstr ""
 
-#: crm/api/connector.py:14
+#: crm/api/connector.py:16
 msgid "This app cannot connect to your CRM."
 msgstr ""
 
@@ -11402,7 +11651,7 @@ msgstr ""
 msgid "This dashboard is already added"
 msgstr ""
 
-#: crm/api/dashboard.py:59
+#: crm/api/dashboard.py:60
 msgid "This dashboard is not customized"
 msgstr ""
 
@@ -11436,6 +11685,28 @@ msgstr ""
 
 #: frontend/src/components/Modals/NoteViewModal.vue:64
 msgid "This note is empty."
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:615
+msgid "This number is already in a chat on a record you cannot open, so its replies arrive there."
+msgstr ""
+
+#: frontend/src/composables/whatsappChatElsewhere.js:60
+#, python-brace-format
+msgid "This number is already in a chat on {0}, so its replies arrive there. Move the chat to this {1}?"
+msgstr ""
+
+#: crm/api/whatsapp_number_change.py:85
+msgid "This number's WhatsApp chat is on a record you cannot open, so it stays there."
+msgstr ""
+
+#: crm/api/whatsapp_conversation.py:47
+msgid "This number's WhatsApp chat is on a record you cannot open."
+msgstr ""
+
+#: crm/api/whatsapp_conversation.py:144
+#, python-brace-format
+msgid "This number's WhatsApp chat is on {0}. Move it to this record from its WhatsApp tab first."
 msgstr ""
 
 #: frontend/src/components/EnrichFromWebsite.vue:295
@@ -11590,6 +11861,7 @@ msgstr ""
 msgid "To know more about setting up email accounts, click"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:39
 #: frontend/src/components/Filter.vue:723
 #: frontend/src/components/ScheduleSendButton.vue:108
 #: frontend/src/utils/brief.js:28 frontend/src/utils/task.js:48
@@ -11615,11 +11887,11 @@ msgstr ""
 msgid "Tomorrow"
 msgstr ""
 
-#: crm/api/user.py:25
+#: crm/api/user.py:26
 msgid "Too many failed attempts. Please try again after some time."
 msgstr ""
 
-#: crm/integrations/api.py:272
+#: crm/integrations/api.py:385
 msgid "Too many redirects while fetching recording"
 msgstr ""
 
@@ -11650,19 +11922,19 @@ msgstr ""
 msgid "Total after discount"
 msgstr ""
 
-#: crm/api/dashboard.py:242
+#: crm/api/dashboard.py:255
 msgid "Total leads"
 msgstr ""
 
-#: crm/api/dashboard.py:243
+#: crm/api/dashboard.py:256
 msgid "Total number of leads"
 msgstr ""
 
-#: crm/api/dashboard.py:302
+#: crm/api/dashboard.py:320
 msgid "Total number of non won/lost deals"
 msgstr ""
 
-#: crm/api/dashboard.py:419
+#: crm/api/dashboard.py:445
 msgid "Total number of won deals based on its closure date"
 msgstr ""
 
@@ -11697,6 +11969,10 @@ msgstr ""
 
 #: frontend/src/composables/sidebarNotices.js:116
 msgid "Try Frappe CRM for free with a 14-day trial."
+msgstr ""
+
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:67
+msgid "Try a different name or language."
 msgstr ""
 
 #: frontend/src/components/FlowChat/FlowChatCard.vue:246
@@ -11738,8 +12014,8 @@ msgstr ""
 msgid "Twilio"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:85
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:86
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:88
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:89
 msgid "Twilio API credential creation error."
 msgstr ""
 
@@ -11800,7 +12076,7 @@ msgstr ""
 msgid "Type to search"
 msgstr ""
 
-#: frontend/src/components/Activities/WhatsAppBox.vue:101
+#: frontend/src/components/Activities/Activities.vue:637
 msgid "Type your message here..."
 msgstr ""
 
@@ -11810,7 +12086,7 @@ msgstr ""
 msgid "URL"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:117
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:121
 msgid "Unable to connect to Twilio account to fetch applications."
 msgstr ""
 
@@ -11953,7 +12229,7 @@ msgstr ""
 msgid "Unlink All"
 msgstr ""
 
-#: frontend/src/components/DeleteLinkedDocModal.vue:258
+#: frontend/src/components/DeleteLinkedDocModal.vue:263
 msgid "Unlink Linked Item"
 msgstr ""
 
@@ -12057,11 +12333,8 @@ msgstr ""
 #. Description of the 'Update timestamp on new communication' (Check) field in
 #. DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:158
-msgid "Update the modified timestamp on new email communication & comment for leads & deals"
-msgstr ""
-
 #: frontend/src/components/Settings/GeneralSettings.vue:20
-msgid "Update the modified timestamp on new email communication & comments for leads & deals"
+msgid "Update the modified timestamp on new emails, messages & comments for leads & deals"
 msgstr ""
 
 #. Label of the update_timestamp_on_new_communication (Check) field in DocType
@@ -12099,15 +12372,15 @@ msgid "Upload"
 msgstr ""
 
 #: frontend/src/components/Activities/ActivityHeader.vue:45
-#: frontend/src/components/Activities/ActivityHeader.vue:144
+#: frontend/src/components/Activities/ActivityHeader.vue:129
 msgid "Upload Attachment"
 msgstr ""
 
-#: frontend/src/components/Activities/WhatsAppBox.vue:152
+#: frontend/src/components/Activities/Activities.vue:639
 msgid "Upload Document"
 msgstr ""
 
-#: frontend/src/components/Activities/WhatsAppBox.vue:160
+#: frontend/src/components/Activities/Activities.vue:640
 #: frontend/src/pages/Contact.vue:53 frontend/src/pages/Lead.vue:103
 #: frontend/src/pages/MobileContact.vue:38
 #: frontend/src/pages/MobileOrganization.vue:38
@@ -12119,7 +12392,7 @@ msgstr ""
 msgid "Upload Photo"
 msgstr ""
 
-#: frontend/src/components/Activities/WhatsAppBox.vue:168
+#: frontend/src/components/Activities/Activities.vue:641
 msgid "Upload Video"
 msgstr ""
 
@@ -12156,6 +12429,10 @@ msgstr ""
 
 #: frontend/src/components/FieldLayout/Field.vue:684
 msgid "Use custom value"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:931
+msgid "Use this number by default"
 msgstr ""
 
 #. Label of the user (Link) field in DocType 'CRM Dashboard'
@@ -12196,7 +12473,7 @@ msgstr ""
 msgid "User {0} has been removed"
 msgstr ""
 
-#: crm/api/user.py:167
+#: crm/api/user.py:169
 #, python-brace-format
 msgid "User {0} has been removed from CRM roles."
 msgstr ""
@@ -12422,7 +12699,7 @@ msgstr ""
 msgid "Weight"
 msgstr ""
 
-#: frontend/src/components/Modals/WhatsappTemplateSelectorModal.vue:10
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:10
 msgid "Welcome Message"
 msgstr ""
 
@@ -12462,20 +12739,25 @@ msgstr ""
 #. Option for the 'Type' (Select) field in DocType 'CRM Notification'
 #: crm/api/digest.py:171
 #: crm/fcrm/doctype/crm_notification/crm_notification.json:37
+#: frontend/src/components/Activities/Activities.vue:511
 #: frontend/src/components/Home/HomeCell.vue:74
 #: frontend/src/components/NotificationFilters.vue:35
 #: frontend/src/components/Settings/Settings.vue:246
-#: frontend/src/pages/Deal.vue:805 frontend/src/pages/Lead.vue:640
-#: frontend/src/pages/MobileDeal.vue:489 frontend/src/pages/MobileLead.vue:353
+#: frontend/src/pages/Deal.vue:806 frontend/src/pages/Lead.vue:640
+#: frontend/src/pages/MobileDeal.vue:490 frontend/src/pages/MobileLead.vue:353
 msgid "WhatsApp"
 msgstr ""
 
-#: frontend/src/components/Activities/ActivityHeader.vue:149
+#: frontend/src/components/Activities/ActivityHeader.vue:134
 msgid "WhatsApp Message"
 msgstr ""
 
-#: frontend/src/components/Modals/WhatsappTemplateSelectorModal.vue:2
+#: frontend/src/components/Modals/WhatsAppTemplateSelectorModal.vue:2
 msgid "WhatsApp Templates"
+msgstr ""
+
+#: frontend/src/composables/whatsappChatElsewhere.js:86
+msgid "WhatsApp chat moved here"
 msgstr ""
 
 #: frontend/src/components/Home/Widgets/RecentlyOpened.vue:32
@@ -12529,11 +12811,17 @@ msgstr ""
 msgid "Won Deals"
 msgstr ""
 
+#. Label of the won_deal_status (Link) field in DocType 'ERPNext CRM Settings'
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:138
+#: frontend/src/components/Settings/ERPNextSettings.vue:354
+msgid "Won Stage"
+msgstr ""
+
 #: frontend/src/components/Home/Widgets/WonThisMonth.vue:3
 msgid "Won by your team"
 msgstr ""
 
-#: crm/api/dashboard.py:418
+#: crm/api/dashboard.py:444
 msgid "Won deals"
 msgstr ""
 
@@ -12594,22 +12882,23 @@ msgstr ""
 msgid "X (Twitter)"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:45
 #: frontend/src/components/Filter.vue:645
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowParamEditor.vue:294
 msgid "Yes"
 msgstr ""
 
+#: frontend/src/components/Activities/Activities.vue:40
 #: frontend/src/components/Filter.vue:719
 msgid "Yesterday"
 msgstr ""
 
-#: crm/api/whatsapp.py:74 crm/api/whatsapp.py:229 crm/api/whatsapp.py:244
-#: frontend/src/components/Activities/WhatsAppArea.vue:41
-#: frontend/src/components/Activities/WhatsAppBox.vue:17
+#: frontend/src/components/Activities/Activities.vue:33
+#: frontend/src/components/Activities/Activities.vue:638
 msgid "You"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:131
+#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:132
 #, python-brace-format
 msgid "You are not allowed to invite {0}"
 msgstr ""
@@ -12618,15 +12907,15 @@ msgstr ""
 msgid "You are not permitted to access CRM resources."
 msgstr ""
 
-#: crm/utils/__init__.py:172
+#: crm/utils/__init__.py:188
 msgid "You are not permitted to access this resource."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:324
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:353
 msgid "You are not permitted to create leads."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:321
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:350
 msgid "You are not permitted to update this call log."
 msgstr ""
 
@@ -12650,11 +12939,30 @@ msgstr ""
 msgid "You can only change emails you scheduled"
 msgstr ""
 
+#: crm/api/dashboard.py:147
+msgid "You can only see the figures of your own team."
+msgstr ""
+
 #: crm/templates/emails/crm_morning_digest.html:42
 msgid "You can turn off this email in CRM under Settings, Profile."
 msgstr ""
 
-#: crm/api/user.py:141
+#: crm/fcrm/doctype/crm_notification/crm_notification.py:50
+#, python-brace-format
+msgid "You cannot change {0} of a notification"
+msgstr ""
+
+#: crm/permissions/reference_records.py:192
+#, python-brace-format
+msgid "You cannot link to {0} {1}, which you cannot open."
+msgstr ""
+
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:68
+#, python-brace-format
+msgid "You cannot link {0} {1}, which you cannot open."
+msgstr ""
+
+#: crm/api/user.py:143
 msgid "You cannot remove yourself."
 msgstr ""
 
@@ -12679,11 +12987,11 @@ msgstr ""
 msgid "You do not have permission to access Frappe CRM"
 msgstr ""
 
-#: frontend/src/data/document.js:85
+#: frontend/src/data/document.js:90
 msgid "You do not have permission to access this document"
 msgstr ""
 
-#: crm/api/__init__.py:171
+#: crm/api/__init__.py:179
 msgid "You don't have permission to delete this attachment"
 msgstr ""
 
@@ -12695,7 +13003,7 @@ msgstr ""
 msgid "You have unsaved changes. Do you wish to exit?"
 msgstr ""
 
-#: crm/api/user.py:21
+#: crm/api/user.py:22
 msgid "You must be logged in to change your password"
 msgstr ""
 
@@ -12709,6 +13017,11 @@ msgstr ""
 
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:8
 msgid "You will need a Meta developer account and an access token to sync leads from Facebook. Read more"
+msgstr ""
+
+#: crm/api/whatsapp_number_change.py:100
+#, python-brace-format
+msgid "You won't be able to message them from this {0}."
 msgstr ""
 
 #: frontend/src/pages/Setup.vue:86
@@ -12829,6 +13142,10 @@ msgstr ""
 msgid "a field to watch"
 msgstr ""
 
+#: crm/api/whatsapp_conversation.py:157
+msgid "a record you cannot open"
+msgstr ""
+
 #: frontend/src/components/Settings/WorkflowAutomations/workflowValidation.js:9
 msgid "a schedule"
 msgstr ""
@@ -12837,7 +13154,7 @@ msgstr ""
 msgid "added a"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:588
+#: frontend/src/components/Activities/Activities.vue:785
 msgid "added a note"
 msgstr ""
 
@@ -12891,7 +13208,7 @@ msgstr ""
 msgid "blue"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:323
+#: frontend/src/components/Activities/Activities.vue:356
 msgid "changes from"
 msgstr ""
 
@@ -12934,10 +13251,19 @@ msgstr ""
 msgid "cyan"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_notification/crm_notification.py:101
+#: crm/api/whatsapp_number_change.py:119
+#: crm/fcrm/doctype/crm_notification/crm_notification.py:132
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.py:84
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowStepEditor.vue:161
+#: frontend/src/composables/whatsappChatElsewhere.js:32
+#: frontend/src/composables/whatsappChatElsewhere.js:34
 msgid "deal"
+msgstr ""
+
+#: crm/api/whatsapp_conversation.py:158 crm/api/whatsapp_conversation.py:167
+#: frontend/src/composables/whatsappChatElsewhere.js:38
+#, python-brace-format
+msgid "deal {0}"
 msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:134
@@ -13154,11 +13480,11 @@ msgstr ""
 msgid "instagram"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:561
+#: frontend/src/components/Settings/ERPNextSettings.vue:611
 msgid "item"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:561
+#: frontend/src/components/Settings/ERPNextSettings.vue:611
 msgid "items"
 msgstr ""
 
@@ -13179,9 +13505,18 @@ msgstr ""
 msgid "label"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_notification/crm_notification.py:101
+#: crm/api/whatsapp_number_change.py:119
+#: crm/fcrm/doctype/crm_notification/crm_notification.py:132
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.py:84
+#: frontend/src/composables/whatsappChatElsewhere.js:32
+#: frontend/src/composables/whatsappChatElsewhere.js:34
 msgid "lead"
+msgstr ""
+
+#: crm/api/whatsapp_conversation.py:158 crm/api/whatsapp_conversation.py:167
+#: frontend/src/composables/whatsappChatElsewhere.js:39
+#, python-brace-format
+msgid "lead {0}"
 msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssigneeRules.vue:133
@@ -13220,7 +13555,7 @@ msgstr ""
 msgid "next"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:221
+#: frontend/src/components/Activities/Activities.vue:254
 msgid "note updates from"
 msgstr ""
 
@@ -13264,7 +13599,7 @@ msgstr ""
 msgid "pink"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:589
+#: frontend/src/components/Activities/Activities.vue:786
 msgid "pinned the note"
 msgstr ""
 
@@ -13288,11 +13623,11 @@ msgstr ""
 msgid "private"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:565
+#: frontend/src/components/Settings/ERPNextSettings.vue:615
 msgid "product"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:565
+#: frontend/src/components/Settings/ERPNextSettings.vue:615
 msgid "products"
 msgstr ""
 
@@ -13307,11 +13642,6 @@ msgstr ""
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json:23
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json:22
 msgid "purple"
-msgstr ""
-
-#: crm/api/whatsapp.py:75
-#, python-brace-format
-msgid "received a whatsapp message in {0}"
 msgstr ""
 
 #: crm/api/digest.py:170
@@ -13347,12 +13677,12 @@ msgstr ""
 msgid "teal"
 msgstr ""
 
-#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:94
+#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:98
 msgid "the top level"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:362
-#: frontend/src/components/Activities/Activities.vue:425
+#: frontend/src/components/Activities/Activities.vue:395
+#: frontend/src/components/Activities/Activities.vue:458
 msgid "to"
 msgstr ""
 
@@ -13375,7 +13705,7 @@ msgstr ""
 msgid "unlinked_orphan"
 msgstr ""
 
-#: frontend/src/components/Activities/Activities.vue:590
+#: frontend/src/components/Activities/Activities.vue:787
 msgid "unpinned the note"
 msgstr ""
 
@@ -13416,7 +13746,7 @@ msgstr ""
 msgid "youtube"
 msgstr ""
 
-#: crm/api/dashboard.py:103
+#: crm/api/dashboard.py:104
 #, python-brace-format
 msgid "{0} (Customized)"
 msgstr ""
@@ -13471,7 +13801,7 @@ msgstr ""
 msgid "{0} days ago"
 msgstr ""
 
-#: frontend/src/components/DeleteLinkedDocModal.vue:291
+#: frontend/src/components/DeleteLinkedDocModal.vue:296
 #, python-brace-format
 msgid "{0} deleted successfully"
 msgstr ""
@@ -13494,6 +13824,11 @@ msgstr ""
 #: frontend/src/components/Controls/GeolocationControl.vue:122
 #, python-brace-format
 msgid "{0} features"
+msgstr ""
+
+#: frontend/src/components/Activities/Activities.vue:48
+#, python-brace-format
+msgid "{0} files"
 msgstr ""
 
 #: crm/api/digest.py:117
@@ -13676,6 +14011,12 @@ msgstr ""
 msgid "{0} m"
 msgstr ""
 
+#: crm/api/whatsapp_number_change.py:123
+#: frontend/src/composables/whatsappChatElsewhere.js:54
+#, python-brace-format
+msgid "{0} messages"
+msgstr ""
+
 #: frontend/src/utils/index.js:202
 #, python-brace-format
 msgid "{0} minutes ago"
@@ -13706,7 +14047,7 @@ msgstr ""
 msgid "{0} must act on {1}, not {2}"
 msgstr ""
 
-#: frontend/src/components/Settings/ERPNextSettings.vue:569
+#: frontend/src/components/Settings/ERPNextSettings.vue:619
 #, python-brace-format
 msgid "{0} not yet synced"
 msgstr ""
@@ -13821,7 +14162,7 @@ msgstr ""
 msgid "{0} you worked on or opened in the last 7 days"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_lead/crm_lead.py:172
+#: crm/fcrm/doctype/crm_lead/crm_lead.py:179
 #, python-brace-format
 msgid "{0} {1} already exists"
 msgstr ""
