@@ -8,7 +8,7 @@
     :disabled="isWorking"
     @continue="place"
   />
-  <div v-else class="pt-4">
+  <div v-else class="pt-3">
     <div class="flex min-h-10 items-center gap-3">
       <TextInput
         v-model="title"

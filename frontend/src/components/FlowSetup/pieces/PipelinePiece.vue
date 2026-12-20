@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="pt-4">
+  <div ref="root" class="pt-2.5">
     <div class="flex items-start gap-3 py-1.5">
       <span
         class="flex h-7 w-24 shrink-0 items-center text-base text-ink-gray-5"

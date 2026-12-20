@@ -1,5 +1,5 @@
 <template>
-  <div class="pt-4">
+  <div class="pt-1.5">
     <div class="-mx-2 flex flex-wrap gap-x-1 gap-y-0.5">
       <Checkbox
         v-for="branch in BRANCHES"

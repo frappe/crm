@@ -120,7 +120,8 @@
           :inert="Boolean(state.working)"
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
-            <!-- a thin outline sets the piece apart from Flow's lines (its own top space falls inside).
+            <!-- a thin outline sets the piece apart from Flow's lines. Each piece pads its own
+                 top, so its first text or box sits 16px in, as at the sides and bottom.
                  Ready is the end page, not a piece to fill. -->
             <div
               :class="

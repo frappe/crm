@@ -47,7 +47,7 @@
     </template>
     <div
       class="mt-5 flex flex-wrap items-center gap-2"
-      :class="!selected && '-ms-2'"
+      :class="!selected && '-mb-2 -ms-2'"
     >
       <Button
         v-if="selected"

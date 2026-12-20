@@ -1,5 +1,5 @@
 <template>
-  <div class="pt-4">
+  <div class="pt-1.5">
     <TransitionGroup
       tag="div"
       :enter-active-class="RISE_IN"

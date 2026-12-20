@@ -1,5 +1,5 @@
 <template>
-  <div class="pt-4">
+  <div class="pt-0.5">
     <div class="flex min-h-10 items-center gap-3">
       <span class="w-24 shrink-0 text-base text-ink-gray-5">
         {{ __('Allowed on') }}

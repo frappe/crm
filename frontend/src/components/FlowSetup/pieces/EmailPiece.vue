@@ -1,5 +1,5 @@
 <template>
-  <div class="pt-4">
+  <div class="pt-2">
     <EmailConnect v-if="piece.stage === 'connect'" />
     <EmailGmail v-else-if="piece.stage === 'gmail'" />
     <EmailAccountForm v-else-if="piece.stage === 'form'" />

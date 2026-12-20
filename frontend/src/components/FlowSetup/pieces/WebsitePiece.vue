@@ -60,7 +60,7 @@
   </div>
 
   <!-- What I found: every value edits in place -->
-  <div v-else class="pt-4">
+  <div v-else class="pt-1.5">
     <div class="flex h-8 items-center gap-2">
       <h3 class="text-base font-semibold text-ink-gray-9">
         {{ isChange ? __('Your brand') : __('What I found') }}

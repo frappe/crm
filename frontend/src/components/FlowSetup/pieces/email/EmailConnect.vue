@@ -22,7 +22,7 @@
       class="flex flex-wrap items-center gap-2"
       :class="{
         'mt-5': failure || piece.error,
-        '-ms-2': !oneClickButtons.length,
+        '-mb-2 -ms-2': !oneClickButtons.length,
       }"
     >
       <Button
