@@ -12,7 +12,8 @@
           :inert="row.isOpen"
         >
           <div class="min-h-0 overflow-hidden">
-            <!-- the whole row opens its exchange, or reopens the step when it has none.
+            <!-- the whole row opens its exchange, or reopens the step when it has none;
+                 the step a Change set aside switches back to it.
                  The chevron trails the summary, so every label starts at Flow's text
                  edge whether or not its row has an exchange to show. -->
             <div
@@ -252,8 +253,15 @@ function toggle(row) {
 
 function openRow(row) {
   if (row.changing) return
+  if (isSetAside(row)) return setup.cancelChange()
   if (row.messages.length) return toggle(row)
   if (row.canChange) setup.startChange(row.piece)
+}
+
+/* The step left open when a Change began: its line goes back to it, dropping the change. */
+function isSetAside(row) {
+  const resume = state.open?.change && !state.busy && state.open.resume
+  return Boolean(resume) && getPiece(resume)?.section === row.section
 }
 
 /*

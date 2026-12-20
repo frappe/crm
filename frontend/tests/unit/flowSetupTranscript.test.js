@@ -39,8 +39,9 @@ vi.mock('@/components/FlowSetup/steps', () => {
   }
 })
 
-const { default: FlowSetupTranscript } =
-  await import('@/components/FlowSetup/FlowSetupTranscript.vue')
+const { default: FlowSetupTranscript } = await import(
+  '@/components/FlowSetup/FlowSetupTranscript.vue'
+)
 
 let app
 let root
@@ -59,6 +60,7 @@ function mountTranscript({ open, done }) {
     isDone: (key) => done.includes(key),
     status: { data: {} },
     startChange: vi.fn(),
+    cancelChange: vi.fn(),
   }
   root = document.createElement('div')
   document.body.append(root)
@@ -66,7 +68,7 @@ function mountTranscript({ open, done }) {
   app.config.globalProperties.__ = __
   app.provide('flowSetup', setup)
   app.mount(root)
-  return nextTick()
+  return nextTick().then(() => setup)
 }
 
 afterEach(() => {
@@ -106,6 +108,36 @@ describe('FlowSetupTranscript', () => {
     // only the line with an exchange has a chevron, after its summary
     expect(lines[0].querySelector('button[aria-expanded]')).toBeNull()
     expect(lines[1].children[2].getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('switches back to the step a Change set aside from its line', async () => {
+    const setup = await mountTranscript({
+      open: { key: 'website', change: true, resume: 'pipeline' },
+      done: ['website'],
+    })
+    const line = [...root.querySelectorAll('.group')].find(
+      (entry) =>
+        !entry.closest('[inert]') && entry.textContent.includes('pipeline'),
+    )
+    line.click()
+    expect(setup.cancelChange).toHaveBeenCalledOnce()
+  })
+
+  it("opens a line's exchange when no Change set its step aside", async () => {
+    const setup = await mountTranscript({
+      open: { key: 'website', change: true, resume: 'ready' },
+      done: ['website', 'pipeline'],
+    })
+    const line = [...root.querySelectorAll('.group')].find(
+      (entry) =>
+        !entry.closest('[inert]') && entry.textContent.includes('pipeline'),
+    )
+    line.click()
+    await nextTick()
+    expect(setup.cancelChange).not.toHaveBeenCalled()
+    expect(
+      line.querySelector('[aria-expanded]').getAttribute('aria-expanded'),
+    ).toBe('true')
   })
 
   it('sets the open piece apart in an outline', async () => {
