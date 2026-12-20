@@ -82,11 +82,11 @@
         <!-- no leads yet: the column titles stay, with a blank for the List's own "No records" -->
         <template #empty><span /></template>
       </List>
-      <!-- the Leads page's empty state as GenericList lays it out, a third of the way down the body; centred in the part of the list on screen, so some of it goes under the window's fade -->
+      <!-- the Leads page's empty state, a third of the way down the body as GenericList lays it out; centred across the window, so the screen's edge and the fade crop it as they crop the page -->
       <div
         v-if="!rows.length"
         class="absolute inset-y-0 start-0 flex"
-        :style="{ width: shownWidth }"
+        :style="frameSpan"
       >
         <EmptyState
           name="CRM Lead"
@@ -197,30 +197,34 @@ const emptyState = getLeadsEmptyState(leadList)
 const sort = ref([])
 
 /*
- * How much of the list is on screen, in its own pixels: the app is laid out
- * wider than the window and runs off the screen's far edge.
+ * The window's span in the list's own pixels: the app is laid out wider
+ * than the window, so centring across the list alone puts the empty state
+ * past the window's end.
  */
 const body = ref(null)
-const shownWidth = ref('100%')
-function measureShownWidth() {
+const frameSpan = ref({ width: '100%' })
+function measureFrameSpan() {
   const element = body.value
-  if (props.rows.length || !element?.offsetWidth) return
-  const box = element.getBoundingClientRect()
-  const scale = box.width / element.offsetWidth
+  const frame = element?.closest('.setup-preview-open')
+  if (props.rows.length || !frame || !element.offsetWidth) return
+  const list = element.getBoundingClientRect()
+  const box = frame.getBoundingClientRect()
+  const scale = list.width / element.offsetWidth
   const rtl = getComputedStyle(element).direction === 'rtl'
-  const shown = rtl
-    ? box.right
-    : document.documentElement.clientWidth - box.left
-  shownWidth.value = `${Math.min(element.offsetWidth, shown / scale)}px`
+  const start = rtl ? list.right - box.right : box.left - list.left
+  frameSpan.value = {
+    insetInlineStart: `${start / scale}px`,
+    width: `${box.width / scale}px`,
+  }
 }
-onMounted(measureShownWidth)
+onMounted(measureFrameSpan)
 watch(
   () => props.rows.length,
-  () => nextTick(measureShownWidth),
+  () => nextTick(measureFrameSpan),
 )
-useEventListener(window, 'resize', measureShownWidth)
-// the window zooms and slides with CSS transitions: measure where it stops
-useEventListener(document, 'transitionend', measureShownWidth)
+useEventListener(window, 'resize', measureFrameSpan)
+// the window zooms, slides and widens with CSS transitions: measure where it stops
+useEventListener(document, 'transitionend', measureFrameSpan)
 
 const records = computed(() =>
   props.rows.map((item, index) => ({ key: item.key, item, index })),

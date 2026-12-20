@@ -276,8 +276,11 @@ describe('PreviewLeads', () => {
     expect(state.dataset.top).toBeUndefined()
   })
 
-  it('centres the empty state in the part of the list on screen', async () => {
-    // the list is 1000px wide, drawn at half size from 100px: 300px of the 400px screen
+  it('centres the empty state across the window, not the part on screen', async () => {
+    // the list is 1000px wide, drawn at half size from 100px; the window runs from 76px to 476px
+    const frame = document.createElement('div')
+    frame.className = 'setup-preview-open'
+    frame.getBoundingClientRect = () => ({ left: 76, right: 476, width: 400 })
     const spies = [
       vi
         .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
@@ -285,15 +288,16 @@ describe('PreviewLeads', () => {
       vi
         .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
         .mockReturnValue({ left: 100, right: 600, width: 500 }),
-      vi
-        .spyOn(document.documentElement, 'clientWidth', 'get')
-        .mockReturnValue(400),
     ]
-    const state = mount(PreviewLeads, { rows: [] }).querySelector(
-      '[data-slot="empty-state"]',
-    )
+    const root = document.createElement('div')
+    frame.append(root)
+    app = createApp({ render: () => h(PreviewLeads, { rows: [] }) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
     await nextTick()
-    expect(state.parentElement.style.width).toBe('600px')
+    const span = root.querySelector('[data-slot="empty-state"]').parentElement
+    expect(span.style.insetInlineStart).toBe('-48px')
+    expect(span.style.width).toBe('800px')
     spies.forEach((spy) => spy.mockRestore())
   })
 
