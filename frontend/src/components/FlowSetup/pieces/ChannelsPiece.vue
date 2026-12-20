@@ -1,16 +1,27 @@
 <template>
   <div class="pt-2">
-    <div class="-mx-2 flex flex-wrap gap-x-1 gap-y-0.5">
-      <Checkbox
+    <!-- chips pulled 8px in, so their 8px corners sit concentric with the outline's 16px -->
+    <div class="-ms-2 flex flex-wrap items-center gap-1.5">
+      <Button
         v-for="branch in BRANCHES"
         :key="branch.key"
-        v-model="picked[branch.key]"
-        class="fill-part"
-        padded
-        size="md"
+        :variant="picked[branch.key] ? 'subtle' : 'outline'"
+        :class="picked[branch.key] && 'border border-transparent'"
+        :aria-pressed="picked[branch.key]"
         :label="branch.label()"
-        @update:model-value="fromSite = false"
-      />
+        @click="toggle(branch.key)"
+      >
+        <template #prefix>
+          <img
+            v-if="branch.key === 'form' && favicon"
+            :src="favicon"
+            alt=""
+            class="size-4 rounded-sm object-contain"
+            @error="faviconFailed = true"
+          />
+          <component :is="ICONS[branch.key]" v-else class="size-4" />
+        </template>
+      </Button>
       <Tooltip
         v-for="channel in LATER"
         :key="channel.key"
@@ -18,11 +29,15 @@
       >
         <!-- a disabled control takes no hover: the wrapper shows the tooltip -->
         <div>
-          <Checkbox padded size="md" disabled :model-value="false">
-            <template #label>
-              {{ __('{0} · later', [channel.label()]) }}
+          <Button
+            variant="ghost"
+            disabled
+            :label="__('{0} · later', [channel.label()])"
+          >
+            <template #prefix>
+              <component :is="channel.icon" class="size-4" />
             </template>
-          </Checkbox>
+          </Button>
         </div>
       </Tooltip>
     </div>
@@ -33,7 +48,7 @@
         )
       }}
     </p>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <div class="-mb-2 -ms-2 mt-5 flex flex-wrap items-center gap-2">
       <Button
         variant="solid"
         :label="count ? __('Continue') : __('None of these yet')"
@@ -60,13 +75,23 @@
 <script setup>
 import { BRANCHES } from '../steps'
 import { isTickedFromSite } from '../website'
-import { Button, Checkbox, Tooltip } from 'frappe-ui'
-import { computed, inject, reactive, ref, watch } from 'vue'
+import EmailIcon from '@/components/Icons/EmailIcon.vue'
+import FileSpreadsheetIcon from '@/components/Icons/FileSpreadsheetIcon.vue'
+import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
+import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+import { Button, Tooltip } from 'frappe-ui'
+import { computed, h, inject, reactive, ref, watch } from 'vue'
+
+const ICONS = {
+  email: EmailIcon,
+  form: () => h('span', { class: 'lucide-globe' }),
+  import: FileSpreadsheetIcon,
+}
 
 // shown so people know they are coming; follow-up tickets build them
 const LATER = [
-  { key: 'whatsapp', label: () => __('WhatsApp') },
-  { key: 'calls', label: () => __('Calls') },
+  { key: 'whatsapp', label: () => __('WhatsApp'), icon: WhatsAppIcon },
+  { key: 'calls', label: () => __('Calls'), icon: PhoneIcon },
 ]
 
 const setup = inject('flowSetup')
@@ -87,6 +112,21 @@ const fromSite = ref(
   !state.open.change && isTickedFromSite(setup, setupPreview.channels),
 )
 const showElsewhere = ref(false)
+
+// the website piece's favicon, or a globe when there is none or it fails to load
+const faviconFailed = ref(false)
+const favicon = computed(
+  () => !faviconFailed.value && setupPreview.brand.favicon,
+)
+watch(
+  () => setupPreview.brand.favicon,
+  () => (faviconFailed.value = false),
+)
+
+function toggle(key) {
+  picked[key] = !picked[key]
+  fromSite.value = false
+}
 
 const count = computed(() => BRANCHES.filter((b) => picked[b.key]).length)
 const hint = computed(() => {
