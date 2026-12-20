@@ -64,6 +64,8 @@ describe('welcome story brand and cursor', () => {
     expect(STORY_SITE).toBe('frappe.io')
     expect(STORY_BRAND).toMatchObject({ name: 'Frappe', mark: false })
     expect(STORY_BRAND.logo).toContain('frappe-logo.png')
+    // the file is a full square; the preview rounds it like frappe.io's icon
+    expect(STORY_BRAND.rounded).toBe(true)
   })
 
   it('points at the element each beat changes', () => {

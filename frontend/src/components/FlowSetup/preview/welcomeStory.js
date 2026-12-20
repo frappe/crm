@@ -147,11 +147,14 @@ export function getStoryTeam(frame) {
 /* The story's company, whatever the site's own brand is: Flow reads frappe.io and brings in Frappe. */
 export const STORY_SITE = 'frappe.io'
 const FRAPPE_LOGO = '/assets/frappe/images/frappe-logo.png'
+export const ROUNDED_ICON = 'overflow-hidden rounded-[22%]'
 export const STORY_BRAND = {
   name: 'Frappe',
   logo: FRAPPE_LOGO,
   favicon: FRAPPE_LOGO,
   mark: false,
+  // the file is a full square: round it as frappe.io's own icon is
+  rounded: true,
 }
 
 /* What the cursor's label says, and the element it points at, per beat. */

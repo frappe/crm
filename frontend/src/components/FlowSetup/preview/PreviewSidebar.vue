@@ -31,6 +31,7 @@
               :key="brand.logo"
               :model-value="brand"
               class="h-6 max-w-12 flex-shrink-0"
+              :class="brand.rounded && ROUNDED_ICON"
             />
           </Transition>
           <div
@@ -124,6 +125,7 @@
 
 <script setup>
 import { SWAP } from './previewCamera'
+import { ROUNDED_ICON } from './welcomeStory'
 import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'

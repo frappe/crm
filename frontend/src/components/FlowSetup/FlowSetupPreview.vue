@@ -34,6 +34,7 @@
             v-if="tabBrand.favicon"
             :src="tabBrand.favicon"
             class="size-full object-contain"
+            :class="tabBrand.rounded && ROUNDED_ICON"
           />
           <Avatar
             v-else-if="tabBrand.mark"
@@ -199,6 +200,7 @@ import {
 } from './preview/previewCamera'
 import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
 import {
+  ROUNDED_ICON,
   STORY_BRAND,
   STORY_DONE,
   STORY_SITE,
