@@ -12,7 +12,6 @@ const HOLD = 3000
 const PAUSE = 4000
 const GLOW = 600
 const TICK = 50
-const SAMPLE_SITE = 'brightdesk.in'
 
 // when each change starts, and how far apart its rows or people come in (ms)
 const BRAND_AT = 800
@@ -145,23 +144,14 @@ export function getStoryTeam(frame) {
   }))
 }
 
-/* The site Flow reads: the one guessed from the user's email, else a sample. */
-export function getStorySite(suggested) {
-  return suggested || SAMPLE_SITE
-}
-
-/*
- * The brand the story brings in, named after the site it reads (the email's
- * domain): not the brand saved on the site, which a restarted setup has changed.
- */
-export function getStoryBrand(site) {
-  const name = site.replace(/^www\./, '').split('.')[0]
-  return {
-    name: name.charAt(0).toUpperCase() + name.slice(1),
-    logo: '',
-    favicon: '',
-    mark: true,
-  }
+/* The story's company, whatever the site's own brand is: Flow reads frappe.io and brings in Frappe. */
+export const STORY_SITE = 'frappe.io'
+const FRAPPE_LOGO = '/assets/frappe/images/frappe-favicon.svg'
+export const STORY_BRAND = {
+  name: 'Frappe',
+  logo: FRAPPE_LOGO,
+  favicon: FRAPPE_LOGO,
+  mark: false,
 }
 
 /* What the cursor's label says, and the element it points at, per beat. */

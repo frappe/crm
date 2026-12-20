@@ -5,12 +5,12 @@ vi.mock('frappe-ui', () => ({}))
 const {
   STORY_DONE,
   createWelcomeStory,
-  getStoryBrand,
   getStoryCursor,
   getStoryFrame,
   getStoryRows,
-  getStorySite,
   getStoryTeam,
+  STORY_BRAND,
+  STORY_SITE,
 } = await import('@/components/FlowSetup/preview/welcomeStory')
 
 describe('welcome story frames', () => {
@@ -60,18 +60,10 @@ describe('welcome story frames', () => {
 })
 
 describe('welcome story brand and cursor', () => {
-  it('reads the suggested website, else a sample', () => {
-    expect(getStorySite('acme.com')).toBe('acme.com')
-    expect(getStorySite('')).toBe('brightdesk.in')
-  })
-
-  it('names the brand after the site it reads', () => {
-    expect(getStoryBrand('www.acme.co.in')).toMatchObject({
-      name: 'Acme',
-      mark: true,
-    })
-    // never the brand saved on the site: a restarted setup has changed it
-    expect(getStoryBrand('frappe.io')).toMatchObject({ name: 'Frappe' })
+  it("tells Frappe's story whatever the site's own brand is", () => {
+    expect(STORY_SITE).toBe('frappe.io')
+    expect(STORY_BRAND).toMatchObject({ name: 'Frappe', mark: false })
+    expect(STORY_BRAND.logo).toContain('frappe-favicon.svg')
   })
 
   it('points at the element each beat changes', () => {

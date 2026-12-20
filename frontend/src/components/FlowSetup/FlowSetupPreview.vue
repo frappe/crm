@@ -199,11 +199,11 @@ import {
 } from './preview/previewCamera'
 import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
 import {
+  STORY_BRAND,
   STORY_DONE,
-  getStoryBrand,
+  STORY_SITE,
   getStoryCursor,
   getStoryRows,
-  getStorySite,
   getStoryTeam,
 } from './preview/welcomeStory'
 import { usersStore } from '@/stores/users'
@@ -242,8 +242,6 @@ const props = defineProps({
   story: { type: Object, default: null },
   /** "Set up with Flow" is hovered or pressed: the welcome window comes forward. */
   forward: { type: Boolean, default: false },
-  /** The website the welcome story reads: the one guessed from the user's email. */
-  site: { type: String, default: '' },
   /** How far the pane reaches back into the chat column, in px, for a wide piece (FlowSetup.vue). */
   reach: { type: Number, default: 0 },
 })
@@ -375,15 +373,14 @@ const formStyle = computed(() => getSceneStyle(formZoom.value, false))
  * the user's own CRM while it glides in, then fades it out.
  */
 const frame = computed(() => props.story ?? STORY_DONE)
-const storySite = computed(() => getStorySite(props.site))
-const storyBrand = computed(() => getStoryBrand(storySite.value))
+const storyBrand = STORY_BRAND
 const UNBRANDED = { name: '', logo: '', favicon: '' }
 const welcomeBrand = computed(() =>
-  frame.value.brand ? storyBrand.value : UNBRANDED,
+  frame.value.brand ? storyBrand : UNBRANDED,
 )
 const tabBrand = computed(() => {
   if (props.welcome) return welcomeBrand.value
-  return sampleLayer.value ? storyBrand.value : brand.value
+  return sampleLayer.value ? storyBrand : brand.value
 })
 const doneRows = getStoryRows(STORY_DONE)
 
@@ -504,10 +501,7 @@ if (props.welcome) {
 const cursor = ref(null)
 function aim() {
   if (!props.welcome || !frame.value.beat) return
-  const { label, target, pressed } = getStoryCursor(
-    frame.value,
-    storySite.value,
-  )
+  const { label, target, pressed } = getStoryCursor(frame.value, STORY_SITE)
   const element = root.value?.querySelector(target)
   if (!element) return
   const spot = element.getBoundingClientRect()
@@ -527,7 +521,6 @@ watch(
     () => frame.value.beat,
     () => frame.value.rows,
     () => frame.value.pressed,
-    storySite,
   ],
   aim,
   { flush: 'post' },

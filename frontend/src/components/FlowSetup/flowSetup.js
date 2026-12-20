@@ -369,14 +369,13 @@ export function createFlowSetup({
   }
 
   /*
-   * A reload after a piece made leads, or guided Setup's sample leads: the
-   * preview shows the CRM's newest leads. Asked once there are some: an inbox
-   * still syncing has none yet.
+   * The CRM's newest leads, for the preview: after a reload the rows a piece
+   * drew are gone, and the site may have leads already (guided Setup's
+   * samples, a form). Asked until there are some: an inbox still syncing has
+   * none yet.
    */
   async function loadPreviewLeads() {
-    const madeLeads = LEAD_STEPS.some((step) => state.steps[step] === 'done')
-    const hasLeads = madeLeads || hasSampleData.value
-    if (leadsAsked || !hasLeads || setupPreview.leads.length) return
+    if (leadsAsked || setupPreview.leads.length) return
     leadsAsked = true
     try {
       const leads = await call('frappe.client.get_list', {
@@ -522,7 +521,6 @@ export function createFlowSetup({
 // sample data the user was never asked about: there was none
 const NOT_ASKED = 'none'
 // pieces that make leads, and how many of them the preview shows after a reload
-const LEAD_STEPS = ['email', 'import']
 const PREVIEW_LEADS = 5
 const LOCAL_STEPS_KEY = 'crm-flow-setup-local-steps'
 

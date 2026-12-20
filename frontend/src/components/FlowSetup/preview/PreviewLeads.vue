@@ -83,7 +83,7 @@
         <template #empty>
           <div class="flex flex-col px-3">
             <div
-              class="flex h-10 items-center border-b border-outline-gray-1 ps-10 text-base text-ink-gray-5"
+              class="flex h-10 items-center border-b border-outline-gray-1 ps-7 text-base text-ink-gray-5"
             >
               {{ emptyState.title }}
             </div>

@@ -398,11 +398,13 @@ describe('preview leads after a reload', () => {
     expect(listCalls()).toHaveLength(2)
   })
 
-  it('asks for none before a piece made leads', async () => {
+  it("shows the site's leads before a piece made any: samples, a form", async () => {
     lists = [LEADS]
-    start({ setup_mode: 'flow', setup_steps: { website: 'done' } })
-    await nextTick()
-    expect(listCalls()).toHaveLength(0)
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    await vi.waitFor(() => expect(setup.setupPreview.leads).toHaveLength(1))
   })
 })
 
