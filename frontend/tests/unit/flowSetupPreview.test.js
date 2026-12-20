@@ -198,6 +198,15 @@ describe('previewCamera', () => {
     // before the first measure the clear part is not known yet: the window's width
     expect(getSceneStyle(1, false, -120).width).toBe('100%')
   })
+
+  it("draws the sample deal at 1:1, as wide as the clear part, with Flow's cursor on its status menu", () => {
+    expect(REGIONS.status).toMatchObject({ page: 'deal', zoom: 1, fill: true })
+    expect(getVeilStyle('status')).toBeNull()
+    // 1440: 528 clear pixels; the status button sits near the header's end
+    const spot = getSpot('status', { zoom: 1, clear: 528, height: 700 })
+    expect(spot.x).toBeCloseTo(448.8)
+    expect(spot.y).toBeLessThan(40)
+  })
 })
 
 describe('previewRows', () => {
