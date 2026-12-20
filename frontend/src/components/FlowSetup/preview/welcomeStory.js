@@ -146,7 +146,7 @@ export function getStoryTeam(frame) {
 
 /* The story's company, whatever the site's own brand is: Flow reads frappe.io and brings in Frappe. */
 export const STORY_SITE = 'frappe.io'
-const FRAPPE_LOGO = '/assets/frappe/images/frappe-favicon.svg'
+const FRAPPE_LOGO = '/assets/frappe/images/frappe-logo.png'
 export const STORY_BRAND = {
   name: 'Frappe',
   logo: FRAPPE_LOGO,

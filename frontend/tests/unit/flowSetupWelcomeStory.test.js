@@ -63,7 +63,7 @@ describe('welcome story brand and cursor', () => {
   it("tells Frappe's story whatever the site's own brand is", () => {
     expect(STORY_SITE).toBe('frappe.io')
     expect(STORY_BRAND).toMatchObject({ name: 'Frappe', mark: false })
-    expect(STORY_BRAND.logo).toContain('frappe-favicon.svg')
+    expect(STORY_BRAND.logo).toContain('frappe-logo.png')
   })
 
   it('points at the element each beat changes', () => {
