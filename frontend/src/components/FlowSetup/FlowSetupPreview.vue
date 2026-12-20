@@ -113,6 +113,7 @@
       :y="cursor.y"
       :label="cursor.label"
       :pressed="cursor.pressed"
+      :flip="cursor.flip"
       :shown="Boolean(frame.beat)"
     />
 
@@ -173,6 +174,8 @@ import PreviewForm from './preview/PreviewForm.vue'
 import { useApplyPlay } from './preview/applyPlay'
 import {
   EASE,
+  FADE,
+  PILL,
   REGIONS,
   getAppWidth,
   getBoxPlace,
@@ -497,11 +500,15 @@ function aim() {
   // just inside the element's start edge, where its avatar or logo is
   const inset = Math.min(24, spot.width / 2)
   const rtl = getComputedStyle(element).direction === 'rtl'
+  const x = (rtl ? spot.right - inset : spot.left + inset) - origin.left
+  // the window runs off the right edge: the cursor stays left of its fade, its pill too
+  const clear = origin.width - FADE
   cursor.value = {
-    x: Math.round((rtl ? spot.right - inset : spot.left + inset) - origin.left),
+    x: Math.round(Math.min(x, clear)),
     y: Math.round(spot.top - origin.top + spot.height / 2),
     label,
     pressed,
+    flip: x + PILL > clear,
   }
 }
 watch(
@@ -559,8 +566,14 @@ const boxStyle = computed(() => {
     height,
   }
   if (!glide.value) return style
-  const { x, y, width: fromWidth, height: fromHeight, moving, hidden } =
-    glide.value
+  const {
+    x,
+    y,
+    width: fromWidth,
+    height: fromHeight,
+    moving,
+    hidden,
+  } = glide.value
   return {
     ...style,
     width: fromWidth ? `${fromWidth}px` : style.width,

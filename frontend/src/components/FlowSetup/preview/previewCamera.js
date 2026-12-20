@@ -10,7 +10,7 @@
  */
 // the frame's padding (!py-10 !ps-10), the right fade and the page header above the welcome
 const INSET = 40
-const FADE = 80
+export const FADE = 80
 const HEADER = 48
 // the bar above the pane's window; it sits partly in the frame's top padding
 const BAR_TOP = 20
@@ -220,7 +220,8 @@ export function getSpot(key, { zoom, clear, height }) {
   // the pill goes left of the pointer when it would run into the fade
   return { ...spot, flip: spot.x + PILL > clear }
 }
-const PILL = 240
+// the cursor's pill, about as wide as its longest label
+export const PILL = 240
 
 /*
  * The veil over everything but the region, in scene pixels: a very thick
