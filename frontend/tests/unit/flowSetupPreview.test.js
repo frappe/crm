@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('frappe-ui', () => ({}))
 
 const {
+  BAR_STYLE,
   CHAT_SHARE,
   REGIONS,
   getAppWidth,
@@ -77,17 +78,30 @@ describe('previewCamera', () => {
 
   it('sets the welcome window in the right column the way the pane sets its own', () => {
     // 1440: the box starts the 60% column, its window 40px in, and runs off the right edge
-    const place = { left: 0, top: 20, width: 1336, height: 'calc(100% - 20px)' }
     expect(
       getBoxPlace({ welcome: true, viewWidth: 1440, viewHeight: 900 }),
-    ).toEqual(place)
+    ).toEqual({ left: 0, top: 20, width: 1336, height: 'calc(100% - 20px)' })
+    // the pane's box fills the pane: its window starts 40px down, just under the bar
     expect(
       getBoxPlace({ welcome: false, viewWidth: 1440, viewHeight: 900 }),
-    ).toEqual(place)
+    ).toEqual({ left: 0, top: 0, width: 1336, height: 'calc(100% - 0px)' })
     // from lg up: the window stays beside the text
     expect(
       getBoxPlace({ welcome: true, viewWidth: WELCOME_SPLIT, viewHeight: 768 }),
     ).toMatchObject({ left: 0, top: 20 })
+  })
+
+  it("keeps the bar 12px above the pane's window, its 20px line on the chat's first line", () => {
+    // the bar rides in the box: its bottom edge 28px down, 12px above the window's top edge (40px down)
+    expect(BAR_STYLE).toEqual({ bottom: 'calc(100% - 28px)' })
+    for (const viewWidth of [1280, 1440, 1920]) {
+      const { top } = getBoxPlace({
+        welcome: false,
+        viewWidth,
+        viewHeight: 800,
+      })
+      expect(top + 28 - 20).toBe(8)
+    }
   })
 
   it('puts the welcome window under the text on a narrow screen, 24px in, off the right and the bottom', () => {
@@ -111,14 +125,14 @@ describe('previewCamera', () => {
   })
 
   it("starts the pane's glide at the welcome window's place, by its start edge", () => {
-    // 1440: the welcome's box at the right column (576), the pane's under its bar (792, 48 + 20)
+    // 1440: the welcome's box at the right column (576), the pane's at the pane's top (792, under the 48px header)
     const from = { left: 576, top: 20, width: 1336, height: 880 }
-    const rect = { left: 792, right: 2128, top: 68 }
-    expect(getGlideStart(from, rect, false)).toEqual({ x: -216, y: -48 })
+    const rect = { left: 792, right: 2128, top: 48 }
+    expect(getGlideStart(from, rect, false)).toEqual({ x: -216, y: -28 })
     // RTL: the columns swap and the box keeps its right edge (864 on the welcome, 648 in the pane)
     const rtlFrom = { left: -472, top: 20, width: 1336, height: 880 }
-    const rtlRect = { left: -688, right: 648, top: 68 }
-    expect(getGlideStart(rtlFrom, rtlRect, true)).toEqual({ x: 216, y: -48 })
+    const rtlRect = { left: -688, right: 648, top: 48 }
+    expect(getGlideStart(rtlFrom, rtlRect, true)).toEqual({ x: 216, y: -28 })
   })
 
   it("sizes the cursor's pill by its label, so the welcome flips it only near the fade", () => {

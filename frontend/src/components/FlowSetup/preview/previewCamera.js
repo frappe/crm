@@ -12,17 +12,25 @@
 const INSET = 40
 export const FADE = 80
 const HEADER = 48
-// the bar above the pane's window; it sits partly in the frame's top padding
-const BAR_TOP = 20
+// the welcome window's top in its column
+const WELCOME_TOP = 20
+/*
+ * The bar above the pane's window (FlowSetupPreview) rides in the box, in the
+ * frame's top padding: its bottom edge BAR_GAP above the window's top edge.
+ * The box's top puts the bar's 20px line 8px down the pane, on the chat's first line.
+ */
+const BAR_GAP = 12
+const PANE_TOP = 8 + 20 + BAR_GAP - INSET
+export const BAR_STYLE = { bottom: `calc(100% - ${INSET - BAR_GAP}px)` }
 
 // from this screen width (Tailwind's lg) the welcome sets its window beside the text, not under it
 export const WELCOME_SPLIT = 1024
 
 /**
  * The box the frame draws the window in, in px. Every window runs off the
- * screen's right edge and fades there. The pane's fills the pane under its
- * bar; the welcome's fills the right column the same way, so the glide
- * between them only moves it. On a narrow screen the welcome's window sits
+ * screen's right edge and fades there. The pane's fills the pane, its window
+ * just under the bar; the welcome's fills the right column the same way, so
+ * the glide between them only moves it. On a narrow screen the welcome's window sits
  * under the text and runs off the bottom too.
  */
 export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
@@ -36,12 +44,8 @@ export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
       height: `${viewHeight - HEADER}px`,
     }
   }
-  return {
-    left: 0,
-    top: BAR_TOP,
-    width,
-    height: `calc(100% - ${BAR_TOP}px)`,
-  }
+  const top = welcome ? WELCOME_TOP : PANE_TOP
+  return { left: 0, top, width, height: `calc(100% - ${top}px)` }
 }
 
 /**

@@ -105,6 +105,30 @@
           />
         </div>
       </SetupPreviewFrame>
+      <!-- just above the window, riding with it: what it shows, whether that is a draft, and where the setting is kept -->
+      <div
+        v-if="!welcome"
+        class="absolute inset-x-0 flex h-5 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
+        :class="glide && 'opacity-0'"
+        :style="BAR_STYLE"
+      >
+        <span class="truncate text-base text-ink-gray-5">
+          {{ __('Your CRM · {0}', [bar.title]) }}
+        </span>
+        <Badge v-if="bar.draft" theme="amber" :label="__('Draft')" />
+        <span
+          v-if="bar.stored"
+          class="flex shrink-0 items-center gap-1 text-base text-ink-gray-5"
+        >
+          <span class="lucide-settings size-4" aria-hidden="true" />
+          {{ __('Settings') }}
+          <span
+            class="lucide-chevron-right size-4 text-ink-gray-4 rtl:rotate-180"
+            aria-hidden="true"
+          />
+          {{ bar.stored }}
+        </span>
+      </div>
     </div>
 
     <FlowSetupCursor
@@ -123,29 +147,6 @@
       class="pointer-events-none absolute inset-y-0 end-0 z-40 w-20 bg-gradient-to-l from-surface-base transition-opacity duration-300 rtl:bg-gradient-to-r"
       :class="expanded && 'opacity-0'"
     />
-    <!-- above the window: what it shows, whether that is a draft, and where the setting is kept -->
-    <div
-      v-if="!welcome"
-      class="absolute inset-x-0 top-0 flex h-9 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
-      :class="glide && 'opacity-0'"
-    >
-      <span class="truncate text-base text-ink-gray-5">
-        {{ __('Your CRM · {0}', [bar.title]) }}
-      </span>
-      <Badge v-if="bar.draft" theme="amber" :label="__('Draft')" />
-      <span
-        v-if="bar.stored"
-        class="flex shrink-0 items-center gap-1 text-base text-ink-gray-5"
-      >
-        <span class="lucide-settings size-4" aria-hidden="true" />
-        {{ __('Settings') }}
-        <span
-          class="lucide-chevron-right size-4 text-ink-gray-4 rtl:rotate-180"
-          aria-hidden="true"
-        />
-        {{ bar.stored }}
-      </span>
-    </div>
     <!-- under the window: what Flow is doing, then Done -->
     <div
       v-if="!welcome"
@@ -173,6 +174,7 @@ import PreviewApp from './preview/PreviewApp.vue'
 import PreviewForm from './preview/PreviewForm.vue'
 import { useApplyPlay } from './preview/applyPlay'
 import {
+  BAR_STYLE,
   EASE,
   FADE,
   REGIONS,
