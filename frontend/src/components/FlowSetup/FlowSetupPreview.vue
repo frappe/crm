@@ -11,6 +11,7 @@
       class="flow-setup-window absolute start-0 top-0"
       :class="[
         expanded && 'flow-setup-window-expanded',
+        (welcome || glide) && 'flow-setup-window-fit',
         glide && 'z-40',
         arriveFrom && 'flow-setup-preview-arrived',
         welcome &&
@@ -110,8 +111,9 @@
       :shown="Boolean(frame.beat)"
     />
 
-    <!-- the left edge stays crisp; the window runs off the screen's right edge and fades there -->
+    <!-- the pane's window runs off the screen's right edge and fades there; the welcome's ends inside it -->
     <div
+      v-if="!welcome"
       aria-hidden="true"
       class="pointer-events-none absolute inset-y-0 end-0 z-40 w-20 bg-gradient-to-l from-surface-base transition-opacity duration-300 rtl:bg-gradient-to-r"
       :class="expanded && 'opacity-0'"
@@ -184,6 +186,7 @@ import {
   getClearWidth,
   getEmptyRegionKey,
   getFormZoom,
+  getGlideStart,
   getRegionKey,
   getSceneStyle,
   getSpot,
@@ -485,6 +488,7 @@ function place() {
   emit('place', {
     left: rect.left,
     top: rect.top,
+    width: rect.width,
     fadeTop: rootRect.bottom - rootRect.height * 0.4,
   })
 }
@@ -538,10 +542,12 @@ onMounted(() => {
   const from = props.arriveFrom
   if (props.welcome || !from) return
   const rect = box.value.getBoundingClientRect()
+  const rtl = getComputedStyle(box.value).direction === 'rtl'
   sampleLayer.value = true
+  // starts as wide as the welcome's window, and widens as it moves
   glide.value = {
-    x: from.left - rect.left,
-    y: from.top - rect.top,
+    ...getGlideStart(from, rect, rtl),
+    width: from.width,
     moving: false,
   }
   if (reducedMotion.value)
@@ -575,16 +581,19 @@ const boxStyle = computed(() => {
     height,
   }
   if (!glide.value) return style
-  const { x, y, moving, hidden } = glide.value
+  const { x, y, width: from, moving, hidden } = glide.value
   return {
     ...style,
+    width: from ? `${from}px` : style.width,
     transform: x || y ? `translate(${x}px, ${y}px)` : undefined,
     opacity: hidden ? 0 : 1,
     transition: !moving
       ? 'none'
       : reducedMotion.value
         ? 'opacity 200ms ease-out'
-        : 'transform 500ms cubic-bezier(.2,.8,.2,1)',
+        : ['transform', 'width']
+            .map((property) => `${property} 500ms cubic-bezier(.2,.8,.2,1)`)
+            .join(', '),
   }
 })
 
@@ -634,6 +643,18 @@ function slugOf(title) {
  */
 .flow-setup-window :deep([data-slot='setup-preview-layer']) {
   display: none;
+}
+/*
+ * The welcome's window, and the pane's while it glides in from there, ends
+ * inside the screen: its end side is bordered and rounded too, and the app
+ * is laid out as wide as the window (the frame draws it at 1:1).
+ */
+.flow-setup-window-fit :deep([data-slot='setup-preview-window']) {
+  border-inline-end-width: 1px;
+  border-radius: var(--radius-8);
+}
+.flow-setup-window-fit :deep([data-slot='setup-preview-drawing']) {
+  width: 100% !important;
 }
 /*
  * "Open your CRM" grows the window to the screen at 1:1: laid out a screen

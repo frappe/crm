@@ -16,10 +16,10 @@ const HEADER = 48
 const BAR_TOP = 20
 
 /**
- * The box the frame draws the window in, in px. Both copies are as wide as
- * from the welcome window's left edge to the screen's right edge, so the
- * hand-over is a move and nothing more. The welcome's runs off the bottom of
- * the screen; the pane's fills the pane under its bar and runs off the right.
+ * The box the frame draws the window in, in px. The welcome's window is
+ * centred, ends inside the screen on the right and runs off the bottom. The
+ * pane's is as wide as from the welcome window's left edge to the screen's
+ * right edge: it fills the pane under its bar and runs off the right.
  */
 export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
   const windowLeft = Math.max(24, Math.round((viewWidth - 1152) / 2))
@@ -35,18 +35,31 @@ export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
   return {
     left: windowLeft - INSET,
     top: -INSET,
-    width,
+    width: viewWidth - 2 * windowLeft + INSET,
     height: `${viewHeight - HEADER}px`,
+  }
+}
+
+/**
+ * Where the pane's window starts its glide, as an offset from its own place:
+ * the welcome window's place (`from`). The box keeps its start edge as it
+ * widens, so in RTL the offset is between the right edges.
+ */
+export function getGlideStart(from, rect, rtl) {
+  return {
+    x: rtl ? from.left + from.width - rect.right : from.left - rect.left,
+    y: from.top - rect.top,
   }
 }
 
 /**
  * The width the frame lays the app out at. SetupPreviewFrame draws it at
  * width × 0.92 / 0.75 / appWidth: this keeps the app at 1:1, about 23% wider
- * than the window, so its far side runs off the screen.
+ * than the box, so its far side runs off the screen. The welcome's window
+ * lays it out only as wide as itself (FlowSetupPreview's fit style).
  */
 export function getAppWidth(boxWidth) {
-  return Math.round(((boxWidth - INSET) * 0.92) / 0.75)
+  return Math.round((boxWidth * 0.92) / 0.75)
 }
 
 /**

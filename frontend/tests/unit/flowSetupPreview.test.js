@@ -10,6 +10,7 @@ const {
   getChatInset,
   getClearWidth,
   getFormZoom,
+  getGlideStart,
   getReach,
   getRegionKey,
   getZoom,
@@ -72,23 +73,18 @@ describe('previewCamera', () => {
     expect(REGIONS.overview).toEqual({ sidebar: 'open', zoom: 1 })
   })
 
-  it('runs the welcome window off the bottom of the screen', () => {
-    // the window starts at the centred column's left edge (144 at 1440)
+  it('centres the welcome window: it ends inside the screen and runs off the bottom', () => {
+    // the window spans the centred column, 144 to 1296 at 1440, after the frame's 40px start padding
     expect(
       getBoxPlace({ welcome: true, viewWidth: 1440, viewHeight: 900 }),
-    ).toEqual({ left: 104, top: -40, width: 1336, height: '852px' })
-    // a narrow screen keeps 24px on the left
+    ).toEqual({ left: 104, top: -40, width: 1192, height: '852px' })
+    // a narrow screen keeps 24px on both sides
     expect(
       getBoxPlace({ welcome: true, viewWidth: 1000, viewHeight: 800 }),
-    ).toMatchObject({ left: -16, width: 1016 })
+    ).toMatchObject({ left: -16, width: 992 })
   })
 
-  it("draws the pane's window as wide as the welcome's, off the screen's right edge", () => {
-    const welcome = getBoxPlace({
-      welcome: true,
-      viewWidth: 1440,
-      viewHeight: 900,
-    })
+  it("draws the pane's window from the welcome's left edge off the screen's right edge", () => {
     const pane = getBoxPlace({
       welcome: false,
       viewWidth: 1440,
@@ -100,17 +96,22 @@ describe('previewCamera', () => {
       width: 1336,
       height: 'calc(100% - 20px)',
     })
-    // the glide is a move only
-    expect(pane.width).toBe(welcome.width)
     // a wide piece's pane starts 68px further left and still runs off the edge
     const paneStart = 1440 * CHAT_SHARE - getReach('form', 1440 * CHAT_SHARE)
     expect(paneStart + pane.width).toBeGreaterThan(1440)
   })
 
-  it('lays the app out about 23% wider than the window, so it shows at 1:1', () => {
-    // the window is the box less the frame's 40px start padding
-    expect(getAppWidth(1336)).toBe(1590)
-    expect(getAppWidth(1336) / 1296).toBeCloseTo(0.92 / 0.75)
+  it("starts the pane's glide at the welcome window's place, by its start edge", () => {
+    const from = { left: 104, top: 412, width: 1192 }
+    const rect = { left: 752, right: 2088, top: 68 }
+    expect(getGlideStart(from, rect, false)).toEqual({ x: -648, y: 344 })
+    // RTL: the box keeps its right edge as it widens
+    expect(getGlideStart(from, rect, true)).toEqual({ x: -792, y: 344 })
+  })
+
+  it('lays the app out about 23% wider than the box, so the frame draws it at 1:1', () => {
+    expect(getAppWidth(1336)).toBe(1639)
+    expect(getAppWidth(1336) / 1336).toBeCloseTo(0.92 / 0.75)
   })
 
   it('ends the clear part at the right fade, and grows it with the reach', () => {
