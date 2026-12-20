@@ -14,8 +14,9 @@
           <div class="min-h-0 overflow-hidden">
             <!-- the whole row opens its exchange, or reopens the step when it has none -->
             <div
-              class="group -ms-2 flex h-9 items-center gap-1 text-base"
+              class="group flex h-9 items-center gap-1 text-base"
               :class="{
+                '-ms-2': hasLane,
                 'cursor-pointer': row.messages.length || row.canChange,
               }"
               @click="openRow(row)"
@@ -32,8 +33,8 @@
                 :aria-expanded="Boolean(expanded[row.id])"
                 @click.stop="toggle(row)"
               />
-              <!-- after a reload a step has no exchange to show: keep its lane -->
-              <span v-else class="size-7 shrink-0" />
+              <!-- after a reload a step has no exchange to show: keep its lane while another row has one -->
+              <span v-else-if="hasLane" class="size-7 shrink-0" />
               <span class="w-20 shrink-0 truncate text-ink-gray-5">
                 {{ row.label }}
               </span>
@@ -191,6 +192,9 @@ const rows = computed(() => {
     .filter((row) => row.isOpen || getSection(row.section).piece)
     .map(describe)
 })
+
+// the chevron lane, only while a row has an exchange to open; after a reload none has
+const hasLane = computed(() => rows.value.some((row) => row.messages.length))
 
 function describe(row) {
   const section = getSection(row.section)
