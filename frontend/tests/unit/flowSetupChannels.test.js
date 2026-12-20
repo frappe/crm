@@ -27,8 +27,9 @@ vi.mock('frappe-ui', () => ({
   },
 }))
 
-const { default: ChannelsPiece } =
-  await import('@/components/FlowSetup/pieces/ChannelsPiece.vue')
+const { default: ChannelsPiece } = await import(
+  '@/components/FlowSetup/pieces/ChannelsPiece.vue'
+)
 
 describe('channels piece', () => {
   let app
