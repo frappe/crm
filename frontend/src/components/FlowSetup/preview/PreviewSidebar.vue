@@ -95,7 +95,8 @@
           />
         </div>
 
-        <div class="flex min-h-0 flex-1 flex-col gap-1 pt-2">
+        <!-- as AppSidebar lays them out: the rows keep their height, the person stays at the bottom -->
+        <div class="flex shrink-0 flex-col gap-1 pt-2">
           <AppSidebarLink
             v-for="link in links"
             :key="link.key"
