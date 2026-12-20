@@ -57,7 +57,7 @@
       </div>
     </div>
 
-    <div class="relative flex min-h-0 flex-1 flex-col">
+    <div ref="body" class="relative flex min-h-0 flex-1 flex-col">
       <List
         v-model:sort="sort"
         :columns="COLUMNS"
@@ -82,8 +82,12 @@
         <!-- no leads yet: the column titles stay, with a blank for the List's own "No records" -->
         <template #empty><span /></template>
       </List>
-      <!-- the Leads page's empty state as GenericList lays it out: across the body under the controls, a third of the way down -->
-      <div v-if="!rows.length" class="absolute inset-0 flex">
+      <!-- the Leads page's empty state as GenericList lays it out, a third of the way down the body; centred in the part of the list on screen, so some of it goes under the window's fade -->
+      <div
+        v-if="!rows.length"
+        class="absolute inset-y-0 start-0 flex"
+        :style="{ width: shownWidth }"
+      >
         <EmptyState
           name="CRM Lead"
           :icon="emptyState.icon"
@@ -160,7 +164,8 @@ import leadList from '@pages/doctypes/crm_lead/list.js'
 import QuickFilterInputs from '@framework/ui/components/QuickFilter/QuickFilterInputs.vue'
 import { List } from '@framework/ui/experimental/List'
 import { Avatar, Badge, Button, ItemListRow } from 'frappe-ui'
-import { computed, markRaw, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { computed, markRaw, nextTick, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   rows: { type: Array, required: true },
@@ -190,6 +195,32 @@ const QUICK_FILTERS = getQuickFilterFields()
 const emptyState = getLeadsEmptyState(leadList)
 // bound, so the headers draw as the real list's sortable ones
 const sort = ref([])
+
+/*
+ * How much of the list is on screen, in its own pixels: the app is laid out
+ * wider than the window and runs off the screen's far edge.
+ */
+const body = ref(null)
+const shownWidth = ref('100%')
+function measureShownWidth() {
+  const element = body.value
+  if (props.rows.length || !element?.offsetWidth) return
+  const box = element.getBoundingClientRect()
+  const scale = box.width / element.offsetWidth
+  const rtl = getComputedStyle(element).direction === 'rtl'
+  const shown = rtl
+    ? box.right
+    : document.documentElement.clientWidth - box.left
+  shownWidth.value = `${Math.min(element.offsetWidth, shown / scale)}px`
+}
+onMounted(measureShownWidth)
+watch(
+  () => props.rows.length,
+  () => nextTick(measureShownWidth),
+)
+useEventListener(window, 'resize', measureShownWidth)
+// the window zooms and slides with CSS transitions: measure where it stops
+useEventListener(document, 'transitionend', measureShownWidth)
 
 const records = computed(() =>
   props.rows.map((item, index) => ({ key: item.key, item, index })),

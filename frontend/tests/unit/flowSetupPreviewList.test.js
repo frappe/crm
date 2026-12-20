@@ -265,12 +265,36 @@ describe('PreviewLeads', () => {
     expect(root.querySelector('nav').textContent).toBe('Leads / List')
   })
 
-  it('lays the empty state out as the real Leads page: over the whole body, at its default top', () => {
+  it('lays the empty state out as the real Leads page: down the whole body, at its default top', () => {
     const state = mount(PreviewLeads, { rows: [] }).querySelector(
       '[data-slot="empty-state"]',
     )
-    expect(state.parentElement.className).toBe('absolute inset-0 flex')
+    expect(state.parentElement.className).toBe(
+      'absolute inset-y-0 start-0 flex',
+    )
+    expect(state.parentElement.style.width).toBe('100%')
     expect(state.dataset.top).toBeUndefined()
+  })
+
+  it('centres the empty state in the part of the list on screen', async () => {
+    // the list is 1000px wide, drawn at half size from 100px: 300px of the 400px screen
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(1000),
+      vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 100, right: 600, width: 500 }),
+      vi
+        .spyOn(document.documentElement, 'clientWidth', 'get')
+        .mockReturnValue(400),
+    ]
+    const state = mount(PreviewLeads, { rows: [] }).querySelector(
+      '[data-slot="empty-state"]',
+    )
+    await nextTick()
+    expect(state.parentElement.style.width).toBe('600px')
+    spies.forEach((spy) => spy.mockRestore())
   })
 
   it('draws the rows in the kit list, with the welcome story targets', async () => {
