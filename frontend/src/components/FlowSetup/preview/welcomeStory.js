@@ -135,6 +135,22 @@ export function getStoryRows(frame) {
   }))
 }
 
+/**
+ * The welcome's setup steps as the story plays them: the beat's step is
+ * current, the ones before it done. Done at the end; all next between runs.
+ */
+export function getStorySteps(frame) {
+  const at = frame.beat
+    ? BEATS.findIndex((item) => item.key === frame.beat)
+    : frame.dots
+      ? BEATS.length
+      : -1
+  return BEATS.slice(0, -1).map(({ key }, index) => ({
+    key,
+    status: index < at ? 'done' : index === at ? 'current' : 'next',
+  }))
+}
+
 /* The team avatars in the list header, the ones invited so far shown. */
 export function getStoryTeam(frame) {
   return TEAM.map((person, index) => ({

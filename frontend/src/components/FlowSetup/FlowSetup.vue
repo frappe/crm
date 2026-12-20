@@ -1,6 +1,6 @@
 <template>
   <div class="h-screen overflow-hidden bg-surface-base">
-    <FlowSetupWelcome v-if="state.phase === 'welcome'">
+    <FlowSetupWelcome v-if="state.phase === 'welcome'" :style="leave.page">
       <template #window="{ story, forward }">
         <FlowSetupPreview
           welcome
@@ -96,7 +96,7 @@ const slowTimer = setTimeout(() => (slow.value = true), 400)
 /*
  * "Open your CRM": the chat slides out to the left while the preview window
  * grows into the CRM at 1:1; its `expanded` event opens Home, loaded meanwhile.
- * Reduced motion fades the page out instead.
+ * Reduced motion, and "Skip for now" on the welcome, fade the page out instead.
  */
 const router = useRouter()
 const motion = usePreferredReducedMotion()
@@ -111,7 +111,7 @@ watch(
   (opening) => {
     if (!opening || returnToConnector()) return
     shellReady = preloadHome()
-    if (motion.value === 'reduce') return fadeOut()
+    if (isFaded()) return fadeOut()
     leaving.value = true
     expanded.value = true
   },
@@ -126,7 +126,7 @@ async function fadeOut() {
 
 const leave = computed(() => {
   if (!leaving.value) return {}
-  if (motion.value === 'reduce') {
+  if (isFaded()) {
     return { page: { opacity: 0, transition: 'opacity 200ms ease-out' } }
   }
   const faded = { opacity: 0, transition: LEAVE }
@@ -152,6 +152,10 @@ const chatInset = computed(() => {
         : ['margin', 'padding'].map((side) => `${side} ${EASE}`).join(', '),
   }
 })
+
+function isFaded() {
+  return motion.value === 'reduce' || state.phase === 'welcome'
+}
 
 function openHome() {
   return openHomeAfter(router, shellReady)

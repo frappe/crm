@@ -53,16 +53,18 @@ class SetupProgress:
 
 	@property
 	def left(self) -> list[str]:
-		"""The steps still to do: those with no status while setup is pending, and the email, web form
-		and team steps the user put off until their records exist. A lead channel counts once Channels
+		"""The steps still to do: those with no status while setup is pending or on the Flow path (setup
+		skipped from the welcome ends with every step unanswered), and the email, web form and team
+		steps the user put off until their records exist. A lead channel counts once Channels
 		is answered. A skipped import or website is an answer, not a to-do. Ready's next steps
 		(OPTIONAL_STEPS) are never left."""
 		left = []
+		keeps_unanswered = not self.completed or self.mode == "flow"
 		for step in get_args(Step):
 			if step in OPTIONAL_STEPS:
 				continue
 			status = self.steps.get(step)
-			if status is None and not self.completed and (step not in BRANCHES or "channels" in self.steps):
+			if status is None and keeps_unanswered and (step not in BRANCHES or "channels" in self.steps):
 				left.append(step)
 			elif status == "skipped" and step in DONE_ELSEWHERE and not DONE_ELSEWHERE[step]():
 				left.append(step)
@@ -104,13 +106,13 @@ class SetupProgress:
 			event = "setup_step_completed" if status == "done" else "setup_step_skipped"
 			self.capture(event, step=TELEMETRY_STEPS[step])
 
-	def complete(self) -> None:
+	def complete(self, skipped: bool = False) -> None:
 		"""Setup ends once; "Open your CRM" after the steps left were done ends nothing new."""
 		if self.completed:
 			return
 		self.completed = True
 		frappe.db.set_single_value("FCRM Settings", "setup_completed", 1)
-		self.capture("setup_finished")
+		self.capture("setup_skipped" if skipped else "setup_finished")
 
 	def capture(self, event: str, **properties) -> None:
 		if self.mode == "flow":

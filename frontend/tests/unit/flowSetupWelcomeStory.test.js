@@ -8,6 +8,7 @@ const {
   getStoryCursor,
   getStoryFrame,
   getStoryRows,
+  getStorySteps,
   getStoryTeam,
   STORY_BRAND,
   STORY_SITE,
@@ -142,5 +143,46 @@ describe('welcome story clock', () => {
     expect(story.frame.value.rows).toBe(3)
     story.settle()
     expect(story.frame.value.rows).toBe(3)
+  })
+})
+
+describe('welcome steps', () => {
+  const statuses = (frame) => getStorySteps(frame).map((step) => step.status)
+
+  it('lists the story beats in order', () => {
+    expect(getStorySteps(getStoryFrame(0)).map((step) => step.key)).toEqual([
+      'website',
+      'leads',
+      'team',
+      'owners',
+    ])
+  })
+
+  it('lights the step the story is on and checks the ones it finished', () => {
+    expect(statuses(getStoryFrame(100))).toEqual([
+      'current',
+      'next',
+      'next',
+      'next',
+    ])
+    expect(statuses(getStoryFrame(1600))).toEqual([
+      'done',
+      'current',
+      'next',
+      'next',
+    ])
+    expect(statuses(getStoryFrame(4500))).toEqual([
+      'done',
+      'done',
+      'done',
+      'current',
+    ])
+    expect(statuses(getStoryFrame(5200))).toEqual(Array(4).fill('done'))
+  })
+
+  it('checks every step once the story settles, and resets between runs', () => {
+    expect(statuses(STORY_DONE)).toEqual(Array(4).fill('done'))
+    const pause = { ...getStoryFrame(0), beat: null }
+    expect(statuses(pause)).toEqual(Array(4).fill('next'))
   })
 })

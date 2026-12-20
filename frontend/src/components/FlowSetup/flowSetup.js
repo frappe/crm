@@ -403,12 +403,16 @@ export function createFlowSetup({
     }
   }
 
-  /* "Open your CRM": setup is complete for the site, then FlowSetup.vue plays the move into the CRM. */
-  async function openCrm() {
+  /*
+   * "Open your CRM": setup is complete for the site, then FlowSetup.vue plays
+   * the move into the CRM. "Skip for now" on the welcome (`skip`) completes it
+   * on the Flow path with every step left, so Home's line brings the chat back.
+   */
+  async function openCrm({ skip = false } = {}) {
     if (state.busy || state.opening) return
     state.busy = true
     try {
-      const result = await call('crm.api.setup.complete_setup')
+      const result = await call('crm.api.setup.complete_setup', { skip })
       state.left = result?.setup_left ?? []
     } catch (error) {
       state.busy = false
@@ -508,6 +512,7 @@ export function createFlowSetup({
     fillPiece,
     loadLeadCount,
     openCrm,
+    skipSetup: () => openCrm({ skip: true }),
     tryAgain,
     // seams setupAgent.js fills: Flow's reply to typed text, Flow back after a failure,
     // and how a piece Flow filled ended

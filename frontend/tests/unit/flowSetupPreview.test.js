@@ -6,6 +6,7 @@ const {
   CHAT_SHARE,
   REGIONS,
   getAppWidth,
+  WELCOME_SPLIT,
   getBoxPlace,
   getChatInset,
   getClearWidth,
@@ -73,40 +74,50 @@ describe('previewCamera', () => {
     expect(REGIONS.overview).toEqual({ sidebar: 'open', zoom: 1 })
   })
 
-  it('centres the welcome window: it ends inside the screen and runs off the bottom', () => {
-    // the window spans the centred column, 144 to 1296 at 1440, after the frame's 40px start padding
+  it('sets the welcome window in the right column the way the pane sets its own', () => {
+    // 1440: the box starts the 60% column, its window 40px in, and runs off the right edge
+    const place = { left: 0, top: 20, width: 1336, height: 'calc(100% - 20px)' }
     expect(
       getBoxPlace({ welcome: true, viewWidth: 1440, viewHeight: 900 }),
-    ).toEqual({ left: 104, top: -40, width: 1192, height: '852px' })
-    // a narrow screen keeps 24px on both sides
+    ).toEqual(place)
     expect(
-      getBoxPlace({ welcome: true, viewWidth: 1000, viewHeight: 800 }),
-    ).toMatchObject({ left: -16, width: 992 })
+      getBoxPlace({ welcome: false, viewWidth: 1440, viewHeight: 900 }),
+    ).toEqual(place)
+    // from lg up: the window stays beside the text
+    expect(
+      getBoxPlace({ welcome: true, viewWidth: WELCOME_SPLIT, viewHeight: 768 }),
+    ).toMatchObject({ left: 0, top: 20 })
   })
 
-  it("draws the pane's window from the welcome's left edge off the screen's right edge", () => {
+  it('puts the welcome window under the text on a narrow screen, 24px in, off the right and the bottom', () => {
+    expect(
+      getBoxPlace({ welcome: true, viewWidth: 390, viewHeight: 844 }),
+    ).toEqual({ left: -16, top: -40, width: 406, height: '796px' })
+  })
+
+  it("runs the pane's window from the pane's start off the screen's right edge", () => {
     const pane = getBoxPlace({
       welcome: false,
       viewWidth: 1440,
       viewHeight: 900,
     })
-    expect(pane).toEqual({
-      left: 0,
-      top: 20,
-      width: 1336,
-      height: 'calc(100% - 20px)',
-    })
     // a wide piece's pane starts 68px further left and still runs off the edge
     const paneStart = 1440 * CHAT_SHARE - getReach('form', 1440 * CHAT_SHARE)
     expect(paneStart + pane.width).toBeGreaterThan(1440)
+    // 1280: the narrowest split still runs off the edge from the 40% column
+    const narrow = getBoxPlace({ welcome: true, viewWidth: 1280 })
+    expect(1280 * 0.4 + narrow.width).toBeGreaterThan(1280)
   })
 
   it("starts the pane's glide at the welcome window's place, by its start edge", () => {
-    const from = { left: 104, top: 412, width: 1192 }
-    const rect = { left: 752, right: 2088, top: 68 }
-    expect(getGlideStart(from, rect, false)).toEqual({ x: -648, y: 344 })
-    // RTL: the box keeps its right edge as it widens
-    expect(getGlideStart(from, rect, true)).toEqual({ x: -792, y: 344 })
+    // 1440: the welcome's box at the right column (576), the pane's under its bar (792, 48 + 20)
+    const from = { left: 576, top: 20, width: 1336, height: 880 }
+    const rect = { left: 792, right: 2128, top: 68 }
+    expect(getGlideStart(from, rect, false)).toEqual({ x: -216, y: -48 })
+    // RTL: the columns swap and the box keeps its right edge (864 on the welcome, 648 in the pane)
+    const rtlFrom = { left: -472, top: 20, width: 1336, height: 880 }
+    const rtlRect = { left: -688, right: 648, top: 68 }
+    expect(getGlideStart(rtlFrom, rtlRect, true)).toEqual({ x: 216, y: -48 })
   })
 
   it('lays the app out about 23% wider than the window, so it shows at 1:1', () => {

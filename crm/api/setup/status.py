@@ -76,12 +76,18 @@ def set_step(step: Step, status: StepStatus) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def complete_setup() -> dict:
+def complete_setup(skip: bool = False) -> dict:
 	"""Finish setup for the site; returns the setup state.
 
 	The first admin can still reopen the setup chat from Home for steps left (setup_left).
+	skip: "Skip for now" on the Flow welcome: setup ends on the Flow path with every step left.
+	Needs a user who may see the Flow-led setup.
 	"""
 	frappe.only_for("System Manager")
-	progress = SetupProgress()
-	progress.complete()
+	progress = SetupProgress(for_update=skip)
+	if skip:
+		if not is_flow_setup_eligible():
+			frappe.throw(_("The Flow-led setup is not available here"))
+		progress.start("flow", None)
+	progress.complete(skipped=skip)
 	return progress.as_dict()

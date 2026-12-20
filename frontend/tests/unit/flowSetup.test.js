@@ -519,12 +519,29 @@ describe('Ready', () => {
     window.crm_setup_pending = true
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
     await setup.openCrm()
-    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup')
+    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup', {
+      skip: false,
+    })
     expect(window.crm_setup_pending).toBe(false)
     expect(setup.state.opening).toBe(true)
     expect(setup.state.busy).toBe(true)
     setup.startChange('team')
     expect(setup.state.open.key).toBe('ready')
+  })
+
+  it('skips from the welcome: setup ends with every step left for Home', async () => {
+    window.crm_setup_pending = true
+    const { setup } = start()
+    const left = ['website', 'channels', 'team', 'owners']
+    call.mockResolvedValueOnce({ setup_left: left })
+    await setup.skipSetup()
+    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup', {
+      skip: true,
+    })
+    expect(window.crm_setup_pending).toBe(false)
+    expect(window.flow_setup_eligible).toBe(true)
+    expect(window.flow_setup_left).toEqual(left)
+    expect(setup.state.opening).toBe(true)
   })
 
   it('keeps the setup chat open from Home while steps are left', async () => {

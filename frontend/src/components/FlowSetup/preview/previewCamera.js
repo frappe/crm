@@ -15,35 +15,39 @@ const HEADER = 48
 // the bar above the pane's window; it sits partly in the frame's top padding
 const BAR_TOP = 20
 
+// from this screen width (Tailwind's lg) the welcome sets its window beside the text, not under it
+export const WELCOME_SPLIT = 1024
+
 /**
- * The box the frame draws the window in, in px. The welcome's window is
- * centred, ends inside the screen on the right and runs off the bottom. The
- * pane's is as wide as from the welcome window's left edge to the screen's
- * right edge: it fills the pane under its bar and runs off the right.
+ * The box the frame draws the window in, in px. Every window runs off the
+ * screen's right edge and fades there. The pane's fills the pane under its
+ * bar; the welcome's fills the right column the same way, so the glide
+ * between them only moves it. On a narrow screen the welcome's window sits
+ * under the text and runs off the bottom too.
  */
 export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
-  const windowLeft = Math.max(24, Math.round((viewWidth - 1152) / 2))
-  const width = viewWidth - windowLeft + INSET
-  if (!welcome) {
+  const margin = Math.max(24, Math.round((viewWidth - 1152) / 2))
+  const width = viewWidth - margin + INSET
+  if (welcome && viewWidth < WELCOME_SPLIT) {
     return {
-      left: 0,
-      top: BAR_TOP,
+      left: 24 - INSET,
+      top: -INSET,
       width,
-      height: `calc(100% - ${BAR_TOP}px)`,
+      height: `${viewHeight - HEADER}px`,
     }
   }
   return {
-    left: windowLeft - INSET,
-    top: -INSET,
-    width: viewWidth - 2 * windowLeft + INSET,
-    height: `${viewHeight - HEADER}px`,
+    left: 0,
+    top: BAR_TOP,
+    width,
+    height: `calc(100% - ${BAR_TOP}px)`,
   }
 }
 
 /**
  * Where the pane's window starts its glide, as an offset from its own place:
- * the welcome window's place (`from`). The box keeps its start edge as it
- * widens, so in RTL the offset is between the right edges.
+ * the welcome window's place (`from`). The box keeps its start edge, so in
+ * RTL the offset is between the right edges.
  */
 export function getGlideStart(from, rect, rtl) {
   return {
@@ -55,8 +59,7 @@ export function getGlideStart(from, rect, rtl) {
 /**
  * The width the frame lays the app out at. SetupPreviewFrame draws it at
  * width × 0.92 / 0.75 / appWidth: this keeps the app at 1:1, about 23% wider
- * than the window, so its far side runs off the screen. The welcome's window
- * lays it out only as wide as itself (FlowSetupPreview's fit style).
+ * than the window, so its far side runs off the screen.
  */
 export function getAppWidth(boxWidth) {
   return Math.round(((boxWidth - INSET) * 0.92) / 0.75)

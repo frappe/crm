@@ -155,5 +155,23 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 		self.assertTrue(state["setup_completed"])
 		self.capture.assert_called_once_with("setup_finished", "crm", properties={"setup_mode": "flow"})
 
+	def test_skip_for_now_ends_setup_on_the_flow_path_with_every_step_left(self):
+		set_steps({}, setup_completed=0, setup_mode=None)
+		frappe.set_user(self.first_admin)
+		state = setup.complete_setup(skip=True)
+		every_step = ["website", "channels", "team", "owners"]
+		self.assertEqual(state["setup_left"], every_step)
+		progress = SetupProgress()
+		self.assertEqual((progress.completed, progress.mode), (True, "flow"))
+		self.assertEqual(entry.get_flow_setup_state(), (True, every_step))
+		self.capture.assert_called_with("setup_skipped", "crm", properties={"setup_mode": "flow"})
+
+	def test_skip_for_now_needs_a_user_who_may_see_the_flow_setup(self):
+		set_steps({}, setup_completed=0, setup_mode=None)
+		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
+		self.assertRaises(frappe.ValidationError, setup.complete_setup, skip=True)
+		frappe.set_user("Administrator")
+		self.assertFalse(SetupProgress().completed)
+
 	def test_status_shape_has_the_list(self):
 		self.assertEqual(status.get_setup_status()["setup_left"], ["team"])

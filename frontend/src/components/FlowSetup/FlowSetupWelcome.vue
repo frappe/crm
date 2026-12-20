@@ -1,74 +1,86 @@
 <template>
-  <div class="flex h-full flex-col overflow-hidden text-center">
+  <div class="flex h-full flex-col overflow-hidden lg:flex-row">
     <div
-      class="flex min-w-0 flex-1 flex-col items-center justify-center overflow-y-auto p-6"
+      class="flex min-w-0 flex-1 flex-col overflow-y-auto p-6 lg:w-[40%] lg:flex-none lg:py-10 lg:pe-12 lg:ps-16 xl:ps-24"
     >
-      <CRMLogo class="size-12 shrink-0" aria-hidden="true" />
-      <h1 class="mt-6 text-5xl font-semibold text-ink-gray-9">
-        {{ title }}
-      </h1>
-      <!-- reaching for a choice stills the story, so the window holds still to read -->
-      <div
-        class="mt-6 flex items-center justify-center gap-2"
-        @pointerover="story.settle"
-        @focusin="story.settle"
-      >
-        <Button
-          variant="solid"
-          size="md"
-          :label="__('Set up with Flow')"
-          :loading="pressed === 'flow'"
-          :disabled="Boolean(pressed)"
-          @click="press('flow', setup.startWithFlow)"
-          @pointerenter="forward = true"
-          @pointerleave="forward = false"
-          @focus="forward = true"
-          @blur="forward = false"
+      <div class="my-auto flex flex-col items-start">
+        <CRMLogo class="size-8 shrink-0" aria-hidden="true" />
+        <h1 class="mt-5 text-3xl font-semibold text-ink-gray-9">
+          {{ __('Set up your CRM') }}
+        </h1>
+        <FlowSetupWelcomeSteps class="mt-5" :frame="story.frame.value" />
+        <!-- reaching for a choice stills the story, so the window holds still to read -->
+        <div
+          class="mt-6 flex flex-wrap items-center gap-2"
+          @pointerover="story.settle"
+          @focusin="story.settle"
         >
-          <template #prefix><FlowIcon class="size-4" /></template>
-        </Button>
+          <Button
+            variant="solid"
+            size="md"
+            :label="__('Set up with Flow')"
+            :loading="pressed === 'flow'"
+            :disabled="Boolean(pressed)"
+            @click="press('flow', setup.startWithFlow)"
+            @pointerenter="forward = true"
+            @pointerleave="forward = false"
+            @focus="forward = true"
+            @blur="forward = false"
+          >
+            <template #prefix><FlowIcon class="size-4" /></template>
+          </Button>
+          <Button
+            variant="subtle"
+            size="md"
+            icon-left="lucide-list-checks"
+            :label="__('Set up myself')"
+            :loading="pressed === 'guided'"
+            :disabled="Boolean(pressed)"
+            @click="press('guided', setup.setUpMyself)"
+          />
+        </div>
+        <div
+          class="mt-3 flex min-h-8 flex-wrap items-center gap-x-1 text-base text-ink-gray-5"
+        >
+          <span>{{
+            __('Flow uses AI. Nothing is saved until you confirm.')
+          }}</span>
+          <Popover side="bottom" align="start">
+            <template #trigger>
+              <Button variant="ghost" :label="__('Learn more')" />
+            </template>
+            <div class="flex w-[26rem] flex-col gap-3 p-4">
+              <div
+                class="flex items-center gap-2 text-base font-medium text-ink-gray-9"
+              >
+                <FlowIcon class="size-4" />{{ __('Flow and AI') }}
+              </div>
+              <div v-for="row in notice" :key="row.label" class="flex gap-3">
+                <span class="w-24 shrink-0 text-p-base text-ink-gray-5">
+                  {{ row.label }}
+                </span>
+                <span class="min-w-0 flex-1 text-p-base text-ink-gray-8">
+                  {{ row.text }}
+                </span>
+              </div>
+            </div>
+          </Popover>
+        </div>
+        <!-- opens the CRM; every step stays left, so Home's setup line brings the chat back -->
         <Button
-          variant="subtle"
-          size="md"
-          icon-left="lucide-list-checks"
-          :label="__('Set up myself')"
-          :loading="pressed === 'guided'"
+          class="-ms-2 mt-5"
+          variant="ghost"
+          :label="__('Skip for now')"
+          :loading="pressed === 'skip'"
           :disabled="Boolean(pressed)"
-          @click="press('guided', setup.setUpMyself)"
+          @click="press('skip', setup.skipSetup)"
         />
-      </div>
-      <div
-        class="mt-3 flex min-h-8 flex-wrap items-center justify-center gap-x-1 text-base text-ink-gray-5"
-      >
-        <span>{{
-          __('Flow uses AI. Nothing is saved until you confirm.')
-        }}</span>
-        <Popover side="bottom" align="center">
-          <template #trigger>
-            <Button variant="ghost" :label="__('Learn more')" />
-          </template>
-          <div class="flex w-[26rem] flex-col gap-3 p-4">
-            <div
-              class="flex items-center gap-2 text-base font-medium text-ink-gray-9"
-            >
-              <FlowIcon class="size-4" />{{ __('Flow and AI') }}
-            </div>
-            <div v-for="row in notice" :key="row.label" class="flex gap-3">
-              <span class="w-24 shrink-0 text-p-base text-ink-gray-5">
-                {{ row.label }}
-              </span>
-              <span class="min-w-0 flex-1 text-p-base text-ink-gray-8">
-                {{ row.text }}
-              </span>
-            </div>
-          </div>
-        </Popover>
       </div>
     </div>
     <!-- the CRM window: the same preview as the pane beside the chat, which "Set up with Flow" glides into -->
     <div
       v-if="$slots.window"
-      class="h-[56%] shrink-0 overflow-hidden px-6 pt-6"
+      class="h-[56%] shrink-0 overflow-hidden px-6 pt-6 lg:h-full lg:flex-1 lg:p-0"
     >
       <slot
         name="window"
@@ -82,23 +94,13 @@
 <script setup>
 import CRMLogo from '@/components/Icons/CRMLogo.vue'
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
-import { usersStore } from '@/stores/users'
+import FlowSetupWelcomeSteps from './FlowSetupWelcomeSteps.vue'
 import { Button, Popover } from 'frappe-ui'
 import { createWelcomeStory } from './preview/welcomeStory'
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 const setup = inject('flowSetup')
-const { getUser } = usersStore()
-
-// a placeholder user has only the email's local part: leave the name out until it loads
-const title = computed(() => {
-  const user = getUser()
-  return user?.first_name && !user.placeholder
-    ? __('Welcome to Frappe CRM, {0}', [user.first_name])
-    : __('Welcome to Frappe CRM')
-})
-
 // ?t=<ms> holds the story at that moment, for screenshots
 const story = createWelcomeStory({
   held: useRoute().query.t,
