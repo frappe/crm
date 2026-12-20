@@ -220,8 +220,12 @@ export function getSpot(key, { zoom, clear, height }) {
   // the pill goes left of the pointer when it would run into the fade
   return { ...spot, flip: spot.x + PILL > clear }
 }
-// the cursor's pill, about as wide as its longest label
-export const PILL = 240
+const PILL = 240
+
+/* About how wide the cursor's pill draws `label`: its offset, icon, gap and padding, then ~8px a letter. */
+export function getPillWidth(label) {
+  return 54 + label.length * 8
+}
 
 /*
  * The veil over everything but the region, in scene pixels: a very thick

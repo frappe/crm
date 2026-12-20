@@ -12,6 +12,7 @@ const {
   getClearWidth,
   getFormZoom,
   getGlideStart,
+  getPillWidth,
   getReach,
   getRegionKey,
   getZoom,
@@ -118,6 +119,11 @@ describe('previewCamera', () => {
     const rtlFrom = { left: -472, top: 20, width: 1336, height: 880 }
     const rtlRect = { left: -688, right: 648, top: 68 }
     expect(getGlideStart(rtlFrom, rtlRect, true)).toEqual({ x: 216, y: -48 })
+  })
+
+  it("sizes the cursor's pill by its label, so the welcome flips it only near the fade", () => {
+    expect(getPillWidth('Done')).toBe(86)
+    expect(getPillWidth('Adding leads from Gmail')).toBe(238)
   })
 
   it('lays the app out about 23% wider than the window, so it shows at 1:1', () => {

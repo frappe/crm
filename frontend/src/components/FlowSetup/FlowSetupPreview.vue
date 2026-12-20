@@ -175,13 +175,13 @@ import { useApplyPlay } from './preview/applyPlay'
 import {
   EASE,
   FADE,
-  PILL,
   REGIONS,
   getAppWidth,
   getBoxPlace,
   getClearWidth,
   getFormZoom,
   getGlideStart,
+  getPillWidth,
   getRegionKey,
   getSceneStyle,
   getSpot,
@@ -501,14 +501,14 @@ function aim() {
   const inset = Math.min(24, spot.width / 2)
   const rtl = getComputedStyle(element).direction === 'rtl'
   const x = (rtl ? spot.right - inset : spot.left + inset) - origin.left
-  // the window runs off the right edge: the cursor stays left of its fade, its pill too
+  // the window runs off the right edge: the cursor stays left of its fade; its pill flips before it fades out
   const clear = origin.width - FADE
   cursor.value = {
     x: Math.round(Math.min(x, clear)),
     y: Math.round(spot.top - origin.top + spot.height / 2),
     label,
     pressed,
-    flip: x + PILL > clear,
+    flip: x + getPillWidth(label) > clear + FADE / 2,
   }
 }
 watch(

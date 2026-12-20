@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full flex-col overflow-hidden lg:flex-row">
     <div
-      class="flex min-w-0 flex-1 flex-col overflow-y-auto p-6 lg:w-[40%] lg:flex-none lg:py-10 lg:pe-8 lg:ps-16 min-[1400px]:ps-24"
+      class="flex min-w-0 flex-initial flex-col overflow-y-auto p-6 lg:w-[40%] lg:flex-none lg:py-10 lg:pe-8 lg:ps-16 min-[1400px]:ps-24"
     >
       <div class="my-auto flex flex-col items-start">
         <CRMLogo class="size-8 shrink-0" aria-hidden="true" />
@@ -80,7 +80,7 @@
     <!-- the CRM window: the same preview as the pane beside the chat, which "Set up with Flow" glides into -->
     <div
       v-if="$slots.window"
-      class="h-[56%] shrink-0 overflow-hidden px-6 pt-6 lg:h-full lg:flex-1 lg:p-0"
+      class="min-h-[40%] flex-1 overflow-hidden px-6 pt-6 lg:h-full lg:min-h-0 lg:p-0"
     >
       <slot
         name="window"
