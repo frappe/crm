@@ -205,7 +205,8 @@ const rows = computed(() => {
   if (open > -1) {
     const row = rows[open]
     rows.push({ ...row, key: `${row.id}:open`, isOpen: true })
-    if (state.open?.change)
+    // an extra opened from Ready also opens like a Change, but has no line to keep yet
+    if (state.open?.change && setup.isDone(row.section))
       rows[open] = { ...row, messages: [], changing: true }
     else rows.splice(open, 1)
   }
