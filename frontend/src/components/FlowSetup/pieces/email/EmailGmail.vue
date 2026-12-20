@@ -1,5 +1,6 @@
 <template>
-  <form novalidate @submit.prevent="submit">
+  <!-- the address label's small text sits 16px down like the other stages -->
+  <form novalidate :class="!wrongMailbox && 'pt-1.5'" @submit.prevent="submit">
     <div
       v-if="wrongMailbox"
       class="flex min-h-10 items-center text-base text-ink-red-4"

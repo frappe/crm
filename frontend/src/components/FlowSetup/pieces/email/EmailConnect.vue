@@ -22,6 +22,8 @@
       class="flex flex-wrap items-center gap-2"
       :class="{
         'mt-5': failure || piece.error,
+        // the solid sign-in button is a box, so it sits 16px down like text does
+        'pt-2': oneClickButtons.length && !failure && !piece.error,
         '-mb-2 -ms-2': !oneClickButtons.length,
       }"
     >

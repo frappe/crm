@@ -1,5 +1,10 @@
 <template>
-  <form novalidate @submit.prevent="create">
+  <!-- a picked provider's filled button is a box, so it sits 16px down like text does -->
+  <form
+    novalidate
+    :class="selected && !piece.formNote && 'pt-2'"
+    @submit.prevent="create"
+  >
     <div v-if="piece.formNote" :class="ROW" class="text-ink-gray-6">
       {{ piece.formNote }}
     </div>
