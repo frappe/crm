@@ -79,18 +79,21 @@
             />
           </div>
         </template>
-        <!-- no leads yet: the list keeps its column titles, and its first row says so, at the Full Name lane -->
+        <!-- no leads yet: the Leads page's own empty state under the column titles, centred in the part of the window left of its fade (`lane`) -->
         <template #empty>
-          <div class="flex flex-col px-3">
-            <div
-              class="flex h-10 items-center border-b border-outline-gray-1 ps-7 text-base text-ink-gray-5"
-            >
-              {{ emptyState.title }}
-            </div>
-            <div
-              v-for="line in 3"
-              :key="line"
-              class="h-10 border-b border-outline-gray-1"
+          <div
+            class="flex h-64"
+            :style="lane > 0 ? { width: `${lane - GUTTER}px` } : null"
+          >
+            <EmptyState
+              name="CRM Lead"
+              top="2.5rem"
+              :icon="emptyState.icon"
+              :title="emptyState.title"
+              :description="emptyState.description"
+              :docs-link="emptyState.docsLink"
+              import-doctype="CRM Lead"
+              :on-create="() => {}"
             />
           </div>
         </template>
@@ -153,6 +156,7 @@ import {
 } from './previewList'
 import SetupPreviewHeader from '@/components/Setup/SetupPreviewHeader.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
+import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { usersStore } from '@/stores/users'
@@ -176,6 +180,8 @@ const props = defineProps({
   applied: { type: Boolean, default: false },
   /** The part Flow just changed glows: rows, owners or team. */
   hot: { type: String, default: '' },
+  /** How wide the page's part left of the window's fade is, in the page's pixels: the empty state centres in it. */
+  lane: { type: Number, default: 0 },
 })
 
 const { isAdmin } = usersStore()
@@ -188,6 +194,8 @@ const VIEW_CRUMB = {
 const COLUMNS = getListColumns()
 const QUICK_FILTERS = getQuickFilterFields()
 const emptyState = getLeadsEmptyState(leadList)
+// the list's gutter (1.25rem): the empty state starts past it
+const GUTTER = 20
 // bound, so the headers draw as the real list's sortable ones
 const sort = ref([])
 

@@ -65,6 +65,7 @@
               :hot="play.hot"
               :page="appPage"
               :stages="preview.stages"
+              :lane="welcome || expanded ? 0 : clear / zoom"
             />
             <!-- while Flow applies a save, everything but the region is veiled -->
             <div
@@ -306,7 +307,7 @@ const clear = computed(() =>
 )
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
-// an empty list keeps the rows framing: its column titles and "No leads yet" (PreviewLeads)
+// an empty list keeps the rows framing: its column titles, then the Leads empty state (PreviewLeads)
 const target = computed(() =>
   props.welcome ? 'overview' : getRegionKey(preview.region),
 )
@@ -519,11 +520,7 @@ function aim() {
   }
 }
 watch(
-  [
-    () => frame.value.beat,
-    () => frame.value.rows,
-    () => frame.value.pressed,
-  ],
+  [() => frame.value.beat, () => frame.value.rows, () => frame.value.pressed],
   aim,
   { flush: 'post' },
 )

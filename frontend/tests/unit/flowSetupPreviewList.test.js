@@ -31,6 +31,31 @@ vi.mock('@framework/ui/experimental/List', async () => {
   })
   return { List }
 })
+vi.mock('@/components/ListViews/EmptyState.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    default: defineComponent({
+      props: [
+        'name',
+        'icon',
+        'title',
+        'description',
+        'docsLink',
+        'importDoctype',
+        'onCreate',
+        'top',
+      ],
+      setup: (props) => () =>
+        h('div', { 'data-slot': 'empty-state' }, [
+          h('span', { 'data-test': 'title' }, props.title),
+          h('span', { 'data-test': 'description' }, props.description),
+          h('span', { 'data-test': 'docs' }, props.docsLink),
+          h('span', { 'data-test': 'import' }, props.importDoctype),
+          h('span', { 'data-test': 'create' }, String(!!props.onCreate)),
+        ]),
+    }),
+  }
+})
 vi.mock('@/components/ViewBreadcrumbs.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return {
@@ -132,7 +157,7 @@ describe('the preview list, as the real Leads list draws it', () => {
   })
 
   it('keeps the rows framing while the list is empty', () => {
-    // no whole-page region: an empty list shows its column titles and "No leads yet" in the same place
+    // no whole-page region: an empty list keeps its column titles, with the Leads empty state under them
     expect(REGIONS.page).toBeUndefined()
     expect(getRegionKey('channels')).toBe('rows')
     expect(getRegionKey('import')).toBe('rows')
@@ -217,17 +242,41 @@ describe('GenericCell, fed a preview row', () => {
 })
 
 describe('PreviewLeads', () => {
-  it('keeps the column titles with no leads, and says so in the first row', () => {
+  it("keeps the column titles with no leads, and shows the Leads page's own empty state under them", () => {
     const root = mount(PreviewLeads, { rows: [] })
     const list = root.querySelector('[data-slot="list"]')
     expect(list.querySelector('[data-slot="list-header"]').textContent).toBe(
       'Full NameSourceAssigned ToStatusOrganization',
     )
-    expect(list.textContent).toContain('No leads yet')
+    const state = list.querySelector('[data-slot="empty-state"]')
+    const text = (test) =>
+      state.querySelector(`[data-test="${test}"]`).textContent
+    expect(text('title')).toBe('No leads yet')
+    expect(text('description')).toBe(
+      'A lead is someone who might buy from you.',
+    )
+    expect(text('docs')).toBe('https://docs.frappe.io/crm/lead')
+    // Create and Import, as the real page offers them
+    expect(text('import')).toBe('CRM Lead')
+    expect(text('create')).toBe('true')
     expect(root.querySelector('[data-slot="list-row"]')).toBeNull()
     // no footer counts under an empty list
     expect(root.textContent).not.toContain('of 0')
     expect(root.querySelector('nav').textContent).toBe('Leads / List')
+  })
+
+  it("centres the empty state in the window's part left of its fade", () => {
+    // the lane less the list's 1.25rem gutter
+    let root = mount(PreviewLeads, { rows: [], lane: 520 })
+    expect(
+      root.querySelector('[data-slot="empty-state"]').parentElement.style.width,
+    ).toBe('500px')
+    app.unmount()
+    // no lane (the window opened up): across the whole list, as the real page
+    root = mount(PreviewLeads, { rows: [] })
+    expect(
+      root.querySelector('[data-slot="empty-state"]').parentElement.style.width,
+    ).toBe('')
   })
 
   it('draws the rows in the kit list, with the welcome story targets', async () => {

@@ -100,9 +100,9 @@ export function getChatInset(reach) {
   return Math.max(0, reach - INSET)
 }
 
-const RAIL = 48
+export const RAIL = 48
 // the real sidebar's width (frappe-ui Sidebar's default)
-const SIDEBAR = 240
+export const SIDEBAR = 240
 // the kit List: its gutter is where the checkbox's ink lands, a row's own inset before it
 const GUTTER = 20
 const ROW_PADDING = 8

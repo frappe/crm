@@ -30,6 +30,7 @@
           :crew-glow="glow.team"
           :applied
           :hot
+          :lane="lane && lane - (collapsed ? RAIL : SIDEBAR)"
         />
       </Transition>
     </div>
@@ -41,7 +42,7 @@ import PreviewDeal from './PreviewDeal.vue'
 import PreviewDeals from './PreviewDeals.vue'
 import PreviewLeads from './PreviewLeads.vue'
 import PreviewSidebar from './PreviewSidebar.vue'
-import { SWAP } from './previewCamera'
+import { RAIL, SIDEBAR, SWAP } from './previewCamera'
 import SetupPreviewHome from '@/components/Setup/SetupPreviewHome.vue'
 
 // the page in the window → the sidebar link it lights (route names)
@@ -65,5 +66,7 @@ defineProps({
   crew: { type: Array, default: null },
   /** What just changed in the welcome story: { brand, team } glow a moment. */
   glow: { type: Object, default: () => ({}) },
+  /** How wide the window's part left of its fade is, in the app's pixels (PreviewLeads `lane`). */
+  lane: { type: Number, default: 0 },
 })
 </script>
