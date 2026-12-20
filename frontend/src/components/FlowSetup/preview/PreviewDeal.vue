@@ -1,6 +1,6 @@
 <template>
-  <!-- a deal's header with its status menu drawn open: a real Dropdown would leave the scaled preview -->
-  <div class="flex h-full flex-col" :style="{ width: `${DEAL_WIDTH}px` }">
+  <!-- a sample deal's page with its status menu drawn open: a real Dropdown would leave the scaled preview -->
+  <div class="flex h-full flex-col">
     <SetupPreviewHeader>
       <template #left>
         <ViewBreadcrumbs :label="__('Deals')" :route="{ name: 'Deals' }">
@@ -46,6 +46,17 @@
       <span class="text-ink-gray-5">{{ __('Notes') }}</span>
       <span class="text-ink-gray-5">{{ __('Tasks') }}</span>
     </div>
+    <!-- its Activity: how a new deal starts, faint behind the menu -->
+    <div class="flex flex-col px-5 pt-2 text-base text-ink-gray-5">
+      <div
+        v-for="line in activity"
+        :key="line"
+        class="flex h-9 items-center gap-2"
+      >
+        <span class="lucide-circle-dot size-4 text-ink-gray-4" />
+        {{ line }}
+      </div>
+    </div>
   </div>
 </template>
 
@@ -53,7 +64,6 @@
 import SetupPreviewHeader from '@/components/Setup/SetupPreviewHeader.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
-import { DEAL_WIDTH } from './previewCamera'
 import { parseColor } from '@/utils'
 import { Button } from 'frappe-ui'
 import { computed } from 'vue'
@@ -61,12 +71,15 @@ import { computed } from 'vue'
 const props = defineProps({
   /** The deal's stages: [{ key, label, color, closed }]. */
   stages: { type: Array, required: true },
-  /** The deal's organization, or the brand: the page's title. */
-  title: { type: String, default: '' },
   /** Flow's save is in: the menu glows a moment. */
   hot: { type: Boolean, default: false },
 })
 
-// a new deal starts at the first stage
+// a sample deal, as the welcome story's leads are; a new deal starts at the first stage
+const title = 'Globex'
 const current = computed(() => props.stages[0])
+const activity = computed(() => [
+  __('You created this deal'),
+  __('Status set to {0}', [current.value?.label ?? '']),
+])
 </script>

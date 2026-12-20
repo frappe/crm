@@ -4,7 +4,7 @@
       <div class="flex h-7 items-center gap-1.5 text-sm text-ink-gray-5">
         <FlowIcon class="size-3.5" />Flow
       </div>
-      <div v-for="(row, index) in rows" :key="row.id">
+      <div v-for="(row, index) in rows" :key="row.key">
         <!-- a finished step: one line, with Change -->
         <div
           class="grid"
@@ -17,7 +17,8 @@
               class="group flex h-9 items-center gap-1 text-base"
               :class="{
                 '-ms-2': hasLane,
-                'cursor-pointer': row.messages.length || row.canChange,
+                'cursor-pointer':
+                  !row.changing && (row.messages.length || row.canChange),
               }"
               @click="openRow(row)"
             >
@@ -44,8 +45,13 @@
               >
                 {{ row.summary }}
               </span>
+              <Badge
+                v-if="row.changing"
+                theme="amber"
+                :label="__('Changing')"
+              />
               <Button
-                v-if="row.canChange"
+                v-else-if="row.canChange"
                 variant="ghost"
                 :label="__('Change')"
                 :aria-label="__('Change {0}', [row.label])"
@@ -137,7 +143,7 @@ import {
   slide,
 } from './transcriptMotion'
 import { usePreferredReducedMotion, useResizeObserver } from '@vueuse/core'
-import { Button } from 'frappe-ui'
+import { Badge, Button } from 'frappe-ui'
 import {
   computed,
   inject,
@@ -171,7 +177,8 @@ const pieceKey = computed(
 
 /*
  * One row per step, in the order steps first ran. A step's later visits join
- * its row; the open step's row moves to the end, under its piece.
+ * its row; the open step's exchange moves to the end, above its piece. A done
+ * step being changed keeps its line in place, marked Changing.
  */
 const rows = computed(() => {
   const rows = []
@@ -186,7 +193,13 @@ const rows = computed(() => {
       })
   }
   const open = rows.findIndex((row) => row.section === setup.openSection.value)
-  if (open > -1) rows.push({ ...rows.splice(open, 1)[0], isOpen: true })
+  if (open > -1) {
+    const row = rows[open]
+    rows.push({ ...row, key: `${row.id}:open`, isOpen: true })
+    if (state.open?.change)
+      rows[open] = { ...row, messages: [], changing: true }
+    else rows.splice(open, 1)
+  }
   // Ready has no folded row: its lines show only while it is open
   return rows
     .filter((row) => row.isOpen || getSection(row.section).piece)
@@ -203,6 +216,7 @@ function describe(row) {
     row.messages.findLast((message) => message.kind === 'ok' && message.text)
       ?.text ?? ''
   return {
+    key: row.id,
     ...row,
     messages: row.messages.filter((message) => message.text),
     label: section.label(),
@@ -228,6 +242,7 @@ function toggle(row) {
 }
 
 function openRow(row) {
+  if (row.changing) return
   if (row.messages.length) return toggle(row)
   if (row.canChange) setup.startChange(row.piece)
 }

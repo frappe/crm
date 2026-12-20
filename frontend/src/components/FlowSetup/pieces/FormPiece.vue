@@ -248,13 +248,12 @@ function addField() {
   addedKey.value = row.key
 }
 
+// only the website the Website step read: the email's domain is a guess, not a site the form may go on
 function getNewForm() {
-  const website =
-    setupPreview.brand?.website || setup.status.data?.suggested_website || ''
   return {
     document_type: DOCTYPE,
     published: 0,
-    allowed_embedding_domains: website,
+    allowed_embedding_domains: setupPreview.brand?.website || '',
   }
 }
 

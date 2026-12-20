@@ -124,8 +124,6 @@ const BOARD_START = RAIL + 20
 // a Deals board column, as wide as the real one, with the gap after it
 export const BOARD_COLUMN = 288
 const BOARD_GAP = 8
-// the deal page is drawn this wide, so its status menu at the far end stays in view
-export const DEAL_WIDTH = 560
 
 export const REGIONS = {
   // the welcome screen's window: the whole CRM at 1:1
@@ -147,16 +145,8 @@ export const REGIONS = {
     sidebar: 'rail',
     least: 0.85,
   },
-  // a deal's header with its status menu open: the stages a deal moves through
-  status: {
-    page: 'deal',
-    x: 0,
-    y: 0,
-    w: RAIL + DEAL_WIDTH,
-    h: 400,
-    sidebar: 'rail',
-    least: 0.85,
-  },
+  // a sample deal at 1:1, laid out only as wide as the clear part: its status menu, open at the header's end, stays left of the fade
+  status: { page: 'deal', sidebar: 'rail', zoom: 1, fill: true },
   // the open CRM, as "Open your CRM" will show it; the far columns run into the fade
   ready: {
     x: 0,
@@ -194,7 +184,7 @@ export function getEmptyRegionKey(key) {
 /*
  * Where Flow's cursor presses while it applies a save, as fractions of the
  * region: the brand name, the first lead's name, its owner, the people a lead
- * can go to. The form page has no region: the spot is in its clear part.
+ * can go to. The form and deal pages have no region: the spot is in the clear part.
  */
 export const SPOTS = {
   brand: { x: 0.4, y: 0.16 },
@@ -204,7 +194,7 @@ export const SPOTS = {
   form: { x: 0.4, y: 0.4 },
   ready: { x: 0.5, y: 0.38 },
   deals: { x: 0.3, y: 0.09 },
-  status: { x: 0.85, y: 0.07 },
+  status: { x: 0.85, y: 0.035 },
 }
 
 // what glows once the change is in

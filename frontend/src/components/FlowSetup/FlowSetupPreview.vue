@@ -88,7 +88,12 @@
             :class="region.page === 'form' && !expanded ? '' : 'opacity-0'"
           >
             <div class="origin-top-left" :style="formStyle">
-              <PreviewForm :form="preview.form" :brand :site="formSite" />
+              <PreviewForm
+                :form="preview.form"
+                :brand
+                :site="formSite"
+                :lane="clear / formZoom"
+              />
             </div>
           </div>
           <!-- Flow applying a save: its cursor, in the app's pixels -->
@@ -362,16 +367,14 @@ const reachStyle = computed(() => {
 })
 
 const formSite = computed(() => preview.form.site || '')
-const formStyle = computed(() =>
-  getSceneStyle(
-    getFormZoom({
-      clear: clear.value,
-      embedded: Boolean(formSite.value),
-      scale: metrics.scale,
-    }),
-    false,
-  ),
+const formZoom = computed(() =>
+  getFormZoom({
+    clear: clear.value,
+    embedded: Boolean(formSite.value),
+    scale: metrics.scale,
+  }),
 )
+const formStyle = computed(() => getSceneStyle(formZoom.value, false))
 
 /*
  * The welcome story: the sample CRM fills in, its brand comes in, and Flow's

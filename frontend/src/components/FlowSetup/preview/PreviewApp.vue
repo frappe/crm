@@ -19,7 +19,6 @@
         <PreviewDeal
           v-else-if="page === 'deal'"
           :stages
-          :title="brand.name || __('Untitled')"
           :hot="hot === 'stages'"
         />
         <PreviewLeads
