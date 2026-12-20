@@ -120,7 +120,16 @@
           :inert="Boolean(state.working)"
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
-            <component :is="getPiece(state.open.key).component" />
+            <!-- a thin outline sets the piece apart from Flow's lines (its own top space falls inside).
+                 Ready is the end page, not a piece to fill. -->
+            <div
+              :class="
+                state.open.key !== 'ready' &&
+                'mt-4 rounded-8 border border-outline-gray-2 px-4 pb-4'
+              "
+            >
+              <component :is="getPiece(state.open.key).component" />
+            </div>
           </div>
         </div>
       </Transition>
