@@ -269,7 +269,6 @@ const boxPlace = computed(() =>
     viewHeight: viewHeight.value,
   }),
 )
-const appWidth = computed(() => getAppWidth(boxPlace.value.width))
 
 const motion = usePreferredReducedMotion()
 const reducedMotion = computed(() => motion.value === 'reduce')
@@ -278,6 +277,11 @@ const root = ref(null)
 const box = ref(null)
 const app = ref(null)
 const { width: rootWidth } = useElementSize(root)
+// from the box's measured width, so the app stays at 1:1 while the glide widens it
+const { width: boxWidth } = useElementSize(box)
+const appWidth = computed(() =>
+  getAppWidth(boxWidth.value || boxPlace.value.width),
+)
 
 /* The app area in app pixels, and how large the frame draws one of them on screen. */
 const metrics = reactive({ scale: 1, height: 0 })
