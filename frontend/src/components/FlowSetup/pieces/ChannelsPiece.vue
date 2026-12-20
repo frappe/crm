@@ -1,7 +1,8 @@
 <template>
   <div class="pt-2">
-    <!-- chips pulled 8px in, so their 8px corners sit concentric with the outline's 16px -->
-    <div class="-ms-2 flex flex-wrap items-center gap-1.5">
+    <!-- chips pulled 8px in, so their 8px corners sit concentric with the outline's 16px.
+         The later chips have no box: their own padding spaces them, so all five fit one row. -->
+    <div class="-mx-2 flex flex-wrap items-center gap-1.5">
       <Button
         v-for="branch in BRANCHES"
         :key="branch.key"
@@ -22,24 +23,26 @@
           <component :is="ICONS[branch.key]" v-else class="size-4" />
         </template>
       </Button>
-      <Tooltip
-        v-for="channel in LATER"
-        :key="channel.key"
-        :text="__('Set this up in Settings once setup is done')"
-      >
-        <!-- a disabled control takes no hover: the wrapper shows the tooltip -->
-        <div>
-          <Button
-            variant="ghost"
-            disabled
-            :label="__('{0} · later', [channel.label()])"
-          >
-            <template #prefix>
-              <component :is="channel.icon" class="size-4" />
-            </template>
-          </Button>
-        </div>
-      </Tooltip>
+      <div class="flex items-center">
+        <Tooltip
+          v-for="channel in LATER"
+          :key="channel.key"
+          :text="__('Set this up in Settings once setup is done')"
+        >
+          <!-- a disabled control takes no hover: the wrapper shows the tooltip -->
+          <div>
+            <Button
+              variant="ghost"
+              disabled
+              :label="__('{0} · later', [channel.label()])"
+            >
+              <template #prefix>
+                <component :is="channel.icon" class="size-4" />
+              </template>
+            </Button>
+          </div>
+        </Tooltip>
+      </div>
     </div>
     <p v-if="showElsewhere" class="mt-3 text-p-base text-ink-gray-5">
       {{
