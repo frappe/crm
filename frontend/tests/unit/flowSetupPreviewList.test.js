@@ -46,7 +46,7 @@ vi.mock('@/components/ListViews/EmptyState.vue', async () => {
         'top',
       ],
       setup: (props) => () =>
-        h('div', { 'data-slot': 'empty-state' }, [
+        h('div', { 'data-slot': 'empty-state', 'data-top': props.top }, [
           h('span', { 'data-test': 'title' }, props.title),
           h('span', { 'data-test': 'description' }, props.description),
           h('span', { 'data-test': 'docs' }, props.docsLink),
@@ -248,7 +248,7 @@ describe('PreviewLeads', () => {
     expect(list.querySelector('[data-slot="list-header"]').textContent).toBe(
       'Full NameSourceAssigned ToStatusOrganization',
     )
-    const state = list.querySelector('[data-slot="empty-state"]')
+    const state = root.querySelector('[data-slot="empty-state"]')
     const text = (test) =>
       state.querySelector(`[data-test="${test}"]`).textContent
     expect(text('title')).toBe('No leads yet')
@@ -265,18 +265,12 @@ describe('PreviewLeads', () => {
     expect(root.querySelector('nav').textContent).toBe('Leads / List')
   })
 
-  it("centres the empty state in the window's part left of its fade", () => {
-    // the lane less the list's 1.25rem gutter
-    let root = mount(PreviewLeads, { rows: [], lane: 520 })
-    expect(
-      root.querySelector('[data-slot="empty-state"]').parentElement.style.width,
-    ).toBe('500px')
-    app.unmount()
-    // no lane (the window opened up): across the whole list, as the real page
-    root = mount(PreviewLeads, { rows: [] })
-    expect(
-      root.querySelector('[data-slot="empty-state"]').parentElement.style.width,
-    ).toBe('')
+  it('lays the empty state out as the real Leads page: over the whole body, at its default top', () => {
+    const state = mount(PreviewLeads, { rows: [] }).querySelector(
+      '[data-slot="empty-state"]',
+    )
+    expect(state.parentElement.className).toBe('absolute inset-0 flex')
+    expect(state.dataset.top).toBeUndefined()
   })
 
   it('draws the rows in the kit list, with the welcome story targets', async () => {

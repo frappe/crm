@@ -79,25 +79,21 @@
             />
           </div>
         </template>
-        <!-- no leads yet: the Leads page's own empty state under the column titles, centred in the part of the window left of its fade (`lane`) -->
-        <template #empty>
-          <div
-            class="flex h-64"
-            :style="lane > 0 ? { width: `${lane - GUTTER}px` } : null"
-          >
-            <EmptyState
-              name="CRM Lead"
-              top="2.5rem"
-              :icon="emptyState.icon"
-              :title="emptyState.title"
-              :description="emptyState.description"
-              :docs-link="emptyState.docsLink"
-              import-doctype="CRM Lead"
-              :on-create="() => {}"
-            />
-          </div>
-        </template>
+        <!-- no leads yet: the column titles stay, with a blank for the List's own "No records" -->
+        <template #empty><span /></template>
       </List>
+      <!-- the Leads page's empty state as GenericList lays it out: across the body under the controls, a third of the way down -->
+      <div v-if="!rows.length" class="absolute inset-0 flex">
+        <EmptyState
+          name="CRM Lead"
+          :icon="emptyState.icon"
+          :title="emptyState.title"
+          :description="emptyState.description"
+          :docs-link="emptyState.docsLink"
+          import-doctype="CRM Lead"
+          :on-create="() => {}"
+        />
+      </div>
       <GenericListFooter
         v-if="rows.length"
         class="px-5"
@@ -180,8 +176,6 @@ const props = defineProps({
   applied: { type: Boolean, default: false },
   /** The part Flow just changed glows: rows, owners or team. */
   hot: { type: String, default: '' },
-  /** How wide the page's part left of the window's fade is, in the page's pixels: the empty state centres in it. */
-  lane: { type: Number, default: 0 },
 })
 
 const { isAdmin } = usersStore()
@@ -194,8 +188,6 @@ const VIEW_CRUMB = {
 const COLUMNS = getListColumns()
 const QUICK_FILTERS = getQuickFilterFields()
 const emptyState = getLeadsEmptyState(leadList)
-// the list's gutter (1.25rem): the empty state starts past it
-const GUTTER = 20
 // bound, so the headers draw as the real list's sortable ones
 const sort = ref([])
 
