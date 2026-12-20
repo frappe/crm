@@ -39,9 +39,8 @@ vi.mock('@/components/FlowSetup/steps', () => {
   }
 })
 
-const { default: FlowSetupTranscript } = await import(
-  '@/components/FlowSetup/FlowSetupTranscript.vue'
-)
+const { default: FlowSetupTranscript } =
+  await import('@/components/FlowSetup/FlowSetupTranscript.vue')
 
 let app
 let root
@@ -91,6 +90,22 @@ describe('FlowSetupTranscript', () => {
     })
     expect(root.querySelector('mark')).toBeNull()
     expect(root.textContent).toContain('Deal stages')
+  })
+
+  it('starts every step line with its label, with or without an exchange', async () => {
+    await mountTranscript({
+      open: { key: 'website', change: true },
+      done: ['website', 'pipeline'],
+    })
+    const lines = [...root.querySelectorAll('.group')].filter(
+      (line) => !line.closest('[inert]'),
+    )
+    expect(
+      lines.map((line) => line.firstElementChild.textContent.trim()),
+    ).toEqual(['website', 'pipeline'])
+    // only the line with an exchange has a chevron, after its summary
+    expect(lines[0].querySelector('button[aria-expanded]')).toBeNull()
+    expect(lines[1].children[2].getAttribute('aria-expanded')).toBe('false')
   })
 
   it('sets the open piece apart in an outline', async () => {

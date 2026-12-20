@@ -12,16 +12,26 @@
           :inert="row.isOpen"
         >
           <div class="min-h-0 overflow-hidden">
-            <!-- the whole row opens its exchange, or reopens the step when it has none -->
+            <!-- the whole row opens its exchange, or reopens the step when it has none.
+                 The chevron trails the summary, so every label starts at Flow's text
+                 edge whether or not its row has an exchange to show. -->
             <div
               class="group flex h-9 items-center gap-1 text-base"
               :class="{
-                '-ms-2': hasLane,
                 'cursor-pointer':
                   !row.changing && (row.messages.length || row.canChange),
               }"
               @click="openRow(row)"
             >
+              <span class="w-20 shrink-0 truncate text-ink-gray-5">
+                {{ row.label }}
+              </span>
+              <span
+                class="min-w-0 truncate text-ink-gray-8"
+                :title="row.detail"
+              >
+                {{ row.summary }}
+              </span>
               <Button
                 v-if="row.messages.length"
                 variant="ghost"
@@ -34,19 +44,9 @@
                 :aria-expanded="Boolean(expanded[row.id])"
                 @click.stop="toggle(row)"
               />
-              <!-- after a reload a step has no exchange to show: keep its lane while another row has one -->
-              <span v-else-if="hasLane" class="size-7 shrink-0" />
-              <span class="w-20 shrink-0 truncate text-ink-gray-5">
-                {{ row.label }}
-              </span>
-              <span
-                class="min-w-0 flex-1 truncate text-ink-gray-8"
-                :title="row.detail"
-              >
-                {{ row.summary }}
-              </span>
               <Badge
                 v-if="row.changing"
+                class="ms-auto"
                 theme="amber"
                 :label="__('Changing')"
               />
@@ -55,7 +55,7 @@
                 variant="ghost"
                 :label="__('Change')"
                 :aria-label="__('Change {0}', [row.label])"
-                :class="QUIET"
+                :class="['ms-auto', QUIET]"
                 @click.stop="setup.startChange(row.piece)"
               />
             </div>
@@ -217,11 +217,6 @@ const rows = computed(() => {
     .filter((row) => row.isOpen || getSection(row.section).piece)
     .map(describe)
 })
-
-// the chevron lane, only while a shown line has an exchange to open; after a reload none has
-const hasLane = computed(() =>
-  rows.value.some((row) => !row.isOpen && row.messages.length),
-)
 
 function describe(row) {
   const section = getSection(row.section)
