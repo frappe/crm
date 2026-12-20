@@ -113,4 +113,14 @@ describe('FlowSetupComposer', () => {
     await nextTick()
     expect(box.placeholder).toBe('Message Flow')
   })
+
+  it('leaves the solid button to an open piece', async () => {
+    const setup = mountComposer()
+    await nextTick()
+    const button = root.querySelector('button[type="submit"]')
+    expect(button.getAttribute('variant')).toBe('solid')
+    setup.state.open = { key: 'team' }
+    await nextTick()
+    expect(button.getAttribute('variant')).toBe('subtle')
+  })
 })
