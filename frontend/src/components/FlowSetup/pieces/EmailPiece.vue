@@ -14,7 +14,10 @@
         <LoadingIndicator class="size-4" />
         {{ __('Reading your inbox') }}
       </div>
-      <div class="mt-5 flex flex-wrap items-center gap-2">
+      <div
+        class="mt-5 flex flex-wrap items-center gap-2"
+        :class="!piece.retry && '-ms-2'"
+      >
         <Button
           v-if="piece.retry"
           variant="solid"

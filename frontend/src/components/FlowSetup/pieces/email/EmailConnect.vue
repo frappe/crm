@@ -20,7 +20,10 @@
     <ErrorMessage v-if="piece.error" :message="piece.error" />
     <div
       class="flex flex-wrap items-center gap-2"
-      :class="{ 'mt-5': failure || piece.error }"
+      :class="{
+        'mt-5': failure || piece.error,
+        '-ms-2': !oneClickButtons.length,
+      }"
     >
       <Button
         v-for="button in oneClickButtons"

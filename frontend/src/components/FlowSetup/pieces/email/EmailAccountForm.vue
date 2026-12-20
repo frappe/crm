@@ -3,7 +3,8 @@
     <div v-if="piece.formNote" :class="ROW" class="text-ink-gray-6">
       {{ piece.formNote }}
     </div>
-    <div class="flex flex-wrap items-center gap-2" role="group">
+    <!-- ghost buttons: pulled back by their padding, so the icons line up with Flow's text -->
+    <div class="-ms-2 flex flex-wrap items-center gap-2" role="group">
       <Button
         v-for="service in INBOX_SERVICES"
         :key="service.name"
@@ -44,7 +45,10 @@
       </div>
       <ErrorMessage v-if="error" class="mt-3" :message="error" />
     </template>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <div
+      class="mt-5 flex flex-wrap items-center gap-2"
+      :class="!selected && '-ms-2'"
+    >
       <Button
         v-if="selected"
         type="submit"
