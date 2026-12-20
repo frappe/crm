@@ -109,7 +109,7 @@
       <div
         v-if="!welcome"
         class="absolute inset-x-0 flex h-5 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
-        :class="glide && 'opacity-0'"
+        :class="arriving && 'opacity-0'"
         :style="BAR_STYLE"
       >
         <span class="truncate text-base text-ink-gray-5">
@@ -522,6 +522,8 @@ onMounted(aim)
 
 /* The pane's copy: drawn at the welcome window's place first, then eased into the pane. */
 const glide = ref(null)
+// the bar stays out from the first frame until the window lands
+const arriving = ref(Boolean(props.arriveFrom))
 const sampleLayer = ref(false)
 let glideTimer
 onMounted(() => {
@@ -545,6 +547,7 @@ onMounted(() => {
       shown.value = target.value
       glideTimer = setTimeout(() => {
         glide.value = null
+        arriving.value = false
         sampleLayer.value = false
       }, 560)
     })
