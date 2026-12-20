@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 
 vi.mock('frappe-ui', () => ({
-  Button: { setup: (_, { attrs }) => () => h('button', attrs) },
+  Button: {
+    setup:
+      (_, { attrs }) =>
+      () =>
+        h('button', attrs),
+  },
 }))
 
 const { default: FlowSetupDown } = await import(
