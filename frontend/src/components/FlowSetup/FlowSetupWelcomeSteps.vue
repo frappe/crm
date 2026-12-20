@@ -22,7 +22,9 @@
       </span>
       <span
         class="truncate transition-colors duration-300 motion-reduce:transition-none"
-        :class="step.status === 'current' ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+        :class="
+          step.status === 'current' ? 'text-ink-gray-7' : 'text-ink-gray-5'
+        "
       >
         {{ step.text }}
       </span>
