@@ -109,9 +109,10 @@ describe('previewCamera', () => {
     expect(getGlideStart(from, rect, true)).toEqual({ x: -792, y: 344 })
   })
 
-  it('lays the app out about 23% wider than the box, so the frame draws it at 1:1', () => {
-    expect(getAppWidth(1336)).toBe(1639)
-    expect(getAppWidth(1336) / 1336).toBeCloseTo(0.92 / 0.75)
+  it('lays the app out about 23% wider than the window, so it shows at 1:1', () => {
+    // the window is the box less the frame's 40px start padding
+    expect(getAppWidth(1336)).toBe(1590)
+    expect(getAppWidth(1336) / 1296).toBeCloseTo(0.92 / 0.75)
   })
 
   it('ends the clear part at the right fade, and grows it with the reach', () => {

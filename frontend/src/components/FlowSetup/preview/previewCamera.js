@@ -55,11 +55,11 @@ export function getGlideStart(from, rect, rtl) {
 /**
  * The width the frame lays the app out at. SetupPreviewFrame draws it at
  * width × 0.92 / 0.75 / appWidth: this keeps the app at 1:1, about 23% wider
- * than the box, so its far side runs off the screen. The welcome's window
+ * than the window, so its far side runs off the screen. The welcome's window
  * lays it out only as wide as itself (FlowSetupPreview's fit style).
  */
 export function getAppWidth(boxWidth) {
-  return Math.round((boxWidth * 0.92) / 0.75)
+  return Math.round(((boxWidth - INSET) * 0.92) / 0.75)
 }
 
 /**
