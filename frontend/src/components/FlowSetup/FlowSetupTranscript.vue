@@ -206,8 +206,10 @@ const rows = computed(() => {
     .map(describe)
 })
 
-// the chevron lane, only while a row has an exchange to open; after a reload none has
-const hasLane = computed(() => rows.value.some((row) => row.messages.length))
+// the chevron lane, only while a shown line has an exchange to open; after a reload none has
+const hasLane = computed(() =>
+  rows.value.some((row) => !row.isOpen && row.messages.length),
+)
 
 function describe(row) {
   const section = getSection(row.section)
