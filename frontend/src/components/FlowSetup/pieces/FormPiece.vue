@@ -85,7 +85,7 @@
         variant="ghost"
         :label="__('Keep it as it was')"
         :disabled="isWorking"
-        @click="keepAsItWas"
+        @click="setup.cancelChange()"
       />
       <Button
         v-else
@@ -126,7 +126,7 @@ import {
   createResource,
   toast,
 } from 'frappe-ui'
-import { computed, inject, ref, watch, watchEffect } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 
 const DOCTYPE = 'CRM Lead'
 
@@ -154,6 +154,7 @@ const addedKey = ref('')
 let publisher = null
 let pendingPrefill = null
 let dragFrom = -1
+let hasPublished = false
 
 const isWorking = computed(() => publishing.value || state.busy)
 const shownCount = computed(() => getShownRows(rows.value ?? []).length)
@@ -293,11 +294,6 @@ function reset() {
   rows.value = savedRows
 }
 
-function keepAsItWas() {
-  reset()
-  setup.cancelChange()
-}
-
 function drop(index) {
   if (dragFrom >= 0) rows.value = moveRow(rows.value, dragFrom, index)
   dragFrom = -1
@@ -307,6 +303,7 @@ async function publish() {
   publishing.value = true
   try {
     const result = await publisher.publish(rows.value, getChanges())
+    hasPublished = true
     const line = getResultLine(result)
     const applying = __('Publishing your form')
     if (isChange) return setup.finishPiece('form', { line, applying })
@@ -372,4 +369,14 @@ function showError(error) {
     error?.messages?.[0] || error?.message || __('Could not save the form'),
   )
 }
+
+// left without publishing (Keep it as it was, or another step's line): the preview shows the saved form again
+onBeforeUnmount(() => {
+  if (hasPublished || !rows.value) return
+  reset()
+  Object.assign(
+    setupPreview.form,
+    toPreviewForm(title.value, rows.value, previewSite.value),
+  )
+})
 </script>

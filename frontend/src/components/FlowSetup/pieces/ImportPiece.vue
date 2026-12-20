@@ -49,7 +49,7 @@
           variant="ghost"
           :label="__('Keep it as it was')"
           :disabled="isWorking"
-          @click="keep"
+          @click="setup.cancelChange()"
         />
         <Button
           v-else
@@ -108,7 +108,7 @@
             variant="ghost"
             :label="__('Keep it as it was')"
             :disabled="isWorking"
-            @click="keep"
+            @click="setup.cancelChange()"
           />
         </template>
         <ImportFailures :result="result" />
@@ -138,7 +138,7 @@ import { getCreatedLabels, useSheetImport } from './import/useSheetImport'
 import { SHEET_TYPES, useSheetUpload } from './import/useSheetUpload'
 import { getMeta } from '@/stores/meta'
 import { Button, Progress } from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const UNSUPPORTED_TYPES = [
   'Table',
@@ -163,6 +163,7 @@ const error = ref('')
 const dragging = ref(false)
 const fileInput = ref(null)
 const chooseButton = ref(null)
+let hasImported = false
 
 const fields = computed(() =>
   getFields().filter(
@@ -273,6 +274,7 @@ async function importLeads() {
     return
   }
   const kind = getResultKind(result.value)
+  hasImported = kind !== 'failed'
   if (kind === 'done') return finish(result.value)
   stage.value = kind === 'partial' ? 'imported' : 'map'
   if (kind === 'failed') error.value = __('The import did not go through')
@@ -298,12 +300,8 @@ function skip() {
   setup.skipPiece('import', __('No spreadsheet for now'))
 }
 
-function keep() {
-  reset()
-  setup.cancelChange()
-}
-
 function reset() {
+  hasImported = false
   stage.value = 'drop'
   columns.value = []
   result.value = null
@@ -363,4 +361,9 @@ function getMessage(failure) {
     failure?.messages?.[0] || failure?.message || __('Something went wrong')
   )
 }
+
+// left before importing (Keep it as it was, or another step's line): the sheet's draft rows leave the preview
+onBeforeUnmount(() => {
+  if (!hasImported) setPreviewLeads([])
+})
 </script>

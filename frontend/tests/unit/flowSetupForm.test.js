@@ -482,9 +482,10 @@ describe('web form piece', () => {
   }
   let app
   let root
+  let setup
 
   function mountPiece({ status, change = false }) {
-    const setup = {
+    setup = {
       status,
       state: reactive({ busy: false, open: { key: 'form', change } }),
       setupPreview: reactive({ brand: {}, form: {} }),
@@ -568,6 +569,28 @@ describe('web form piece', () => {
       'Phone',
       'Organization',
       'Job Title',
+    ])
+  })
+
+  it('puts the saved form back in the preview when the piece closes unpublished', async () => {
+    const status = reactive({
+      data: {
+        forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 1 }],
+      },
+      fetched: true,
+    })
+    await mountPiece({ status, change: true })
+    config().data = SAVED
+    await nextTick()
+    setup.state.open = { ...setup.state.open, prefill: { title: 'Talk to us' } }
+    await nextTick()
+    expect(setup.setupPreview.form.title).toBe('Talk to us')
+
+    app.unmount()
+    app = null
+    expect(setup.setupPreview.form.title).toBe('Contact us')
+    expect(setup.setupPreview.form.fields.map((field) => field.label)).toEqual([
+      'Work email',
     ])
   })
 
