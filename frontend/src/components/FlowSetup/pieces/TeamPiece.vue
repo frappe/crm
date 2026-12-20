@@ -1,5 +1,6 @@
 <template>
-  <div class="pt-1.5">
+  <!-- the first invite's remove button sits 8px in from the corner, like a pulled ghost button -->
+  <div class="pt-0.5">
     <TransitionGroup
       tag="div"
       :enter-active-class="RISE_IN"
@@ -8,7 +9,7 @@
       <div
         v-for="(invite, index) in draft"
         :key="invite.email"
-        class="fill-part -mx-2 flex h-10 items-center gap-2 rounded-4 px-2"
+        class="fill-part -mx-2 flex h-10 items-center gap-2 rounded-4 ps-2"
       >
         <Avatar size="sm" :label="nameOf(invite.email)" />
         <span class="min-w-0 flex-1 truncate text-base text-ink-gray-8">
@@ -44,7 +45,10 @@
       </div>
     </TransitionGroup>
 
-    <div class="mt-2 flex items-center gap-2">
+    <div
+      class="-me-2 flex items-center gap-2"
+      :class="draft.length ? 'mt-2' : 'mt-3'"
+    >
       <TextInput
         v-model="text"
         class="min-w-0 flex-1"

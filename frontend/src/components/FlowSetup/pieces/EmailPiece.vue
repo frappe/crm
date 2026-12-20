@@ -16,7 +16,7 @@
       </div>
       <div
         class="mt-5 flex flex-wrap items-center gap-2"
-        :class="!piece.retry && '-ms-2'"
+        :class="!piece.retry && '-mb-2 -ms-2'"
       >
         <Button
           v-if="piece.retry"

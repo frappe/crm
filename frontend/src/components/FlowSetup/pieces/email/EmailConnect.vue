@@ -18,14 +18,11 @@
       </a>
     </div>
     <ErrorMessage v-if="piece.error" :message="piece.error" />
+    <!-- pulled 8px in like the mail providers, so each stage's first row sits in one place -->
     <div
-      class="flex flex-wrap items-center gap-2"
-      :class="{
-        'mt-5': failure || piece.error,
-        // the solid sign-in button is a box, so it sits 16px down like text does
-        'pt-2': oneClickButtons.length && !failure && !piece.error,
-        '-mb-2 -ms-2': !oneClickButtons.length,
-      }"
+      v-if="oneClickButtons.length"
+      class="-ms-2 flex flex-wrap items-center gap-2"
+      :class="(failure || piece.error) && 'mt-5'"
     >
       <Button
         v-for="button in oneClickButtons"
@@ -44,6 +41,8 @@
           />
         </template>
       </Button>
+    </div>
+    <div class="-mb-2 -ms-2 mt-5 flex flex-wrap items-center gap-2">
       <Button
         variant="ghost"
         :label="__('Use another email')"

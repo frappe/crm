@@ -1,6 +1,6 @@
 <template>
   <div
-    class="-mx-2 -mb-2 rounded-6 px-2 pb-2 pt-1 transition-colors duration-200 motion-reduce:transition-none"
+    class="-mx-3 -mb-3 mt-1 rounded-6 px-3 pb-3 transition-colors duration-200 motion-reduce:transition-none"
     :class="{ 'bg-surface-gray-2': dragging }"
     @dragenter.prevent="onDragEnter"
     @dragover.prevent

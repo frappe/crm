@@ -121,12 +121,13 @@
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
             <!-- a thin outline sets the piece apart from Flow's lines. Each piece pads its own
-                 top, so its first text or box sits 16px in, as at the sides and bottom.
-                 Ready is the end page, not a piece to fill. -->
+                 top, so its first text sits 16px in, as at the sides and bottom. A ghost button
+                 in a corner is pulled 8px in on both sides, so its 8px corners are concentric
+                 with the outline's 16px. Ready is the end page, not a piece to fill. -->
             <div
               :class="
                 state.open.key !== 'ready' &&
-                'mt-4 rounded-8 border border-outline-gray-2 px-4 pb-4'
+                'mt-4 rounded-7 border border-outline-gray-2 px-4 pb-4'
               "
             >
               <component :is="getPiece(state.open.key).component" />
