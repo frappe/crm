@@ -34,11 +34,6 @@ export function getLeadRows(preview, { region, person }) {
   })
 }
 
-/* Whether the Leads list has rows in this region: leads, or draft rows. */
-export function hasLeadRows(preview, region) {
-  return preview.leads.length > 0 || getDraftRows(preview, region).length > 0
-}
-
 /* The welcome window's sample CRM, as it looks once set up. */
 export function getSampleRows() {
   return SAMPLE_LEADS.map((lead, index) => ({

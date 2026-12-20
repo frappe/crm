@@ -58,46 +58,49 @@
     </div>
 
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <template v-if="rows.length">
-        <List
-          v-model:sort="sort"
-          :columns="COLUMNS"
-          :rows="records"
-          row-key="key"
-          gutter="1.25rem"
-        >
-          <template #cell="{ row, column }">
+      <List
+        v-model:sort="sort"
+        :columns="COLUMNS"
+        :rows="records"
+        row-key="key"
+        gutter="1.25rem"
+      >
+        <template #cell="{ row, column }">
+          <div
+            class="flex min-w-0"
+            :class="row.item.draft && !applied && 'opacity-60'"
+          >
+            <PreviewCell
+              :item="row.item"
+              :index="row.index"
+              :column
+              :hot
+              :planned-faint="plannedFaint"
+            />
+          </div>
+        </template>
+        <!-- no leads yet: the list keeps its column titles, and its first row says so, at the Full Name lane -->
+        <template #empty>
+          <div class="flex flex-col px-3">
             <div
-              class="flex min-w-0"
-              :class="row.item.draft && !applied && 'opacity-60'"
+              class="flex h-10 items-center border-b border-outline-gray-1 ps-10 text-base text-ink-gray-5"
             >
-              <PreviewCell
-                :item="row.item"
-                :index="row.index"
-                :column
-                :hot
-                :planned-faint="plannedFaint"
-              />
+              {{ emptyState.title }}
             </div>
-          </template>
-        </List>
-        <GenericListFooter
-          class="px-5"
-          :row-count="rows.length"
-          :total-count="rows.length"
-          has-counts
-        />
-      </template>
-      <!-- the real page's empty state, with the Leads list script's words -->
-      <EmptyState
-        v-else
-        name="CRM Lead"
-        :icon="emptyState.icon"
-        :title="emptyState.title"
-        :description="emptyState.description"
-        :docs-link="emptyState.docsLink"
-        import-doctype="CRM Lead"
-        :on-create="() => {}"
+            <div
+              v-for="line in 3"
+              :key="line"
+              class="h-10 border-b border-outline-gray-1"
+            />
+          </div>
+        </template>
+      </List>
+      <GenericListFooter
+        v-if="rows.length"
+        class="px-5"
+        :row-count="rows.length"
+        :total-count="rows.length"
+        has-counts
       />
 
       <!-- a still of the open "Assign to" menu, drawn as frappe-ui's menus are -->
@@ -150,7 +153,6 @@ import {
 } from './previewList'
 import SetupPreviewHeader from '@/components/Setup/SetupPreviewHeader.vue'
 import ListIcon from '@/components/Icons/ListIcon.vue'
-import EmptyState from '@/components/ListViews/EmptyState.vue'
 import GenericListFooter from '@/components/ListViews/GenericListFooter.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
 import { usersStore } from '@/stores/users'

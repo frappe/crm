@@ -150,9 +150,11 @@ export function getStorySite(suggested) {
   return suggested || SAMPLE_SITE
 }
 
-/* The brand the story brings in: the site's own if it has one, else named after the site. */
-export function getStoryBrand(brand, site) {
-  if (brand?.name) return { ...brand, mark: !brand.logo }
+/*
+ * The brand the story brings in, named after the site it reads (the email's
+ * domain): not the brand saved on the site, which a restarted setup has changed.
+ */
+export function getStoryBrand(site) {
   const name = site.replace(/^www\./, '').split('.')[0]
   return {
     name: name.charAt(0).toUpperCase() + name.slice(1),

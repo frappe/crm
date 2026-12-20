@@ -65,16 +65,13 @@ describe('welcome story brand and cursor', () => {
     expect(getStorySite('')).toBe('brightdesk.in')
   })
 
-  it('names the brand after the site unless the site has one', () => {
-    expect(getStoryBrand({ name: '' }, 'www.acme.co.in')).toMatchObject({
+  it('names the brand after the site it reads', () => {
+    expect(getStoryBrand('www.acme.co.in')).toMatchObject({
       name: 'Acme',
       mark: true,
     })
-    const own = { name: 'Northwind', logo: '/files/logo.png', favicon: '' }
-    expect(getStoryBrand(own, 'acme.com')).toMatchObject({
-      name: 'Northwind',
-      mark: false,
-    })
+    // never the brand saved on the site: a restarted setup has changed it
+    expect(getStoryBrand('frappe.io')).toMatchObject({ name: 'Frappe' })
   })
 
   it('points at the element each beat changes', () => {

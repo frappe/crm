@@ -189,7 +189,6 @@ import {
   getAppWidth,
   getBoxPlace,
   getClearWidth,
-  getEmptyRegionKey,
   getFormZoom,
   getGlideStart,
   getRegionKey,
@@ -198,12 +197,7 @@ import {
   getVeilStyle,
   getZoom,
 } from './preview/previewCamera'
-import {
-  getLeadRows,
-  hasLeadRows,
-  getTeam,
-  getPerson,
-} from './preview/previewRows'
+import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
 import {
   STORY_DONE,
   getStoryBrand,
@@ -312,11 +306,10 @@ const clear = computed(() =>
 )
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
-const target = computed(() => {
-  if (props.welcome) return 'overview'
-  const key = getRegionKey(preview.region)
-  return hasLeadRows(preview, key) ? key : getEmptyRegionKey(key)
-})
+// an empty list keeps the rows framing: its column titles and "No leads yet" (PreviewLeads)
+const target = computed(() =>
+  props.welcome ? 'overview' : getRegionKey(preview.region),
+)
 const shown = ref(props.arriveFrom ? 'overview' : target.value)
 const fading = ref(false)
 let fadeTimer
@@ -383,7 +376,7 @@ const formStyle = computed(() => getSceneStyle(formZoom.value, false))
  */
 const frame = computed(() => props.story ?? STORY_DONE)
 const storySite = computed(() => getStorySite(props.site))
-const storyBrand = computed(() => getStoryBrand(brand.value, storySite.value))
+const storyBrand = computed(() => getStoryBrand(storySite.value))
 const UNBRANDED = { name: '', logo: '', favicon: '' }
 const welcomeBrand = computed(() =>
   frame.value.brand ? storyBrand.value : UNBRANDED,

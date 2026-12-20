@@ -133,8 +133,6 @@ export const REGIONS = {
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
-  // an empty Leads page at 1:1, laid out only as wide as the clear part: its empty state is in the middle
-  page: { sidebar: 'rail', zoom: 1, fill: true },
   // the Deals board: its first two columns left of the fade, readable as the Leads list; the next runs into the fade
   deals: {
     page: 'deals',
@@ -174,11 +172,6 @@ const PIECE_REGIONS = {
 
 export function getRegionKey(piece) {
   return PIECE_REGIONS[piece] || 'rows'
-}
-
-/* With no leads to frame, the rows region frames the whole page. */
-export function getEmptyRegionKey(key) {
-  return key === 'rows' ? 'page' : key
 }
 
 /*

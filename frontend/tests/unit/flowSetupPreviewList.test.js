@@ -14,6 +14,7 @@ vi.mock('@framework/ui/experimental/List', async () => {
             { 'data-slot': 'list-header' },
             props.columns.map((column) => h('span', column.label)),
           ),
+          ...(props.rows.length ? [] : [slots.empty?.()]),
           ...props.rows.map((row) =>
             h(
               'div',
@@ -29,19 +30,6 @@ vi.mock('@framework/ui/experimental/List', async () => {
     },
   })
   return { List }
-})
-vi.mock('@/components/ListViews/EmptyState.vue', async () => {
-  const { defineComponent, h } = await import('vue')
-  return {
-    default: defineComponent({
-      props: ['title', 'description', 'docsLink', 'importDoctype', 'onCreate'],
-      setup: (props) => () =>
-        h('div', { 'data-slot': 'empty-state' }, [
-          h('span', { 'data-test': 'title' }, props.title),
-          h('span', { 'data-test': 'import' }, props.importDoctype),
-        ]),
-    }),
-  }
 })
 vi.mock('@/components/ViewBreadcrumbs.vue', async () => {
   const { defineComponent, h } = await import('vue')
@@ -87,10 +75,7 @@ const {
 const { getFormFields } = await import(
   '@/components/FlowSetup/preview/previewForm'
 )
-const { hasLeadRows } = await import(
-  '@/components/FlowSetup/preview/previewRows'
-)
-const { COLUMNS, REGIONS, getEmptyRegionKey } = await import(
+const { COLUMNS, REGIONS, getRegionKey } = await import(
   '@/components/FlowSetup/preview/previewCamera'
 )
 const PreviewLeads = (
@@ -146,17 +131,11 @@ describe('the preview list, as the real Leads list draws it', () => {
     expect(REGIONS.ready.w).toBe(240 + REGIONS.owners.w - 48)
   })
 
-  it('frames the whole page while the list is empty', () => {
-    const preview = { leads: [], channels: [], owners: null }
-    expect(hasLeadRows(preview, 'rows')).toBe(false)
-    expect(getEmptyRegionKey('rows')).toBe('page')
-    expect(REGIONS.page.w).toBeUndefined()
-    // the whole page at 1:1, laid out only as wide as the part left of the right fade
-    expect(REGIONS.page).toMatchObject({ zoom: 1, fill: true })
-    // a picked channel or the owner rule draws draft rows; the team keeps its menu
-    expect(hasLeadRows({ ...preview, channels: ['email'] }, 'rows')).toBe(true)
-    expect(hasLeadRows(preview, 'owners')).toBe(true)
-    expect(getEmptyRegionKey('team')).toBe('team')
+  it('keeps the rows framing while the list is empty', () => {
+    // no whole-page region: an empty list shows its column titles and "No leads yet" in the same place
+    expect(REGIONS.page).toBeUndefined()
+    expect(getRegionKey('channels')).toBe('rows')
+    expect(getRegionKey('import')).toBe('rows')
   })
 
   it('offers the quick filters the install gives CRM Lead', () => {
@@ -238,15 +217,16 @@ describe('GenericCell, fed a preview row', () => {
 })
 
 describe('PreviewLeads', () => {
-  it('shows the real empty state when there are no leads', () => {
+  it('keeps the column titles with no leads, and says so in the first row', () => {
     const root = mount(PreviewLeads, { rows: [] })
-    expect(root.querySelector('[data-slot="list"]')).toBeNull()
-    expect(root.querySelector('[data-test="title"]').textContent).toBe(
-      'No leads yet',
+    const list = root.querySelector('[data-slot="list"]')
+    expect(list.querySelector('[data-slot="list-header"]').textContent).toBe(
+      'Full NameSourceAssigned ToStatusOrganization',
     )
-    expect(root.querySelector('[data-test="import"]').textContent).toBe(
-      'CRM Lead',
-    )
+    expect(list.textContent).toContain('No leads yet')
+    expect(root.querySelector('[data-slot="list-row"]')).toBeNull()
+    // no footer counts under an empty list
+    expect(root.textContent).not.toContain('of 0')
     expect(root.querySelector('nav').textContent).toBe('Leads / List')
   })
 
