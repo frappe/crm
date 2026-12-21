@@ -64,6 +64,9 @@ export const SHORTCUTS = {
   inboxReply: { key: 'r', scope: 'inbox' },
   inboxNext: { key: 'j', scope: 'inbox' },
   inboxPrevious: { key: 'k', scope: 'inbox' },
+  // an open Unmatched sender
+  inboxDiscard: { key: 'e', scope: 'inbox' },
+  inboxLink: { key: 'l', scope: 'inbox' },
 }
 
 /** Where a key works, as the shortcuts list names the group; `page`: a page script's action. */

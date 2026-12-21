@@ -89,6 +89,8 @@ export const SHORTCUT_LIST = [
   ['Inbox', 'Done', 'check', SHORTCUTS.inboxDone],
   ['Inbox', 'Snooze', 'alarm-clock', SHORTCUTS.inboxSnooze],
   ['Inbox', 'Reply', 'reply', SHORTCUTS.inboxReply],
+  ['Inbox', 'Discard an unmatched sender', 'x', SHORTCUTS.inboxDiscard],
+  ['Inbox', 'Link to a lead or deal', 'link', SHORTCUTS.inboxLink],
   ['Writing', 'Send the email or comment', 'send', MOD_ENTER],
   [
     'Writing',

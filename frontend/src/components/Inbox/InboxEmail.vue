@@ -57,7 +57,7 @@
             @click.stop
           >
             <Button
-              v-if="actions.replyable"
+              v-if="record && actions.replyable"
               variant="ghost"
               :icon="replyAction.icon"
               :label="replyAction.label"
@@ -180,7 +180,7 @@
           </div>
           <div class="flex h-6 shrink-0 items-center gap-1">
             <Button
-              v-if="actions.replyable"
+              v-if="record && actions.replyable"
               variant="ghost"
               :icon="replyAction.icon"
               :label="replyAction.label"
@@ -252,8 +252,8 @@ import { useRouter } from 'vue-router'
 const props = defineProps({
   /** The email's timeline row. */
   email: { type: Object, required: true },
-  /** The record the email belongs to, `{ doctype, name }`. */
-  record: { type: Object, required: true },
+  /** The record the email belongs to, `{ doctype, name }`; none for an Unmatched sender's, which has no reply or follow-up. */
+  record: { type: Object, default: null },
   /** The session user's email address. */
   user: { type: String, required: true },
   folded: { type: Boolean, default: false },
@@ -292,6 +292,16 @@ const followUps = useEmailFollowUps(
   () => emit('changed'),
 )
 
+const copyTextGroup = {
+  items: [
+    {
+      label: __('Copy text'),
+      icon: 'lucide-copy',
+      onClick: () => copyToClipboard(htmlToText(data.value.content || '')),
+    },
+  ],
+}
+
 // the ⋯ and right-click menu: the replies (or a scheduled email's actions), Follow up in, Copy
 const ownMenu = computed(() => [
   ...(props.email.pending || isScheduled.value
@@ -309,11 +319,7 @@ const ownMenu = computed(() => [
       ]),
   {
     items: [
-      {
-        label: __('Copy text'),
-        icon: 'lucide-copy',
-        onClick: () => copyToClipboard(htmlToText(data.value.content || '')),
-      },
+      ...copyTextGroup.items,
       {
         label: __('Copy link'),
         icon: 'lucide-link',
@@ -325,14 +331,17 @@ const ownMenu = computed(() => [
 const actions = useEmailActions(
   () => ({
     email: props.email,
-    doctype: props.record.doctype,
-    name: props.record.name,
+    doctype: props.record?.doctype,
+    name: props.record?.name,
     user: props.user,
     menu: ownMenu.value,
   }),
   () => emit('changed'),
 )
-const menu = computed(() => actions.contextGroups)
+// with no record, only the text can be copied
+const menu = computed(() =>
+  props.record ? actions.contextGroups : [copyTextGroup],
+)
 
 // the record's Emails tab: an Inbox item is the user's own, a record link is not
 function recordLink() {

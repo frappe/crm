@@ -19,7 +19,8 @@
     >
       <div ref="headerHost" class="shrink-0" />
       <!-- the path's folder picks the tab: matching the tabs' links against
-           the route would select none while an item is open -->
+           the route would select none while an item is open; no icons, so
+           four tabs fit the list's width -->
       <Tabs :modelValue="filters.folder.toLowerCase()">
         <!-- the record page tab bar's height and spacing (RecordTabBar) -->
         <TabList class="min-h-[45px] shrink-0 gap-7.5 px-5">
@@ -28,7 +29,6 @@
             :key="folder.value"
             :value="folder.value"
             :route="folder.route"
-            :iconLeft="folder.icon"
           >
             {{ folder.label }}
             <template v-if="folder.count" #suffix="{ active }">
@@ -118,8 +118,14 @@
     </div>
 
     <template v-if="isPhone ? isPhoneItem : hasPane">
+      <InboxUnmatchedPane
+        v-if="openRow && isUnmatched(openRow)"
+        :key="openRow.name"
+        :item="openRow"
+        @back="backToList"
+      />
       <InboxPane
-        v-if="openRow"
+        v-else-if="openRow"
         :key="openRow.name"
         :item="openRow"
         @removed="onRemoved"
@@ -142,10 +148,27 @@
         class="flex-1"
         icon="lucide-mail-open"
         :title="__('No conversation open')"
-        :description="__('Pick one from the list to read and reply.')"
+        :description="
+          filters.folder === 'Unmatched'
+            ? __('Pick one to link it, create a lead or discard it.')
+            : __('Pick one from the list to read and reply.')
+        "
       />
     </template>
     <InboxSnoozePicker v-model:open="showPicker" @snooze="snoozePickedRows" />
+    <InboxLinkDialog />
+    <template
+      v-for="(dialog, index) in unmatched.leadDialogs.value"
+      :key="index"
+    >
+      <component
+        :is="dialog.component"
+        v-if="dialog.show && dialog.component"
+        v-model="dialog.show"
+        v-bind="dialog.props"
+        :defaults="dialog.defaults"
+      />
+    </template>
   </div>
 </template>
 
@@ -154,9 +177,11 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { useMenuAim } from '@/components/ContextMenu/recordMenu'
 import InboxHeader from '@/components/Inbox/InboxHeader.vue'
+import InboxLinkDialog from '@/components/Inbox/InboxLinkDialog.vue'
 import InboxPane from '@/components/Inbox/InboxPane.vue'
 import InboxRow from '@/components/Inbox/InboxRow.vue'
 import InboxSnoozePicker from '@/components/Inbox/InboxSnoozePicker.vue'
+import InboxUnmatchedPane from '@/components/Inbox/InboxUnmatchedPane.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
@@ -164,6 +189,7 @@ import { useAppHeaderHost } from '@/composables/appHeaderHost'
 import { toSystemTime } from '@/composables/event'
 import { useInboxActions } from '@/composables/inboxActions'
 import { useInboxItems } from '@/composables/inboxItems'
+import { provideUnmatchedActions } from '@/composables/inboxUnmatched'
 import { usePhoneSelection } from '@/composables/inboxSelection'
 import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
@@ -171,12 +197,20 @@ import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { inboxStore } from '@/stores/inbox'
 import { getSettings } from '@/stores/settings'
 import { copyToClipboard } from '@/utils'
-import { getInboxFilters, getSnoozeChoices, itemRoute } from '@/utils/inbox'
+import {
+  getInboxFilters,
+  getRowTitle,
+  getSnoozeChoices,
+  isEmailSender,
+  isUnmatched,
+  itemRoute,
+  recordKey,
+} from '@/utils/inbox'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
 import { List, ListRows } from 'frappe-ui/list'
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -278,9 +312,7 @@ function onRemoved(name) {
   const index = rows.value.indexOf(removed)
   removeRows([name])
   lastOpen.value = null
-  const isOther = (row) =>
-    row.reference_doctype !== removed?.reference_doctype ||
-    row.reference_name !== removed?.reference_name
+  const isOther = (row) => !removed || recordKey(row) !== recordKey(removed)
   const next =
     rows.value.slice(Math.max(index, 0)).find(isOther) ||
     rows.value.slice(0, Math.max(index, 0)).findLast(isOther)
@@ -315,10 +347,27 @@ async function openSibling(step) {
       : rows.value[openIndex < 0 ? 0 : openIndex - (step < 0 ? 1 : 0)]
   if (!next) return
   await router.replace(inboxRoute({ item: next.name }))
+  scrollToRow(next.name)
+}
+
+function scrollToRow(name) {
   scrollArea.value?.viewportElement
-    ?.querySelector(`[data-item="${CSS.escape(next.name)}"]`)
+    ?.querySelector(`[data-item="${CSS.escape(name)}"]`)
     ?.scrollIntoView({ block: 'nearest' })
 }
+
+// an item opened from its link: its row, once the list has it, comes into view
+let hasScrolledToOpen = false
+watch(
+  rows,
+  async (list) => {
+    if (hasScrolledToOpen || !list.length) return
+    hasScrolledToOpen = true
+    await nextTick()
+    if (openName.value) scrollToRow(openName.value)
+  },
+  { immediate: true },
+)
 useShortcut({
   shortcut: SHORTCUTS.inboxNext,
   enabled: () => rows.value.length > 0,
@@ -351,24 +400,32 @@ function backToList() {
 }
 
 const folders = computed(() => {
-  // counts are the session user's own, on every channel; another list has its own
-  const { scope, channel, unread } = filters.value
+  // counts are the session user's own, on every channel; another list has its
+  // own. Read from the query: Unmatched ignores it, the other tabs keep it
+  const { scope, channel, unread } = getInboxFilters({
+    params: {},
+    query: route.query,
+  })
   const counts =
     scope === 'me' && !channel && !unread ? inbox.counts.data || {} : {}
   return [
     {
       value: 'inbox',
       label: __('Inbox'),
-      icon: 'lucide-inbox',
       count: counts.inbox,
     },
     {
       value: 'snoozed',
       label: __('Snoozed'),
-      icon: 'lucide-alarm-clock',
       count: counts.snoozed,
     },
-    { value: 'done', label: __('Done'), icon: 'lucide-circle-check' },
+    { value: 'done', label: __('Done') },
+    // the user's own senders on no lead or deal, whatever the list shows
+    {
+      value: 'unmatched',
+      label: __('Unmatched'),
+      count: inbox.counts.data?.unmatched,
+    },
   ].map((folder) => ({
     ...folder,
     route: inboxRoute({ folder: folder.value === 'inbox' ? '' : folder.value }),
@@ -382,6 +439,14 @@ const emptyState = computed(() => {
       icon: 'lucide-alarm-clock',
       title: __('Nothing snoozed'),
       description: __('Snoozed items wait here until they come back.'),
+    }
+  if (folder === 'Unmatched')
+    return {
+      icon: 'lucide-mail-question-mark',
+      title: __('No unmatched messages'),
+      description: __(
+        'Emails, WhatsApp messages and missed calls from people who are not in CRM show up here for 30 days.',
+      ),
     }
   if (folder === 'Done')
     return {
@@ -411,9 +476,10 @@ const aim = useMenuAim((target) => {
   return rows.value.find((row) => row.name === name) || null
 })
 // an action on the open row moves to the next one; on another row only drops it
-const rowActions = useInboxActions((name) =>
-  name === openName.value ? onRemoved(name) : removeRows([name]),
-)
+const dropRow = (name) =>
+  name === openName.value ? onRemoved(name) : removeRows([name])
+const rowActions = useInboxActions(dropRow)
+const unmatched = provideUnmatchedActions(dropRow)
 const rowMenuGroups = computed(() =>
   aim.aimed.value ? getRowMenuGroups(aim.aimed.value) : [],
 )
@@ -424,6 +490,27 @@ function getRowMenuGroups(row) {
       router.resolve(inboxRoute({ item: row.name })).href,
       window.location.origin,
     ).href
+  if (isUnmatched(row))
+    return [
+      { items: itemActions([row]) },
+      readActions([row]),
+      {
+        items: [
+          {
+            label: isEmailSender(row)
+              ? __('Copy email address')
+              : __('Copy number'),
+            icon: 'lucide-copy',
+            onClick: () => copyToClipboard(row.sender),
+          },
+          {
+            label: __('Copy link'),
+            icon: 'lucide-link',
+            onClick: () => copyToClipboard(href()),
+          },
+        ],
+      },
+    ].filter(Boolean)
   return [
     { items: itemActions([row]) },
     readActions([row]),
@@ -450,6 +537,7 @@ function getRowMenuGroups(row) {
 // Done on the user's own or unassigned items not done yet, Snooze on their
 // own, Move back to Inbox on their own snoozed ones, Assign to me on one of anyone else's
 function itemActions(picked) {
+  if (picked.every(isUnmatched)) return unmatchedActions(picked)
   const own = picked.every(isOwn)
   const canDone = picked.every(
     (row) => (isOwn(row) || !row.user) && row.status !== 'Done',
@@ -494,6 +582,27 @@ function itemActions(picked) {
         icon: 'lucide-user-plus',
         onClick: () => rowActions.assignToMe(picked[0]),
       },
+  ].filter(Boolean)
+}
+
+// Link and Discard on Unmatched rows; Create lead on one
+function unmatchedActions(picked) {
+  return [
+    {
+      label: __('Link to lead or deal…'),
+      icon: 'lucide-link',
+      onClick: () => unmatched.openLink(picked),
+    },
+    picked.length === 1 && {
+      label: __('Create lead…'),
+      icon: 'lucide-plus',
+      onClick: () => unmatched.createLead(picked[0]),
+    },
+    {
+      label: __('Discard'),
+      icon: 'lucide-x',
+      onClick: () => unmatched.discard(picked),
+    },
   ].filter(Boolean)
 }
 
@@ -549,7 +658,7 @@ const selectionTitle = computed(() => {
   const [row, ...more] = selectedRows.value
   if (!row) return ''
   if (more.length) return __('{0} selected', [selectedRows.value.length])
-  return row.title || row.reference_name
+  return getRowTitle(row)
 })
 
 // the next page loads as the list nears its end

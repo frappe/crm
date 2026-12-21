@@ -16,7 +16,7 @@ export const inboxStore = defineStore('crm-inbox', () => {
     method: 'GET',
     // per user: the cache outlives a logout in the browser's storage
     cache: ['crm-inbox-counts', sessionStore().user],
-    initialData: { inbox: 0, snoozed: 0 },
+    initialData: { inbox: 0, snoozed: 0, unmatched: 0 },
     auto: true,
   })
 

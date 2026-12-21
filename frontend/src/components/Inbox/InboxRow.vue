@@ -22,7 +22,7 @@
           class="min-w-0 flex-1 truncate"
           :class="unread ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8'"
         >
-          {{ row.title || row.reference_name }}
+          {{ getRowTitle(row) }}
         </span>
         <span
           class="shrink-0 whitespace-nowrap text-sm tabular-nums"
@@ -50,6 +50,7 @@ import InboxHolders from '@/components/Inbox/InboxHolders.vue'
 import {
   channelIcon,
   getRowSenderName,
+  getRowTitle,
   getSnoozedTime,
   inboxTime,
 } from '@/utils/inbox'

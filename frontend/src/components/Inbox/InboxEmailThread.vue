@@ -64,8 +64,8 @@ import {
 const props = defineProps({
   /** The record's email rows. */
   emails: { type: Array, required: true },
-  /** The record, `{ doctype, name }`. */
-  record: { type: Object, required: true },
+  /** The record, `{ doctype, name }`; none for an Unmatched sender's emails. */
+  record: { type: Object, default: null },
   /** The session user's email address. */
   user: { type: String, required: true },
   /** Room kept clear at the foot for the composer. */
