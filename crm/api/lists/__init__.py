@@ -150,8 +150,10 @@ def get_kanban_view(
 	order_by = order_by or view.order_by or defaults.order_by
 	query = KanbanQuery(doctype, prepare_filters(doctype, copy.deepcopy(filters)), order_by)
 	query.column_field = column_field or view.column_field or query.default_column_field
+	# a view's stored columns are values of its own column field, not of one the caller picks
+	saved_columns = None if column_field and column_field != view.column_field else view.kanban_columns
 	query.run(
-		kanban_columns or view.kanban_columns,
+		kanban_columns or saved_columns,
 		title_field or view.title_field,
 		card_fields or view.kanban_fields,
 		extra_fields=fields,
@@ -248,7 +250,8 @@ def get_views(doctype: str | None = None) -> list[dict]:
 
 	Returns CRM View Settings rows: every public view and the user's own, the standard ones too.
 	filters, columns, rows, kanban_columns, kanban_fields and group_by_settings are JSON text.
-	is_default is 1 on the user's default view of its DocType.
+	is_default is 1 on the user's default view of its DocType. Needs read on CRM View Settings
+	and on the DocType; with none, views of DocTypes the user cannot read are left out.
 	doctype: the DocType whose views to return; empty for every DocType.
 	"""
 	return views.get_views(doctype)
@@ -345,6 +348,7 @@ def get_saved_view(doctype, name):
 	if not name:
 		return frappe._dict()
 
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if not frappe.get_all(
 		"CRM View Settings",
 		filters={"name": name, "dt": doctype},

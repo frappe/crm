@@ -122,11 +122,13 @@ def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None
 	the DocField's own keys. A field the user may only read comes with read_only, and one the
 	user may not read with hidden. A field whose value the server masks for the user (DocField
 	mask) comes with masked and read_only, and its value arrives as a placeholder such as
-	XXXXXXXX. With no saved layout the doctype's default one is used.
+	XXXXXXXX. With no saved layout the doctype's default one is used. Needs read on the doctype,
+	or on parent_doctype for a child table.
 	doctype: the DocType whose layout to return.
 	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row" or "Required Fields".
 	parent_doctype: the parent DocType when doctype is a child table, for its permissions.
 	"""
+	check_layout_readable(doctype, parent_doctype)
 	return fields_layout.get_fields_layout(doctype, type, parent_doctype)
 
 
@@ -137,9 +139,10 @@ def get_sidepanel_sections(doctype: str) -> list[dict]:
 
 	Each section has name, label and columns; each column has fields with the DocField's own
 	keys, read_only or hidden set by the user's permission levels, and masked with read_only on
-	a field whose value the server masks for the user.
+	a field whose value the server masks for the user. Needs read on the doctype.
 	doctype: the DocType whose side panel to return.
 	"""
+	check_layout_readable(doctype)
 	return fields_layout.get_sidepanel_sections(doctype)
 
 
@@ -173,6 +176,12 @@ def get_file_uploader_defaults(doctype: str) -> dict:
 		"max_number_of_files": meta.get("max_attachments"),
 		"make_attachments_public": bool(meta.get("make_attachments_public")),
 	}
+
+
+def check_layout_readable(doctype: str, parent_doctype: str | None = None):
+	"""A layout is for users who can read its doctype; a child table's, its parent."""
+	if not frappe.has_permission(doctype, "read", parent_doctype=parent_doctype):
+		frappe.throw(_("You cannot read {0}").format(_(doctype)), frappe.PermissionError)
 
 
 def check_page_doctype(doctype: str):
