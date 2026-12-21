@@ -92,6 +92,8 @@ def complete_setup(skip: bool = False) -> dict:
 	"""
 	frappe.only_for("System Manager")
 	progress = SetupProgress(for_update=skip)
+	if progress.completed:
+		return progress.as_dict()
 	if skip:
 		if not is_flow_setup_eligible():
 			frappe.throw(_("The Flow-led setup is not available here"))

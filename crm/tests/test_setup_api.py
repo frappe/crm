@@ -366,6 +366,14 @@ class TestSetupProgress(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, setup.start_setup, "guided")
 		self.capture.assert_called_once_with("setup_finished", "crm", properties={"setup_mode": "flow"})
 
+	def test_skip_after_setup_ended_changes_nothing(self):
+		set_settings(setup_mode="flow")
+		setup.complete_setup()
+		with patch("crm.api.setup.status.is_flow_setup_eligible", return_value=True):
+			state = setup.complete_setup(skip=True)
+		self.assertTrue(state["setup_completed"])
+		self.capture.assert_called_once_with("setup_finished", "crm", properties={"setup_mode": "flow"})
+
 	def test_only_system_managers_run_setup(self):
 		frappe.set_user(make_user(SALES_USER, "Sales User"))
 		for call in (setup.get_setup_status, setup.complete_setup, lambda: setup.set_step("team", "done")):
