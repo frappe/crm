@@ -6550,6 +6550,11 @@ var SHORTCUTS = {
 		key: "k",
 		scope: "inbox"
 	},
+	inboxDetails: {
+		key: "]",
+		shift: "any",
+		scope: "inbox"
+	},
 	inboxDiscard: {
 		key: "e",
 		scope: "inbox"
