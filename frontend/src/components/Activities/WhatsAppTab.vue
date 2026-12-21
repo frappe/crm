@@ -9,6 +9,7 @@
         :messages="messages.messages"
         :loading="messages.loading"
         :sender-name="senderName"
+        v-bind="writerProps"
         row-class="activity"
         :you-label="__('You')"
         :reacted-by-label="__('Reacted by')"
@@ -36,6 +37,16 @@
         @reply="messages.setReplyTo"
         @react="({ messageName, emoji }) => messages.react(messageName, emoji)"
       >
+        <!-- a writer the record knows opens their card; an unknown number has none -->
+        <template #sender="{ message, label }">
+          <PersonHoverCard
+            v-if="getWriterPerson(message, people)"
+            :person="{ label, phone: message.sender_phone }"
+          >
+            {{ label }}
+          </PersonHoverCard>
+          <template v-else>{{ label }}</template>
+        </template>
         <!--
           Incoming only. WhatsApp sends from one shared business number and the message
           carries no owner, so an outgoing avatar could only be a guess at which agent
@@ -48,6 +59,18 @@
             :label="senderName"
             :image="doc?.image"
           />
+        </template>
+        <!-- the writer's avatar opens each run; the run's later bubbles keep its lane -->
+        <template v-else-if="namesWriters" #avatar="{ message, startsRun }">
+          <template v-if="message.direction === 'Incoming'">
+            <Avatar
+              v-if="startsRun"
+              size="md"
+              :label="getWriterAvatar(message, people).label"
+              :image="getWriterAvatar(message, people).image"
+            />
+            <div v-else class="size-6" />
+          </template>
         </template>
       </MessageList>
       <div
@@ -203,7 +226,7 @@
       ref="messageInput"
       v-bind="messages"
       class="mx-3 mb-2.5 sm:mx-0"
-      :sender-name="senderName"
+      :sender-name="replyWriterName"
       :placeholder="__('Type your message here...')"
       :you-label="__('You')"
       :upload-document-label="__('Upload Document')"
@@ -260,14 +283,19 @@
 import Link from '@/components/Controls/Link.vue'
 import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import AddMobileNumberModal from '@/components/Modals/AddMobileNumberModal.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import { useDealContacts } from '@/composables/dealContacts'
 import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
+import { provideRecordPeople, useRecordPeople } from '@/composables/inboxPeople'
 import { isPhone } from '@/composables/phone'
 import {
   getReplyRecipient,
+  getWriterAvatar,
+  getWriterName,
+  getWriterPerson,
   useRecordMessages,
 } from '@/composables/recordMessages'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
@@ -297,6 +325,8 @@ const props = defineProps({
 // the default from the whatsapp release that has `variant`; `@whatsapp/ui` is built from
 // the sibling whatsapp checkout or WHATSAPP_TAG, and an older one keeps the avatars.
 const isTinted = 'variant' in (MessageList.props || {})
+// names each writer from the whatsapp release that has `getSenderName`; an older one ignores the slot
+const namesWriters = 'getSenderName' in (MessageList.props || {})
 
 const { capture } = useTelemetry()
 const threadEl = ref(null)
@@ -331,12 +361,31 @@ const senderName = computed(
     __('Contact'),
 )
 
+// the Inbox pane gives its people; on the record page the tab gives its own
+const people =
+  useRecordPeople() ||
+  provideRecordPeople(
+    { doctype: props.doctype, name: props.docname },
+    computed(() => props.doc || {}),
+  )
+// a deal's contacts name its writers; the tab loads them anyway
+people.load()
+const writerProps = namesWriters
+  ? { getSenderName: (message) => getWriterName(message, people) }
+  : {}
+
 const messages =
   props.messages ||
   useRecordMessages(useMessages, props.doctype, props.docname, () => props.doc)
 // the record's mobile number, else whoever wrote last
 const recipient = computed(() =>
   getReplyRecipient(messages.messages, props.doc?.mobile_no),
+)
+// the reply preview names whoever wrote the message being answered
+const replyWriterName = computed(
+  () =>
+    (messages.replyTo && getWriterName(messages.replyTo, people)) ||
+    senderName.value,
 )
 
 // the server looks up the chat of the saved number, not the one being edited

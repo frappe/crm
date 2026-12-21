@@ -1,4 +1,5 @@
 import { whatsappEnabled } from '@/composables/whatsapp'
+import { formatPhone } from '@/utils/callLog'
 import { computed, ref, toValue, watch } from 'vue'
 
 /** The chat of whoever wrote last, as its WA Profile. */
@@ -14,6 +15,34 @@ export function getLatestWriter(messages) {
  */
 export function getReplyRecipient(messages, mobileNo) {
   return mobileNo || getLatestWriter(messages)
+}
+
+/**
+ * The record's person whose number wrote an incoming message, or null.
+ * `people` is the record's people (`useRecordPeople`).
+ */
+export function getWriterPerson(message, people) {
+  return message.sender_phone && people
+    ? people.find({ phone: message.sender_phone })
+    : null
+}
+
+/** What a writer goes by: the record's person, else their WhatsApp name, else their number. */
+export function getWriterName(message, people) {
+  return (
+    getWriterPerson(message, people)?.full_name ||
+    message.sender_name ||
+    formatPhone(message.sender_phone)
+  )
+}
+
+/** A writer's avatar: the record's person's photo and name, else their WhatsApp name; a bare number gets none. */
+export function getWriterAvatar(message, people) {
+  const person = getWriterPerson(message, people)
+  return {
+    label: person?.full_name || message.sender_name || '',
+    image: person?.image,
+  }
 }
 
 /**
