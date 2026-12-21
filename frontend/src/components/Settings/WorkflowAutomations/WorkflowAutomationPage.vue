@@ -6,7 +6,7 @@
   >
     <template #title>
       <div class="flex items-center gap-2">
-        <h2 class="flex h-5 whitespace-nowrap text-2xl-semibold leading-none">
+        <h2 class="flex text-2xl-semibold leading-none h-5">
           {{ __('Workflow Automations') }}
         </h2>
         <Tooltip :text="__('View documentation')">
@@ -20,12 +20,21 @@
       </div>
     </template>
     <template #header-actions>
-      <Button
-        :label="__('New')"
-        variant="solid"
-        icon-left="lucide-plus"
-        @click="newAutomation"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          v-if="canAskFlow"
+          :label="__('Create with Flow')"
+          variant="subtle"
+          icon-left="lucide-sparkles"
+          @click="showFlowBuilder = true"
+        />
+        <Button
+          :label="__('New')"
+          variant="solid"
+          icon-left="lucide-plus"
+          @click="newAutomation"
+        />
+      </div>
     </template>
     <template v-if="showSearch" #header-bottom>
       <div class="relative">
@@ -128,8 +137,10 @@
   </SettingsLayoutBase>
   <WorkflowAutomationDetail
     v-else
+    :key="`${selectedAutomation}:${detailRevision}`"
     :automation-name="selectedAutomation"
     @edit="showBuilder = true"
+    @edit-with-flow="showFlowBuilder = true"
     @back="backToList"
   />
 
@@ -145,15 +156,25 @@
     @close="backToList"
     @saved="onSaved"
   />
+  <WorkflowAutomationFlowDialog
+    v-model="showFlowBuilder"
+    :automation-name="screen === 'detail' ? selectedAutomation : ''"
+    @saved="onFlowSaved"
+  />
 </template>
 
 <script setup>
+import {
+  canAskFlow,
+  loadAskFlowAvailability,
+} from '@/components/FlowChat/askFlow'
 import SettingsLayoutBase from '@/components/Layouts/SettingsLayoutBase.vue'
 import LucideCircleQuestionMark from '~icons/lucide/circle-question-mark'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import { AutomationBuilderDialog } from '@framework/ui/components/AutomationBuilder'
 import './automationStyles'
 import WorkflowAutomationDetail from './WorkflowAutomationDetail.vue'
+import WorkflowAutomationFlowDialog from './WorkflowAutomationFlowDialog.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import WorkflowIcon from '~icons/lucide/workflow'
 import { ConfirmDelete } from '@/utils'
@@ -186,7 +207,11 @@ const search = ref('')
 const selectedAutomation = ref('')
 const confirmingDelete = ref('')
 const showBuilder = ref(false)
+const showFlowBuilder = ref(false)
+const detailRevision = ref(0)
 const toggling = reactive(new Set())
+
+loadAskFlowAvailability()
 
 const listColumns = [
   'minmax(0, 4fr)',
@@ -264,6 +289,19 @@ function backToList() {
 function onSaved(saved) {
   selectedAutomation.value = saved?.name || selectedAutomation.value
   reloadList()
+}
+
+function onFlowSaved(saved) {
+  showFlowBuilder.value = false
+  selectedAutomation.value = saved.name
+  screen.value = 'detail'
+  detailRevision.value += 1
+  reloadList()
+  toast.success(
+    saved.created
+      ? __('Automation created as a disabled draft')
+      : __('Automation updated'),
+  )
 }
 
 function reloadList() {
