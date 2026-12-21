@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.cache_manager import clear_doctype_map
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.desk.doctype.tag.tag import add_tag
 from frappe.desk.form.assign_to import add as assign_add
 from frappe.desk.form.assign_to import remove as assign_remove
 from frappe.tests import IntegrationTestCase
@@ -591,6 +592,19 @@ class TestCRMLead(IntegrationTestCase):
 		deal_assignees = deal.get_assigned_users()
 		self.assertIn("Administrator", deal_assignees)
 		self.assertIn("crm.user1@example.com", deal_assignees)
+
+	def test_tags_copied_to_deal_on_conversion(self):
+		lead = create_lead(first_name="Tagged")
+		add_tag("priority", "CRM Lead", lead.name)
+		add_tag("trade-show", "CRM Lead", lead.name)
+
+		deal_name = lead.convert_to_deal()
+
+		self.assertEqual(frappe.db.get_value("CRM Deal", deal_name, "_user_tags"), "priority,trade-show")
+		tagged = frappe.get_all(
+			"Tag Link", filters={"document_type": "CRM Deal", "document_name": deal_name}, pluck="tag"
+		)
+		self.assertEqual(set(tagged), {"priority", "trade-show"})
 
 	def test_deal_owner_kept_on_conversion_with_co_assignees(self):
 		"""Transferring co-assignees must not take ownership of the converted deal."""
