@@ -17,9 +17,11 @@
       aria-hidden="true"
       class="pointer-events-none absolute -inset-1.5 rounded-[14px] transition-colors duration-100 motion-reduce:transition-none"
       :class="
-        selected
-          ? 'bg-surface-gray-1 ring-1 ring-inset ring-outline-gray-4 dark:bg-surface-elevation-2'
-          : 'group-hover:bg-surface-gray-1 dark:group-hover:bg-surface-elevation-2'
+        renaming
+          ? ''
+          : selected
+            ? 'bg-surface-gray-1 ring-1 ring-inset ring-outline-gray-4 dark:bg-surface-elevation-2'
+            : 'group-hover:bg-surface-gray-1 dark:group-hover:bg-surface-elevation-2'
       "
     />
     <div class="relative">

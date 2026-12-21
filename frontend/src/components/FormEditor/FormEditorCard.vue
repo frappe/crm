@@ -129,7 +129,6 @@
           </div>
         </div>
         <div
-          v-show="!isEmpty(section) || isDragging"
           class="grid"
           :class="phone ? 'gap-4' : 'gap-x-6 gap-y-5'"
           :style="{
@@ -149,13 +148,8 @@
             :prevent-on-filter="false"
             :disabled="phone"
             :animation="150"
-            class="flex min-w-0 flex-col rounded-4 transition-colors duration-100 motion-reduce:transition-none"
-            :class="[
-              phone ? 'gap-4' : 'min-h-9 gap-5',
-              isDragging && !column.keys.length && 'bg-surface-gray-2',
-            ]"
-            @start="isDragging = true"
-            @end="isDragging = false"
+            class="flex min-w-0 flex-col"
+            :class="phone ? 'gap-4' : 'gap-5'"
             @contextmenu="
               openMenu(
                 $event,
@@ -185,22 +179,37 @@
                 @remove="emit('remove', key)"
               />
             </template>
+            <!-- each column ends with its own Add field, on the column's left edge -->
+            <template v-if="!phone" #footer>
+              <div>
+                <FormFieldPicker
+                  :open="isPickerOpen(sectionIndex, columnIndex)"
+                  :fields="pickable"
+                  :field-noun="fieldNoun"
+                  @update:open="
+                    (open) => setPicker(sectionIndex, columnIndex, open)
+                  "
+                  @pick="
+                    emit('add', {
+                      section: sectionIndex,
+                      column: columnIndex,
+                      ...$event,
+                    })
+                  "
+                />
+              </div>
+            </template>
           </Draggable>
         </div>
-        <div>
+        <!-- a phone stacks the columns, so one Add field ends the section -->
+        <div v-if="phone">
           <FormFieldPicker
-            :open="picker?.section === sectionIndex"
+            :open="isPickerOpen(sectionIndex, 0)"
             :fields="pickable"
             :field-noun="fieldNoun"
-            :phone
-            @update:open="(open) => setPicker(sectionIndex, open)"
-            @pick="
-              emit('add', {
-                section: sectionIndex,
-                column: picker?.column ?? 0,
-                ...$event,
-              })
-            "
+            phone
+            @update:open="(open) => setPicker(sectionIndex, 0, open)"
+            @pick="emit('add', { section: sectionIndex, ...$event })"
           />
         </div>
       </section>
@@ -261,7 +270,6 @@ const description = useTemplateRef('description')
 const renaming = ref(null)
 // { section, column } whose Add field is open
 const picker = ref(null)
-const isDragging = ref(false)
 const isMenuOpen = ref(false)
 const menuOptions = ref([])
 // the section whose Columns or ⋯ menu is open keeps its buttons shown
@@ -273,7 +281,9 @@ const menus = createFormMenus({
   select: (next) => emit('select', { key: '', ...next }),
   remove: (key) => emit('remove', key),
   rename,
-  addHere: (section, column) => (picker.value = { section, column }),
+  // a phone has one Add field per section, under the stacked columns
+  addHere: (section, column) =>
+    (picker.value = { section, column: props.phone ? 0 : column }),
 })
 
 function isSelected(kind, key) {
@@ -338,9 +348,13 @@ function setActions(key, open) {
   openActions.value = open ? key : null
 }
 
-function setPicker(section, open) {
-  if (open) picker.value = { section, column: 0 }
-  else if (picker.value?.section === section) picker.value = null
+function isPickerOpen(section, column) {
+  return picker.value?.section === section && picker.value.column === column
+}
+
+function setPicker(section, column, open) {
+  if (open) picker.value = { section, column }
+  else if (isPickerOpen(section, column)) picker.value = null
 }
 
 function addNewSection() {
