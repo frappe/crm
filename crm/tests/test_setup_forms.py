@@ -342,6 +342,26 @@ class TestReadFormImage(IntegrationTestCase):
 		with self.assertRaises(frappe.DoesNotExistError):
 			form_image.read_form_image("/private/files/no-such-form.png")
 
+	def test_refuses_a_bitmap_too_large_to_decode(self):
+		with patch.object(form_image, "IMAGE_MAX_PIXELS", 100):
+			result, ask = self.read(self.make_file())
+		self.assertEqual(result["reason"], "unreadable")
+		ask.assert_not_called()
+
+	def test_keeps_a_file_a_document_holds_with_the_same_content(self):
+		file_url = self.make_file()
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Ana"}).insert(ignore_permissions=True)
+		kept = frappe.get_doc("File", {"file_url": file_url})
+		kept.db_set({"attached_to_doctype": "CRM Lead", "attached_to_name": lead.name})
+		fresh = self.make_file()
+		self.assertEqual(fresh, file_url)
+
+		self.read(fresh)
+		self.assertTrue(frappe.db.exists("File", kept.name))
+		self.assertFalse(
+			frappe.db.exists("File", {"file_url": file_url, "attached_to_name": ("is", "not set")})
+		)
+
 	def test_shrinks_a_large_screenshot_for_the_model(self):
 		from PIL import Image
 

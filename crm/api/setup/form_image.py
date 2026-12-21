@@ -21,6 +21,8 @@ IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 IMAGE_MAX_BYTES = 5_000_000
 # the longest side the model sees: a form stays readable, and the request stays small
 IMAGE_MAX_SIDE = 2000
+# a small file can still decode to a huge bitmap: refuse it before decoding
+IMAGE_MAX_PIXELS = 40_000_000
 SECTIONS_LIMIT = 10
 MODEL_TIMEOUT = 90
 MAX_OUTPUT_TOKENS = 6000
@@ -45,14 +47,13 @@ If the image does not show a form, reply {"is_form": false}."""
 def read_form_image(file_url: str) -> dict:
 	"""A form's fields, sections and columns read from a screenshot by the setup agent's model.
 
-	The image's File is deleted once read, unless a document holds it.
+	The caller's private, unattached upload of that image is deleted once read.
 	"""
 	file = get_image_file(file_url)
 	try:
 		image, mime_type = get_image(file)
 	finally:
-		if not file.attached_to_name:
-			file.delete(ignore_permissions=True)
+		file.delete(ignore_permissions=True)
 	if not image:
 		return get_failure("", "unreadable")
 	if not is_setup_agent_ready():
@@ -66,7 +67,18 @@ def read_form_image(file_url: str) -> dict:
 
 
 def get_image_file(file_url: str):
-	name = frappe.db.get_value("File", {"file_url": file_url}, "name")
+	# File rows share a file_url when their content is the same: take the caller's fresh upload
+	name = frappe.db.get_value(
+		"File",
+		{
+			"file_url": file_url,
+			"owner": frappe.session.user,
+			"is_private": 1,
+			"attached_to_name": ("is", "not set"),
+		},
+		"name",
+		order_by="creation desc",
+	)
 	if not name:
 		frappe.throw(_("Upload the screenshot first"), frappe.DoesNotExistError)
 	file = frappe.get_doc("File", name)
@@ -89,8 +101,10 @@ def get_image(file) -> tuple[bytes, str]:
 		return b"", ""
 	try:
 		picture = Image.open(io.BytesIO(content))
+		if picture.width * picture.height > IMAGE_MAX_PIXELS:
+			return b"", ""
 		picture.load()
-	except (UnidentifiedImageError, OSError):
+	except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
 		return b"", ""
 	if max(picture.size) <= IMAGE_MAX_SIDE and picture.format in ("PNG", "JPEG", "WEBP"):
 		return content, Image.MIME[picture.format]
