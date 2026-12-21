@@ -42,7 +42,7 @@
       <template v-else>
         <span
           v-if="renaming"
-          class="-mx-1.5 block rounded-4 bg-surface-base px-1.5 text-base leading-5 text-ink-gray-8 ring-1 ring-outline-gray-4"
+          class="-mx-1.5 -my-1 block rounded-4 bg-surface-base px-1.5 py-1 text-base leading-5 text-ink-gray-8 ring-1 ring-outline-gray-4"
         >
           <FormEditorInlineName
             :label="row.label"
