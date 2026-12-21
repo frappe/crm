@@ -1,12 +1,13 @@
 <template>
   <FormEmbedStage
-    v-if="published"
+    v-if="published && !editing"
     v-model:site="previewSite"
     :public-url="published.public_url"
     :embed-code="published.embed_code"
     :initial-domains="publisher.domains"
     :disabled="isWorking"
     @continue="place"
+    @edit="editFields"
   />
   <div v-else class="pt-3">
     <div class="flex min-h-10 items-center gap-3">
@@ -81,7 +82,14 @@
         @click="reset"
       />
       <Button
-        v-if="isChange"
+        v-if="editing"
+        variant="ghost"
+        :label="__('Keep it as it was')"
+        :disabled="isWorking"
+        @click="backToEmbed"
+      />
+      <Button
+        v-else-if="isChange"
         variant="ghost"
         :label="__('Keep it as it was')"
         :disabled="isWorking"
@@ -158,12 +166,13 @@ const publishing = ref(false)
 const published = ref(null)
 // the form is live: publishing updates it
 const isLive = ref(false)
+// back in the fields from the embed stage (Edit fields)
+const editing = ref(false)
 const previewSite = ref('')
 const addedKey = ref('')
 let publisher = null
 let pendingPrefill = null
 let dragFrom = -1
-let hasPublished = false
 
 const isWorking = computed(() => publishing.value || state.busy)
 const shownCount = computed(() => getShownRows(rows.value ?? []).length)
@@ -254,6 +263,17 @@ function build() {
   applyPending()
 }
 
+/* Edit fields: the published form's fields again; Update form or Keep it as it was comes back here. */
+function editFields() {
+  editing.value = true
+  applyPending()
+}
+
+function backToEmbed() {
+  reset()
+  editing.value = false
+}
+
 function addField() {
   const row = newField()
   rows.value.push(row)
@@ -281,7 +301,8 @@ watch(
 )
 
 function applyPending() {
-  if (!pendingPrefill || !rows.value || published.value) return
+  if (!pendingPrefill || !rows.value || (published.value && !editing.value))
+    return
   if (pendingPrefill.title) title.value = pendingPrefill.title
   rows.value = applyPrefill(rows.value, catalog.data, pendingPrefill.fields)
   pendingPrefill = null
@@ -314,14 +335,18 @@ async function publish() {
   publishing.value = true
   try {
     const result = await publisher.publish(rows.value, getChanges())
-    hasPublished = true
-    const line = getResultLine(result, isLive.value)
+    const isUpdate = isLive.value
+    const line = getResultLine(result, isUpdate)
     isLive.value = true
+    base.value = snapshot()
     const applying = __('Publishing your form')
-    if (isChange) return setup.finishPiece('form', { line, applying })
-    rememberPublished(publisher.name)
+    // a Change to a live form is done; a new form goes on to its embed code
+    if (isChange && isUpdate && !published.value)
+      return setup.finishPiece('form', { line, applying })
+    if (!isChange) rememberPublished(publisher.name)
     await setup.sayDone(line, { applying })
     published.value = result
+    editing.value = false
   } catch (error) {
     showError(error)
   } finally {
@@ -383,9 +408,9 @@ function showError(error) {
   )
 }
 
-// left without publishing (Keep it as it was, or another step's line): the preview shows the saved form again
+// left with edits not published (Keep it as it was, or another step's line): the preview shows the saved form again
 onBeforeUnmount(() => {
-  if (hasPublished || !rows.value) return
+  if (!isEdited.value) return
   reset()
   Object.assign(
     setupPreview.form,

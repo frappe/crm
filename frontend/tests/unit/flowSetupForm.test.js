@@ -623,6 +623,23 @@ describe('web form piece', () => {
       expect(labels()).toEqual([])
     })
 
+    it('goes from the embed stage back to the fields, and back again', async () => {
+      rememberPublished('contact-us')
+      await mountPiece({ status: status() })
+      config().data = LIVE
+      await nextTick()
+      button('Edit fields').click()
+      await nextTick()
+      expect(labels()[0]).toBe('Work email')
+      expect(button('Update form')).not.toBeNull()
+      expect(button('Skip the form')).toBeNull()
+
+      button('Keep it as it was').click()
+      await nextTick()
+      expect(button('Get embed code')).not.toBeNull()
+      expect(setup.cancelChange).not.toHaveBeenCalled()
+    })
+
     it('says Publish form for a saved form that is not live', async () => {
       await mountPiece({
         status: reactive({

@@ -60,6 +60,12 @@
           @click="pick(kind === 'code' ? 'link' : 'code')"
         />
       </template>
+      <Button
+        variant="ghost"
+        :label="__('Edit fields')"
+        :disabled="disabled"
+        @click="emit('edit')"
+      />
       <span class="ms-auto text-base text-ink-gray-5">{{ hint }}</span>
     </PieceActions>
   </div>
@@ -75,7 +81,7 @@ const RISE_IN =
   'transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none'
 const RISE_FROM = 'translate-y-2 opacity-0'
 
-/* After publishing: where the form goes, its embed code or link, and Continue. */
+/* After publishing: where the form goes, its embed code or link, and Continue. Edit fields goes back to the form. */
 const props = defineProps({
   publicUrl: { type: String, required: true },
   embedCode: { type: String, required: true },
@@ -83,7 +89,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 // `site` is the allowed domain while the embed code shows, for the live preview
-const emit = defineEmits(['continue', 'update:site'])
+const emit = defineEmits(['continue', 'edit', 'update:site'])
 
 const domains = ref(parseDomains(props.initialDomains).domains.join(' '))
 const kind = ref('')
