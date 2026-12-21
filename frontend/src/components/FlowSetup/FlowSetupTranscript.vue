@@ -75,13 +75,61 @@
               :enter-active-class="RISE_IN"
               :enter-from-class="RISE_FROM"
             >
-              <FlowSetupMessage
-                v-for="(message, at) in row.messages"
-                :key="message.id"
-                :data-message="message.id"
-                :message="message"
-                :first="at === 0"
-              />
+              <template v-for="(item, at) in row.items" :key="item.key">
+                <!-- the sub-step a Change in this step set aside: its line goes back to it -->
+                <div
+                  v-if="item.aside"
+                  class="group mt-4 flex min-h-8 cursor-pointer items-center gap-2 text-base"
+                  @click="setup.cancelChange()"
+                >
+                  <span
+                    class="lucide-circle-dashed size-4 shrink-0 text-ink-gray-5"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0 truncate text-ink-gray-8">
+                    {{ item.label }}
+                  </span>
+                  <span class="shrink-0 text-ink-gray-5">
+                    {{ __('In progress') }}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    :label="__('Go back')"
+                    :aria-label="__('Go back to {0}', [item.label])"
+                    :class="['ms-auto', QUIET]"
+                    @click.stop="setup.cancelChange()"
+                  />
+                </div>
+                <!-- a done sub-step's result line reopens it, as a step's line does -->
+                <FlowSetupMessage
+                  v-else
+                  :data-message="item.message.id"
+                  :message="item.message"
+                  :first="at === 0"
+                  :class="item.action === 'change' && 'group cursor-pointer'"
+                  @click="
+                    item.action === 'change' &&
+                      setup.startChange(item.message.piece)
+                  "
+                >
+                  <template v-if="item.action" #end>
+                    <Badge
+                      v-if="item.action === 'changing'"
+                      class="ms-auto"
+                      theme="amber"
+                      :label="__('Changing')"
+                    />
+                    <Button
+                      v-else
+                      variant="ghost"
+                      :label="__('Change')"
+                      :aria-label="__('Change {0}', [item.message.text])"
+                      :class="['ms-auto', QUIET]"
+                      @click.stop="setup.startChange(item.message.piece)"
+                    />
+                  </template>
+                </FlowSetupMessage>
+              </template>
             </TransitionGroup>
           </div>
         </div>
@@ -231,10 +279,12 @@ function describe(row) {
   const detail =
     row.messages.findLast((message) => message.kind === 'ok' && message.text)
       ?.text ?? ''
+  const messages = row.messages.filter((message) => message.text)
   return {
     key: row.id,
     ...row,
-    messages: row.messages.filter((message) => message.text),
+    messages,
+    items: getItems(messages, row.isOpen),
     label: section.label(),
     piece: section.piece,
     canChange:
@@ -242,6 +292,35 @@ function describe(row) {
     detail,
     summary: getSummary(section, detail),
   }
+}
+
+/*
+ * The step's lines. Each sub-step's newest result line gets Change, or Changing
+ * while it is open again. In the open step, the sub-step a Change set aside gets
+ * a line after its own, to go back to it.
+ */
+function getItems(messages, isOpen) {
+  const newest = new Map()
+  for (const message of messages)
+    if (message.kind === 'ok') newest.set(message.piece, message.id)
+  const items = messages.map((message) => ({
+    key: message.id,
+    message,
+    action:
+      newest.get(message.piece) === message.id
+        ? setup.getSubStepAction(message.piece)
+        : null,
+  }))
+  const aside = isOpen && setup.setAsideSubStep.value
+  const at = aside
+    ? messages.findLastIndex((message) => message.piece === aside)
+    : -1
+  if (at > -1) {
+    const piece = getPiece(aside)
+    const label = piece.label?.() ?? getSection(piece.section).label()
+    items.splice(at + 1, 0, { key: `aside:${aside}`, aside, label })
+  }
+  return items
 }
 
 function getSummary(section, detail) {

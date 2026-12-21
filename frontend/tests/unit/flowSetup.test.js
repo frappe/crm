@@ -239,7 +239,7 @@ describe('Flow setup steps', () => {
     ])
   })
 
-  it('refuses Change on a step while one of its pieces waits', async () => {
+  it('refuses Change on a step while one of its pieces waits, not on its done sub-steps', async () => {
     const { setup } = start({
       setup_mode: 'flow',
       setup_steps: {
@@ -255,8 +255,58 @@ describe('Flow setup steps', () => {
     await setup.finishPiece('channels', { queue: ['form'] })
     expect(setup.state.open.key).toBe('form')
     expect(setup.isDone('leads')).toBe(false)
-    setup.startChange('channels')
+    expect(setup.getStepSwitch('leads')).toBe(null)
+    setup.switchToStep('leads')
     expect(setup.state.open).toMatchObject({ key: 'form' })
+    // its result line still redoes it
+    setup.startChange('channels')
+    expect(setup.state.open).toMatchObject({
+      key: 'channels',
+      change: true,
+      resume: 'form',
+    })
+  })
+
+  it('redoes a finished sub-step, and goes back to the one it set aside', async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    await setup.finishPiece('channels', {
+      line: 'Leads come from Email and Website form',
+      queue: ['email', 'form'],
+    })
+    await setup.skipPiece('email', 'Email skipped for now')
+    expect(setup.state.open.key).toBe('form')
+    expect(setup.state.messages.at(-2)).toMatchObject({
+      kind: 'ok',
+      piece: 'email',
+    })
+    expect(setup.getSubStepAction('email')).toBe('change')
+    expect(setup.getSubStepAction('form')).toBe(null)
+    // a step with one piece has no sub-step lines
+    expect(setup.getSubStepAction('website')).toBe(null)
+
+    setup.startChange('email')
+    expect(setup.state.open).toMatchObject({
+      key: 'email',
+      change: true,
+      resume: 'form',
+    })
+    expect(flowLines(setup).at(-1)).toBe('Changing your inbox.')
+    expect(setup.getSubStepAction('email')).toBe('changing')
+    expect(setup.setAsideSubStep.value).toBe('form')
+    expect(setup.isDone('leads')).toBe(false)
+
+    setup.cancelChange()
+    expect(setup.state.open).toMatchObject({ key: 'form', change: false })
+    expect(flowLines(setup).at(-1)).toBe('Back to your web form.')
+    expect(setup.setAsideSubStep.value).toBe(null)
+
+    setup.startChange('email')
+    await setup.finishPiece('email', { line: 'Inbox connected' })
+    expect(setup.state.open).toMatchObject({ key: 'form', change: false })
+    expect(setup.state.steps.email).toBe('done')
   })
 
   it('takes a fresh server status over the cached one', async () => {

@@ -255,6 +255,12 @@ export function getNextPieceKey(steps) {
   )
 }
 
+/* A piece of a step with several (Channels and the lead channels): its result line can be redone. */
+export function isSubStep(key) {
+  const section = getPiece(key)?.section
+  return PIECES.filter((entry) => entry.section === section).length > 1
+}
+
 /* A section is done once each of its pieces is done or skipped. */
 export function isSectionDone(section, steps) {
   if (section === 'ready') return false

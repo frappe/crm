@@ -25,7 +25,12 @@ vi.mock('@/components/FlowSetup/FlowSetupDown.vue', () => ({
   default: stub('div'),
 }))
 vi.mock('@/components/FlowSetup/FlowSetupMessage.vue', () => ({
-  default: stub('p'),
+  default: defineComponent({
+    props: ['message'],
+    setup(props, { slots }) {
+      return () => h('p', [props.message.text, slots.end?.()])
+    },
+  }),
 }))
 vi.mock('@/components/FlowSetup/steps', () => {
   const section = (key) => ({ key, piece: key, label: () => key })
@@ -45,9 +50,9 @@ const { default: FlowSetupTranscript } = await import(
 
 let app
 let root
-function mountTranscript({ open, done }) {
+function mountTranscript({ open, done, messages, ...overrides }) {
   const state = reactive({
-    messages: [
+    messages: messages ?? [
       { id: 1, kind: 'ok', section: 'website', text: '' },
       { id: 2, kind: 'flow', section: 'pipeline', text: 'Deal stages' },
     ],
@@ -57,12 +62,15 @@ function mountTranscript({ open, done }) {
   const setup = {
     state,
     openSection: computed(() => state.open?.key),
+    getSubStepAction: () => null,
+    setAsideSubStep: computed(() => null),
     isDone: (key) => done.includes(key),
     status: { data: {} },
     startChange: vi.fn(),
     cancelChange: vi.fn(),
     isSetAside: (section) =>
       Boolean(state.open?.change) && state.open.resume === section,
+    ...overrides,
   }
   root = document.createElement('div')
   document.body.append(root)
@@ -151,6 +159,91 @@ describe('FlowSetupTranscript', () => {
     await nextTick()
     const pieces = [...root.querySelectorAll('form')]
     expect(pieces.map((piece) => piece.textContent)).toEqual(['pipeline piece'])
+  })
+
+  describe('sub-steps', () => {
+    // Leads: Channels and Email are done, the form is open
+    const LEADS = [
+      {
+        id: 1,
+        kind: 'flow',
+        section: 'leads',
+        piece: 'channels',
+        text: 'How?',
+      },
+      {
+        id: 2,
+        kind: 'ok',
+        section: 'leads',
+        piece: 'channels',
+        text: 'Leads come from Email',
+      },
+      {
+        id: 3,
+        kind: 'ok',
+        section: 'leads',
+        piece: 'email',
+        text: 'Old inbox',
+      },
+      {
+        id: 4,
+        kind: 'ok',
+        section: 'leads',
+        piece: 'email',
+        text: 'Email skipped for now',
+      },
+      { id: 5, kind: 'flow', section: 'leads', piece: 'form', text: 'Form?' },
+    ]
+    const line = (text) =>
+      [...root.querySelectorAll('p')].find((entry) =>
+        entry.textContent.startsWith(text),
+      )
+
+    it("offers Change on each sub-step's newest result line, and reopens it", async () => {
+      const setup = await mountTranscript({
+        open: { key: 'form' },
+        done: [],
+        messages: LEADS,
+        openSection: computed(() => 'leads'),
+        getSubStepAction: (piece) => (piece === 'form' ? null : 'change'),
+      })
+      expect(line('Old inbox').querySelector('button')).toBeNull()
+      expect(line('Leads come from').querySelector('button').textContent).toBe(
+        'Change',
+      )
+      line('Email skipped').click()
+      expect(setup.startChange).toHaveBeenCalledWith('email')
+      expect(line('Form?').className).not.toContain('cursor-pointer')
+    })
+
+    it('marks the sub-step Changing and goes back to the one set aside', async () => {
+      const setup = await mountTranscript({
+        open: { key: 'email', change: true, resume: 'form' },
+        done: [],
+        messages: [
+          ...LEADS,
+          {
+            id: 6,
+            kind: 'flow',
+            section: 'leads',
+            piece: 'email',
+            text: 'Changing your inbox.',
+          },
+        ],
+        openSection: computed(() => 'leads'),
+        getSubStepAction: (piece) =>
+          piece === 'email' ? 'changing' : 'change',
+        setAsideSubStep: computed(() => 'form'),
+      })
+      expect(line('Email skipped').querySelector('mark').textContent).toBe(
+        'Changing',
+      )
+      const aside = line('Form?').nextElementSibling
+      expect(aside.textContent).toContain('In progress')
+      expect(aside.nextElementSibling.textContent).toBe('Changing your inbox.')
+      aside.click()
+      expect(setup.cancelChange).toHaveBeenCalledOnce()
+    })
   })
 
   it('sets the open piece apart in an outline', async () => {

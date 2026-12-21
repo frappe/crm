@@ -6,6 +6,7 @@ import {
   getPiece,
   getSection,
   isSectionDone,
+  isSubStep,
 } from './steps'
 import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
 import { forgetPublished } from './pieces/form/savedForm'
@@ -107,13 +108,15 @@ export function createFlowSetup({
   }
 
   let lastId = 0
-  function add(kind, text, section) {
-    state.messages.push({ id: ++lastId, kind, text, section })
+  // `piece` is the piece that said it, so a sub-step's result line can reopen it
+  function add(kind, text, section, piece = state.open?.key) {
+    state.messages.push({ id: ++lastId, kind, text, section, piece })
   }
 
   function openPiece(key, { lines, change = false, resume = null } = {}) {
     const section = getPiece(key).section
-    for (const text of lines ?? getPiece(key).ask()) add('flow', text, section)
+    for (const text of lines ?? getPiece(key).ask())
+      add('flow', text, section, key)
     state.open = { key, change, resume, prefill: null, path: null }
     setupPreview.region = getPiece(key).region?.(state.steps) ?? key
   }
@@ -126,7 +129,7 @@ export function createFlowSetup({
     for (const section of SECTIONS) {
       const asked = state.steps[section.piece] !== NOT_ASKED
       if (asked && isSectionDone(section.key, state.steps))
-        add('ok', '', section.key)
+        add('ok', '', section.key, null)
     }
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
@@ -286,14 +289,40 @@ export function createFlowSetup({
     openPiece(key)
   }
 
-  /* Change on a done step: its piece opens again at the bottom, prefilled by the piece itself. */
+  /*
+   * Change on a done step: its piece opens again at the bottom, prefilled by the
+   * piece itself. A sub-step (a piece of a step with several, such as Email in
+   * Leads) can be redone once it is done or skipped, while its step is still open.
+   */
   function startChange(pieceKey) {
-    const entry = getPiece(pieceKey)
-    const isOpen = state.open?.key === pieceKey
-    if (state.busy || !entry?.change || isOpen || !isDone(entry.section)) return
+    if (state.busy || !canChange(pieceKey)) return
     const resume = state.open?.change ? state.open.resume : state.open?.key
-    openPiece(pieceKey, { lines: [entry.change()], change: true, resume })
+    const lines = [getPiece(pieceKey).change()]
+    openPiece(pieceKey, { lines, change: true, resume })
   }
+
+  function canChange(pieceKey) {
+    const entry = getPiece(pieceKey)
+    if (!entry?.change || state.open?.key === pieceKey) return false
+    if (isSubStep(pieceKey))
+      return ['done', 'skipped'].includes(state.steps[pieceKey])
+    return isDone(entry.section)
+  }
+
+  /* A sub-step's result line: Change on it, or Changing while it is open again. */
+  function getSubStepAction(pieceKey) {
+    if (!isSubStep(pieceKey)) return null
+    if (state.open?.key === pieceKey)
+      return state.open.change ? 'changing' : null
+    return canChange(pieceKey) ? 'change' : null
+  }
+
+  /* The sub-step a Change in its own step set aside: its line in the chat goes back to it. */
+  const setAsideSubStep = computed(() => {
+    const resume = state.open?.change && state.open.resume
+    const isSameStep = getPiece(resume)?.section === openSection.value
+    return resume && isSameStep ? resume : null
+  })
 
   /* The step left open when a Change began: its line and its header step go back to it. */
   function isSetAside(section) {
@@ -537,6 +566,8 @@ export function createFlowSetup({
     say,
     sayDone,
     startChange,
+    getSubStepAction,
+    setAsideSubStep,
     openLeft,
     openExtra,
     cancelChange,

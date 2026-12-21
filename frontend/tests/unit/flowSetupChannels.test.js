@@ -36,9 +36,13 @@ describe('channels piece', () => {
   let root
   let setup
 
-  function mountPiece({ favicon = '' } = {}) {
+  function mountPiece({ favicon = '', steps = {}, change = false } = {}) {
     setup = {
-      state: reactive({ busy: false, open: { key: 'channels' }, steps: {} }),
+      state: reactive({
+        busy: false,
+        open: { key: 'channels', change },
+        steps,
+      }),
       setupPreview: reactive({ channels: [], brand: { favicon } }),
       finishPiece: vi.fn(),
       cancelChange: vi.fn(),
@@ -104,6 +108,24 @@ describe('channels piece', () => {
       line: 'Leads come from Email and Spreadsheet',
       steps: { form: 'off' },
       queue: ['email', 'import'],
+    })
+  })
+
+  it('on a Change, opens only the channels added; ones taken out leave the list', async () => {
+    mountPiece({
+      steps: { email: 'skipped', form: 'done', import: 'off' },
+      change: true,
+    })
+    // Email (skipped, kept as it is): tick it, take the form out, add the sheet
+    chip('Email').click()
+    chip('Website form').click()
+    chip('Spreadsheet').click()
+    await nextTick()
+    chip('Continue').click()
+    expect(setup.finishPiece).toHaveBeenCalledWith('channels', {
+      line: 'Leads come from Email and Spreadsheet',
+      steps: { form: 'off', import: 'skipped' },
+      queue: ['import'],
     })
   })
 
