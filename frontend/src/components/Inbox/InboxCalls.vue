@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call opens nothing. The ⋯ and right-click offer Call back, Create a task, Copy number and Open the call log. A name shows its person's card on hover; an unknown number shows none. On a phone a long-press on a card's head opens its menu. -->
+<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call without a note opens nothing. The ⋯ and right-click offer Call back, Add a note (Edit note), Create a task, Copy number and Open the call log; the note opens in an editor on the card. An Unmatched sender's calls have no record, so no note or task. A name shows its person's card on hover; an unknown number shows none. On a phone a long-press on a card's head opens its menu. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
     <div
@@ -75,7 +75,7 @@
             <div
               class="flex cursor-pointer items-start gap-3 pb-4"
               :data-call-head="row.name"
-              @click="opened.delete(row.name)"
+              @click="!row.isEditing && opened.delete(row.name)"
             >
               <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-full"
@@ -134,9 +134,16 @@
                 v-if="row.call.recording_url_path"
                 :src="row.call.recording_url_path"
               />
+              <InboxCallNote
+                v-if="row.isEditing"
+                :callName="row.name"
+                :note="row.note"
+                @saved="(note) => onSaved(row.name, note)"
+                @close="editing.delete(row.name)"
+              />
               <!-- eslint-disable vue/no-v-html -->
               <div
-                v-if="row.note"
+                v-else-if="row.note"
                 class="prose-f text-p-base text-ink-gray-8"
                 v-html="sanitizeHTML(row.note.content)"
               />
@@ -150,6 +157,7 @@
 </template>
 
 <script setup>
+import InboxCallNote from '@/components/Inbox/InboxCallNote.vue'
 import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
@@ -164,7 +172,7 @@ import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
 import { fullDateTime, getCallLines, inboxTime } from '@/utils/inbox'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { Button, ScrollArea, Tooltip } from 'frappe-ui'
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -176,11 +184,26 @@ const props = defineProps({
   record: { type: Object, default: null },
 })
 
+/** `changed`: a call's note was saved. */
+const emit = defineEmits(['changed'])
+
 const router = useRouter()
 const { makeCall } = globalStore()
 
-// calls the user opened, until the item closes
+// calls the user opened, until the item closes, and those with the note editor open
 const opened = reactive(new Set())
+const editing = reactive(new Set())
+// a note just saved, shown until the reloaded rows bring it
+const savedNotes = reactive(new Map())
+watch(
+  () => props.notes,
+  () => savedNotes.clear(),
+)
+
+function onSaved(name, note) {
+  savedNotes.set(name, note)
+  emit('changed')
+}
 
 // the call whose menu a phone's long-press opened
 const pressed = ref(null)
@@ -198,9 +221,12 @@ const rows = computed(() =>
 function toRow(activity) {
   const call = activity.data
   const timestamp = activity.timestamp || call.creation
-  const note = props.notes.find((row) => row.data?.name === call.note)?.data
+  const note =
+    savedNotes.get(call.name) ||
+    props.notes.find((row) => row.data?.name === call.note)?.data
   const isMissed = call.type === 'Incoming' && call.status === 'No Answer'
-  const canOpen = !isMissed && Boolean(call.recording_url_path || note)
+  const canOpen = Boolean(call.recording_url_path || note)
+  const isEditing = editing.has(call.name)
   const number = callNumber(call)
   return {
     call,
@@ -212,9 +238,10 @@ function toRow(activity) {
     time: inboxTime(timestamp),
     fullTime: fullDateTime(timestamp),
     canOpen,
-    isOpen: canOpen && opened.has(call.name),
+    isEditing,
+    isOpen: isEditing || (canOpen && opened.has(call.name)),
     callBack: callEnabled.value && number ? () => makeCall(number) : null,
-    menu: callMenu(call),
+    menu: callMenu(call, note),
   }
 }
 
@@ -237,7 +264,7 @@ function callNumber(call) {
   return call.type === 'Incoming' ? call.from : call.to
 }
 
-function callMenu(call) {
+function callMenu(call, note) {
   const number = callNumber(call)
   return [
     {
@@ -248,6 +275,14 @@ function callMenu(call) {
             icon: 'lucide-phone',
             onClick: () => makeCall(number),
           },
+        props.record && {
+          label: note ? __('Edit note') : __('Add a note'),
+          icon: note ? 'lucide-notebook-pen' : 'lucide-notebook',
+          onClick: () => {
+            opened.add(call.name)
+            editing.add(call.name)
+          },
+        },
         props.record && {
           label: __('Create a task'),
           icon: 'lucide-square-check',

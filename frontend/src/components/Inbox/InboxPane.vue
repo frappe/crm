@@ -164,6 +164,7 @@
         :calls="channelRows.calls"
         :notes="channelRows.notes"
         :record="record"
+        @changed="timeline.reload()"
       />
     </KeepAlive>
 
