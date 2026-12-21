@@ -1,11 +1,12 @@
 <template>
-  <div class="pt-2">
+  <!-- a stage's first 40px row sits 16px in; a row of buttons adds its own 10px -->
+  <div class="pt-1.5">
     <EmailConnect v-if="piece.stage === 'connect'" />
     <EmailGmail v-else-if="piece.stage === 'gmail'" />
     <EmailAccountForm v-else-if="piece.stage === 'form'" />
     <EmailCandidates v-else-if="piece.stage === 'pick'" />
     <template v-else-if="piece.stage === 'reading'">
-      <ErrorMessage v-if="piece.error" :message="piece.error" />
+      <ErrorMessage v-if="piece.error" class="mt-2.5" :message="piece.error" />
       <div
         v-else
         class="flex min-h-10 items-center gap-3 text-base text-ink-gray-5"

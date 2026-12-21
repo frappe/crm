@@ -6,7 +6,7 @@ const PIECES = path.resolve(
   import.meta.dirname,
   '../../src/components/FlowSetup/pieces',
 )
-// Ready is the end page: it has no outline to sit concentric with
+// Ready is the end page: it has no outline to line up with
 const NO_OUTLINE = ['ReadyPiece.vue']
 
 function getPieceFiles(dir = PIECES) {
@@ -26,13 +26,33 @@ function isInsidePieceActions(template, index) {
   return opened > closed
 }
 
+// a div whose first child element is a Button: a row of buttons
+function isRowOfButtons(template, tag) {
+  const after = template.slice(tag.index + tag[0].length).trimStart()
+  return after.startsWith('<Button')
+}
+
 describe('flow setup piece actions', () => {
-  it('pulls the row of every solid button 8px in from the left and bottom', () => {
+  it('keeps the row of every solid button inside the content edge', () => {
     const source = fs.readFileSync(
       path.join(PIECES, 'PieceActions.vue'),
       'utf8',
     )
-    expect(source).toMatch(/class="-mb-2 -ms-2 flex/)
+    expect(source).toMatch(/<div class="flex flex-wrap items-center gap-2">/)
+  })
+
+  // a button lines up by its box, not by the text inside it (owner, 2026-12-21)
+  it('pulls no button or row of buttons into the outline padding on the left', () => {
+    const pulled = []
+    for (const file of getPieceFiles()) {
+      const template = fs.readFileSync(file, 'utf8').split('<script')[0]
+      for (const tag of template.matchAll(/<(Button|PieceActions|div)\b[^>]*>/g)) {
+        const pullsLeft = /class="(?:[^"]*\s)?-m[sx]-\d/.test(tag[0])
+        const holdsButtons = tag[1] !== 'div' || isRowOfButtons(template, tag)
+        if (pullsLeft && holdsButtons) pulled.push(path.relative(PIECES, file))
+      }
+    }
+    expect(pulled).toEqual([])
   })
 
   it('puts every solid button of a piece in that row', () => {

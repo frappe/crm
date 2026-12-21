@@ -60,8 +60,8 @@
   </div>
 
   <!-- What I found: every value edits in place -->
-  <div v-else class="pt-1.5">
-    <div class="flex h-8 items-center gap-2">
+  <div v-else class="pt-4">
+    <div class="flex items-center gap-2">
       <h3 class="text-base font-semibold text-ink-gray-9">
         {{ isChange ? __('Your brand') : __('What I found') }}
       </h3>
@@ -77,7 +77,7 @@
       <TextInput
         v-model="draft.name"
         variant="ghost"
-        class="fill-part -ms-2 min-w-0 flex-1 rounded-4"
+        class="fill-part min-w-0 flex-1 rounded-4"
         :placeholder="__('Your company')"
         :aria-label="__('Brand name')"
       />
@@ -86,7 +86,6 @@
       <span :class="LABEL">{{ __('Logo') }}</span>
       <FlowSetupBrandImage
         v-model="draft.logo"
-        class="-ms-2"
         :name="draft.name"
         :options="draft.logoOptions"
         :another-label="__('Try another logo')"
@@ -98,7 +97,6 @@
       <span :class="LABEL">{{ __('Favicon') }}</span>
       <FlowSetupBrandImage
         v-model="draft.favicon"
-        class="-ms-2"
         size="xs"
         :name="draft.name"
         :options="draft.faviconOptions"
@@ -113,7 +111,7 @@
         <TextInput
           v-model="draft.email"
           variant="ghost"
-          class="-ms-2 min-w-0 flex-1"
+          class="min-w-0 flex-1"
           :placeholder="__('None found')"
           :aria-label="__('Support email')"
         />
@@ -123,7 +121,7 @@
         <TextInput
           v-model="draft.contactUrl"
           variant="ghost"
-          class="-ms-2 min-w-0 flex-1"
+          class="min-w-0 flex-1"
           :placeholder="__('None found')"
           :aria-label="__('Contact page')"
         />

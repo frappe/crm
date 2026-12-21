@@ -17,12 +17,15 @@
         {{ __('How to turn it on') }}
       </a>
     </div>
-    <ErrorMessage v-if="piece.error" :message="piece.error" />
-    <!-- pulled 8px in like the mail providers, so each stage's first row sits in one place -->
+    <ErrorMessage
+      v-if="piece.error"
+      :class="!failure && 'mt-2.5'"
+      :message="piece.error"
+    />
     <div
       v-if="oneClickButtons.length"
-      class="-ms-2 flex flex-wrap items-center gap-2"
-      :class="(failure || piece.error) && 'mt-5'"
+      class="flex flex-wrap items-center gap-2"
+      :class="failure || piece.error ? 'mt-5' : 'mt-2.5'"
     >
       <Button
         v-for="button in oneClickButtons"

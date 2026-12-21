@@ -46,7 +46,6 @@
         />
         <Button
           v-if="hiddenCount"
-          class="-ms-2"
           variant="ghost"
           :label="__('Show {0} more', [hiddenCount])"
           @click="showAll = true"

@@ -3,8 +3,11 @@
     <div v-if="piece.formNote" :class="ROW" class="text-ink-gray-6">
       {{ piece.formNote }}
     </div>
-    <!-- ghost buttons: pulled back by their padding, so the icons line up with Flow's text -->
-    <div class="-ms-2 flex flex-wrap items-center gap-2" role="group">
+    <div
+      class="flex flex-wrap items-center gap-2"
+      :class="!piece.formNote && 'mt-2.5'"
+      role="group"
+    >
       <Button
         v-for="service in INBOX_SERVICES"
         :key="service.name"

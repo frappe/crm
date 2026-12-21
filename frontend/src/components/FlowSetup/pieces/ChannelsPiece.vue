@@ -1,8 +1,9 @@
 <template>
-  <div class="pt-2">
-    <!-- chips pulled 8px in, so their 8px corners sit concentric with the outline's 16px.
-         The later chips have no box: their own padding spaces them, so all five fit one row. -->
-    <div class="-mx-2 flex flex-wrap items-center gap-1.5">
+  <div class="pt-4">
+    <!-- the first chip's box lines up with the content's edge. The later chips have no box:
+         their own padding spaces them and the last one's reaches into the outline's padding,
+         so all five fit one row. -->
+    <div class="-me-2 flex flex-wrap items-center gap-1">
       <Button
         v-for="branch in BRANCHES"
         :key="branch.key"

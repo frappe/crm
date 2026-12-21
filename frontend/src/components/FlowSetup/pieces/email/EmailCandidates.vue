@@ -54,7 +54,7 @@
       </div>
       <Button
         v-if="hidden"
-        class="-ms-2 mt-1"
+        class="mt-1"
         variant="ghost"
         icon-right="lucide-chevron-down"
         :label="__('Show {0} more', [hidden])"
