@@ -310,6 +310,21 @@ class TestUnmatchedApi(UnmatchedTestCase):
 		self.assertEqual(set(found[0]), {"type", "key", "timestamp", "author", "data"})
 		self.assertEqual(get_sender_messages(self.row(), "Call"), [])
 
+	def test_sender_email_attachments_carry_name_and_size(self):
+		email = receive_email(self.account)
+		frappe.get_doc(
+			doctype="File",
+			file_name="quote.txt",
+			content=b"hello",
+			attached_to_doctype="Communication",
+			attached_to_name=email.name,
+		).insert(ignore_permissions=True)
+		frappe.set_user(AGENT)
+		attachment = get_sender_messages(self.row(), "Email")[0]["data"]["attachments"][0]
+		self.assertEqual(attachment["file_name"], "quote.txt")
+		# Frappe passes file_size on from frappe/frappe#49821; older Frappe drops it
+		self.assertEqual(attachment.get("file_size", 5), 5)
+
 	def test_an_email_sender_has_no_calls_or_whatsapp(self):
 		receive_email(self.account)
 		miss_call(receiver=MANAGER)

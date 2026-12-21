@@ -113,6 +113,7 @@
         v-if="tab === 'email'"
         key="email"
         :emails="messages.email"
+        :linkedEmail="route.query.email"
         :user="userEmail"
       />
       <div
@@ -192,7 +193,7 @@ import { usersStore } from '@/stores/users'
 import { copyToClipboard } from '@/utils'
 import {
   channelIcon,
-  channelTab,
+  getDefaultPaneTab,
   getPaneTabs,
   getRowTitle,
   getSenderAddress,
@@ -287,18 +288,21 @@ const tabs = computed(() =>
 )
 
 // the row's channel is the default tab and stays out of the address
-const defaultTab = channelTab(props.item.last_channel)
+const defaultTab = computed(() => getDefaultPaneTab(props.item, route.query))
 const tab = computed({
   get: () =>
     getShownTab({
       query: route.query.tab,
-      fallback: defaultTab,
+      fallback: defaultTab.value,
       tabs: tabs.value,
       loaded: isLoaded.value,
     }),
   set: (value) =>
     router.replace({
-      query: { ...route.query, tab: value === defaultTab ? undefined : value },
+      query: {
+        ...route.query,
+        tab: value === defaultTab.value ? undefined : value,
+      },
     }),
 })
 const isLoading = computed(

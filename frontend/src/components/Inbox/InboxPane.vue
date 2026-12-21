@@ -138,6 +138,7 @@
         v-if="tab === 'email'"
         key="email"
         :emails="channelRows.email"
+        :linkedEmail="route.query.email"
         :record="record"
         :user="userEmail"
         :bottomInset="composerInset"
@@ -164,6 +165,7 @@
         :calls="channelRows.calls"
         :notes="channelRows.notes"
         :record="record"
+        @changed="timeline.reload()"
       />
     </KeepAlive>
 
@@ -299,7 +301,7 @@ import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
 import {
   channelIcon,
-  channelTab,
+  getDefaultPaneTab,
   getAddressNames,
   getPaneTabs,
   getSenderName,
@@ -421,18 +423,21 @@ const isLoaded = computed(
 )
 
 // the item's channel is the default tab and stays out of the address
-const defaultTab = channelTab(props.item.last_channel)
+const defaultTab = computed(() => getDefaultPaneTab(props.item, route.query))
 const tab = computed({
   get: () =>
     getShownTab({
       query: route.query.tab,
-      fallback: defaultTab,
+      fallback: defaultTab.value,
       tabs: tabs.value,
       loaded: isLoaded.value,
     }),
   set: (value) =>
     router.replace({
-      query: { ...route.query, tab: value === defaultTab ? undefined : value },
+      query: {
+        ...route.query,
+        tab: value === defaultTab.value ? undefined : value,
+      },
     }),
 })
 const isLoading = computed(
