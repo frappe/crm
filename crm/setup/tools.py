@@ -5,7 +5,19 @@ import frappe
 from frappe.flow import ToolContext, tool
 
 # The open piece of /crm/setup, in the order CRM shows them
-Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
+Step = Literal[
+	"website",
+	"channels",
+	"email",
+	"form",
+	"import",
+	"team",
+	"owners",
+	"pipeline",
+	"lead_statuses",
+	"lead_sources",
+	"lost_reasons",
+]
 # An alternative of a piece: no_website (website), file (import), upload (team)
 PiecePath = Literal["no_website", "file", "upload"]
 
@@ -13,7 +25,8 @@ VALUES_HELP = (
 	"Only the keys of `step`: website {domain, brand_name}; channels {channels: [email|form|import]}; "
 	"email {}; form {title, fields: [label]}; import {}; team {invites: [{email, role: user|manager}]}; "
 	"owners {mode: turns|one|hand, users: [email]}; "
-	"pipeline {deal_stages: [label], currency: ISO code such as USD}."
+	"pipeline {deal_stages: [label], currency: ISO code such as USD}; lead_statuses {lead_statuses: [label]}; "
+	"lead_sources {lead_sources: [label]}; lost_reasons {lost_reasons: [label]}."
 )
 
 
@@ -26,7 +39,7 @@ def get_setup_status(
 	"""What setup has saved so far, and each step's status: done, skipped (put off) or off (a lead
 	channel not picked). With `step`, only that step's part: brand (website), email accounts (email),
 	forms (form), users and invites (team), users, assignment rules and leads with no owner (owners),
-	deal stages and currency (pipeline).
+	deal stages and currency (pipeline), and each list's rows (lead_statuses, lead_sources, lost_reasons).
 	The other steps have only their status. Without it, all of them, and `setup_left`: what is still
 	to do."""
 	from crm.api.setup.overview import get_step_overview

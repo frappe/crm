@@ -145,7 +145,19 @@ class TestSetupAgent(IntegrationTestCase):
 		parameters = fill_piece.parameters
 		self.assertEqual(
 			parameters["properties"]["step"]["enum"],
-			["website", "channels", "email", "form", "import", "team", "owners", "pipeline"],
+			[
+				"website",
+				"channels",
+				"email",
+				"form",
+				"import",
+				"team",
+				"owners",
+				"pipeline",
+				"lead_statuses",
+				"lead_sources",
+				"lost_reasons",
+			],
 		)
 		self.assertEqual(parameters["properties"]["path"]["enum"], ["no_website", "file", "upload"])
 		self.assertEqual(parameters["required"], ["step", "values"])

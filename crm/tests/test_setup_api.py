@@ -393,6 +393,9 @@ class TestSetupStatus(IntegrationTestCase):
 			"unowned_leads": int,
 			"deal_stages": list,
 			"currency": (str, type(None)),
+			"lead_statuses": list,
+			"lead_sources": list,
+			"lost_reasons": list,
 			"sample_data": str,
 			"sample_records": dict,
 		}

@@ -20,8 +20,11 @@ def get_setup_status() -> dict:
 	lead_owner_rule: the rule the invitee joins on accepting),
 	lead_owner_rules (name, rule, disabled, users), unowned_leads (open leads with no owner),
 	deal_stages (name, type, color, deals: every deal status in order, Won and Lost last),
-	currency (null until set), sample_data (none, creating, ready or failed) and sample_records
-	(leads, deals: the sample ones still in the CRM). Lists hold at most 50 rows; deal_stages 52.
+	currency (null until set), lead_statuses (name, type, color, records, locked, fixed: in order,
+	the Won and Lost ones last), lead_sources and lost_reasons (name, records: leads and deals that
+	pick it, locked: why it cannot be removed or null, fixed: it cannot be renamed either),
+	sample_data (none, creating, ready or failed) and sample_records (leads, deals: the sample ones
+	still in the CRM). Lists hold at most 50 rows; deal_stages 52, lead_statuses 100.
 	Sample data's users are not in users. Needs System Manager.
 	"""
 	frappe.only_for("System Manager")
@@ -69,7 +72,8 @@ def reopen_welcome() -> dict:
 def set_step(step: Step, status: StepStatus) -> dict:
 	"""Mark a setup step done or skipped; returns the setup state.
 
-	step: sample_data, website, channels, email, form, import, team, owners or pipeline.
+	step: sample_data, website, channels, email, form, import, team, owners, pipeline,
+	lead_statuses, lead_sources or lost_reasons.
 	status: done, skipped (put off), or off (a lead channel not picked).
 	"""
 	frappe.only_for("System Manager")
