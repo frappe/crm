@@ -24,8 +24,9 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { NEXT, getNextPieceKey, getSection } =
-  await import('@/components/FlowSetup/steps')
+const { NEXT, getNextPieceKey, getSection } = await import(
+  '@/components/FlowSetup/steps'
+)
 const {
   getBoard,
   getChipColors,
