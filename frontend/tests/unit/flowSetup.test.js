@@ -28,10 +28,12 @@ vi.mock('@/composables/homeWidget', () => ({ refreshHome: vi.fn() }))
 
 const { APPLY_TIMES, createFlowSetup, getGuidedStep, reopenWelcome } =
   await import('@/components/FlowSetup/flowSetup')
-const { getNextPieceKey, getPiece, getSection } =
-  await import('@/components/FlowSetup/steps')
-const { rememberLinkLater } =
-  await import('@/components/FlowSetup/pieces/form/savedForm')
+const { getNextPieceKey, getPiece, getSection } = await import(
+  '@/components/FlowSetup/steps'
+)
+const { rememberLinkLater } = await import(
+  '@/components/FlowSetup/pieces/form/savedForm'
+)
 
 // each test's watchers live in its own scope, stopped after it
 let scope
