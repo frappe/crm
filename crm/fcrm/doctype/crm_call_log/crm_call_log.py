@@ -128,8 +128,8 @@ class CRMCallLog(Document):
 				clear(doctype, docname, self.end_time or at)
 
 	def get_inbox_message(self, doctype: str, docname: str, at) -> Message:
-		"""A missed call on the record: the caller is the record's person (its lead, else its contact)."""
-		person = get_reference_contact(doctype, docname) or {}
+		"""A missed call on the record: the caller is its lead, or the deal contact with the number."""
+		person = get_reference_contact(doctype, docname, self.get("from")) or {}
 		sender = (self.get("from"), person.get("full_name") or None)
 		return Message("Call", self.doctype, self.name, get_datetime(at), None, *sender)
 
@@ -276,10 +276,14 @@ def get_deal_contacts(deal: str) -> list[dict]:
 	if not names:
 		return []
 	rows = frappe.get_all(
-		"Contact", filters={"name": ("in", names)}, fields=["name", "full_name", "image", "mobile_no", "phone"]
+		"Contact",
+		filters={"name": ("in", names)},
+		fields=["name", "full_name", "image", "mobile_no", "phone"],
 	)
 	phones = frappe.get_all(
-		"Contact Phone", filters={"parenttype": "Contact", "parent": ("in", names)}, fields=["parent", "phone"]
+		"Contact Phone",
+		filters={"parenttype": "Contact", "parent": ("in", names)},
+		fields=["parent", "phone"],
 	)
 	by_name = {
 		row.name: {

@@ -428,7 +428,7 @@ describe('call cards', () => {
       line: 'Outgoing call · Daniel Okafor picked up · 3m 34s',
     })
   })
-  it("carries the deal contact the server matched by the number", () => {
+  it('carries the deal contact the server matched by the number', () => {
     const matched = {
       ...incoming,
       status: 'Completed',

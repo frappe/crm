@@ -64,7 +64,7 @@ def get_call_senders(items: list) -> dict[str, tuple]:
 	senders = {}
 	for item in items:
 		if call := calls.get(item.last_source_name):
-			person = get_reference_contact(item.reference_doctype, item.reference_name) or {}
+			person = get_reference_contact(item.reference_doctype, item.reference_name, call["from"]) or {}
 			senders[item.name] = (call["from"], person.get("full_name") or None)
 	return senders
 

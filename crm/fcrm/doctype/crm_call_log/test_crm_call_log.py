@@ -393,13 +393,31 @@ class TestCRMCallLog(IntegrationTestCase):
 		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Typed Org")
 
 	def test_deal_call_names_the_contact_with_the_number(self):
-		deal = create_test_deal_with_contacts(("Primary Person", "+919876500011"), ("Second Person", "+919876500012"))
-		call = create_test_call_log(from_number="+91 98765 00012", reference_doctype="CRM Deal", reference_docname=deal.name)
+		deal = create_test_deal_with_contacts(
+			("Primary Person", "+919876500011"), ("Second Person", "+919876500012")
+		)
+		call = create_test_call_log(
+			from_number="+91 98765 00012", reference_doctype="CRM Deal", reference_docname=deal.name
+		)
 
 		caller = parse_call_log(call.as_dict())["_caller"]
 		self.assertEqual(caller["label"], "Second Person")
 		self.assertEqual(caller["contact"], deal.contacts[1].contact)
 		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Second Person")
+
+	def test_missed_deal_call_inbox_row_names_the_contact_with_the_number(self):
+		deal = create_test_deal_with_contacts(
+			("Primary Person", "+919876500017"), ("Second Person", "+919876500018")
+		)
+		call = create_test_call_log(
+			from_number="+919876500018",
+			status="No Answer",
+			reference_doctype="CRM Deal",
+			reference_docname=deal.name,
+		)
+
+		message = call.get_inbox_message("CRM Deal", deal.name, call.creation)
+		self.assertEqual((message.sender, message.sender_name), ("+919876500018", "Second Person"))
 
 	def test_deal_call_from_another_number_names_no_contact(self):
 		deal = create_test_deal_with_contacts(("Primary Person", "+919876500013"))
@@ -411,11 +429,15 @@ class TestCRMCallLog(IntegrationTestCase):
 			reference_docname=deal.name,
 		)
 
-		self.assertEqual(parse_call_log(call.as_dict())["_receiver"], {"label": "Unknown", "image": None, "contact": None})
+		self.assertEqual(
+			parse_call_log(call.as_dict())["_receiver"], {"label": "Unknown", "image": None, "contact": None}
+		)
 		self.assertIsNone(get_call_log(call.name)["contact"])
 
 	def test_deal_call_without_a_number_names_the_primary_contact(self):
-		deal = create_test_deal_with_contacts(("Second Person", "+919876500016"), ("Primary Person", "+919876500015"), primary=1)
+		deal = create_test_deal_with_contacts(
+			("Second Person", "+919876500016"), ("Primary Person", "+919876500015"), primary=1
+		)
 		call = create_test_call_log(from_number="", reference_doctype="CRM Deal", reference_docname=deal.name)
 
 		self.assertEqual(parse_call_log(call.as_dict())["_caller"]["label"], "Primary Person")
@@ -759,7 +781,9 @@ def create_test_deal_with_contacts(*people, primary=0):
 			}
 		).insert()
 		contacts.append({"contact": contact.name, "is_primary": int(len(contacts) == primary)})
-	return frappe.get_doc({"doctype": "CRM Deal", "deal_owner": "Administrator", "contacts": contacts}).insert()
+	return frappe.get_doc(
+		{"doctype": "CRM Deal", "deal_owner": "Administrator", "contacts": contacts}
+	).insert()
 
 
 def create_test_call_log(**kwargs):

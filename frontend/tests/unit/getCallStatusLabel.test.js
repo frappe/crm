@@ -29,7 +29,9 @@ describe('getCallPartyName', () => {
     expect(getCallPartyName({ label: 'Meera Shah' }, '+91 98200')).toBe(
       'Meera Shah',
     )
-    expect(getCallPartyName({ label: 'Unknown' }, '+91 98200')).toBe('+91 98200')
+    expect(getCallPartyName({ label: 'Unknown' }, '+91 98200')).toBe(
+      '+91 98200',
+    )
     expect(getCallPartyName({ label: 'Unknown' }, '')).toBe('Unknown')
     expect(getCallPartyName(null, '+91 98200')).toBe('+91 98200')
   })
