@@ -40,9 +40,16 @@
         </template>
       </Badge>
       <div class="ml-auto flex shrink-0 items-center gap-2">
-        <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place -->
+        <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place;
+             a user who may assign the record hands it to someone else from there -->
+        <InboxReassign
+          v-if="isTeammates && canAssign"
+          :holder="item.user"
+          :acting="acting"
+          @reassign="reassignTo"
+        />
         <div
-          v-if="!isOwn && !isUnassigned"
+          v-else-if="isTeammates"
           class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
         >
           <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
@@ -204,8 +211,40 @@
         :aria-label="__('Actions')"
       >
         <!-- a teammate's item is theirs: who holds it, in Done and Snooze's place -->
+        <UserPickerSheet
+          v-if="isTeammates && canAssign"
+          :title="__('Reassign')"
+          :picked="[item.user]"
+          offerMe
+          @pick="reassignTo"
+        >
+          <Button
+            variant="ghost"
+            class="min-w-0"
+            :loading="acting"
+            :aria-label="
+              __('Reassign from {0}', [users.getUserLabel(item.user)])
+            "
+          >
+            <template #prefix>
+              <UserAvatar
+                :user="item.user"
+                size="sm"
+                class="shrink-0"
+                hideStatus
+              />
+            </template>
+            <span class="truncate">{{ users.getUserLabel(item.user) }}</span>
+            <template #suffix>
+              <span
+                class="lucide-chevron-down size-4 shrink-0 text-ink-gray-5"
+                aria-hidden="true"
+              />
+            </template>
+          </Button>
+        </UserPickerSheet>
         <div
-          v-if="!isOwn && !isUnassigned"
+          v-else-if="isTeammates"
           class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
         >
           <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
@@ -258,9 +297,11 @@
 import WhatsAppTab from '@/components/Activities/WhatsAppTab.vue'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
+import UserPickerSheet from '@/components/GenericRecord/people/UserPickerSheet.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import InboxCalls from '@/components/Inbox/InboxCalls.vue'
 import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
+import InboxReassign from '@/components/Inbox/InboxReassign.vue'
 import InboxSnooze from '@/components/Inbox/InboxSnooze.vue'
 import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
@@ -307,8 +348,8 @@ const props = defineProps({
   item: { type: Object, required: true },
 })
 
-/** `removed`: the item left the list, done or snoozed; `back`: a phone's back arrow. */
-const emit = defineEmits(['removed', 'back'])
+/** `removed`: the item left the list, done or snoozed; `reassigned`: another user holds it now; `back`: a phone's back arrow. */
+const emit = defineEmits(['removed', 'reassigned', 'back'])
 
 const route = useRoute()
 const router = useRouter()
@@ -326,12 +367,18 @@ const isDeal = record.doctype === 'CRM Deal'
 const recordLabel = isDeal ? __('deal') : __('lead')
 const isOwn = computed(() => props.item.user === user)
 const isUnassigned = computed(() => !props.item.user)
+const isTeammates = computed(() => !isOwn.value && !isUnassigned.value)
 // a teammate's item is theirs to close; a done one has nothing to close
 const canDone = computed(
   () => (isOwn.value || isUnassigned.value) && props.item.status !== 'Done',
 )
 
-const { document } = useDocument(record.doctype, record.name)
+const { document, assignees, permissions } = useDocument(
+  record.doctype,
+  record.name,
+)
+// assigning a record needs write permission on it, as on its page
+const canAssign = computed(() => Boolean(permissions.data?.permissions?.write))
 const doc = computed(() => document.doc || {})
 // the statuses store keeps each colour as its text class
 const statusDot = computed(() => {
@@ -428,10 +475,22 @@ const replyByWhatsApp = computed(
 )
 const composerInset = ref(0)
 
-// Done, Snooze and Assign to me each take the item out of this list
-const { acting, markDone, snooze, unsnooze, assignToMe } = useInboxActions(() =>
-  emit('removed', props.item.name),
-)
+// Done, Snooze, Move back to Inbox and Assign to me take the item out of this list
+const { acting, markDone, snooze, unsnooze, assignToMe, reassign } =
+  useInboxActions(() => emit('removed', props.item.name))
+
+// the assignees are read afresh: whether the holder is one decides what to unassign
+async function reassignTo(to) {
+  if (to === props.item.user) return
+  const getAssignees = async () => {
+    await assignees.reload()
+    return (assignees.data || []).map((assignee) => assignee.name)
+  }
+  if (await reassign(props.item, to, getAssignees)) {
+    assignees.reload().catch(() => {})
+    emit('reassigned', props.item.name)
+  }
+}
 
 // the solid button: the next step the item asks for, if any
 const nextStep = computed(() => {
