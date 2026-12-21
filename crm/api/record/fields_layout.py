@@ -5,10 +5,15 @@ from frappe import _
 from frappe.utils import random_string
 
 from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
-from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
+from crm.fcrm.doctype.crm_fields_layout.side_panel import (
+	get_default_side_panel,
+	get_inbox_panel_layout,
+	get_side_panel_layout,
+)
 from crm.form_layout.site_layout import PARTS, get_layout, set_site_layout
 
-LayoutType = Literal["Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields"]
+LayoutType = Literal["Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields", "Inbox Panel"]
+PanelPart = Literal["Side Panel", "Inbox Panel"]
 
 
 def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None) -> list[dict]:
@@ -20,6 +25,8 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 	if not tabs and type == "Side Panel":
 		tabs = get_default_side_panel(doctype)
+	elif not tabs and type == "Inbox Panel":
+		tabs = get_inbox_panel_layout(doctype)
 	elif not tabs and type != "Required Fields":
 		tabs = get_default_layout(doctype)
 
@@ -97,9 +104,9 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	return tabs or []
 
 
-def get_sidepanel_sections(doctype: str) -> list[dict]:
-	"""A doctype's Side Panel sections with resolved fields."""
-	layout = get_side_panel_layout(doctype)
+def get_sidepanel_sections(doctype: str, part: PanelPart = "Side Panel") -> list[dict]:
+	"""A doctype's Side Panel (or a lead's or a deal's Inbox Panel) sections with resolved fields."""
+	layout = get_inbox_panel_layout(doctype) if part == "Inbox Panel" else get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",

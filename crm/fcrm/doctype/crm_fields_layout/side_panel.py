@@ -56,3 +56,20 @@ def get_side_panel_layout(doctype: str) -> list[dict]:
 	if layout := get_layout(doctype, "Side Panel"):
 		return layout
 	return [{**section, "is_default": True} for section in get_default_side_panel(doctype)]
+
+
+def get_inbox_panel_layout(doctype: str) -> list[dict]:
+	"""A lead's or a deal's Inbox Panel sections (the site's, else its app's), else get_inbox_panel_fallback's."""
+	return get_layout(doctype, "Inbox Panel") or get_inbox_panel_fallback(doctype)
+
+
+def get_inbox_panel_fallback(doctype: str) -> list[dict]:
+	"""The field sections of the doctype's Side Panel, which the Inbox Panel shows until it has its own.
+
+	The Inbox draws its other sections itself, so a section with no columns (such as Contacts) is left out.
+	"""
+	return [
+		{key: value for key, value in section.items() if key != "is_default"}
+		for section in get_side_panel_layout(doctype)
+		if "columns" in section
+	]

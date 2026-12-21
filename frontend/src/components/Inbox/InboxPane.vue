@@ -55,6 +55,20 @@
           <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
           <span class="truncate"><PersonHoverCard :user="item.user" /></span>
         </div>
+        <ShortcutTooltip
+          :label="isInboxDetailsOpen ? __('Hide details') : __('Show details')"
+          :combo="getShortcutCombo(SHORTCUTS.inboxDetails)"
+        >
+          <Button
+            variant="ghost"
+            icon="lucide-panel-right"
+            :label="
+              isInboxDetailsOpen ? __('Hide details') : __('Show details')
+            "
+            :aria-pressed="isInboxDetailsOpen"
+            @click="toggleInboxDetails"
+          />
+        </ShortcutTooltip>
         <Button
           variant="ghost"
           icon="lucide-external-link"
@@ -170,6 +184,15 @@
     </KeepAlive>
 
     <template v-if="isPhone">
+      <!-- the ⋯ menu's Details: the details panel's sections in a sheet -->
+      <BottomSheet
+        v-model:open="showDetails"
+        :title="isDeal ? __('Deal details') : __('Lead details')"
+      >
+        <div class="pb-6">
+          <InboxDetails :record="record" />
+        </div>
+      </BottomSheet>
       <!-- empty: tells the email writer the record is open; it opens as a sheet -->
       <RecordEmailDock
         class="hidden"
@@ -273,6 +296,7 @@ import RecordComposer from '@/components/GenericRecord/RecordComposer.vue'
 import UserPickerSheet from '@/components/GenericRecord/people/UserPickerSheet.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import InboxCalls from '@/components/Inbox/InboxCalls.vue'
+import InboxDetails from '@/components/Inbox/InboxDetails.vue'
 import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
 import InboxPaneSkeleton from '@/components/Inbox/InboxPaneSkeleton.vue'
 import InboxReassign from '@/components/Inbox/InboxReassign.vue'
@@ -284,6 +308,10 @@ import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { callEnabled } from '@/composables/telephony'
 import { useInboxActions } from '@/composables/inboxActions'
+import {
+  isInboxDetailsOpen,
+  toggleInboxDetails,
+} from '@/composables/inboxDetails'
 import { provideRecordPeople } from '@/composables/inboxPeople'
 import { useCallPillBand } from '@/composables/callPill'
 import { isPhone } from '@/composables/phone'
@@ -319,7 +347,14 @@ import {
   replyDraft,
 } from '@framework/ui/components/Composer'
 import { useMessages } from '@whatsapp/ui'
-import { Badge, Button, TabList, TabTrigger, Tabs } from 'frappe-ui'
+import {
+  Badge,
+  BottomSheet,
+  Button,
+  TabList,
+  TabTrigger,
+  Tabs,
+} from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -569,8 +604,14 @@ onRecordEmailSent(
   () => isPhone.value && timeline.reload(),
 )
 
-// the phone header's ⋯: the record and the item's link
+// the phone header's ⋯: the record's details, the record and the item's link
+const showDetails = ref(false)
 const phoneMenu = computed(() => [
+  {
+    label: __('Details'),
+    icon: 'lucide-panel-right',
+    onClick: () => (showDetails.value = true),
+  },
   {
     label: __('Open {0}', [recordLabel]),
     icon: 'lucide-external-link',
@@ -593,6 +634,11 @@ useShortcut({
   shortcut: SHORTCUTS.inboxSnooze,
   enabled: () => isOwn.value && !acting.value,
   action: () => snoozeMenu.value?.open(),
+})
+useShortcut({
+  shortcut: SHORTCUTS.inboxDetails,
+  enabled: () => !isPhone.value,
+  action: toggleInboxDetails,
 })
 useShortcut({
   shortcut: SHORTCUTS.inboxReply,

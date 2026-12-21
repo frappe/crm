@@ -18,7 +18,7 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 
 	def test_paths_are_whitelisted_with_their_arguments(self):
 		for path, arguments in (
-			(SIDE_PANEL, ["doctype"]),
+			(SIDE_PANEL, ["doctype", "part"]),
 			(FIELDS_LAYOUT, ["doctype", "type", "parent_doctype"]),
 		):
 			method = frappe.get_attr(path)
@@ -52,8 +52,12 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 
 	def test_side_panel_sections_shape(self):
 		# CRM Lead has a saved Side Panel layout; ToDo has none and gets one from meta
-		for doctype in ("CRM Lead", "ToDo"):
-			sections = frappe.call(SIDE_PANEL, doctype=doctype)
+		for doctype, part in (
+			("CRM Lead", "Side Panel"),
+			("ToDo", "Side Panel"),
+			("CRM Deal", "Inbox Panel"),
+		):
+			sections = frappe.call(SIDE_PANEL, doctype=doctype, part=part)
 			self.assertIsInstance(sections, list, doctype)
 			self.assertTrue(sections, doctype)
 			for section in sections:
@@ -64,6 +68,7 @@ class TestFieldsLayoutContract(IntegrationTestCase):
 			("ToDo", "Side Panel"),
 			("ToDo", "Data Fields"),
 			("CRM Lead", "Side Panel"),
+			("CRM Lead", "Inbox Panel"),
 		):
 			tabs = frappe.call(FIELDS_LAYOUT, doctype=doctype, type=layout_type)
 			label = f"{doctype} {layout_type}"

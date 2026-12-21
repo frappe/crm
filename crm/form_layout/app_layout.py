@@ -1,6 +1,6 @@
 """The layouts apps ship: `<app>/crm_pages/doctypes/<folder>/layouts.json`, `{"<part>": <layout>}`.
 
-A part is a FormLayoutStore part (Details, Side Panel, Quick Entry, Required Fields, Grid Row); its layout
+A part is a FormLayoutStore part (Details, Side Panel, Quick Entry, Required Fields, Grid Row, Inbox Panel); its layout
 is what a CRM Fields Layout row holds. A site with no row of a part draws the app's layout.
 """
 
@@ -21,9 +21,27 @@ STORED_TYPES = {
 	"Quick Entry": "Quick Entry",
 	"Required Fields": "Required Fields",
 	"Grid Row": "Grid Row",
+	"Inbox Panel": "Inbox Panel",
 }
+# the parts drawn as a side panel's sections, with no tabs
+PANEL_PARTS = ("Side Panel", "Inbox Panel")
+# the Inbox's details panel: a lead's or a deal's own, else its Side Panel
+INBOX_PANEL_DOCTYPES = ("CRM Lead", "CRM Deal")
 # each layouts.json read, by path: ((mtime_ns, size), parts)
 _files = {}
+
+
+def has_part(doctype: str, part: str) -> bool:
+	"""Whether a doctype keeps a layout of `part`: only a lead and a deal have an Inbox Panel."""
+	return part != "Inbox Panel" or doctype in INBOX_PANEL_DOCTYPES
+
+
+def check_part(doctype: str, part: str):
+	if not has_part(doctype, part):
+		frappe.throw(
+			_("Only {0} and {1} have an {2} layout.").format(*INBOX_PANEL_DOCTYPES, part),
+			frappe.ValidationError,
+		)
 
 
 def get_app_layout(doctype: str, part: str) -> list | None:

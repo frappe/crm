@@ -5,7 +5,7 @@
     <!-- a right-click on a field or a section's title opens its menu -->
     <FieldsContextMenu
       :doctype="doctype"
-      part="Side Panel"
+      :part="part"
       fieldAttribute="panel-field"
       :isOnValue="(target) => Boolean(target.closest('.field-box'))"
       :getSection="
@@ -30,7 +30,7 @@
                 :tooltip="__('Edit Fields Layout')"
                 variant="ghost"
                 :icon="EditIcon"
-                @click="openCustomizeDialog('Side Panel')"
+                @click="openCustomizeDialog(part)"
               />
             </slot>
           </template>
@@ -101,6 +101,8 @@ const props = defineProps({
   detailsTab: { type: String, default: '' },
   /** Whether the first field section has the Edit Fields Layout pencil; a panel in parts gives it to one part. */
   editButton: { type: Boolean, default: true },
+  /** The Customize dialog's part its sections are: `Side Panel`, or the Inbox's `Inbox Panel`. */
+  part: { type: String, default: 'Side Panel' },
 })
 
 const emit = defineEmits(['beforeFieldChange', 'afterFieldChange', 'reload'])
@@ -268,7 +270,7 @@ function getSectionMenu(name) {
     toggle: section.label ? () => (openSections[name] = !isOpen) : null,
     editItem: section.component
       ? null
-      : editSectionItem(menu, 'Side Panel', name),
+      : editSectionItem(menu, props.part, name),
     arrangeItem: menu.arrangeItem(),
   })
 }

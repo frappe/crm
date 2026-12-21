@@ -7,19 +7,29 @@
 
 const ROW_PREFIX = 'Grid Row:'
 
+// the parts drawn as a panel's sections, with no tabs
+const PANEL_PARTS = ['Side Panel', 'Inbox Panel']
+/** The doctypes the Inbox opens, each with an Inbox Panel part. */
+export const INBOX_PANEL_DOCTYPES = ['CRM Lead', 'CRM Deal']
+
 /** The key of a table's row part: its layout is kept per child doctype. */
 export function rowPartKey(childDoctype) {
   return ROW_PREFIX + childDoctype
 }
 
 export function isFormPart(part) {
-  return part.type !== 'Side Panel'
+  return !isPanelPart(part)
+}
+
+/** A panel's part, Side Panel or Inbox Panel: sections in one column, with no tabs. */
+export function isPanelPart(part) {
+  return PANEL_PARTS.includes(part.type)
 }
 
 /**
  * The switcher's groups, `[{ group, hideLabel, parts }]`. A record page has
- * Record page (Details, Side panel), Forms (Quick entry, Required fields) and
- * Table rows; a record that opens in a dialog has one Record dialog part (its
+ * Record page (Details, Side panel), Inbox (a lead's or a deal's Inbox panel),
+ * Forms (Quick entry, Required fields) and Table rows; a record that opens in a dialog has one Record dialog part (its
  * Quick Entry layout) and Required fields. `tables` come from
  * get_layout_parts: a table gets a row part when a form part of this doctype
  * places it, or when it is the part `currentKey` names (a gear opened it).
@@ -63,6 +73,10 @@ export function getPartGroups({
             own('Side Panel', __('Side panel'), 'lucide-panel-right'),
           ],
         },
+        INBOX_PANEL_DOCTYPES.includes(doctype) && {
+          group: __('Inbox'),
+          parts: [own('Inbox Panel', __('Inbox panel'), 'lucide-inbox')],
+        },
         {
           group: __('Forms'),
           parts: [
@@ -70,7 +84,7 @@ export function getPartGroups({
             requiredFields,
           ],
         },
-      ]
+      ].filter(Boolean)
   const rows = getRowParts(doctype, isDialogRecord, tables, currentKey)
   if (rows.length) groups.push({ group: __('Table rows'), parts: rows })
   return groups

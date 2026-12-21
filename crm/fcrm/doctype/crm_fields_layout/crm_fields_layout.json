@@ -27,7 +27,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Type",
-   "options": "Quick Entry\nSide Panel\nData Fields\nGrid Row\nRequired Fields"
+   "options": "Quick Entry\nSide Panel\nData Fields\nGrid Row\nRequired Fields\nInbox Panel"
   },
   {
    "fieldname": "section_break_ttpm",
@@ -46,7 +46,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-02-23 12:31:51.415568",
+ "modified": "2026-12-21 20:30:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Fields Layout",

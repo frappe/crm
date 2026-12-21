@@ -1,4 +1,5 @@
 import { getCachedResource } from 'frappe-ui'
+import { isPanelPart } from './parts'
 
 /**
  * The shape a part's skeleton draws while its layout loads: sections, each a
@@ -8,7 +9,7 @@ import { getCachedResource } from 'frappe-ui'
  */
 export function getSkeletonShape(part, { isDialogRecord = false } = {}) {
   return (
-    shapeOf(getPageLayout(part), part.type === 'Side Panel') ||
+    shapeOf(getPageLayout(part), isPanelPart(part)) ||
     getUsualShape(part.type, isDialogRecord)
   )
 }
@@ -17,6 +18,7 @@ export function getSkeletonShape(part, { isDialogRecord = false } = {}) {
 const PAGE_LAYOUT_KEYS = {
   Details: (part) => ['DataFields', part.doctype],
   'Side Panel': (part) => ['sidePanelSections', part.doctype],
+  'Inbox Panel': (part) => ['inboxPanelSections', part.doctype],
   'Quick Entry': (part) => ['Quick Entry', part.doctype],
   'Required Fields': (part) => ['Required Fields', part.doctype],
   'Grid Row': (part) => ['Grid Row', part.doctype, part.parentDoctype],
@@ -53,7 +55,7 @@ export function shapeOf(layout, isSidePanel = false) {
 
 /** A part's shape before the page has drawn it once. */
 export function getUsualShape(type, isDialogRecord = false) {
-  if (type === 'Side Panel') return [[5], [4]]
+  if (type === 'Side Panel' || type === 'Inbox Panel') return [[5], [4]]
   if (type === 'Required Fields') return [[2]]
   if (type === 'Grid Row') return [[3, 3]]
   if (type === 'Quick Entry')

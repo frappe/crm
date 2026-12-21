@@ -3,6 +3,7 @@ import {
   findPart,
   getPartGroups,
   isFormPart,
+  isPanelPart,
   rowPartKey,
 } from '@/components/CustomizeDialog/parts'
 
@@ -26,7 +27,7 @@ const labels = (groups) =>
 describe('Customize dialog part switcher', () => {
   it('groups a record page doctype’s parts: Record page, Forms, Table rows', () => {
     const groups = getPartGroups({
-      doctype: 'CRM Deal',
+      doctype: 'CRM Organization',
       tables: [products, contacts, responses],
     })
 
@@ -45,10 +46,40 @@ describe('Customize dialog part switcher', () => {
     ])
   })
 
+  it('gives a lead and a deal an Inbox panel part, after the record page’s', () => {
+    for (const doctype of ['CRM Lead', 'CRM Deal']) {
+      const groups = getPartGroups({ doctype, tables: [products] })
+
+      expect(labels(groups)).toEqual([
+        ['Record page', ['Details', 'Side panel']],
+        ['Inbox', ['Inbox panel']],
+        ['Forms', ['Quick entry', 'Required fields']],
+        ['Table rows', ['Products']],
+      ])
+      expect(findPart(groups, 'Inbox Panel')).toMatchObject({
+        key: 'Inbox Panel',
+        type: 'Inbox Panel',
+        doctype,
+        title: 'Inbox panel',
+        icon: 'lucide-inbox',
+      })
+    }
+  })
+
+  it('gives a record that opens in a dialog no Inbox panel', () => {
+    const groups = getPartGroups({ doctype: 'CRM Task', isDialogRecord: true })
+
+    expect(findPart(groups, 'Inbox Panel')).toBeUndefined()
+  })
+
   it('leaves out Table rows when no table is placed', () => {
     const groups = getPartGroups({ doctype: 'CRM Deal', tables: [contacts] })
 
-    expect(groups.map((group) => group.group)).toEqual(['Record page', 'Forms'])
+    expect(groups.map((group) => group.group)).toEqual([
+      'Record page',
+      'Inbox',
+      'Forms',
+    ])
   })
 
   it('gives a record that opens in a dialog one Record dialog part, its Quick Entry layout', () => {
@@ -115,13 +146,17 @@ describe('Customize dialog table row parts', () => {
     expect(groups.at(-1).parts.map((part) => part.label)).toEqual(['Contacts'])
   })
 
-  it('the Side panel is the one part that is not a form', () => {
+  it('the Side panel and the Inbox panel are the parts that are not forms', () => {
     const parts = getPartGroups({ doctype: 'CRM Deal' }).flatMap(
       (group) => group.parts,
     )
 
     expect(parts.filter((part) => !isFormPart(part)).map((p) => p.key)).toEqual(
-      ['Side Panel'],
+      ['Side Panel', 'Inbox Panel'],
     )
+    expect(parts.filter(isPanelPart).map((p) => p.key)).toEqual([
+      'Side Panel',
+      'Inbox Panel',
+    ])
   })
 })

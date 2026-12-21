@@ -214,6 +214,7 @@ import { useCanSendTrialFeedback } from '@/composables/trialCard'
 import { showTrialFeedbackModal } from '@/composables/modals'
 import SidebarEdge from '@/components/Layouts/SidebarEdge.vue'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
+import { isSidebarFolded } from '@/composables/sidebarFold'
 import { SHORTCUTS } from '@/utils/shortcuts'
 import { useScroll, useStorage } from '@vueuse/core'
 import { ref, computed, provide, shallowRef, watch } from 'vue'
@@ -225,7 +226,16 @@ const inbox = inboxStore()
 const views = viewsStore()
 const { toggle: toggleNotificationPanel, markAllAsRead } = notificationsStore()
 
-const isCollapsed = useStorage('isSidebarCollapsed', false)
+// the user's own choice, kept; a page may fold it for now (isSidebarFolded), and
+// a toggle while folded takes over from the page
+const isCollapsedByUser = useStorage('isSidebarCollapsed', false)
+const isCollapsed = computed({
+  get: () => isCollapsedByUser.value || isSidebarFolded.value,
+  set: (collapsed) => {
+    isSidebarFolded.value = false
+    isCollapsedByUser.value = collapsed
+  },
+})
 const toggleSidebar = () => (isCollapsed.value = !isCollapsed.value)
 useShortcut({ shortcut: SHORTCUTS.toggleSidebar, action: toggleSidebar })
 

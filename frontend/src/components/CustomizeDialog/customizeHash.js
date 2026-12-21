@@ -1,13 +1,15 @@
 import { rowPartKey } from './parts'
 
 // The Customize dialog over a record page lives in the page's URL hash:
-// "#customize/details", "#customize/side-panel", "#customize/quick-entry",
-// "#customize/required-fields" or "#customize/rows/<child doctype>".
+// "#customize/details", "#customize/side-panel", "#customize/inbox-panel",
+// "#customize/quick-entry", "#customize/required-fields" or
+// "#customize/rows/<child doctype>".
 export const CUSTOMIZE_HASH = '#customize'
 
 const PART_SLUGS = {
   Details: 'details',
   'Side Panel': 'side-panel',
+  'Inbox Panel': 'inbox-panel',
   'Quick Entry': 'quick-entry',
   'Required Fields': 'required-fields',
 }

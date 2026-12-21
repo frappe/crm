@@ -97,7 +97,8 @@
    "fieldtype": "Link",
    "in_standard_filter": 1,
    "label": "Organization",
-   "options": "CRM Organization"
+   "options": "CRM Organization",
+   "search_index": 1
   },
   {
    "fieldname": "probability",
@@ -589,7 +590,7 @@
  "image_field": "organization_logo",
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-21 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Deal",
