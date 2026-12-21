@@ -313,6 +313,7 @@ import {
   openEmail,
   replyDraft,
 } from '@framework/ui/components/Composer'
+import { useMessages } from '@whatsapp/ui'
 import { Badge, Button, TabList, TabTrigger, Tabs } from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -367,7 +368,12 @@ const { timeline } = useRecordActivities(record.doctype, record.name, $socket)
 useCallPillBand(useTemplateRef('phoneBar'), isPhone)
 provideRecordPeople(record, doc)
 
-const messages = useRecordMessages(record.doctype, record.name, doc)
+const messages = useRecordMessages(
+  useMessages,
+  record.doctype,
+  record.name,
+  doc,
+)
 
 // the record's rows per channel; a call's note is among the notes
 const channelRows = computed(() => {

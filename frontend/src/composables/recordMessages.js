@@ -1,5 +1,4 @@
 import { whatsappEnabled } from '@/composables/whatsapp'
-import { useMessages } from '@whatsapp/ui'
 import { computed, ref, toValue, watch } from 'vue'
 
 /** The chat of whoever wrote last, as its WA Profile. */
@@ -18,10 +17,11 @@ export function getReplyRecipient(messages, mobileNo) {
 }
 
 /**
- * A lead's or deal's WhatsApp messages, as `useMessages` gives them. A deal
- * also has the messages of the lead it was converted from.
+ * A lead's or deal's WhatsApp messages, as `@whatsapp/ui`'s `useMessages`
+ * gives them. A deal also has the messages of the lead it was converted from.
+ * The caller passes `useMessages`, so this file loads without the whatsapp app.
  */
-export function useRecordMessages(doctype, docname, doc) {
+export function useRecordMessages(useMessages, doctype, docname, doc) {
   const references = computed(() => {
     const list = [[doctype, docname]]
     const lead = doctype === 'CRM Deal' && toValue(doc)?.lead

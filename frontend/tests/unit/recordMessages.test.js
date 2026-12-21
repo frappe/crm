@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, reactive, ref } from 'vue'
 
 const controller = reactive({ messages: [] })
-const useMessages = vi.hoisted(() => vi.fn())
-vi.mock('@whatsapp/ui', () => ({ useMessages }))
+const useMessages = vi.fn()
 vi.mock('@/composables/whatsapp', () => ({ whatsappEnabled: { value: true } }))
 
 const { getReplyRecipient, useRecordMessages } = await import(
@@ -42,7 +41,9 @@ describe('getReplyRecipient', () => {
 
 describe('useRecordMessages', () => {
   function start(doctype, doc) {
-    effectScope().run(() => useRecordMessages(doctype, 'REC-1', doc))
+    effectScope().run(() =>
+      useRecordMessages(useMessages, doctype, 'REC-1', doc),
+    )
     return useMessages.mock.calls[0][0]
   }
 

@@ -265,7 +265,12 @@ import {
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
 import { dealContactGroups } from '@/utils/fieldTransforms'
-import { AccountChooser, MessageInput, MessageList } from '@whatsapp/ui'
+import {
+  AccountChooser,
+  MessageInput,
+  MessageList,
+  useMessages,
+} from '@whatsapp/ui'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, Button, toast } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -315,7 +320,7 @@ const senderName = computed(
 
 const messages =
   props.messages ||
-  useRecordMessages(props.doctype, props.docname, () => props.doc)
+  useRecordMessages(useMessages, props.doctype, props.docname, () => props.doc)
 // the record's mobile number, else whoever wrote last
 const recipient = computed(() =>
   getReplyRecipient(messages.messages, props.doc?.mobile_no),
