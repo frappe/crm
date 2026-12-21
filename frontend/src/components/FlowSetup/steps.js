@@ -1,5 +1,6 @@
 import { definePiece } from './pieceLoader'
 import { isLinkLater } from './pieces/form/savedForm'
+import { LISTS, getListsSummary } from './pieces/lists'
 
 /*
  * The Flow-led setup's pieces, in the order CRM opens them. `key` is the step key
@@ -10,7 +11,8 @@ import { isLinkLater } from './pieces/form/savedForm'
  * `todo` names the piece in Ready's "Still to do" list when it was put off.
  * An `extra` piece is not a setup step: Ready offers it as a pill, and Ready opens
  * again once it is done. `region` names what the live preview frames for the
- * piece, when that is not the piece's own key.
+ * piece, when that is not the piece's own key. `line` is an extra piece's result
+ * line read back from get_setup_status, for its folded row after a reload.
  */
 export const PIECES = [
   {
@@ -145,6 +147,60 @@ export const PIECES = [
     change: () => __('Changing your deal stages.'),
   },
   {
+    key: 'lead_statuses',
+    section: 'lists',
+    extra: true,
+    label: () => __('Lead statuses'),
+    component: definePiece(() => import('./pieces/ListPiece.vue'), {
+      height: 330,
+    }),
+    ask: () => [
+      __(
+        'Lead statuses are the steps a lead goes through before it becomes a deal or drops out. Change anything right here.',
+      ),
+    ],
+    back: () => __('Back to your lead statuses.'),
+    change: () => __('Changing your lead statuses.'),
+    line: (status) =>
+      LISTS.lead_statuses.count(status.lead_statuses?.length ?? 0),
+  },
+  {
+    key: 'lead_sources',
+    section: 'lists',
+    extra: true,
+    label: () => __('Lead sources'),
+    component: definePiece(() => import('./pieces/ListPiece.vue'), {
+      height: 330,
+    }),
+    ask: () => [
+      __(
+        'Lead sources say where each lead came from, so you can see which channels bring business. Change anything right here.',
+      ),
+    ],
+    back: () => __('Back to your lead sources.'),
+    change: () => __('Changing your lead sources.'),
+    line: (status) =>
+      LISTS.lead_sources.count(status.lead_sources?.length ?? 0),
+  },
+  {
+    key: 'lost_reasons',
+    section: 'lists',
+    extra: true,
+    label: () => __('Lost reasons'),
+    component: definePiece(() => import('./pieces/ListPiece.vue'), {
+      height: 330,
+    }),
+    ask: () => [
+      __(
+        'When a deal is lost, your team picks why, so you can see what to fix. Change anything right here.',
+      ),
+    ],
+    back: () => __('Back to your lost reasons.'),
+    change: () => __('Changing your lost reasons.'),
+    line: (status) =>
+      LISTS.lost_reasons.count(status.lost_reasons?.length ?? 0),
+  },
+  {
     key: 'ready',
     section: 'ready',
     component: definePiece(() => import('./pieces/ReadyPiece.vue'), {
@@ -164,6 +220,7 @@ export const PIECES = [
  * it stays short, so it fits the row at 1280. `leadCount` is null until Ready loads it.
  * A section with `header: false` has a folded row but no header step. `isBusy` puts a
  * spinner after the summary; `retry` puts Try again on the row when its `when` holds.
+ * A section of `anyDone` pieces (Ready's lists) is done once any of them is done.
  */
 export const SECTIONS = [
   {
@@ -243,6 +300,15 @@ export const SECTIONS = [
       return status.currency ? `${line} · ${status.currency}` : line
     },
   },
+  {
+    key: 'lists',
+    label: () => __('Lists'),
+    piece: 'lead_statuses',
+    header: false,
+    anyDone: true,
+    // Won and Lost lead statuses count, as on the board
+    summary: getListsSummary,
+  },
   { key: 'ready', label: () => __('Ready') },
 ]
 
@@ -256,10 +322,21 @@ export const NEXT = [
   {
     key: 'pipeline',
     icon: 'lucide-kanban',
-    label: () => __('Set up deal stages'),
+    label: () => __('Deal stages'),
     isDone: (setup) => setup.state.steps.pipeline === 'done',
     open: (setup) => setup.openExtra('pipeline'),
   },
+  ...[
+    ['lead_statuses', 'lucide-circle-dot'],
+    ['lead_sources', 'lucide-inbox'],
+    ['lost_reasons', 'lucide-thumbs-down'],
+  ].map(([key, icon]) => ({
+    key,
+    icon,
+    label: LISTS[key].label,
+    isDone: (setup) => setup.state.steps[key] === 'done',
+    open: (setup) => setup.openExtra(key),
+  })),
 ]
 
 /* Sample data is in, or on its way (guided Setup queues it). */
@@ -305,10 +382,11 @@ export function isSubStep(key) {
   return PIECES.filter((entry) => entry.section === section).length > 1
 }
 
-/* A section is done once each of its pieces is done or skipped. */
+/* A section is done once each of its pieces is done or skipped; an `anyDone` one once any is done. */
 export function isSectionDone(section, steps) {
   if (section === 'ready') return false
-  return PIECES.filter((entry) => entry.section === section).every(
-    (entry) => steps[entry.key],
-  )
+  const pieces = PIECES.filter((entry) => entry.section === section)
+  if (getSection(section)?.anyDone)
+    return pieces.some((entry) => steps[entry.key] === 'done')
+  return pieces.every((entry) => steps[entry.key])
 }

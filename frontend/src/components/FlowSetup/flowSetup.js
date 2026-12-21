@@ -1,6 +1,7 @@
 import { call, createResource, getCachedResource, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 import {
+  PIECES,
   SECTIONS,
   getNextPieceKey,
   getPiece,
@@ -89,6 +90,8 @@ export function createFlowSetup({
     owners: { mode: '', users: [] },
     // the deal stages piece's draft: open stages in order, as { label, color }
     stages: [],
+    // each choice list piece's draft labels, by list key: what Flow is told the piece holds
+    lists: {},
     region: 'website',
   })
 
@@ -140,8 +143,7 @@ export function createFlowSetup({
       forgetLinkLater()
     }
     for (const section of SECTIONS) {
-      if (isSectionDone(section.key, state.steps))
-        add('ok', '', section.key, null)
+      if (isSectionDone(section.key, state.steps)) addDoneLines(section.key)
     }
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
@@ -160,6 +162,19 @@ export function createFlowSetup({
     openPiece(next, {
       lines: [first, ...getPiece(next).ask(status.data ?? {})],
     })
+  }
+
+  /* A done section's folded row; Ready's lists get a line each, so each can be changed. */
+  function addDoneLines(section) {
+    const done = PIECES.filter(
+      (entry) =>
+        entry.section === section &&
+        entry.line &&
+        state.steps[entry.key] === 'done',
+    )
+    if (!done.length) return add('ok', '', section, null)
+    for (const entry of done)
+      add('ok', entry.line(status.data ?? {}), section, entry.key)
   }
 
   async function startWithFlow() {

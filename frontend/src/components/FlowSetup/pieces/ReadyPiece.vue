@@ -56,7 +56,7 @@
     </div>
     <template v-if="next.length">
       <p class="mt-6 text-p-base text-ink-gray-8">
-        {{ __('What do you want to do next?') }}
+        {{ __('What else do you want to set up?') }}
       </p>
       <div class="mt-3 flex flex-wrap items-center gap-2">
         <Button

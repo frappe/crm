@@ -290,6 +290,10 @@ export function getPieceState(key, preview) {
           .filter((stage) => !stage.closed)
           .map((stage) => stage.label),
       }
+    case 'lead_statuses':
+    case 'lead_sources':
+    case 'lost_reasons':
+      return { [key]: [...(preview.lists?.[key] ?? [])] }
     default:
       return {}
   }
