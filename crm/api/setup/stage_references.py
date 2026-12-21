@@ -63,12 +63,11 @@ def get_text_references(name: str, records: tuple[str, ...]) -> list[str]:
 		rows = frappe.get_all(
 			doctype, filters={for_field: ("in", records)}, fields=["name", title, for_field, *present]
 		)
-		places += [
-			f"{_(VIEW_KINDS.get(row.get(for_field), kind) if kind == 'View' else kind)} "
-			f"{frappe.bold(row.get(title) or row.name)}"
-			for row in rows
-			if any(pattern.search(row.get(field) or "") for field in present)
-		]
+		for row in rows:
+			if not any(pattern.search(row.get(field) or "") for field in present):
+				continue
+			label = _(VIEW_KINDS.get(row.get(for_field), kind) if kind == "View" else kind)
+			places.append(f"{label} {frappe.bold(row.get(title) or row.name)}")
 	return places
 
 
