@@ -83,18 +83,7 @@ class TestGetLastActivity(IntegrationTestCase):
 		if not frappe.db.exists("DocType", "WA Message"):
 			self.skipTest("WhatsApp app not installed")
 		lead = self.lead()
-		message = frappe.get_doc(
-			{
-				"doctype": "WA Message",
-				"type": "Incoming",
-				"message": "Any update?",
-				"reference_doctype": "CRM Lead",
-				"reference_docname": lead,
-			}
-		)
-		message.flags.ignore_mandatory = True
-		message.db_insert()
-		backdate("WA Message", message.name, 4)
+		self.whatsapp(lead, 4)
 		self.assertEqual(self.last(lead), ("whatsapp", days_ago(4)))
 
 	def test_a_whatsapp_reaction_is_not_activity(self):
@@ -103,9 +92,9 @@ class TestGetLastActivity(IntegrationTestCase):
 		):
 			self.skipTest("WhatsApp app without reactions")
 		lead = self.lead()
-		self.whatsapp(lead, 5)
-		self.whatsapp(lead, 3, reaction="👍")
-		self.whatsapp(lead, 2, reaction="")  # a removed reaction
+		message = self.whatsapp(lead, 5)
+		self.whatsapp(lead, 3, reaction="👍", context_message_id=message.message_id)
+		self.whatsapp(lead, 2, reaction="", context_message_id=message.message_id)  # a removed reaction
 		self.assertEqual(self.last(lead), ("whatsapp", days_ago(5)))
 
 	def test_the_newest_source_wins_and_rows_are_stalest_first(self):
@@ -148,6 +137,7 @@ class TestGetLastActivity(IntegrationTestCase):
 				"doctype": "WA Message",
 				"direction": "Incoming",
 				"message": "Any update?",
+				"message_id": frappe.generate_hash(),
 				"reference_doctype": "CRM Lead",
 				"reference_docname": lead,
 				**values,
@@ -156,6 +146,7 @@ class TestGetLastActivity(IntegrationTestCase):
 		message.flags.ignore_mandatory = True
 		message.db_insert()
 		backdate("WA Message", message.name, days)
+		return message
 
 	def comment(self, lead, comment_type, days):
 		comment = frappe.get_doc(

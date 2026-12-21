@@ -388,8 +388,8 @@ class TestRecentActivity(HomeWidgetTestCase):
 			self.skipTest("WhatsApp app without reactions")
 		messaged, reacted, unreacted = self.lead(), self.lead(), self.lead()
 		sent_whatsapp(messaged)
-		sent_whatsapp(reacted, reaction="👍")
-		sent_whatsapp(unreacted, reaction="")  # a removed reaction
+		sent_whatsapp(reacted, reaction="👍", context_message_id="wamid.reacted")
+		sent_whatsapp(unreacted, reaction="", context_message_id="wamid.unreacted")  # a removed reaction
 
 		self.assertEqual(self.activity(), [(messaged, "Sent a WhatsApp message")])
 
