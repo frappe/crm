@@ -1,4 +1,4 @@
-import { sectionLabel } from './editorMenus'
+import { BLOCK_ICONS, sectionLabel } from './editorMenus'
 import { typeIcon, typeName } from './fieldTypes'
 
 /**
@@ -31,8 +31,10 @@ export const newFieldChip = (type) =>
 export const sectionChip = (section) =>
   chipAttributes({
     label: sectionLabel(section),
-    icon: 'lucide-layout-panel-top',
-    note: countFields(section.columns.flatMap((column) => column.fields)),
+    icon: section.block ? BLOCK_ICONS[section.name] : 'lucide-layout-panel-top',
+    note: section.block
+      ? __('Built-in')
+      : countFields(section.columns.flatMap((column) => column.fields)),
   })
 
 export const columnChip = (column) =>

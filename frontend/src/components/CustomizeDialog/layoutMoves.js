@@ -7,6 +7,13 @@
 
 export const MAX_COLUMNS = 3
 
+/** Gives each built-in block no columns and the panel's one tab (''), so every move over sections works on it. */
+export function shapeBlocks(sections) {
+  for (const section of sections)
+    if (section.block) Object.assign(section, { columns: [], tab: '' })
+  return sections
+}
+
 /** Where a field is: its section's and column's index, and its row in that column. */
 export function findField(sections, fieldname) {
   for (const [sectionIndex, section] of sections.entries()) {

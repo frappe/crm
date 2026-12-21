@@ -29,8 +29,9 @@ export function useSidebarFold(isShown) {
 }
 
 /**
- * A lead's or a deal's Inbox Panel field sections: its own layout once saved,
- * else its Side Panel's field sections. One cached read per doctype.
+ * A lead's or a deal's Inbox Panel sections in order: its own layout once
+ * saved, else its Side Panel's field sections, with the built-in blocks
+ * (`block: true`) among them. One cached read per doctype.
  */
 export function getInboxPanelSections(doctype) {
   return createResource({
@@ -40,6 +41,21 @@ export function getInboxPanelSections(doctype) {
     params: { doctype, part: 'Inbox Panel' },
     auto: true,
   })
+}
+
+/**
+ * The sections InboxDetails draws, in the layout's order: a built-in block as
+ * `blocks[name]()` gives it, left out while hidden or while it has nothing to
+ * show; a field section as `getFieldSection(section)` gives it.
+ */
+export function getShownPanelSections(sections, blocks, getFieldSection) {
+  return sections
+    .map((section) =>
+      section.block
+        ? !section.hidden && blocks[section.name]?.()
+        : getFieldSection(section),
+    )
+    .filter(Boolean)
 }
 
 /** A manager edits the panel's fields on a computer, in the Customize dialog. */

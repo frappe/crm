@@ -31,6 +31,7 @@ import TaskStatusIcon from '@/components/Icons/TaskStatusIcon.vue'
 import SLASection from '@/components/SLASection.vue'
 import {
   getInboxPanelSections,
+  getShownPanelSections,
   openInboxPanelCustomize,
   useCanEditInboxFields,
 } from '@/composables/inboxDetails'
@@ -100,17 +101,11 @@ function saveField(fieldname, value) {
   document.save.submit()
 }
 
-// the Inbox Panel layout's sections in their stored order: field sections and
-// built-in blocks; a hidden block is left out, a hidden field section is drawn
-// hidden by RecordPanelSections
+// a hidden field section is drawn hidden by RecordPanelSections
 const panelSections = computed(() =>
-  (sections.data || [])
-    .map((section) =>
-      section.block
-        ? !section.hidden && blocks[section.name]?.()
-        : shownFieldSections.value.get(section.name),
-    )
-    .filter(Boolean),
+  getShownPanelSections(sections.data || [], blocks, (section) =>
+    shownFieldSections.value.get(section.name),
+  ),
 )
 
 // each built-in block's section, or nothing while it has nothing to show

@@ -116,28 +116,48 @@ export function useEditorMenus(editor, partLabel, picker, openProperties) {
     ].filter(Boolean)
   }
 
-  function sectionMenu(section) {
+  function sectionMoves(section) {
     const siblings = editor.tabs.siblingsOf(section)
     const index = siblings.indexOf(section)
+    return [
+      index > 0 && {
+        label: __('Move up'),
+        icon: 'lucide-arrow-up',
+        onClick: () => editor.moveSection(section, -1),
+        slots: keyHint('Alt ↑'),
+      },
+      index < siblings.length - 1 && {
+        label: __('Move down'),
+        icon: 'lucide-arrow-down',
+        onClick: () => editor.moveSection(section, 1),
+        slots: keyHint('Alt ↓'),
+      },
+    ]
+  }
+
+  /** A built-in block (Inbox Panel) has no name or fields to edit: Hide or Show, and its moves. */
+  function blockMenu(section) {
+    return [
+      group('visible', [
+        {
+          label: section.hidden ? __('Show') : __('Hide'),
+          icon: section.hidden ? 'lucide-eye' : 'lucide-eye-off',
+          onClick: () => (section.hidden = !section.hidden),
+        },
+      ]),
+      group('move', sectionMoves(section).filter(Boolean)),
+    ].filter((item) => item.options.length)
+  }
+
+  function sectionMenu(section) {
+    if (section.block) return blockMenu(section)
     const isFull = section.columns.length >= MAX_COLUMNS
     return [
       group(
         'move',
-        [
-          index > 0 && {
-            label: __('Move up'),
-            icon: 'lucide-arrow-up',
-            onClick: () => editor.moveSection(section, -1),
-            slots: keyHint('Alt ↑'),
-          },
-          index < siblings.length - 1 && {
-            label: __('Move down'),
-            icon: 'lucide-arrow-down',
-            onClick: () => editor.moveSection(section, 1),
-            slots: keyHint('Alt ↓'),
-          },
-          moveToTabItem(editor, section),
-        ].filter(Boolean),
+        [...sectionMoves(section), moveToTabItem(editor, section)].filter(
+          Boolean,
+        ),
       ),
       // off is Never; on shows it again, by its saved condition if it has one
       group('switches', [
@@ -244,7 +264,9 @@ export function useEditorMenus(editor, partLabel, picker, openProperties) {
 
   /** The sections `isIn` keeps, as `item(section)` each; under their tab's name while the part has a tab row. */
   function sectionItems(isIn, item) {
-    const sections = editor.state.sections.filter(isIn)
+    const sections = editor.state.sections.filter(
+      (section) => !section.block && isIn(section),
+    )
     if (!editor.tabs.hasRow.value) return sections.map(item)
     return editor.state.tabs
       .map((tab) => ({
@@ -283,4 +305,18 @@ export function useEditorMenus(editor, partLabel, picker, openProperties) {
 
 export function sectionLabel(section) {
   return section.label || __('Untitled section')
+}
+
+/** Each Inbox Panel built-in block's icon, as CRM draws that thing elsewhere. */
+export const BLOCK_ICONS = {
+  // Settings' SLA Policies
+  sla: 'lucide-shield-check',
+  // the deal page's Contacts section
+  contacts_section: 'lucide-users',
+  // a lead, as the call summary links it
+  person: 'lucide-user-round',
+  // Add task
+  tasks: 'lucide-square-check',
+  // Home's deals widget
+  other_deals: 'lucide-handshake',
 }

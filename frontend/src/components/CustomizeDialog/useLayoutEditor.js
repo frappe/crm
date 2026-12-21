@@ -98,10 +98,7 @@ export function useLayoutEditor(part) {
   let newFieldCount = 0
 
   function load(data) {
-    // a built-in block (Inbox Panel) has no columns or tab: an empty list and
-    // the panel's one tab keep every move over sections working
-    for (const section of data.sections)
-      if (section.block) Object.assign(section, { columns: [], tab: '' })
+    moves.shapeBlocks(data.sections)
     loaded.value = data
     state.sections = JSON.parse(JSON.stringify(data.sections))
     state.tabs = JSON.parse(JSON.stringify(data.tabs))
@@ -453,7 +450,7 @@ export function useLayoutEditor(part) {
   /** Puts the part's default layout in the editor; nothing is stored until Save. */
   async function reset() {
     const data = await getDefaultLayout(part)
-    state.sections = data.sections
+    state.sections = moves.shapeBlocks(data.sections)
     state.tabs = data.tabs
     state.isReset = true
     defaultLayout = layoutKey(data)
