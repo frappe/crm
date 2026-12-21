@@ -13,13 +13,53 @@ from crm.demo.utils import (
 	resolve_owners,
 )
 
+# the default open stages, in order: demo deals take the site's stage at the same place
+DEFAULT_STAGES = ("Qualification", "Demo/Making", "Proposal/Quotation", "Negotiation", "Ready to Close")
+CLOSED_TYPES = ("Won", "Lost")
+
+
+def get_stage_map() -> dict:
+	"""{default stage, Won or Lost: the site's stage}. Setup may have renamed, removed or added stages."""
+	statuses = frappe.get_all("CRM Deal Status", fields=["name", "type"], order_by="position asc")
+	open_stages = [status.name for status in statuses if status.type not in CLOSED_TYPES]
+	stage_map = {kind: next((s.name for s in statuses if s.type == kind), None) for kind in CLOSED_TYPES}
+	if open_stages:
+		last = len(DEFAULT_STAGES) - 1
+		for index, stage in enumerate(DEFAULT_STAGES):
+			stage_map[stage] = open_stages[int(index * (len(open_stages) - 1) / last + 0.5)]
+	return stage_map
+
+
+def convert_demo_lead(lead_name, deal, created):
+	"""Convert a demo lead; note the contact and organization the conversion made, not ones it reused."""
+	from crm.api.lead.conversion import convert as convert_to_deal
+
+	lead = frappe.db.get_value("CRM Lead", lead_name, ["organization", "email"], as_dict=True)
+	had_organization = lead.organization and frappe.db.exists(
+		"CRM Organization", {"organization_name": lead.organization}
+	)
+	had_contact = lead.email and frappe.db.exists("Contact Email", {"email_id": lead.email})
+	deal_name = convert_to_deal(lead=lead_name, deal=deal)
+	if lead.organization and not had_organization:
+		created["organizations"].append(frappe.db.get_value("CRM Deal", deal_name, "organization"))
+	if not had_contact:
+		created["contacts"].extend(
+			frappe.get_all(
+				"CRM Contacts", filters={"parent": deal_name, "parenttype": "CRM Deal"}, pluck="contact"
+			)
+		)
+	return deal_name
+
 
 def create_demo_deals(lead_names, demo_users):
 	"""Convert seven leads into deals and add deal-specific activity."""
-	from crm.api.lead.conversion import convert as convert_to_deal
-
 	session_user, owner_1, owner_2, _ = resolve_owners(demo_users)
 	_full_names = build_full_names(session_user)
+	stage = get_stage_map()
+	created = {"organizations": [], "contacts": []}
+
+	def convert_to_deal(lead, deal):
+		return convert_demo_lead(lead, {**deal, "status": stage.get(deal["status"])}, created)
 
 	# leads[0] Alice, [3] David, [7] Henry, [8] Iris, [9] Jack → 5 active/won deals
 	# leads[10] Karen, [11] Leo → 2 lost deals
@@ -89,8 +129,9 @@ def create_demo_deals(lead_names, demo_users):
 	):
 		ts = now - timedelta(days=days)
 		backdate("CRM Deal", d_name, d_owner, ts)
+		# a real organization or contact the deal reused stays as it was
 		org = frappe.db.get_value("CRM Deal", d_name, "organization")
-		if org:
+		if org in created["organizations"]:
 			logo = _org_logos.get(org)
 			if logo:
 				frappe.db.set_value("CRM Organization", org, "organization_logo", logo, update_modified=False)
@@ -99,7 +140,7 @@ def create_demo_deals(lead_names, demo_users):
 			"CRM Contacts", filters={"parent": d_name, "parenttype": "CRM Deal"}, pluck="contact"
 		)
 		for contact in contacts:
-			if contact:
+			if contact in created["contacts"]:
 				backdate("Contact", contact, d_owner, ts)
 		backdate("CRM Lead", lead_names[li], d_owner, ts, set_creation=False)
 		fix_auto_records("CRM Deal", d_name, d_owner, ts)
@@ -109,7 +150,7 @@ def create_demo_deals(lead_names, demo_users):
 	communication_names = _create_deal_communications(
 		deal_names_list, session_user, owner_1, _full_names, now
 	)
-	_create_deal_versions(deal_names_list, session_user, owner_1, owner_2, now)
+	_create_deal_versions(deal_names_list, session_user, owner_1, owner_2, now, stage)
 
 	# Re-backdate modified to last-activity date so active deals sort to the top of the list.
 	# Index order: alice, david, henry, iris, jack, karen, leo
@@ -121,6 +162,7 @@ def create_demo_deals(lead_names, demo_users):
 		"deals": deal_names_list,
 		"comments": comment_names,
 		"communications": communication_names,
+		**created,
 	}
 
 
@@ -259,7 +301,7 @@ def _create_deal_communications(deal_names, session_user, owner_1, full_names, n
 	]
 
 
-def _create_deal_versions(deal_names, session_user, owner_1, owner_2, now):
+def _create_deal_versions(deal_names, session_user, owner_1, owner_2, now, stage):
 	versions_data = [
 		{
 			"deal": deal_names[0],  # Alice
@@ -306,18 +348,26 @@ def _create_deal_versions(deal_names, session_user, owner_1, owner_2, now):
 	]
 
 	for data in versions_data:
+		changed = [
+			[field, stage.get(old), stage.get(new)] if field == "status" else [field, old, new]
+			for field, old, new in data["changed"]
+		]
 		insert_version(
-			"CRM Deal", data["deal"], data["owner"], data["changed"], now - timedelta(days=data["days_ago"])
+			"CRM Deal", data["deal"], data["owner"], changed, now - timedelta(days=data["days_ago"])
 		)
 
 
 def delete_demo_deals(deal_data, lead_names):
 	"""
-	Delete deals, their linked contacts, organizations, and deal-specific communications.
+	Delete deals, the contacts and organizations made for them, and deal-specific communications.
 	Comments and Versions are cascade-deleted when the deal is deleted.
 	"""
 	communication_names = deal_data.get("communications", [])
 	deal_names = set(deal_data.get("deals", []))
+	# demo data made before the job noted what it made: every linked one goes, as it did then
+	is_legacy = "organizations" not in deal_data
+	organizations = set(deal_data.get("organizations", []))
+	contacts = set(deal_data.get("contacts", []))
 
 	# Find all deals converted from the provided demo leads
 	if lead_names:
@@ -331,18 +381,26 @@ def delete_demo_deals(deal_data, lead_names):
 	for name in deal_names:
 		if not frappe.db.exists("CRM Deal", name):
 			continue
-		# Collect linked contacts and organization before deleting deal
-		contact_names = frappe.get_all(
-			"CRM Contacts", filters={"parent": name, "parenttype": "CRM Deal"}, pluck="contact"
-		)
-		org = frappe.db.get_value("CRM Deal", name, "organization")
+		if is_legacy:
+			contacts.update(
+				frappe.get_all(
+					"CRM Contacts", filters={"parent": name, "parenttype": "CRM Deal"}, pluck="contact"
+				)
+			)
+			organizations.add(frappe.db.get_value("CRM Deal", name, "organization"))
 		frappe.delete_doc("CRM Deal", name, ignore_permissions=True, force=True)
-		for contact in contact_names:
-			if contact and frappe.db.exists("Contact", contact):
-				for child_doctype in ("Contact Email", "Contact Phone", "Dynamic Link"):
-					Child = DocType(child_doctype)
-					frappe.qb.from_(Child).delete().where(Child.parent == contact).run()
-				Contact = DocType("Contact")
-				frappe.qb.from_(Contact).delete().where(Contact.name == contact).run()
+
+	for contact in contacts:
+		if contact and frappe.db.exists("Contact", contact):
+			delete_contact(contact)
+	for org in organizations:
 		if org and frappe.db.exists("CRM Organization", org):
 			frappe.delete_doc("CRM Organization", org, ignore_permissions=True, force=True)
+
+
+def delete_contact(contact):
+	for child_doctype in ("Contact Email", "Contact Phone", "Dynamic Link"):
+		Child = DocType(child_doctype)
+		frappe.qb.from_(Child).delete().where(Child.parent == contact).run()
+	Contact = DocType("Contact")
+	frappe.qb.from_(Contact).delete().where(Contact.name == contact).run()

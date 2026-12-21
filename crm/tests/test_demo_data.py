@@ -229,3 +229,96 @@ class TestDemoData(IntegrationTestCase):
 					frappe.db.get_value("Communication", comm, ["sender", "recipients"]),
 					(frappe.db.get_value("User", sender, "email"), "lead@example.com"),
 				)
+
+
+class TestDemoDataForSetup(IntegrationTestCase):
+	"""Demo data the Flow setup adds on request, on a site whose stages and records may differ."""
+
+	def setUp(self):
+		from crm.demo.data import clear_demo_data
+
+		clear_demo_data()
+
+	def test_demo_deals_take_the_sites_stages(self):
+		from frappe.model.rename_doc import rename_doc
+
+		from crm.demo.data import DEMO_DEALS_KEY, clear_demo_data, create_demo_data
+
+		rename_doc("CRM Deal Status", "Demo/Making", "Demo booked", force=True)
+		create_demo_data()
+
+		deals = json.loads(frappe.db.get_default(DEMO_DEALS_KEY))["deals"]
+		statuses = set(frappe.get_all("CRM Deal", filters={"name": ["in", deals]}, pluck="status"))
+		self.assertIn("Demo booked", statuses)
+		self.assertTrue(statuses <= set(frappe.get_all("CRM Deal Status", pluck="name")))
+		clear_demo_data()
+
+	def test_stage_map_spreads_the_default_stages_over_the_sites_open_stages(self):
+		from unittest.mock import patch
+
+		from crm.demo.deals import DEFAULT_STAGES, get_stage_map
+
+		rows = [
+			frappe._dict(name=name, type=kind)
+			for name, kind in (
+				("New", "Open"),
+				("Pitched", "Ongoing"),
+				("Closed won", "Won"),
+				("Gone", "Lost"),
+			)
+		]
+		with patch("crm.demo.deals.frappe.get_all", return_value=rows):
+			stage_map = get_stage_map()
+
+		self.assertEqual(
+			[stage_map[stage] for stage in DEFAULT_STAGES], ["New", "New", "Pitched", "Pitched", "Pitched"]
+		)
+		self.assertEqual((stage_map["Won"], stage_map["Lost"]), ("Closed won", "Gone"))
+
+	def test_removal_keeps_an_organization_the_site_had(self):
+		from crm.demo.data import DEMO_DEALS_KEY, clear_demo_data, create_demo_data
+
+		if not frappe.db.exists("CRM Organization", "Acme Corp"):
+			frappe.get_doc({"doctype": "CRM Organization", "organization_name": "Acme Corp"}).insert()
+		create_demo_data()
+		made = json.loads(frappe.db.get_default(DEMO_DEALS_KEY))["organizations"]
+		clear_demo_data()
+
+		self.assertNotIn("Acme Corp", made)
+		self.assertTrue(frappe.db.exists("CRM Organization", "Acme Corp"))
+		self.assertFalse(any(frappe.db.exists("CRM Organization", name) for name in made))
+
+	def test_failed_run_rolls_back_and_says_so(self):
+		from unittest.mock import patch
+
+		from crm.demo import data
+
+		with (
+			patch("crm.demo.leads.create_demo_leads", side_effect=frappe.ValidationError("broken")),
+			patch.object(data.frappe.db, "rollback") as rollback,
+			patch.object(data.frappe.db, "commit"),
+			patch.object(data.frappe, "publish_realtime") as publish,
+			self.assertRaises(frappe.ValidationError),
+		):
+			data.create_demo_data_in_background()
+
+		rollback.assert_called_once()
+		publish.assert_any_call("crm_demo_data_failed", user=frappe.session.user)
+		with patch.object(data, "is_job_enqueued", return_value=False):
+			self.assertEqual(data.get_demo_data_state(), "failed")
+
+	def test_add_clears_the_discarded_and_failed_flags(self):
+		from unittest.mock import patch
+
+		from crm.demo import data
+
+		frappe.db.set_default(data.DEMO_DISCARDED_KEY, "1")
+		frappe.db.set_default(data.DEMO_FAILED_KEY, "1")
+		with patch.object(data.frappe, "enqueue") as enqueue:
+			data.add_demo_data()
+
+		enqueue.assert_called_once()
+		self.assertIsNone(frappe.db.get_default(data.DEMO_DISCARDED_KEY))
+		self.assertIsNone(frappe.db.get_default(data.DEMO_FAILED_KEY))
+		with patch.object(data, "is_job_enqueued", return_value=True):
+			self.assertEqual(data.get_demo_data_state(), "creating")
