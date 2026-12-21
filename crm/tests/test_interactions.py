@@ -197,6 +197,15 @@ class TestWhatsAppInteractions(IntegrationTestCase):
 		make_whatsapp_message(self.lead, "Incoming", at(0), reaction="👍")
 		self.assertIsNone(self.state().last_inbound_at)
 
+	def test_removed_reaction_is_ignored(self):
+		"""Removing a reaction stores an empty one: it is no reply and does not clear the Inbox."""
+		make_whatsapp_message(self.lead, "Incoming", at(0))
+		make_whatsapp_message(self.lead, "Outgoing", at(5), reaction="")
+		make_whatsapp_message(self.lead, "Incoming", at(8), reaction="")
+		self.assertIsNone(self.state().last_outbound_at)
+		self.assertEqual(self.state().last_inbound_at, at(0))
+		self.assertEqual(self.state().awaiting_reply_since, at(0))
+
 	def test_incoming_message_counts_from_when_it_arrived(self):
 		"""The webhook's `timestamp` is in the server's time zone, here 5.5 hours behind the site's."""
 		make_whatsapp_message(self.lead, "Outgoing", at(0))

@@ -65,7 +65,7 @@ def from_whatsapp(
 	doc, phone_number: str | None, profile_name: str | None = None, audience: "Audience | None" = None
 ) -> SenderMessage | None:
 	"""An incoming WhatsApp message with no reference: only Sales Managers see it."""
-	if doc.direction != "Incoming" or doc.reaction or doc.reference_docname:
+	if doc.direction != "Incoming" or doc.reaction is not None or doc.reference_docname:
 		return None
 	sender = get_phone_key(phone_number)
 	if not sender:

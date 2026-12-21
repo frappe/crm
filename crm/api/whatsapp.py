@@ -155,10 +155,11 @@ def update_reference_modified(doc, method=None):
 
 
 def record_interaction(doc, method=None):
-	"""A reaction is not a message, so it neither asks for nor gives a reply. `creation` and not
-	`timestamp`: the webhook stores an incoming `timestamp` in the server's own time zone, which can
-	differ from the site's, so it does not compare with the time of an email or an outgoing message."""
-	if doc.reaction or not doc.reference_docname:
+	"""A reaction is not a message, so it neither asks for nor gives a reply. Removing one stores an
+	empty `reaction`, and only a message stores none. `creation` and not `timestamp`: the webhook
+	stores an incoming `timestamp` in the server's own time zone, which can differ from the site's,
+	so it does not compare with the time of an email or an outgoing message."""
+	if doc.reaction is not None or not doc.reference_docname:
 		return
 	record(
 		doc.reference_doctype,
