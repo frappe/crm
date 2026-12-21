@@ -16,7 +16,13 @@ import { isDocumentDeleted } from '@/data/document'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, shallowReactive } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  shallowReactive,
+} from 'vue'
 
 /** The record tabs whose feed pages in older emails and milestones. */
 export const PAGED_TABS = ['activity', 'emails']
@@ -36,7 +42,8 @@ const madeTimelines = shallowReactive(new Set())
  * @framework/ui's ActivityTimeline takes. Older emails and milestones page in
  * through Frappe's get_more_* methods, older emails another record lends too;
  * the feed refetches when the record or its comments, emails and attachments
- * change.
+ * change. `olderEmails` pages the same history for a view that shows only
+ * emails, such as the Inbox pane.
  */
 export function useRecordActivities(doctype, name, socket) {
   const { pagedSources, lentEmails } = getRecordPaging(doctype, name)
@@ -52,7 +59,12 @@ export function useRecordActivities(doctype, name, socket) {
       ...getOlderPagedRows(timeline.data, response),
     ],
     onSuccess: (response) => {
+      // once paged to the end, a reload's first page says "more" again
+      const isPagedToEnd =
+        !pagedSources.hasMoreEmails.value &&
+        hasOlderOwnEmails(timeline.data, response)
       applyFirstPage(pagedSources, response)
+      if (isPagedToEnd) pagedSources.hasMoreEmails.value = false
       lentEmails.applyFirstPage(response)
     },
   })
@@ -97,13 +109,22 @@ export function useRecordActivities(doctype, name, socket) {
     socket?.off('docinfo_update', onDocinfoUpdate)
   })
 
+  const paginate = withLentEmailPaging(
+    createHistoryPagination(doctype, name, timeline, pagedSources),
+    lentEmails,
+    timeline,
+  )
   return {
     timeline,
-    paginate: withLentEmailPaging(
-      createHistoryPagination(doctype, name, timeline, pagedSources),
-      lentEmails,
-      timeline,
-    ),
+    paginate,
+    // for a view of emails only: whether older ones are left, its own or lent
+    olderEmails: reactive({
+      hasMore: computed(
+        () => pagedSources.hasMoreEmails.value || lentEmails.hasNextPage.value,
+      ),
+      isLoading: computed(() => paginate.isFetchingNextPage),
+      fetch: paginate.fetchNextPage,
+    }),
   }
 }
 
@@ -125,6 +146,14 @@ export function getOlderPagedRows(rows, response) {
     if (row.type !== 'email') return true
     return Boolean(response.has_more_emails && row.timestamp < oldestEmail)
   })
+}
+
+/** Whether the rows hold the record's own emails from pages older than the response's first page. */
+export function hasOlderOwnEmails(rows, response) {
+  const keys = new Set(response.activities.map((row) => row.key))
+  return (rows || []).some(
+    (row) => row.type === 'email' && !isLentEmail(row) && !keys.has(row.key),
+  )
 }
 
 /** The CRM Tasks of a record's open timeline, as its task rows carry them. */

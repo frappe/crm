@@ -23,7 +23,7 @@ vi.mock('@framework/ui/components/ActivityTimeline/pagination', () => ({
     fetchNextPage: vi.fn(),
     isPagedRow: () => false,
   }),
-  createPagedSources: () => ({}),
+  createPagedSources: () => ({ hasMoreEmails: { value: false } }),
   isPagedRow: () => false,
 }))
 vi.mock('@framework/ui/socket', () => ({ subscribeToDoc: () => () => {} }))
