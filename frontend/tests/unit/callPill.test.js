@@ -108,6 +108,17 @@ describe('call pill place', () => {
     expect(place.value.bottom).toBe('24px')
   })
 
+  it("rises above a list's footer at the window's foot, not one higher up", async () => {
+    mount({ band: { top: 755, left: 240, width: 1040, height: 45 } })
+    await settle()
+    expect(place.value.bottom).toBe('53px')
+    app.unmount()
+    root.remove()
+    mount({ band: { top: 400, left: 240, width: 1040, height: 45 } })
+    await settle()
+    expect(place.value.bottom).toBe('24px')
+  })
+
   async function openWriter(box) {
     const writer = document.createElement('div')
     writer.dataset.emailWindow = ''

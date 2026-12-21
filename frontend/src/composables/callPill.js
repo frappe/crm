@@ -24,15 +24,16 @@ const GAP = 8
 /** How long the pointer may be off the deck before it folds again. */
 const FOLD_DELAY = 200
 
-// What the open pages keep at the window's foot: a record's writer band, a phone's bottom
-// bars. The pill sits above one that reaches the window's bottom-right corner.
+// What the open pages keep at the window's foot: a record's writer band, a list's footer,
+// a phone's bottom bars. The pill sits above one that reaches the window's bottom-right corner.
 const bands = reactive(new Set())
 
-/** Lists a page's writer band or bottom bar, so a minimized call's pill rises above it while `shown()`. */
+/** Lists a page's writer band, footer or bottom bar, so a minimized call's pill rises above it while `shown()`. */
 export function useCallPillBand(element, shown) {
-  const { top, left, right, width } = useElementBounding(element)
+  const { top, bottom, left, right, width } = useElementBounding(element)
   const band = reactive({
     top,
+    bottom,
     left,
     right,
     width,
@@ -56,7 +57,12 @@ export function useCallPillPlace(pill, visible) {
     const pillLeft = windowWidth.value - EDGE - PILL_WIDTH
     let lift = EDGE
     for (const band of bands) {
-      const reachesCorner = band.shown && band.width && band.right > pillLeft
+      // a band higher up the page, as a footer in a preview, is not in the pill's way
+      const reachesCorner =
+        band.shown &&
+        band.width &&
+        band.right > pillLeft &&
+        band.bottom > windowHeight.value - EDGE
       if (reachesCorner)
         lift = Math.max(lift, windowHeight.value - band.top + GAP)
     }

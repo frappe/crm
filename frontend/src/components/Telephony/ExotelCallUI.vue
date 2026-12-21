@@ -4,7 +4,7 @@
       :visible="showSmallCallPopup"
       :contact="contact"
       :status="pillStatus"
-      :tone="callStatus == 'No answer' ? 'red' : null"
+      :tone="isCallOver && callStatus != 'Call ended' ? 'red' : null"
       :ringing="callStatus == 'Incoming call'"
       :actions="pillActions"
       :moreActions="recordActions"
@@ -49,16 +49,7 @@
                   <span> · </span>
                   <span>{{ counterUp?.updatedTime }}</span>
                 </div>
-                <div
-                  v-else-if="
-                    callStatus == 'Call ended' || callStatus == 'No answer'
-                  "
-                  class="blink"
-                  :class="{
-                    'text-red-700':
-                      callStatus == 'Call ended' || callStatus == 'No answer',
-                  }"
-                >
+                <div v-else-if="isCallOver" class="blink text-red-700">
                   <span>{{ __(callStatus) }}</span>
                   <span v-if="callStatus == 'Call ended'">
                     <span> · </span>
@@ -73,16 +64,7 @@
             <div v-if="callStatus == 'In progress'">
               {{ counterUp?.updatedTime }}
             </div>
-            <div
-              v-else-if="
-                callStatus == 'Call ended' || callStatus == 'No answer'
-              "
-              class="blink"
-              :class="{
-                'text-red-700':
-                  callStatus == 'Call ended' || callStatus == 'No answer',
-              }"
-            >
+            <div v-else-if="isCallOver" class="blink text-red-700">
               <span>{{ __(callStatus) }}</span>
               <span v-if="callStatus == 'Call ended'">
                 <span> · </span>
@@ -102,7 +84,7 @@
             @click="toggleCallPopup"
           />
           <Button
-            v-if="callStatus == 'Call ended' || callStatus == 'No answer'"
+            v-if="isCallOver"
             class="bg-surface-gray-10 text-ink-base hover:bg-surface-gray-9 shrink-0"
             icon="lucide-x"
             size="md"
@@ -495,10 +477,7 @@ function updateStatus(data) {
     data.Status == 'completed'
   ) {
     counterUp.value.stop()
-    callDuration.value = counterUp.value.getTime(
-      parseInt(data['Legs[0][OnCallDuration]']) ||
-        parseInt(data.DialCallDuration),
-    )
+    setCallDuration(data)
     return 'Call ended'
   }
 
@@ -521,13 +500,47 @@ function updateStatus(data) {
     (data.CallType == 'completed' || data.CallType == 'client-hangup') &&
     (data.DialCallStatus == 'completed' || data.DialCallStatus == 'canceled')
   ) {
-    callDuration.value = counterUp.value.getTime(
-      parseInt(data['Legs[0][OnCallDuration]']) ||
-        parseInt(data.DialCallDuration),
-    )
+    setCallDuration(data)
     return 'Call ended'
   }
+  return getFinalStatus(data) ?? callStatus.value
 }
+
+// Exotel's word on how a call ended, for an end the cases above don't name
+const FINAL_STATUSES = {
+  completed: 'Call ended',
+  'no-answer': 'No answer',
+  busy: 'No answer',
+  canceled: 'No answer',
+  cancelled: 'No answer',
+  failed: 'Call failed',
+}
+const INCOMING_ENDS = ['completed', 'client-hangup', 'incomplete']
+
+// a final event ends the call, even with a status Exotel never sent before
+function getFinalStatus(data) {
+  const incoming = data.Direction == 'incoming'
+  const ended = incoming
+    ? INCOMING_ENDS.includes(data.CallType)
+    : data.EventType == 'terminal'
+  if (!ended) return
+  counterUp.value.stop()
+  const status = incoming ? data.DialCallStatus : data.Status
+  const finalStatus = FINAL_STATUSES[status] || 'Call ended'
+  if (finalStatus == 'Call ended') setCallDuration(data)
+  return finalStatus
+}
+
+function setCallDuration(data) {
+  callDuration.value = counterUp.value.getTime(
+    parseInt(data['Legs[0][OnCallDuration]']) ||
+      parseInt(data.DialCallDuration),
+  )
+}
+
+const isCallOver = computed(() =>
+  ['Call ended', 'No answer', 'Call failed'].includes(callStatus.value),
+)
 
 // The call runs on the rep's own phone: the pill has no Mute or End, only notes and tasks.
 const pillStatus = computed(() => {
@@ -559,7 +572,7 @@ const pillActions = computed(() => {
       },
     ]
   if (callStatus.value == 'Call ended') return [note, close]
-  if (callStatus.value == 'No answer')
+  if (isCallOver.value)
     return [
       { label: __('Call again'), icon: 'lucide-phone', onClick: callAgain },
       close,
