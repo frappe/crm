@@ -39,7 +39,6 @@
         :label="__('Help text')"
         :placeholder="__('Shown under the field')"
       />
-      <slot name="field-extra" :row="field" :size="inputSize" />
       <div class="flex flex-col gap-2">
         <div class="flex items-center gap-3" :class="rowHeight">
           <span class="flex-1 text-base text-ink-gray-7">
@@ -86,6 +85,8 @@
           />
         </div>
       </div>
+      <!-- a host's own settings (Settings: placeholder, conditions) -->
+      <slot name="field-extra" :row="field" :size="inputSize" />
       <div class="flex flex-col items-start gap-1">
         <template v-if="phone">
           <Button
