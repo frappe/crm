@@ -31,6 +31,7 @@ const props = defineProps({
 const emit = defineEmits(['fresh', 'copy'])
 
 const setup = inject('flowSetup')
+const step = inject('flowStep')
 const { state } = setup
 const isChange = Boolean(state.open?.change)
 const stage = ref(props.start)
@@ -91,7 +92,7 @@ async function linkLater() {
         ],
       }
   rememberLinkLater()
-  const done = await setup.finishPiece('form', {
+  const done = await step.finish({
     line: __('Using your own form · link it later'),
     status: 'skipped',
     next,
@@ -101,6 +102,6 @@ async function linkLater() {
 
 function skip() {
   forgetLinkLater()
-  setup.skipPiece('form', __('Web form skipped for now'))
+  step.skip()
 }
 </script>

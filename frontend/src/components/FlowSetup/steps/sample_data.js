@@ -21,6 +21,8 @@ export default defineStep({
               'Want sample data to look around with? I add 12 leads and 7 deals with their notes, tasks and calls. Remove it any time.',
             ),
           ],
+    // the history's question holds whatever the answer was: ask's wording depends on the status now
+    asked: () => [__('Want sample data to look around with?')],
     back: () => __('Back to the sample data.'),
     skipped: () => __('No sample data'),
   },

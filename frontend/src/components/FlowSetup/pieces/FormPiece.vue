@@ -12,7 +12,6 @@
     @continue="place"
     @edit="openEditor"
     @update="publish"
-    @undo="step.undo()"
   />
   <PieceLoading v-else-if="!stage" :height="140" />
   <FormAskStage

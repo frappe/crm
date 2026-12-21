@@ -1,6 +1,8 @@
 import { defineStep } from './defineStep'
 import { definePiece } from '../pieceLoader'
-import { BRANCHES } from './index'
+import email from './email'
+import form from './form'
+import importStep from './import'
 
 export default defineStep({
   key: 'channels',
@@ -23,9 +25,9 @@ export default defineStep({
 })
 
 export function getChannelsResult(steps) {
-  const labels = BRANCHES.filter((entry) => steps[entry.key] !== 'off').map(
-    (entry) => entry.label(),
-  )
+  const labels = [email, form, importStep]
+    .filter((entry) => steps[entry.key] !== 'off')
+    .map((entry) => entry.label())
   if (!labels.length) return __('No lead channels for now')
   const list = new Intl.ListFormat(undefined, { type: 'conjunction' })
   return __('Leads come from {0}', [list.format(labels)])

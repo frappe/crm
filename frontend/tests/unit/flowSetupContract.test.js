@@ -178,9 +178,13 @@ describe.each(PIECES.map((step) => [step.key, step]))(
       for (const steps of [{}, { pipeline: 'done' }])
         expect(Object.keys(REGIONS)).toContain(getScene(step, steps))
       expect(step.toFlow(EMPTY_PREVIEW)).toBeTypeOf('object')
+      // the history's question reads the same whatever the status is now
+      expect(step.say.asked({}), 'say.asked').toEqual(step.say.asked(SAVED))
       if (step.kind === 'end') return
       expect(step.result, 'result(status)').toBeTypeOf('function')
-      expect(step.result(SAVED, {})).toBeTypeOf('string')
+      // a result line from a status that holds nothing of this step yet
+      for (const saved of [SAVED, {}])
+        expect(step.result(saved, {})).toBeTypeOf('string')
     })
 
     it('builds its piece on useStep, with its buttons from PieceActions', () => {
@@ -352,5 +356,62 @@ describe('PieceActions', () => {
     const { root, setup } = mountRow({ props: { skip: 'Just me for now' } })
     root.querySelector('button').click()
     expect(setup.skipPiece).toHaveBeenCalledWith('team', 'Just me for now')
+  })
+})
+
+describe('useStep', () => {
+  let app
+  afterEach(() => app?.unmount())
+
+  function mountStep(options, { finished = true, prefill = null } = {}) {
+    const setup = {
+      state: reactive({
+        busy: false,
+        steps: {},
+        open: { key: 'team', prefill },
+      }),
+      setupPreview: reactive({}),
+      status: reactive({ data: {} }),
+      finishPiece: vi.fn(() => Promise.resolve(finished)),
+      skipPiece: vi.fn(),
+      cancelChange: vi.fn(),
+    }
+    let step
+    app = createApp({
+      setup() {
+        step = useStep(options)
+        return () => null
+      },
+    })
+    app.provide('flowSetup', setup)
+    app.mount(document.createElement('div'))
+    return { setup, step }
+  }
+
+  it('puts the preview back on close, unless a save went through', async () => {
+    const restore = vi.fn()
+    const { step } = mountStep({ restore })
+    await step.finish({ line: '1 invite sent' })
+    app.unmount()
+    app = null
+    expect(restore).not.toHaveBeenCalled()
+  })
+
+  it('puts the preview back when the step could not be saved', async () => {
+    const restore = vi.fn()
+    const { step } = mountStep({ restore }, { finished: false })
+    expect(await step.finish({ line: '1 invite sent' })).toBe(false)
+    app.unmount()
+    app = null
+    expect(restore).toHaveBeenCalledOnce()
+  })
+
+  it("takes Flow's fill waiting when the piece opens, and the next one", async () => {
+    const fill = vi.fn()
+    const { setup } = mountStep({ fill }, { prefill: { invites: [] } })
+    expect(fill).toHaveBeenCalledWith({ invites: [] })
+    setup.state.open.prefill = { invites: [{ email: 'ravi@greenfield.in' }] }
+    await nextTick()
+    expect(fill).toHaveBeenCalledTimes(2)
   })
 })

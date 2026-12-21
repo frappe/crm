@@ -1,4 +1,7 @@
-import { BRANCHES, getPiece } from './index'
+import email from './email'
+import form from './form'
+import importStep from './import'
+import pipeline from './pipeline'
 import { getSampleDataLabel } from './sample_data'
 import { getOwnersSummary } from './owners'
 import { LISTS, getListsSummary } from '../pieces/lists'
@@ -39,9 +42,9 @@ export const SECTIONS = [
     label: () => __('Leads'),
     piece: 'channels',
     summary: (status, steps, { leadCount } = {}) => {
-      const parts = BRANCHES.filter((entry) => steps[entry.key] === 'done').map(
-        (entry) => (entry.short ?? entry.label)(),
-      )
+      const parts = [email, form, importStep]
+        .filter((entry) => steps[entry.key] === 'done')
+        .map((entry) => (entry.short ?? entry.label)())
       if (leadCount) parts.push(getLeadCountLabel(leadCount))
       return parts.join(' · ')
     },
@@ -68,7 +71,7 @@ export const SECTIONS = [
     label: () => __('Pipeline'),
     piece: 'pipeline',
     header: false,
-    summary: (status, steps) => getPiece('pipeline').result(status, steps),
+    summary: (status, steps) => pipeline.result(status, steps),
   },
   {
     key: 'lists',

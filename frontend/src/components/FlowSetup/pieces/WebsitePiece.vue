@@ -43,6 +43,7 @@
     <PieceActions
       class="mt-5"
       :primary="{ label: __('Skip this step'), onClick: skipWebsite }"
+      no-leave
     >
       <Button
         variant="ghost"
