@@ -76,7 +76,7 @@
           :route="itemRoute(item)"
         />
         <InboxSnooze
-          v-if="isOwn"
+          v-if="canSnooze"
           ref="snoozeMenu"
           :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
           :snoozed="item.status === 'Snoozed'"
@@ -200,6 +200,7 @@
         :name="record.name"
       />
       <div
+        v-if="hasPhoneBar"
         ref="phoneBar"
         class="mt-auto flex shrink-0 items-center gap-2 border-t border-outline-gray-2 bg-surface-base px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
         role="toolbar"
@@ -246,7 +247,7 @@
           <span class="truncate"><PersonHoverCard :user="item.user" /></span>
         </div>
         <InboxSnooze
-          v-if="isOwn"
+          v-if="canSnooze"
           ref="snoozeMenu"
           :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
           :snoozed="item.status === 'Snoozed'"
@@ -383,10 +384,12 @@ const recordLabel = isDeal ? __('deal') : __('lead')
 const isOwn = computed(() => props.item.user === user)
 const isUnassigned = computed(() => !props.item.user)
 const isTeammates = computed(() => !isOwn.value && !isUnassigned.value)
-// a teammate's item is theirs to close; a done one has nothing to close
+const isDone = computed(() => props.item.status === 'Done')
+// a teammate's item is theirs to close; a done one has nothing to close or snooze
 const canDone = computed(
-  () => (isOwn.value || isUnassigned.value) && props.item.status !== 'Done',
+  () => (isOwn.value || isUnassigned.value) && !isDone.value,
 )
+const canSnooze = computed(() => isOwn.value && !isDone.value)
 
 const { document, assignees, permissions } = useDocument(
   record.doctype,
@@ -409,7 +412,10 @@ const { timeline, olderEmails } = useRecordActivities(
   $socket,
 )
 // on a phone, a minimized call's bar sits above the action bar
-useCallPillBand(useTemplateRef('phoneBar'), isPhone)
+useCallPillBand(
+  useTemplateRef('phoneBar'),
+  () => isPhone.value && hasPhoneBar.value,
+)
 provideRecordPeople(record, doc)
 
 const messages = useRecordMessages(
@@ -597,6 +603,11 @@ const phoneStep = computed(() => {
     ? { label: __('Reply all'), icon: 'lucide-reply-all', onClick: reply }
     : { label: __('Reply'), icon: 'lucide-reply', onClick: reply }
 })
+// an own done item may have nothing to act on: no empty bar then
+const hasPhoneBar = computed(
+  () =>
+    isTeammates.value || canSnooze.value || canDone.value || !!phoneStep.value,
+)
 // desktop's composer reloads it on its own `sent`
 onRecordEmailSent(
   record.doctype,
@@ -632,7 +643,7 @@ useShortcut({
 })
 useShortcut({
   shortcut: SHORTCUTS.inboxSnooze,
-  enabled: () => isOwn.value && !acting.value,
+  enabled: () => canSnooze.value && !acting.value,
   action: () => snoozeMenu.value?.open(),
 })
 useShortcut({

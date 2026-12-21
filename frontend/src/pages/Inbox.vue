@@ -558,20 +558,20 @@ function getRowMenuGroups(row) {
 }
 
 // Done on the user's own or unassigned items not done yet, Snooze on their
-// own, Move back to Inbox on their own snoozed ones, Assign to me on one of anyone else's
+// own not done yet, Move back to Inbox on their own snoozed ones, Assign to me on one of anyone else's
 function itemActions(picked) {
   if (picked.every(isUnmatched)) return unmatchedActions(picked)
   const own = picked.every(isOwn)
-  const canDone = picked.every(
-    (row) => (isOwn(row) || !row.user) && row.status !== 'Done',
-  )
+  const notDone = picked.every((row) => row.status !== 'Done')
+  const canDone = notDone && picked.every((row) => isOwn(row) || !row.user)
+  const canSnooze = own && notDone
   return [
     canDone && {
       label: __('Done'),
       icon: 'lucide-check',
       onClick: () => rowActions.markDone(picked),
     },
-    own && {
+    canSnooze && {
       label: __('Snooze'),
       icon: 'lucide-alarm-clock',
       items: [

@@ -98,7 +98,7 @@ def mark_done(items: list[str]) -> None:
 def snooze(items: list[str], until: str | None = None, until_reply: bool = False) -> None:
 	"""Hide the user's own Inbox items until a time or until the customer replies.
 
-	A new inbound message always ends the snooze.
+	A new inbound message always ends the snooze. Snoozed items take the new time; a done item fails.
 	items: CRM Inbox Item names, at most 100.
 	until: a future datetime ("2026-12-17 09:00:00") when they come back.
 	until_reply: true to keep them snoozed until a new inbound message.

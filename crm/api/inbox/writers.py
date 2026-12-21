@@ -169,8 +169,8 @@ def return_snoozed():
 	set_items(items, REOPENED)
 
 
-def set_items(items: list, values: dict, status: str | None = None):
-	"""Write values on the items, only those still in `status` when given, and tell their users."""
+def set_items(items: list, values: dict, status: str | tuple | None = None):
+	"""Write values on the items, only those still in `status` (a value or a filter) when given, and tell their users."""
 	if not items:
 		return
 	filters = {"name": ("in", [item.name for item in items])}
