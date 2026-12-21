@@ -150,7 +150,7 @@
       </EmptyState>
     </div>
     <div
-      v-if="!hasMobileNumber && messages.messages.length"
+      v-if="!recipient && messages.messages.length"
       class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-0"
     >
       <span
@@ -229,7 +229,7 @@
       :doctype="doctype"
       :docname="docname"
       :doc="doc"
-      :to="doc?.mobile_no"
+      :to="recipient"
       :account="messages.account"
       @sent="onTemplateSent"
     />
@@ -258,15 +258,14 @@ import AddMobileNumberModal from '@/components/Modals/AddMobileNumberModal.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import { useDealContacts } from '@/composables/dealContacts'
 import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
+import {
+  getReplyRecipient,
+  useRecordMessages,
+} from '@/composables/recordMessages'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
 import { dealContactGroups } from '@/utils/fieldTransforms'
-import {
-  AccountChooser,
-  MessageInput,
-  MessageList,
-  useMessages,
-} from '@whatsapp/ui'
+import { AccountChooser, MessageInput, MessageList } from '@whatsapp/ui'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, Button, toast } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -306,14 +305,6 @@ function onMobileNumberAdded() {
   if (dealContacts) dealContacts.reload()
 }
 
-const references = computed(() => {
-  const list = [[props.doctype, props.docname]]
-  // a Deal also shows the messages logged against the Lead it was converted from
-  if (props.doctype === 'CRM Deal' && props.doc?.lead)
-    list.push(['CRM Lead', props.doc.lead])
-  return list
-})
-
 const senderName = computed(
   () =>
     [props.doc?.first_name, props.doc?.last_name].filter(Boolean).join(' ') ||
@@ -324,11 +315,11 @@ const senderName = computed(
 
 const messages =
   props.messages ||
-  useMessages({
-    references,
-    to: () => props.doc?.mobile_no,
-    enabled: whatsappEnabled,
-  })
+  useRecordMessages(props.doctype, props.docname, () => props.doc)
+// the record's mobile number, else whoever wrote last
+const recipient = computed(() =>
+  getReplyRecipient(messages.messages, props.doc?.mobile_no),
+)
 
 // the server looks up the chat of the saved number, not the one being edited
 const savedNumber = computed(() =>
