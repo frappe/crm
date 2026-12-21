@@ -199,6 +199,7 @@
         :name="record.name"
       />
       <div
+        ref="phoneBar"
         class="mt-auto flex shrink-0 items-center gap-2 border-t border-outline-gray-2 bg-surface-base px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
         role="toolbar"
         :aria-label="__('Actions')"
@@ -270,6 +271,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { callEnabled } from '@/composables/telephony'
 import { useInboxActions } from '@/composables/inboxActions'
 import { provideRecordPeople } from '@/composables/inboxPeople'
+import { useCallPillBand } from '@/composables/callPill'
 import { isPhone } from '@/composables/phone'
 import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
@@ -342,6 +344,8 @@ const statusDot = computed(() => {
 })
 
 const { timeline } = useRecordActivities(record.doctype, record.name, $socket)
+// on a phone, a minimized call's bar sits above the action bar
+useCallPillBand(useTemplateRef('phoneBar'), isPhone)
 provideRecordPeople(record, doc)
 
 // a deal also has the messages logged on the lead it was converted from

@@ -2,6 +2,7 @@
 <template>
   <MobileNav
     v-if="!isPhoneBarHidden"
+    ref="bar"
     :aria-label="__('Navigation')"
     class="z-10 pb-[env(safe-area-inset-bottom,0px)]"
   >
@@ -60,7 +61,11 @@ import PhoneMenuSheet from './PhoneMenuSheet.vue'
 import PhoneNotificationsSheet from './PhoneNotificationsSheet.vue'
 import PhoneYouSheet from './PhoneYouSheet.vue'
 import { MobileNav, MobileNavItem } from 'frappe-ui'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useCallPillBand } from '@/composables/callPill'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+
+// a minimized call's bar sits above this bar
+useCallPillBand(useTemplateRef('bar'), () => !isPhoneBarHidden.value)
 
 const menuOpen = ref(false)
 const notificationsOpen = ref(false)

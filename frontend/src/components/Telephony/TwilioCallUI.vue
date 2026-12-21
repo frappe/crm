@@ -101,66 +101,16 @@
       </div>
     </div>
   </div>
-  <div
-    v-show="showSmallCallWindow"
-    class="ml-2 flex cursor-pointer select-none items-center justify-between gap-3 rounded-6 bg-surface-gray-10 px-2 py-[7px] text-base text-ink-gray-2"
-    v-bind="$attrs"
-    @click="toggleCallWindow"
-  >
-    <div class="flex items-center gap-2">
-      <Avatar
-        v-if="contact?.image"
-        :image="contact.image"
-        :label="contact.full_name"
-        class="relative flex !h-5 !w-5 items-center justify-center"
-      />
-      <div class="max-w-[120px] truncate" data-call-name>
-        {{ contact?.full_name ?? __('Unknown') }}
-      </div>
-    </div>
-    <div v-if="onCall" class="flex items-center gap-2">
-      <div class="my-1 min-w-[40px] text-center">
-        {{ counterUp?.updatedTime }}
-      </div>
-      <Button
-        variant="solid"
-        theme="red"
-        class="!h-6 !w-6 rounded-full rotate-[135deg] text-ink-base"
-        :icon="PhoneIcon"
-        @click.stop="hangUpCall"
-      />
-    </div>
-    <div v-else-if="calling" class="flex items-center gap-3">
-      <div class="my-1">
-        {{ callStatus == 'ringing' ? __('Ringing...') : __('Calling...') }}
-      </div>
-      <Button
-        variant="solid"
-        theme="red"
-        class="!h-6 !w-6 rounded-full rotate-[135deg] text-ink-base"
-        :icon="PhoneIcon"
-        @click.stop="cancelCall"
-      />
-    </div>
-    <div v-else class="flex items-center gap-2">
-      <Button
-        variant="solid"
-        theme="green"
-        class="pulse relative !h-6 !w-6 rounded-full animate-pulse text-ink-base"
-        :tooltip="__('Accept Call')"
-        :icon="PhoneIcon"
-        @click.stop="acceptIncomingCall"
-      />
-      <Button
-        variant="solid"
-        theme="red"
-        class="!h-6 !w-6 rounded-full rotate-[135deg] text-ink-base"
-        :tooltip="__('Reject Call')"
-        :icon="PhoneIcon"
-        @click.stop="rejectIncomingCall"
-      />
-    </div>
-  </div>
+  <CallPill
+    :visible="showSmallCallWindow"
+    :contact="contact"
+    :status="pillStatus"
+    :tone="callStatus == 'no-answer' ? 'red' : null"
+    :ringing="isRinging"
+    :actions="pillActions"
+    :moreActions="recordActions"
+    @open="openFromPill"
+  />
 </template>
 
 <script setup>
@@ -168,13 +118,15 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import MinimizeIcon from '@/components/Icons/MinimizeIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import CountUpTimer from '@/components/CountUpTimer.vue'
+import CallPill from '@/components/Telephony/CallPill.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { createInDialog } from '@/utils/recordDialog'
 import { Device } from '@twilio/voice-sdk'
 import { useDraggable, useWindowSize } from '@vueuse/core'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { Avatar, call, createResource, frappeRequest } from 'frappe-ui'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const { capture } = useTelemetry()
 
@@ -190,6 +142,11 @@ let muted = ref(false)
 let callPopup = ref(null)
 let counterUp = ref(null)
 let callStatus = ref('')
+let callDuration = ref('')
+// the call's id outlives the call, for a note added after it ends
+let callSid = ''
+let cancelled = false
+let isOutgoing = false
 
 const phoneNumber = ref('')
 
@@ -240,7 +197,7 @@ async function updateNote(_note, isInsert = false) {
   note.value = _note
   if (isInsert && _note.name) {
     await call('crm.api.integrations.telephony.add_note_to_call_log', {
-      call_sid: _call.parameters.CallSid,
+      call_sid: callSid,
       note: _note,
     })
     capture('note_created')
@@ -321,18 +278,18 @@ function toggleMute() {
 function handleIncomingCall(call) {
   log.value = `Incoming call from ${call.parameters.From}`
   phoneNumber.value = call.parameters.From
+  callSid = call.parameters.CallSid
+  isOutgoing = false
 
   showCallPopup.value = true
+  showSmallCallWindow.value = false
+  callStatus.value = ''
   _call = call
 
-  _call.on('accept', (conn) => {
-    console.log('conn', conn)
-  })
-
   // add event listener to call object
-  call.on('cancel', handleDisconnectedIncomingCall)
-  call.on('disconnect', handleDisconnectedIncomingCall)
-  call.on('reject', handleDisconnectedIncomingCall)
+  call.on('cancel', endCall)
+  call.on('disconnect', endCall)
+  call.on('reject', endCall)
 }
 
 async function acceptIncomingCall() {
@@ -345,35 +302,11 @@ async function acceptIncomingCall() {
 function rejectIncomingCall() {
   _call.reject()
   log.value = 'Rejected incoming call'
-  showCallPopup.value = false
-  showSmallCallWindow.value = false
-
-  callStatus.value = ''
-  muted.value = false
 }
 
 function hangUpCall() {
   _call.disconnect()
-  log.value = 'Hanging up incoming call'
-  onCall.value = false
-  callStatus.value = ''
-  muted.value = false
-  note.value = {
-    name: '',
-    title: '',
-    content: '',
-  }
-  counterUp.value.stop()
-}
-
-function handleDisconnectedIncomingCall() {
-  log.value = `Call ended from handle disconnected Incoming call.`
-  showCallPopup.value = false
-  showSmallCallWindow.value = false
-  _call = null
-  muted.value = false
-  onCall.value = false
-  counterUp.value.stop()
+  log.value = 'Hanging up call'
 }
 
 async function makeOutgoingCall(number) {
@@ -387,7 +320,10 @@ async function makeOutgoingCall(number) {
         params: { To: number },
       })
 
-      showCallPopup.value = true
+      isOutgoing = true
+      // an outgoing call starts as the pill: the rep knows whom they called
+      showCallPopup.value = false
+      showSmallCallWindow.value = true
       callStatus.value = 'initiating'
 
       capture('make_outgoing_call')
@@ -406,44 +342,14 @@ async function makeOutgoingCall(number) {
         }
       })
 
-      _call.on('accept', () => {
+      _call.on('accept', (call) => {
         log.value = `Initiated call!`
-        showCallPopup.value = true
+        callSid = call.parameters.CallSid
         calling.value = true
         onCall.value = false
       })
-      _call.on('disconnect', () => {
-        log.value = `Call ended from makeOutgoing call disconnect.`
-        calling.value = false
-        onCall.value = false
-        showCallPopup.value = false
-        showSmallCallWindow.value = false
-        _call = null
-        callStatus.value = ''
-        muted.value = false
-        counterUp.value.stop()
-        note.value = {
-          name: '',
-          title: '',
-          content: '',
-        }
-      })
-      _call.on('cancel', () => {
-        log.value = `Call ended from makeOutgoing call cancel.`
-        calling.value = false
-        onCall.value = false
-        showCallPopup.value = false
-        showSmallCallWindow.value = false
-        _call = null
-        callStatus.value = ''
-        muted.value = false
-        note.value = {
-          name: '',
-          title: '',
-          content: '',
-        }
-        counterUp.value.stop()
-      })
+      _call.on('disconnect', endCall)
+      _call.on('cancel', endCall)
     } catch (error) {
       log.value = `Could not connect call: ${error.message}`
     }
@@ -453,24 +359,120 @@ async function makeOutgoingCall(number) {
 }
 
 function cancelCall() {
+  cancelled = true
   _call.disconnect()
-  showCallPopup.value = false
-  showSmallCallWindow.value = false
+}
+
+// A call that was answered leaves "Call ended" and an outgoing one nobody picked up
+// "No answer" in the pill, until closed; a declined, cancelled or missed incoming call goes.
+function endCall() {
+  if (!_call) return
+  const result = onCall.value
+    ? 'ended'
+    : isOutgoing && !cancelled
+      ? 'no-answer'
+      : ''
+  log.value = `Call ended: ${result || 'closed'}`
+  _call = null
   calling.value = false
   onCall.value = false
-  callStatus.value = ''
   muted.value = false
-  note.value = {
-    name: '',
-    title: '',
-    content: '',
-  }
+  cancelled = false
+  callDuration.value = counterUp.value.stop()
+  showCallPopup.value = false
+  if (!result) return closeCall()
+  callStatus.value = result
+  showSmallCallWindow.value = true
+}
+
+function closeCall() {
+  showCallPopup.value = false
+  showSmallCallWindow.value = false
+  callStatus.value = ''
+  note.value = { name: '', title: '', content: '' }
+}
+
+function callAgain() {
+  closeCall()
+  makeOutgoingCall(phoneNumber.value)
 }
 
 function toggleCallWindow() {
   showCallPopup.value = !showCallPopup.value
   showSmallCallWindow.value = !showSmallCallWindow.value
 }
+
+// the window draws only a live call: an ended one opens its note
+function openFromPill() {
+  if (isFinished.value) openNoteModal()
+  else toggleCallWindow()
+}
+
+const router = useRouter()
+const isFinished = computed(() =>
+  ['ended', 'no-answer'].includes(callStatus.value),
+)
+const isRinging = computed(
+  () =>
+    !onCall.value &&
+    !calling.value &&
+    !isFinished.value &&
+    callStatus.value != 'initiating',
+)
+
+const pillStatus = computed(() => {
+  if (callStatus.value == 'ended')
+    return __('Call ended · {0}', [callDuration.value])
+  if (callStatus.value == 'no-answer') return __('No answer')
+  if (onCall.value) return counterUp.value?.updatedTime
+  if (callStatus.value == 'ringing') return __('Ringing...')
+  if (calling.value || callStatus.value == 'initiating')
+    return __('Calling...')
+  return __('Incoming call')
+})
+
+const pillActions = computed(() => {
+  const note = { label: __('Add a note'), icon: 'lucide-file-text', onClick: openNoteModal }
+  const close = { label: __('Close'), icon: 'lucide-x', onClick: closeCall }
+  const end = (label, onClick) => ({ label, icon: 'lucide-phone-off', theme: 'red', onClick })
+  if (callStatus.value == 'ended') return [note, close]
+  if (callStatus.value == 'no-answer')
+    return [{ label: __('Call again'), icon: 'lucide-phone', onClick: callAgain }, close]
+  if (onCall.value)
+    return [
+      {
+        label: muted.value ? __('Unmute') : __('Mute'),
+        icon: muted.value ? 'lucide-mic-off' : 'lucide-mic',
+        active: muted.value,
+        onClick: toggleMute,
+      },
+      note,
+      end(__('End call'), hangUpCall),
+    ]
+  if (isRinging.value)
+    return [
+      end(__('Decline'), rejectIncomingCall),
+      { label: __('Accept'), icon: 'lucide-phone', theme: 'green', onClick: acceptIncomingCall },
+    ]
+  return [end(__('End call'), cancelCall)]
+})
+
+const recordActions = computed(() => {
+  const { deal, lead } = contact.value
+  if (!deal && !lead) return []
+  return [
+    {
+      label: deal ? __('Open deal') : __('Open lead'),
+      icon: 'lucide-arrow-up-right',
+      onClick: () =>
+        router.push(
+          deal
+            ? { name: 'Deal', params: { dealId: deal } }
+            : { name: 'Lead', params: { leadId: lead } },
+        ),
+    },
+  ]
+})
 
 watch(
   () => log.value,

@@ -1,0 +1,141 @@
+// Where a minimized call's pill sits (composables/callPill.js): the corner, above a page's
+// writer band, left of an open floating email writer, and the deck with an email pill.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue'
+
+const writerState = reactive({ open: false, floating: false })
+vi.mock('@framework/ui/components/Composer', () => ({
+  emailWriterState: writerState,
+}))
+
+const { useCallPillBand, useCallPillPlace } = await import(
+  '@/composables/callPill'
+)
+
+const rect = (element, { top, left, width, height }) => {
+  element.getBoundingClientRect = () => ({
+    top,
+    left,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+  })
+}
+
+let root, app, place
+const visible = ref(true)
+const bandShown = ref(true)
+
+function mount({ band } = {}) {
+  window.innerWidth = 1280
+  window.innerHeight = 800
+  root = document.createElement('div')
+  document.body.appendChild(root)
+  app = createApp(
+    defineComponent({
+      setup() {
+        const pill = ref(null)
+        const lane = ref(null)
+        place = useCallPillPlace(pill, visible)
+        if (band) useCallPillBand(lane, bandShown)
+        return () =>
+          h('div', [
+            h('div', { ref: pill, 'data-call-pill': '' }),
+            band
+              ? h('div', {
+                  ref: (element) => {
+                    if (element) rect(element, band)
+                    lane.value = element
+                  },
+                })
+              : null,
+          ])
+      },
+    }),
+  )
+  app.mount(root)
+}
+
+const settle = async () => {
+  window.dispatchEvent(new Event('resize'))
+  for (let i = 0; i < 3; i++) await nextTick()
+}
+
+afterEach(() => {
+  app.unmount()
+  root.remove()
+  document.querySelectorAll('[data-email-window]').forEach((el) => el.remove())
+  visible.value = true
+  bandShown.value = true
+  writerState.open = false
+  writerState.floating = false
+})
+
+describe('call pill place', () => {
+  it('sits in the bottom-right corner, as the email pill', async () => {
+    mount()
+    await settle()
+    expect(place.value).toEqual({ bottom: '24px', right: '24px' })
+  })
+
+  it('rises above a writer band that reaches the corner', async () => {
+    mount({ band: { top: 740, left: 600, width: 680, height: 48 } })
+    await settle()
+    expect(place.value.bottom).toBe('68px')
+  })
+
+  it('stays down when the band ends short of the corner, or hides', async () => {
+    mount({ band: { top: 740, left: 200, width: 500, height: 48 } })
+    await settle()
+    expect(place.value.bottom).toBe('24px')
+    app.unmount()
+    root.remove()
+    mount({ band: { top: 740, left: 600, width: 680, height: 48 } })
+    bandShown.value = false
+    await settle()
+    expect(place.value.bottom).toBe('24px')
+  })
+
+  it('moves left of an open floating email writer that covers the corner', async () => {
+    const writer = document.createElement('div')
+    writer.dataset.emailWindow = ''
+    rect(writer, { top: 300, left: 700, width: 556, height: 476 })
+    document.body.appendChild(writer)
+    mount()
+    writerState.open = true
+    writerState.floating = true
+    await settle()
+    expect(place.value.right).toBe('596px')
+  })
+
+  it('folds an email pill behind it, fans out on hover, and clears the marks when it goes', async () => {
+    mount()
+    await settle()
+    expect(document.body.dataset.callDeck).toBe('folded')
+    expect(document.body.style.getPropertyValue('--call-pill-bottom')).toBe(
+      '24px',
+    )
+
+    const pill = root.querySelector('[data-call-pill]')
+    pill.dispatchEvent(new Event('pointerover', { bubbles: true }))
+    await nextTick()
+    expect(document.body.dataset.callDeck).toBe('fanned')
+
+    vi.useFakeTimers()
+    root.dispatchEvent(new Event('pointerover', { bubbles: true }))
+    vi.advanceTimersByTime(250)
+    vi.useRealTimers()
+    await nextTick()
+    expect(document.body.dataset.callDeck).toBe('folded')
+
+    visible.value = false
+    await nextTick()
+    expect(document.body.dataset.callDeck).toBeUndefined()
+    expect(document.body.style.getPropertyValue('--call-pill-bottom')).toBe(
+      '',
+    )
+  })
+})
