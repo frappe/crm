@@ -86,6 +86,7 @@ const {
   getFreeRoute,
   getNewFields,
   getTypeLabel,
+  getTypeOptions,
   guessType,
   isBlocked,
   newField,
@@ -398,6 +399,61 @@ describe('web form draft', () => {
         'Small Text',
       ])
       expect(rows[3].label).toBe('Your project')
+    })
+
+    it('copies choice fields as dropdowns of their choices; one tick box stays a checkbox', () => {
+      const choice = (label, type, options) => ({
+        label,
+        type,
+        options,
+        required: false,
+        lead_field: '',
+        section: 0,
+        column: 1,
+      })
+      const copy = {
+        ...COPY,
+        sections: [{ label: '', columns: 1 }],
+        fields: [
+          choice('Budget', 'select', ['Under $5k', '$5k or more']),
+          choice('Designation', 'select', []),
+          choice('Apps you need', 'checkbox', ['CRM', 'Helpdesk']),
+          choice('Call me back', 'checkbox', []),
+        ],
+      }
+      const draft = draftFromCopy(copy, CATALOG)
+      const rows = getShownRows(draft).filter((row) => row.isNew)
+      expect(rows.map((row) => [row.label, getTypeLabel(row)])).toEqual([
+        ['Budget', 'Dropdown'],
+        ['Designation', 'Text'],
+        ['Apps you need', 'Dropdown'],
+        ['Call me back', 'Checkbox'],
+      ])
+      expect(
+        getNewFields(draft).map(({ fieldtype, options }) => [
+          fieldtype,
+          options,
+        ]),
+      ).toEqual([
+        ['Select', 'Under $5k\n$5k or more'],
+        ['Data', ''],
+        ['Select', 'CRM\nHelpdesk'],
+        ['Check', ''],
+      ])
+      expect(getTypeOptions(rows[0]).map((type) => type.label)).toContain(
+        'Dropdown',
+      )
+      expect(getTypeOptions(rows[0]).map((type) => type.label)).not.toContain(
+        'Checkbox',
+      )
+      expect(getTypeOptions().map((type) => type.label)).not.toContain(
+        'Dropdown',
+      )
+      // switched to text, a dropdown's choices stay off the new field
+      expect(
+        getNewFields({ ...draft, rows: [{ ...rows[0], type: 'text' }] })[0]
+          ?.options ?? '',
+      ).toBe('')
     })
 
     it('says what it copied, Lead fields and new ones', () => {
@@ -1220,6 +1276,34 @@ describe('web form piece', () => {
         'I copied 2 fields from your screenshot',
       )
       expect(labels()).toEqual(['Name', 'Message', 'Organization', 'Job Title'])
+    })
+
+    it('a Stop during the upload deletes the upload instead of reading it', async () => {
+      await openCopy()
+      let uploaded
+      upload.mockReturnValueOnce(new Promise((resolve) => (uploaded = resolve)))
+      call.mockClear()
+      call.mockResolvedValueOnce(undefined)
+      const input = root.querySelector('input[type="file"]')
+      Object.defineProperty(input, 'files', {
+        value: [new File(['x'], 'form.png', { type: 'image/png' })],
+      })
+      input.dispatchEvent(new Event('change'))
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('Uploading form.png'),
+      )
+      button('Stop').click()
+      uploaded({ file_url: '/private/files/form.png' })
+      await vi.waitFor(() =>
+        expect(call).toHaveBeenCalledWith('crm.api.setup.discard_form_image', {
+          file_url: '/private/files/form.png',
+        }),
+      )
+      expect(call).not.toHaveBeenCalledWith(
+        'crm.api.setup.read_form_image',
+        expect.anything(),
+      )
+      expect(editor.props.open).not.toBe(true)
     })
 
     it('a pasted image is read; a wrong file says why without uploading', async () => {

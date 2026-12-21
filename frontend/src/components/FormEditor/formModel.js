@@ -11,8 +11,9 @@ import {
  * hidden }. `rows` holds every field the form may hold, keyed by `key`; the
  * layout (`sections`, see formLayout.js) decides which are on the form. A row
  * is { key, fieldname, label, fieldtype, options, reqd, locked, isNew, type,
- * description, saved }: `isNew` rows are fields still to make, `type` their
- * NEW_FIELD_TYPES key, `saved` the form row read back (placeholder, conditions).
+ * copiedType, description, saved }: `isNew` rows are fields still to make, `type`
+ * their NEW_FIELD_TYPES key, `copiedType` a type only a copied form gives (a
+ * dropdown's options or a tick box), `saved` the form row read back.
  * `hidden` is the form's hidden values: { fieldname, label, fieldtype, options, default }.
  */
 
@@ -33,7 +34,27 @@ export const NEW_FIELD_TYPES = [
     fieldtype: 'Data',
     options: 'Phone',
   },
+  // only a copied form's field takes these: the editor has no options box
+  {
+    value: 'select',
+    label: () => __('Dropdown'),
+    fieldtype: 'Select',
+    copied: true,
+  },
+  {
+    value: 'check',
+    label: () => __('Checkbox'),
+    fieldtype: 'Check',
+    copied: true,
+  },
 ]
+
+/* The types a new field may switch to: a copied field keeps its own copied type on offer. */
+export function getTypeOptions(row) {
+  return NEW_FIELD_TYPES.filter(
+    (type) => !type.copied || type.value === row?.copiedType,
+  ).map((type) => ({ label: type.label(), value: type.value }))
+}
 
 const LONG_TYPES = [
   'Small Text',
@@ -86,7 +107,9 @@ export function guessType(label) {
 export function getFieldtype(row) {
   if (!row.isNew) return { fieldtype: row.fieldtype, options: row.options }
   const type = getNewType(row.type)
-  return { fieldtype: type.fieldtype, options: type.options ?? '' }
+  // a copied dropdown keeps its choices, one per line
+  const options = type.fieldtype === 'Select' ? row.options : type.options
+  return { fieldtype: type.fieldtype, options: options ?? '' }
 }
 
 /* What a field holds, in words. */

@@ -68,7 +68,7 @@
 </template>
 
 <script setup>
-import { NEW_FIELD_TYPES, getTypeLabel, guessType } from './formModel'
+import { getTypeLabel, getTypeOptions, guessType } from './formModel'
 import { Select } from 'frappe-ui'
 import { computed, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 
@@ -95,10 +95,7 @@ const active = ref(0)
 const isCreating = ref(false)
 const search = useTemplateRef('search')
 
-const typeOptions = NEW_FIELD_TYPES.map((type) => ({
-  label: type.label(),
-  value: type.value,
-}))
+const typeOptions = getTypeOptions()
 
 const matches = computed(() => {
   const text = query.value.trim().toLowerCase()

@@ -162,7 +162,7 @@ def get_input_type(control: Tag) -> str:
 def read_layout(form: Tag) -> tuple[list[dict], list[dict]]:
 	"""Sections from legends and headings; two columns where fields sit half width side by side."""
 	controls = {id(control) for control in get_controls(form)}
-	sections, fields, heading, used = [], [], "", set()
+	sections, fields, heading = [], [], ""
 	for node in form.find_all(["legend", *HEADINGS, *FIELD_TAGS]):
 		if node.name not in FIELD_TAGS:
 			heading = clean_text(node.get_text(" ", strip=True))
@@ -170,18 +170,26 @@ def read_layout(form: Tag) -> tuple[list[dict], list[dict]]:
 		field = read_field(form, node) if id(node) in controls else None
 		if field is None:
 			continue
-		columns = 2 if is_half_width(node, form) else 1
-		if not sections or sections[-1]["heading"] != heading or sections[-1]["columns"] != columns:
-			# a section split only for its columns carries on under its title, untitled
-			label = "" if heading in used else heading
-			sections.append({"heading": heading, "label": label, "columns": columns, "count": 0})
-			used.add(heading)
-		section = sections[-1]
+		section = get_section(sections, heading, 2 if is_half_width(node, form) else 1)
 		field["section"] = len(sections) - 1
-		field["column"] = 1 + section["count"] % columns
+		field["column"] = 1 + section["count"] % section["columns"]
 		section["count"] += 1
 		fields.append(field)
-	return [{"label": section["label"], "columns": section["columns"]} for section in sections], fields
+	return get_public_sections(sections), fields
+
+
+def get_section(sections: list[dict], heading: str, columns: int) -> dict:
+	"""The section a field goes in: the last one, or a new one when the heading or the column count changes."""
+	if sections and sections[-1]["heading"] == heading and sections[-1]["columns"] == columns:
+		return sections[-1]
+	# a section split only for its columns carries on under its title, untitled
+	used = any(section["heading"] == heading for section in sections)
+	sections.append({"heading": heading, "label": "" if used else heading, "columns": columns, "count": 0})
+	return sections[-1]
+
+
+def get_public_sections(sections: list[dict]) -> list[dict]:
+	return [{"label": section["label"], "columns": section["columns"]} for section in sections]
 
 
 def read_field(form: Tag, control: Tag) -> dict | None:

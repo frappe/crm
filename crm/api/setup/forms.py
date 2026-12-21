@@ -35,3 +35,15 @@ def read_form_image(file_url: str) -> dict:
 	"""
 	frappe.only_for("System Manager")
 	return form_image.read_form_image(file_url)
+
+
+@frappe.whitelist(methods=["POST"])
+def discard_form_image(file_url: str) -> None:
+	"""Delete a screenshot uploaded for read_form_image that will not be read.
+
+	For a Stop between the upload and the read: deletes only the caller's own private,
+	unattached upload of that image, found as read_form_image finds it. Needs System Manager.
+	file_url: the private File of the screenshot, as upload_file returns it.
+	"""
+	frappe.only_for("System Manager")
+	form_image.get_image_file(file_url).delete(ignore_permissions=True)

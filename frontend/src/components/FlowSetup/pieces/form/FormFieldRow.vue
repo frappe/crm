@@ -85,10 +85,10 @@
 </template>
 
 <script setup>
-import { NEW_FIELD_TYPES, getTypeLabel } from './formDraft'
+import { getTypeLabel, getTypeOptions } from './formDraft'
 import { Button, Checkbox, Select, TextInput, Tooltip } from 'frappe-ui'
 import LucideGripVertical from '~icons/lucide/grip-vertical'
-import { onMounted, useTemplateRef } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 
 // reorder controls show on the row's hover or keyboard focus only
 const REVEAL =
@@ -121,8 +121,5 @@ onMounted(() => {
   if (props.focusOnMount) labelInput.value?.focus()
 })
 
-const typeOptions = NEW_FIELD_TYPES.map((type) => ({
-  label: type.label(),
-  value: type.value,
-}))
+const typeOptions = computed(() => getTypeOptions(props.row))
 </script>
