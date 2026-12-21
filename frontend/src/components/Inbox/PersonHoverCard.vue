@@ -1,71 +1,37 @@
-<!-- A name in the Inbox pane, with a card on hover: a CRM user's photo, role and email, or a customer's with their title, phone, email and contact. The pane's record gives the customer's details (useRecordPeople); one it does not know shows what the name came with. -->
+<!-- A name with its person's card (PersonCard): on hover with a mouse, in a sheet on a finger's tap (a hover card never opens on touch). The tap opens only the card, never the row or card the name sits in; a long-press there still opens their menu. A CRM user's card, or a customer's: the pane's record gives the customer's details (useRecordPeople); one it does not know shows what the name came with. -->
 <template>
   <HoverCard :offset="8" @update:open="onOpen">
     <template #trigger>
       <span
         data-person
         class="cursor-default decoration-[color:var(--outline-gray-3)] underline-offset-4 hover:underline"
+        @pointerdown="pointerType = $event.pointerType"
+        @click="onClick"
       >
         <slot>{{ card.name }}</slot>
+        <!-- teleported: a tap inside the sheet never reaches the row under the name -->
+        <BottomSheet v-model:open="sheetOpen" :aria-label="card.name">
+          <PersonCard
+            class="px-4 pb-8"
+            :card="card"
+            :user="user"
+            @navigate="sheetOpen = false"
+          />
+        </BottomSheet>
       </span>
     </template>
-    <div class="flex w-80 flex-col gap-2 p-3">
-      <div class="flex items-center gap-3">
-        <UserAvatar
-          v-if="user"
-          :user="user"
-          size="2xl"
-          class="shrink-0"
-          hideStatus
-        />
-        <Avatar
-          v-else
-          size="2xl"
-          class="shrink-0"
-          :label="card.name"
-          :image="card.image"
-        />
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <div class="truncate text-base-medium text-ink-gray-9">
-            {{ card.name }}
-          </div>
-          <div v-if="card.details" class="truncate text-p-sm text-ink-gray-6">
-            {{ card.details }}
-          </div>
-        </div>
-      </div>
-      <div v-if="card.phone || card.email || card.route" class="flex flex-col">
-        <div
-          v-for="line in lines"
-          :key="line.icon"
-          class="flex h-7 items-center gap-2 text-base text-ink-gray-8"
-        >
-          <span
-            class="size-4 shrink-0 text-ink-gray-6"
-            :class="line.icon"
-            aria-hidden="true"
-          />
-          <span class="min-w-0 flex-1 truncate">{{ line.text }}</span>
-        </div>
-        <Button
-          v-if="card.route"
-          variant="ghost"
-          class="-ml-2 w-fit"
-          iconLeft="lucide-external-link"
-          :label="__('Open contact')"
-          :route="card.route"
-        />
-      </div>
-    </div>
+    <PersonCard class="w-80 p-3" :card="card" :user="user" />
   </HoverCard>
 </template>
 
 <script setup>
-import UserAvatar from '@/components/UserAvatar.vue'
+import PersonCard from '@/components/Inbox/PersonCard.vue'
+import { useBackClose } from '@/composables/phone'
+import { isTouch } from '@/composables/phoneLayout'
 import { useRecordPeople } from '@/composables/inboxPeople'
 import { usersStore } from '@/stores/users'
-import { Avatar, Button, HoverCard } from 'frappe-ui'
-import { computed } from 'vue'
+import { BottomSheet, HoverCard } from 'frappe-ui'
+import { computed, ref } from 'vue'
 
 const props = defineProps({
   /** A CRM user's ID: the card is theirs. */
@@ -101,15 +67,28 @@ function personCard() {
   }
 }
 
-const lines = computed(() =>
-  [
-    card.value.phone && { icon: 'lucide-phone', text: card.value.phone },
-    card.value.email && { icon: 'lucide-mail', text: card.value.email },
-  ].filter(Boolean),
-)
-
 // a deal's contacts load when a card first opens
 function onOpen(open) {
   if (open && !props.user) people?.load()
+}
+
+const sheetOpen = ref(false)
+useBackClose(
+  () => sheetOpen.value,
+  () => (sheetOpen.value = false),
+)
+
+// by the pointer that pressed, so a touch laptop's tap opens the sheet too;
+// a screen reader's click comes with no press, and goes by the device
+const pointerType = ref('')
+function onClick(event) {
+  const isTap = pointerType.value
+    ? pointerType.value === 'touch'
+    : isTouch.value
+  pointerType.value = ''
+  if (!isTap) return
+  event.stopPropagation()
+  sheetOpen.value = true
+  onOpen(true)
 }
 </script>
