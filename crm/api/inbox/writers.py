@@ -169,10 +169,14 @@ def return_snoozed():
 	set_items(items, REOPENED)
 
 
-def set_items(items: list, values: dict):
+def set_items(items: list, values: dict, status: str | None = None):
+	"""Write values on the items, only those still in `status` when given, and tell their users."""
 	if not items:
 		return
-	frappe.db.set_value(ITEM, {"name": ("in", [item.name for item in items])}, values)
+	filters = {"name": ("in", [item.name for item in items])}
+	if status:
+		filters["status"] = status
+	frappe.db.set_value(ITEM, filters, values)
 	changed = {}
 	for item in items:
 		changed.setdefault(item.user, []).append(item.name)

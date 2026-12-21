@@ -58,6 +58,7 @@
           v-if="isOwn"
           ref="snoozeMenu"
           :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          :snoozed="item.status === 'Snoozed'"
           @snooze="snooze(item, $event)"
           @unsnooze="unsnooze(item)"
         />
@@ -214,6 +215,7 @@
           v-if="isOwn"
           ref="snoozeMenu"
           :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          :snoozed="item.status === 'Snoozed'"
           @snooze="snooze(item, $event)"
           @unsnooze="unsnooze(item)"
         />

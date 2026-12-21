@@ -50,6 +50,8 @@ import { computed, ref, watch } from 'vue'
 const props = defineProps({
   /** A snoozed item's button label, when it comes back: "Until 09:00". */
   label: { type: String, default: '' },
+  /** The item is snoozed: the menu can move it back to the Inbox. */
+  snoozed: { type: Boolean, default: false },
 })
 
 /**
@@ -70,7 +72,7 @@ watch(open, (isOpen) => isOpen && (openedAt.value = dayjsLocal()))
 
 const options = computed(() =>
   [
-    props.label && {
+    props.snoozed && {
       group: '',
       hideLabel: true,
       options: [

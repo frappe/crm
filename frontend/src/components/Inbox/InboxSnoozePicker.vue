@@ -46,10 +46,10 @@ const emit = defineEmits(['snooze'])
 // DateTimePicker gives the picked time in the system's time zone
 const picked = ref('')
 const isFuture = computed(
-  () =>
-    Boolean(picked.value) &&
-    toSystemTime(dayjsLocal().format('YYYY-MM-DD HH:mm:ss')) < picked.value,
+  () => Boolean(picked.value) && isAfterNow(picked.value),
 )
+const isAfterNow = (time) =>
+  toSystemTime(dayjsLocal().format('YYYY-MM-DD HH:mm:ss')) < time
 // the phone's sheet gives the typed time in the user's time zone, and starts at the next whole hour
 const typed = ref('')
 watch(open, (isOpen) => {
@@ -70,8 +70,10 @@ function onSheetOpen(isOpen) {
   if (!isOpen && !retyping) open.value = false
 }
 
-// the caller reads its pick before the dialog closes
+// the caller reads its pick before the dialog closes; time passes while it is open
 function snoozeUntilPicked() {
+  if (!isAfterNow(picked.value))
+    return toast.error(__('Pick a time in the future'))
   emit('snooze', { until: picked.value })
   open.value = false
 }

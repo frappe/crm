@@ -4,6 +4,8 @@ from frappe.utils import add_days, now_datetime
 
 from crm.api import inbox as inbox_api
 from crm.api.inbox import get_counts, get_item, get_items, mark_done, mark_read, mark_unread, snooze, unsnooze
+from crm.api.inbox.actions import ItemAction
+from crm.api.inbox.writers import set_items
 from crm.tests.test_home import AGENT, MANAGER, make_user
 from crm.tests.test_inbox import ITEM, items
 from crm.tests.test_interactions import at, make_communication, make_deal, make_lead
@@ -199,6 +201,15 @@ class TestItemActions(InboxApiTestCase):
 
 		unsnooze([timed])
 		self.assertEqual(frappe.db.get_value(ITEM, timed, "status"), "Open")
+
+	def test_unsnooze_leaves_an_item_done_in_the_meantime(self):
+		name = self.item(self.inbound(AGENT), AGENT)
+		frappe.set_user(AGENT)
+		snooze([name], until_reply=True)
+		action = ItemAction([name])
+		frappe.db.set_value(ITEM, name, "status", "Done")
+		set_items(action.items, {"status": "Open"}, status="Snoozed")
+		self.assertEqual(frappe.db.get_value(ITEM, name, "status"), "Done")
 
 	def test_unsnooze_refuses_done_and_teammates_items(self):
 		name = self.item(self.inbound(AGENT), AGENT)
