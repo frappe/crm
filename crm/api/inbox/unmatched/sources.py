@@ -105,7 +105,8 @@ class UnlinkedMessages:
 			return []
 		filters = {
 			"direction": "Incoming",
-			"reaction": ("is", "not set"),
+			# NULL only: a removed reaction stores ""
+			"reaction": None,
 			"reference_docname": ("is", "not set"),
 			"whatsapp_account": ("in", get_crm_whatsapp_accounts() or [""]),
 		}

@@ -55,9 +55,7 @@ def _latest_whatsapp(references: dict) -> dict:
 	message = frappe.qb.DocType("WA Message")
 	# a reaction is not a message, and `creation` is the time to compare, as in
 	# crm.api.whatsapp.record_interaction
-	inbound = (
-		(message.direction == "Incoming") & (message.docstatus == 1) & (Coalesce(message.reaction, "") == "")
-	)
+	inbound = (message.direction == "Incoming") & (message.docstatus == 1) & message.reaction.isnull()
 	return _latest(message, message.reference_docname, message.creation, inbound, references)
 
 
