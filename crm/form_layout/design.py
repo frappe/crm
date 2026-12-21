@@ -51,7 +51,10 @@ def get_layout_store(doctype: str, part: str, mode: str = "Customize") -> FormLa
 def check_no_site_custom_fields(doctype: str, sections: list[dict]):
 	"""An app's layout cannot place a field only this site has: other sites would not have it."""
 	placed = {
-		fieldname for section in sections for column in section["columns"] for fieldname in column["fields"]
+		fieldname
+		for section in sections
+		for column in section.get("columns") or []
+		for fieldname in column["fields"]
 	}
 	if site_fields := sorted(placed & set(get_site_custom_fieldnames(doctype))):
 		frappe.throw(

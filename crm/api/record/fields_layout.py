@@ -9,6 +9,7 @@ from crm.fcrm.doctype.crm_fields_layout.side_panel import (
 	get_default_side_panel,
 	get_inbox_panel_layout,
 	get_side_panel_layout,
+	with_blocks,
 )
 from crm.form_layout.site_layout import PARTS, get_layout, set_site_layout
 
@@ -105,8 +106,12 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 
 def get_sidepanel_sections(doctype: str, part: PanelPart = "Side Panel") -> list[dict]:
-	"""A doctype's Side Panel (or a lead's or a deal's Inbox Panel) sections with resolved fields."""
-	layout = get_inbox_panel_layout(doctype) if part == "Inbox Panel" else get_side_panel_layout(doctype)
+	"""A doctype's Side Panel (or a lead's or a deal's Inbox Panel, its built-in blocks among them)
+	sections with resolved fields."""
+	if part == "Inbox Panel":
+		layout = with_blocks(doctype, get_inbox_panel_layout(doctype))
+	else:
+		layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",

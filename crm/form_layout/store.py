@@ -7,6 +7,7 @@ A part's layout goes in and out as plain sections, the same for every store:
 `hidden` hides the section on every record; `depends_on` shows it only while the condition holds
 (`eval:doc.status == "Won"`, as a field's);
 `collapsible` is read only, for drawing; a section without the key is collapsible, as FormLayoutSection draws it.
+An Inbox Panel's built-in blocks (side_panel.py with_blocks) go among its sections as `{name, label, block: true, hidden}`.
 """
 
 import json
@@ -17,7 +18,13 @@ from frappe.utils import random_string
 
 from crm.api.record.fields_layout import get_default_layout
 from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
-from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_inbox_panel_fallback
+from crm.fcrm.doctype.crm_fields_layout.side_panel import (
+	check_blocks,
+	from_block,
+	get_default_side_panel,
+	get_inbox_panel_fallback,
+	with_blocks,
+)
 from crm.form_layout.app_layout import PANEL_PARTS, STORED_TYPES, get_app_layout
 from crm.form_layout.site_layout import (
 	delete_site_layout,
@@ -91,10 +98,16 @@ class FormLayoutStore:
 	def save(self, sections: list[dict], tabs: list[dict] | None = None) -> str | None:
 		"""Store `sections`; a form part's go into `tabs` ([{name, label}], in that order), else into
 		the tabs it has. Keys this store does not edit stay as they were. Returns the file written, if any."""
+		check_blocks(self.doctype, self.part, sections)
 		stored = self.saved or self.shipped or self.default
 		stored_tabs = self.get_tabs(stored)
 		kept = {section.get("name"): section for tab in stored_tabs for section in tab["sections"]}
-		merged = [from_section(section, kept.get(section.get("name")), self.part) for section in sections]
+		merged = [
+			from_block(section)
+			if section.get("block")
+			else from_section(section, kept.get(section.get("name")), self.part)
+			for section in sections
+		]
 		if self.is_panel:
 			layout = with_other_sections(merged, stored)
 		else:
@@ -119,7 +132,10 @@ class FormLayoutStore:
 		set_site_layout(self.doctype, self.part, json.loads(layout))
 
 	def get_tabs(self, stored: list) -> list[dict]:
-		"""The stored layout as tabs of sections; a panel's are its field sections, in one tab."""
+		"""The stored layout as tabs of sections; a panel's are its field sections, in one tab, and the
+		Inbox Panel's built-in blocks among them."""
+		if self.part == "Inbox Panel":
+			return [{"name": "", "sections": with_blocks(self.doctype, stored)}]
 		if self.is_panel:
 			return [{"name": "", "sections": [s for s in stored if "columns" in s]}]
 		if stored and "sections" in stored[0]:
@@ -178,12 +194,16 @@ def get_shape(tabs: list[dict]) -> list:
 
 
 def get_section_shape(section: dict) -> list:
+	if section.get("block"):
+		return [section["name"], section["hidden"]]
 	drawn = to_section(section, "")
 	columns = [column["fields"] for column in drawn["columns"]]
 	return [drawn["label"], drawn["collapsed"], drawn["hidden"], drawn["depends_on"], columns]
 
 
 def to_section(section: dict, tab: str) -> dict:
+	if section.get("block"):
+		return dict(section)
 	return {
 		"name": section.get("name") or "section_" + random_string(4),
 		"label": section.get("label") or "",
@@ -285,10 +305,11 @@ def to_tabs(tab_names: list, sections: list[dict], tabs: list[dict]) -> list[dic
 	return result
 
 
-def with_other_sections(field_sections: list[dict], stored: list[dict]) -> list[dict]:
-	"""A panel's field sections, with its other sections (such as Contacts) kept in their places."""
-	layout = list(field_sections)
+def with_other_sections(sections: list[dict], stored: list[dict]) -> list[dict]:
+	"""A panel's sections as given, with its other stored sections (such as Contacts) not given kept in their places."""
+	layout = list(sections)
+	given = {section.get("name") for section in sections}
 	for index, section in enumerate(stored):
-		if "columns" not in section:
+		if "columns" not in section and section.get("name") not in given:
 			layout.insert(min(index, len(layout)), section)
 	return layout
