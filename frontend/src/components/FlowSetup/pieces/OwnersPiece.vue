@@ -14,7 +14,8 @@
     />
   </PieceActions>
 
-  <div v-else class="pt-4">
+  <!-- the choices' 8px box sits 8px in from the outline's top and side: concentric with its 16px corner -->
+  <div v-else class="pt-2">
     <RadioGroup
       v-model="draft.mode"
       size="md"
