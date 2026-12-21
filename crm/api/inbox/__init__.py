@@ -92,6 +92,16 @@ def snooze(items: list[str], until: str | None = None, until_reply: bool = False
 
 
 @frappe.whitelist(methods=["POST"])
+def unsnooze(items: list[str]) -> None:
+	"""Move the user's own snoozed Inbox items back to the Inbox now.
+
+	Their read state stays. Items already back in the Inbox stay as they are; a done item fails.
+	items: CRM Inbox Item names, at most 100.
+	"""
+	actions.unsnooze(items)
+
+
+@frappe.whitelist(methods=["POST"])
 def mark_read(items: list[str]) -> None:
 	"""Mark the user's own Inbox items read.
 

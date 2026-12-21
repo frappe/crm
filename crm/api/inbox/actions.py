@@ -21,7 +21,7 @@ class ItemAction:
 		self.items = frappe.get_all(
 			ITEM,
 			filters={"name": ("in", names)},
-			fields=["name", "user", "reference_doctype", "reference_name"],
+			fields=["name", "user", "reference_doctype", "reference_name", "status"],
 		)
 		missing = set(names) - {item.name for item in self.items}
 		if missing:
@@ -54,6 +54,16 @@ def snooze(names: list[str], until: str | None, until_reply: bool):
 	ItemAction(names).set(
 		{"status": "Snoozed", "snoozed_until": snoozed_until, "until_reply": int(bool(until_reply))}
 	)
+
+
+def unsnooze(names: list[str]):
+	action = ItemAction(names)
+	done = [item.name for item in action.items if item.status == "Done"]
+	if done:
+		frappe.throw(_("Inbox items are not snoozed: {0}").format(", ".join(done)))
+	# an item a reply already reopened, or a Done in the meantime, stays as it is
+	snoozed = [item for item in action.items if item.status == "Snoozed"]
+	set_items(snoozed, {"status": "Open", "snoozed_until": None, "until_reply": 0}, status="Snoozed")
 
 
 def set_read(names: list[str], is_read: bool):

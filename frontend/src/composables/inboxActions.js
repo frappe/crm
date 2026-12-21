@@ -3,8 +3,9 @@ import { call, toast } from 'frappe-ui'
 import { ref } from 'vue'
 
 /**
- * Done, Snooze and Assign to me on Inbox items, the pane's buttons and a list
- * row's menu; Done and Snooze also take several rows (a phone's selection).
+ * Done, Snooze, Move back to Inbox and Assign to me on Inbox items, the pane's
+ * buttons and a list row's menu; all but Assign to me also take several rows
+ * (a phone's selection).
  * Each takes the items out of the list: `removed(name)` runs for each once
  * the server has it (Assign to me only on an Unassigned item: a teammate keeps
  * theirs). `acting` is true while one runs.
@@ -42,6 +43,10 @@ export function useInboxActions(removed) {
       items,
     )
 
+  /** One snoozed item or several. */
+  const unsnooze = (items) =>
+    act('crm.api.inbox.unsnooze', { items: names(items) }, items)
+
   // the assignment gives the user an item of their own for the record
   async function assignToMe(item) {
     const params = {
@@ -55,5 +60,5 @@ export function useInboxActions(removed) {
     if (assigned) toast.success(__('Assigned to you'))
   }
 
-  return { acting, markDone, snooze, assignToMe }
+  return { acting, markDone, snooze, unsnooze, assignToMe }
 }

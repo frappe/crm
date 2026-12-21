@@ -58,7 +58,9 @@
           v-if="isOwn"
           ref="snoozeMenu"
           :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          :snoozed="item.status === 'Snoozed'"
           @snooze="snooze(item, $event)"
+          @unsnooze="unsnooze(item)"
         />
         <ShortcutTooltip
           v-if="canDone"
@@ -213,7 +215,9 @@
           v-if="isOwn"
           ref="snoozeMenu"
           :label="item.status === 'Snoozed' ? getSnoozeLabel(item) : ''"
+          :snoozed="item.status === 'Snoozed'"
           @snooze="snooze(item, $event)"
+          @unsnooze="unsnooze(item)"
         />
         <Button
           v-if="canDone"
@@ -425,7 +429,7 @@ const replyByWhatsApp = computed(
 const composerInset = ref(0)
 
 // Done, Snooze and Assign to me each take the item out of this list
-const { acting, markDone, snooze, assignToMe } = useInboxActions(() =>
+const { acting, markDone, snooze, unsnooze, assignToMe } = useInboxActions(() =>
   emit('removed', props.item.name),
 )
 
