@@ -2,7 +2,8 @@
 <template>
   <DatePickerSheet
     v-if="isPhone"
-    v-model:open="open"
+    :open="sheetOpen"
+    @update:open="onSheetOpen"
     :title="__('Snooze until')"
     :modelValue="typed"
     withTime
@@ -51,10 +52,8 @@ const isFuture = computed(
 )
 // the phone's sheet gives the typed time in the user's time zone, and starts at the next whole hour
 const typed = ref('')
-let retyping = false
 watch(open, (isOpen) => {
   if (!isOpen) return
-  if (retyping) return (retyping = false)
   picked.value = ''
   typed.value = dayjsLocal()
     .add(1, 'hour')
@@ -62,19 +61,28 @@ watch(open, (isOpen) => {
     .format('YYYY-MM-DD HH:mm:ss')
 })
 
+// the sheet closes itself on a pick; a time in the past opens it again, still open to the caller
+const sheetOpen = ref(false)
+watch(open, (isOpen) => (sheetOpen.value = isOpen), { immediate: true })
+let retyping = false
+function onSheetOpen(isOpen) {
+  sheetOpen.value = isOpen
+  if (!isOpen && !retyping) open.value = false
+}
+
+// the caller reads its pick before the dialog closes
 function snoozeUntilPicked() {
-  open.value = false
   emit('snooze', { until: picked.value })
+  open.value = false
 }
 
 function snoozeUntilTyped(value) {
   if (value <= dayjsLocal().format('YYYY-MM-DD HH:mm:ss')) {
-    // the sheet opens again on the time picked, to change it
-    // after the sheet has closed itself
     typed.value = value
+    retyping = true
     nextTick(() => {
-      retyping = true
-      open.value = true
+      retyping = false
+      sheetOpen.value = true
     })
     return toast.error(__('Pick a time in the future'))
   }
