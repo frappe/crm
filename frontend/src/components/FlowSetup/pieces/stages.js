@@ -99,28 +99,45 @@ export function getMoves(draft, open) {
     .filter((move) => move?.to)
 }
 
-/* The board the live preview draws: [{ key, label, color, deals, closed }]. */
-export function getBoard(draft, { open, closed }) {
+/* Each chip's Kanban colour by id: its saved stage's, else the next colour no saved stage keeps. */
+export function getChipColors(draft, open) {
   const chips = resolve(draft, open)
   const savedOf = new Map(open.map((stage) => [stage.name, stage]))
   const used = new Set(
     chips.map((chip) => savedOf.get(chip.name)?.color).filter(Boolean),
   )
   const free = STAGE_COLORS.filter((color) => !used.has(color))
-  const moved = getMoves(draft, open)
   let next = 0
+  return new Map(
+    chips.map((chip) => [
+      chip.id,
+      savedOf.get(chip.name)?.color ??
+        free[next++ % free.length] ??
+        STAGE_COLORS[0],
+    ]),
+  )
+}
+
+/* The board the live preview draws: [{ key, label, color, deals, closed }]. */
+export function getBoard(draft, { open, closed }) {
+  const chips = resolve(draft, open)
+  const savedOf = new Map(open.map((stage) => [stage.name, stage]))
+  const colors = getChipColors(draft, open)
+  const moved = getMoves(draft, open)
   const stages = chips
     .filter((chip) => chip.label.trim())
     .map((chip) => {
-      const saved = savedOf.get(chip.name)
       const deals =
-        (saved?.deals ?? 0) +
+        (savedOf.get(chip.name)?.deals ?? 0) +
         moved
           .filter((move) => move.to === chip.label)
           .reduce((sum, move) => sum + move.deals, 0)
-      const color =
-        saved?.color ?? free[next++ % free.length] ?? STAGE_COLORS[0]
-      return { key: chip.id, label: chip.label.trim(), color, deals }
+      return {
+        key: chip.id,
+        label: chip.label.trim(),
+        color: colors.get(chip.id),
+        deals,
+      }
     })
   const ends = closed.map((stage) => ({
     key: stage.name,
@@ -130,6 +147,14 @@ export function getBoard(draft, { open, closed }) {
     closed: true,
   }))
   return [...stages, ...ends]
+}
+
+/* The chips with the one at `from` moved to `to`; null when it can't move there. */
+export function getMovedChips(chips, from, to) {
+  if (to < 0 || to >= chips.length || from === to) return null
+  const list = [...chips]
+  list.splice(to, 0, list.splice(from, 1)[0])
+  return list
 }
 
 /* What save_deal_stages takes. */

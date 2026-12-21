@@ -2,53 +2,64 @@
   <div ref="root" class="pt-2.5">
     <div class="flex items-start gap-3 py-1.5">
       <span
-        class="flex h-7 w-24 shrink-0 items-center text-base text-ink-gray-5"
+        class="flex h-9 w-24 shrink-0 items-center text-base text-ink-gray-5"
       >
         {{ __('Deal stages') }}
       </span>
-      <TransitionGroup
-        tag="div"
-        class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-2"
-        :move-class="MOVE"
-        :enter-active-class="ENTER"
-        enter-from-class="scale-95 opacity-0"
-      >
-        <div
-          v-for="(chip, index) in chips"
-          :key="chip.id"
-          class="group flex items-center gap-1.5"
-          @dragover.prevent
-          @drop.prevent="drop(index)"
-        >
-          <span
-            v-if="index > 0"
-            class="lucide-chevron-right size-3.5 text-ink-gray-4 rtl:rotate-180"
-            aria-hidden="true"
-          />
-          <TextInput
-            class="fill-part rounded-4"
-            :model-value="chip.label"
-            :style="{ width: getChipWidth(chip.label) }"
-            :data-chip="chip.id"
-            :aria-label="__('Deal stage {0}', [index + 1])"
-            :disabled="saving"
-            @update:model-value="rename(chip, $event)"
-            @keydown="onKey($event, chip, index)"
-            @blur="dropIfEmpty(chip)"
+      <div class="flex min-w-0 max-w-[280px] flex-1 flex-col">
+        <ActionContextMenu :groups="menuGroups">
+          <TransitionGroup
+            tag="div"
+            class="flex w-full flex-col"
+            role="list"
+            :move-class="MOVE"
+            :enter-active-class="ENTER"
+            enter-from-class="opacity-0"
           >
-            <template #prefix>
-              <span
-                class="lucide-grip-vertical size-3.5 cursor-grab text-ink-gray-4"
-                draggable="true"
-                :title="__('Drag to reorder')"
-                @dragstart="dragStart($event, index)"
-                @dragend="dragging = null"
+            <div
+              v-for="(chip, index) in chips"
+              :key="chip.id"
+              role="listitem"
+              class="group -mx-2 flex h-9 items-center gap-2 rounded-4 px-2 transition-colors duration-150 motion-reduce:transition-none"
+              :class="[
+                draggedId === chip.id && 'bg-surface-gray-2',
+                editingId === chip.id ? 'cursor-default' : 'cursor-grab',
+              ]"
+              :draggable="editingId !== chip.id && !saving"
+              @dragstart="dragStart($event, chip)"
+              @dragover.prevent="dragOver($event, index)"
+              @drop.prevent="draggedId = null"
+              @dragend="draggedId = null"
+              @contextmenu="menuIndex = index"
+            >
+              <IndicatorIcon
+                class="shrink-0"
+                :class="parseColor(colors.get(chip.id))"
+                aria-hidden="true"
               />
-            </template>
-            <template #suffix>
+              <!-- at rest the name is not a field, so a drag or a right-click lands on the row -->
+              <span
+                class="flex min-w-0 flex-1"
+                :class="editingId !== chip.id && 'cursor-text'"
+                @click="focusChip(chip)"
+              >
+                <TextInput
+                  variant="ghost"
+                  class="fill-part -ms-2 min-w-0 flex-1 rounded-4 border border-transparent focus-within:border-outline-gray-4 focus-within:shadow-sm"
+                  :class="editingId !== chip.id && 'pointer-events-none'"
+                  :model-value="chip.label"
+                  :placeholder="__('Stage name')"
+                  :data-chip="chip.id"
+                  :aria-label="__('Deal stage {0}', [index + 1])"
+                  :readonly="saving"
+                  @update:model-value="rename(chip, $event)"
+                  @focus="editingId = chip.id"
+                  @blur="stopEditing(chip)"
+                  @keydown="onKey($event, chip, index)"
+                />
+              </span>
               <Button
                 variant="ghost"
-                size="sm"
                 icon="lucide-x"
                 class="-me-1.5"
                 :class="REVEAL"
@@ -56,34 +67,40 @@
                 :disabled="saving"
                 @click="remove(chip)"
               />
-            </template>
-          </TextInput>
+            </div>
+          </TransitionGroup>
+        </ActionContextMenu>
+        <div class="pt-1">
+          <Button
+            variant="ghost"
+            icon-left="lucide-plus"
+            :label="__('Add stage')"
+            :disabled="saving || chips.length >= MAX_STAGES"
+            @click="add"
+          />
         </div>
-        <span key="closed" class="flex items-center gap-1.5">
-          <template v-for="stage in saved.closed" :key="stage.name">
-            <span
-              class="lucide-chevron-right size-3.5 text-ink-gray-4 rtl:rotate-180"
+      </div>
+    </div>
+
+    <div class="flex min-h-10 items-center gap-3 py-1.5">
+      <span class="w-24 shrink-0 text-base text-ink-gray-5">
+        {{ __('Ends in') }}
+      </span>
+      <Tooltip :text="__('Every pipeline ends in Won or Lost')">
+        <span class="flex items-center gap-5 text-base text-ink-gray-8">
+          <span
+            v-for="stage in saved.closed"
+            :key="stage.name"
+            class="flex items-center gap-2"
+          >
+            <IndicatorIcon
+              :class="parseColor(stage.color)"
               aria-hidden="true"
             />
-            <Tooltip :text="__('Every pipeline ends in Won or Lost')">
-              <Badge
-                size="lg"
-                :theme="stage.type === 'Won' ? 'green' : 'red'"
-                :label="stage.name"
-              />
-            </Tooltip>
-          </template>
+            {{ stage.name }}
+          </span>
         </span>
-        <Button
-          key="add"
-          variant="ghost"
-          icon-left="lucide-plus"
-          :label="__('Add')"
-          :aria-label="__('Add a deal stage')"
-          :disabled="saving || chips.length >= MAX_STAGES"
-          @click="add"
-        />
-      </TransitionGroup>
+      </Tooltip>
     </div>
 
     <div class="flex min-h-10 items-center gap-3 py-1.5">
@@ -151,11 +168,15 @@
 
 <script setup>
 import PieceActions from './PieceActions.vue'
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import Link from '@/components/Controls/Link.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import {
   getBoard,
+  getChipColors,
   getChipsFromLabels,
   getMoveLine,
+  getMovedChips,
   getMoves,
   getSavedChips,
   getSavedStages,
@@ -164,7 +185,8 @@ import {
   newChip,
 } from './stages'
 import { statusesStore } from '@/stores/statuses'
-import { Badge, Button, TextInput, Tooltip, call, toast } from 'frappe-ui'
+import { parseColor } from '@/utils'
+import { Button, TextInput, Tooltip, call, toast } from 'frappe-ui'
 import {
   computed,
   inject,
@@ -180,9 +202,9 @@ const MOVE =
   'transition-transform duration-200 ease-in-out motion-reduce:transition-none'
 const ENTER =
   'transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none'
-// the remove button shows on the chip's hover or focus
+// the remove button shows on the row's hover or focus, always on a touch screen
 const REVEAL =
-  'opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100'
+  'opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 motion-reduce:transition-none'
 
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
@@ -200,12 +222,56 @@ const currency = ref(savedCurrency.value || window.sysdefaults?.currency || '')
 const isEdited = ref(false)
 const saving = ref(false)
 const drafting = ref(false)
-const dragging = ref(null)
+const draggedId = ref(null)
+const editingId = ref(null)
+const menuIndex = ref(0)
 const root = ref(null)
 let done = false
 const boardAtOpen = setupPreview.stages
 
 const moves = computed(() => getMoves(chips.value, saved.value.open))
+const colors = computed(() => getChipColors(chips.value, saved.value.open))
+const menuGroups = computed(() => {
+  const index = menuIndex.value
+  const chip = chips.value[index]
+  if (!chip || saving.value) return []
+  const last = chips.value.length - 1
+  return [
+    {
+      items: [
+        {
+          label: __('Rename'),
+          icon: 'lucide-pencil',
+          onClick: () => setTimeout(() => focusChip(chip)),
+        },
+        {
+          label: __('Move up'),
+          icon: 'lucide-arrow-up',
+          shortcut: 'Alt+ArrowUp',
+          disabled: index === 0,
+          onClick: () => shift(index, index - 1),
+        },
+        {
+          label: __('Move down'),
+          icon: 'lucide-arrow-down',
+          shortcut: 'Alt+ArrowDown',
+          disabled: index === last,
+          onClick: () => shift(index, index + 1),
+        },
+      ],
+    },
+    {
+      items: [
+        {
+          label: __('Remove'),
+          icon: 'lucide-trash-2',
+          theme: 'red',
+          onClick: () => remove(chip),
+        },
+      ],
+    },
+  ]
+})
 const canSave = computed(
   () =>
     !saving.value &&
@@ -273,8 +339,15 @@ function remove(chip) {
   edited()
 }
 
-function dropIfEmpty(chip) {
+function stopEditing(chip) {
+  editingId.value = null
   if (!chip.label.trim() && chips.value.length > 1) remove(chip)
+}
+
+function focusChip(chip) {
+  if (saving.value) return
+  const field = root.value?.querySelector(`[data-chip="${chip.id}"]`)
+  ;(field?.matches('input') ? field : field?.querySelector('input'))?.focus()
 }
 
 async function add() {
@@ -282,14 +355,12 @@ async function add() {
   chips.value = [...chips.value, chip]
   edited()
   await nextTick()
-  const field = root.value?.querySelector(`[data-chip="${chip.id}"]`)
-  ;(field?.matches('input') ? field : field?.querySelector('input'))?.focus()
+  focusChip(chip)
 }
 
 function shift(from, to) {
-  if (to < 0 || to >= chips.value.length || from === to) return
-  const list = [...chips.value]
-  list.splice(to, 0, list.splice(from, 1)[0])
+  const list = getMovedChips(chips.value, from, to)
+  if (!list) return
   chips.value = list
   edited()
 }
@@ -298,19 +369,39 @@ function onKey(event, chip, index) {
   if (event.key === 'Enter') event.target.blur()
   else if (event.key === 'Backspace' && !chip.label && chips.value.length > 1)
     remove(chip)
-  else if (event.altKey && event.key === 'ArrowLeft') shift(index, index - 1)
-  else if (event.altKey && event.key === 'ArrowRight') shift(index, index + 1)
+  else if (event.altKey && event.key === 'ArrowUp') {
+    event.preventDefault()
+    shift(index, index - 1)
+  } else if (event.altKey && event.key === 'ArrowDown') {
+    event.preventDefault()
+    shift(index, index + 1)
+  }
 }
 
-function dragStart(event, index) {
-  dragging.value = index
+// the row itself moves as it is dragged, so the browser's drag image is hidden
+let blank = null
+function dragStart(event, chip) {
+  draggedId.value = chip.id
+  blank ??= Object.assign(new Image(), {
+    src: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+  })
   event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('text/plain', chips.value[index].label)
+  event.dataTransfer.setData('text/plain', chip.label)
+  event.dataTransfer.setDragImage(blank, 0, 0)
 }
 
-function drop(index) {
-  if (dragging.value != null) shift(dragging.value, index)
-  dragging.value = null
+/* The dragged row takes a row's place once the pointer passes that row's middle. */
+function dragOver(event, index) {
+  if (draggedId.value == null) return
+  const from = chips.value.findIndex((chip) => chip.id === draggedId.value)
+  if (from === index) return
+  const box = event.currentTarget.getBoundingClientRect()
+  const middle = box.top + box.height / 2
+  if (
+    (from < index && event.clientY > middle) ||
+    (from > index && event.clientY < middle)
+  )
+    shift(from, index)
 }
 
 function undo() {
@@ -320,15 +411,6 @@ function undo() {
 
 function copy(list) {
   return list.map((chip) => ({ ...chip }))
-}
-
-/* A chip is as wide as its text, plus the grip and the remove button. */
-let pen = null
-function getChipWidth(text) {
-  pen ??= document.createElement('canvas').getContext('2d')
-  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`
-  const width = Math.ceil(pen.measureText(text || '').width) + 4
-  return `${Math.max(width, 32) + 66}px`
 }
 
 async function apply() {

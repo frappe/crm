@@ -24,12 +24,13 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { NEXT, getNextPieceKey, getSection } = await import(
-  '@/components/FlowSetup/steps'
-)
+const { NEXT, getNextPieceKey, getSection } =
+  await import('@/components/FlowSetup/steps')
 const {
   getBoard,
+  getChipColors,
   getChipsFromLabels,
+  getMovedChips,
   getMoves,
   getSavedChips,
   getSavedStages,
@@ -285,6 +286,40 @@ describe('Deal stage drafts', () => {
       ['Won', 'green', 1, true],
       ['Lost', 'red', 0, true],
     ])
+  })
+
+  it('gives an added row the next free colour before it has a name, as the board does once named', () => {
+    const list = [...chips('Qualification', 'Demo'), newChip()]
+    const colors = getChipColors(list, saved.open)
+    expect(list.map((chip) => colors.get(chip.id))).toEqual([
+      'gray',
+      'orange',
+      'blue',
+    ])
+    list[2].label = 'Pitch'
+    expect(getBoard(list, saved)[2]).toMatchObject({
+      label: 'Pitch',
+      color: 'blue',
+    })
+  })
+
+  it('moves a row up or down, and nowhere past either end', () => {
+    const list = chips('Qualification', 'Demo', 'Proposal')
+    const labels = (moved) => moved.map((chip) => chip.label)
+    expect(labels(getMovedChips(list, 2, 0))).toEqual([
+      'Proposal',
+      'Qualification',
+      'Demo',
+    ])
+    expect(labels(getMovedChips(list, 0, 1))).toEqual([
+      'Demo',
+      'Qualification',
+      'Proposal',
+    ])
+    expect(getMovedChips(list, 0, -1)).toBeNull()
+    expect(getMovedChips(list, 2, 3)).toBeNull()
+    expect(getMovedChips(list, 1, 1)).toBeNull()
+    expect(labels(list)).toEqual(['Qualification', 'Demo', 'Proposal'])
   })
 
   it('saves the named stages with their names, and drops empty ones', () => {
