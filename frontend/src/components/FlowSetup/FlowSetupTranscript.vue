@@ -430,7 +430,11 @@ watch(
     follow()
   },
 )
-onMounted(() => nextTick(follow))
+// on a reload the open piece grows from its skeleton after the chat mounts
+onMounted(() => {
+  followUntil = Date.now() + 1500
+  nextTick(follow)
+})
 
 /* Lines that come in above the open piece push it down: it slides there from where it was. */
 const motion = usePreferredReducedMotion()
