@@ -43,7 +43,14 @@ vi.mock('frappe-ui', () => ({
 const editor = vi.hoisted(() => ({ props: null, emit: null }))
 vi.mock('@/components/FormEditor/FormEditorDialog.vue', () => ({
   default: {
-    props: ['open', 'draft', 'catalog', 'maxColumns', 'fieldNoun', 'lockedHint'],
+    props: [
+      'open',
+      'draft',
+      'catalog',
+      'maxColumns',
+      'fieldNoun',
+      'lockedHint',
+    ],
     emits: ['update:open', 'update:draft'],
     setup(props, { emit }) {
       editor.props = props
@@ -769,7 +776,10 @@ describe('web form piece', () => {
       expect(button('Update form')).toBeNull()
 
       // Done with no change: the usual row stays
-      editor.emit('update:draft', JSON.parse(JSON.stringify(editor.props.draft)))
+      editor.emit(
+        'update:draft',
+        JSON.parse(JSON.stringify(editor.props.draft)),
+      )
       editor.emit('update:open', false)
       await nextTick()
       expect(button('Update form')).toBeNull()
