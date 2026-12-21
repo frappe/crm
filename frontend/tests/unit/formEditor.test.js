@@ -268,6 +268,17 @@ describe('form editor dialog', () => {
     expect(state.closed).toBe(0)
   })
 
+  it('shows an untitled section’s placeholder at rest, and subtle add buttons', () => {
+    mountEditor()
+    const title = root.querySelector('[aria-label="Untitled section"]')
+    const placeholder = [...title.querySelectorAll('span')].find(
+      (span) => span.textContent.trim() === 'Add a section title',
+    )
+    expect(placeholder.className).not.toContain('opacity-0')
+    expect(button('Add field').getAttribute('variant')).toBe('subtle')
+    expect(button('Add section').getAttribute('variant')).toBe('subtle')
+  })
+
   it('opens the right-clicked part’s menu: a field’s, then a section’s', async () => {
     const state = mountEditor()
     const labels = () =>

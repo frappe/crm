@@ -10,7 +10,7 @@
   </BottomSheet>
   <Button
     v-if="phone"
-    variant="ghost"
+    variant="subtle"
     size="lg"
     icon-left="lucide-plus"
     :label="__('Add field')"
@@ -19,7 +19,7 @@
   <Popover v-else v-model:open="open" side="bottom" align="start" :offset="4">
     <template #trigger>
       <Button
-        variant="ghost"
+        variant="subtle"
         icon-left="lucide-plus"
         :label="__('Add field')"
       />

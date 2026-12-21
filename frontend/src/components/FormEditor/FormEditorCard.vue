@@ -80,15 +80,10 @@
             >
               {{ section.label }}
             </span>
-            <!-- an untitled section says so while it is empty, hovered or selected -->
+            <!-- an untitled section shows a muted placeholder, as the description does -->
             <span
               v-else
-              class="relative block truncate text-lg leading-6 text-ink-gray-4 transition-opacity duration-100 group-hover/section:opacity-100 motion-reduce:transition-none"
-              :class="
-                isSelected('section', section.key) || isEmpty(section)
-                  ? ''
-                  : 'opacity-0'
-              "
+              class="relative block truncate text-lg leading-6 text-ink-gray-4"
             >
               {{ __('Add a section title') }}
             </span>
@@ -215,7 +210,7 @@
       </section>
       <div>
         <Button
-          variant="ghost"
+          variant="subtle"
           :size="phone ? 'lg' : 'sm'"
           icon-left="lucide-plus"
           :label="__('Add section')"
@@ -292,10 +287,6 @@ function isSelected(kind, key) {
 
 function isRenaming(kind, key) {
   return renaming.value?.kind === kind && renaming.value.key === key
-}
-
-function isEmpty(section) {
-  return section.columns.every((column) => !column.keys.length)
 }
 
 function titleFill(section) {
