@@ -43,19 +43,29 @@
 
     <div
       v-if="loaded"
-      :class="embedded ? '' : 'flex-1 overflow-y-auto px-6 pb-6'"
+      :class="
+        embedded
+          ? ''
+          : fillsPane
+            ? 'flex min-h-0 flex-1 flex-col px-6'
+            : 'flex-1 overflow-y-auto px-6 pb-6'
+      "
     >
-      <div class="wf-tabs" :class="{ 'wf-embedded': embedded }">
+      <div
+        class="wf-tabs"
+        :class="{ 'wf-embedded': embedded, 'wf-fill': fillsPane }"
+      >
         <Tabs v-model="activeTab" as="div" :tabs="visibleTabs">
           <template #tab-panel="{ tab }">
             <!-- EDITOR TAB -->
             <!-- the form editor at the pane's full width: the form in its card, the panel on the right -->
             <div
               v-if="tab.value === 'editor'"
-              :class="embedded ? '' : '-mx-6 -mb-6'"
+              :class="embedded ? '' : '-mx-6 flex min-h-0 flex-1 flex-col'"
             >
               <FormEditorStage
                 v-if="model"
+                class="min-h-0 flex-1"
                 v-model:selection="selection"
                 :model
                 :catalog="availableFields.data ?? []"
@@ -374,6 +384,10 @@ const tabs = [
   { value: 'share', label: __('Share'), iconLeft: LucideShare2 },
 ]
 const visibleTabs = computed(() => (props.embedded ? tabs.slice(0, 1) : tabs))
+// the editor fills the pane below the tabs, its stage and panel scroll on their own
+const fillsPane = computed(
+  () => !props.embedded && activeTab.value === 'editor',
+)
 // while a draft still has an auto-generated route, keep it in sync with the
 // title; once the user edits the route (or the form is published) we stop
 const routeEdited = ref(false)
@@ -894,6 +908,15 @@ defineExpose({ save, dirty })
 
 .wf-tabs > div {
   overflow: visible;
+}
+
+.wf-fill,
+.wf-fill > div,
+.wf-fill [data-slot='tab-panel'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* Keep just the tab bar (Editor / Settings / Share) pinned to the top while the
