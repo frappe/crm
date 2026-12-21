@@ -22,7 +22,9 @@ def get_stage_map() -> dict:
 	"""{default stage, Won or Lost: the site's stage}. Setup may have renamed, removed or added stages."""
 	statuses = frappe.get_all("CRM Deal Status", fields=["name", "type"], order_by="position asc")
 	open_stages = [status.name for status in statuses if status.type not in CLOSED_TYPES]
-	stage_map = {kind: next((s.name for s in statuses if s.type == kind), None) for kind in CLOSED_TYPES}
+	# a site with no Won or Lost stage closes those demo deals in its last open stage
+	fallback = open_stages[-1] if open_stages else None
+	stage_map = {kind: next((s.name for s in statuses if s.type == kind), fallback) for kind in CLOSED_TYPES}
 	if open_stages:
 		last = len(DEFAULT_STAGES) - 1
 		for index, stage in enumerate(DEFAULT_STAGES):

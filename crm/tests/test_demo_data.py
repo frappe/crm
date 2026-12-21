@@ -235,8 +235,12 @@ class TestDemoDataForSetup(IntegrationTestCase):
 	"""Demo data the Flow setup adds on request, on a site whose stages and records may differ."""
 
 	def setUp(self):
+		from frappe.cache_manager import clear_defaults_cache
+
 		from crm.demo.data import clear_demo_data
 
+		# a rollback leaves the demo flags of earlier tests in the defaults cache
+		clear_defaults_cache("__default")
 		clear_demo_data()
 
 	def test_demo_deals_take_the_sites_stages(self):
@@ -274,6 +278,17 @@ class TestDemoDataForSetup(IntegrationTestCase):
 			[stage_map[stage] for stage in DEFAULT_STAGES], ["New", "New", "Pitched", "Pitched", "Pitched"]
 		)
 		self.assertEqual((stage_map["Won"], stage_map["Lost"]), ("Closed won", "Gone"))
+
+	def test_stage_map_closes_in_the_last_open_stage_without_won_or_lost(self):
+		from unittest.mock import patch
+
+		from crm.demo.deals import get_stage_map
+
+		rows = [frappe._dict(name="New", type="Open"), frappe._dict(name="Pitched", type="Ongoing")]
+		with patch("crm.demo.deals.frappe.get_all", return_value=rows):
+			stage_map = get_stage_map()
+
+		self.assertEqual((stage_map["Won"], stage_map["Lost"]), ("Pitched", "Pitched"))
 
 	def test_removal_keeps_an_organization_the_site_had(self):
 		from crm.demo.data import DEMO_DEALS_KEY, clear_demo_data, create_demo_data
