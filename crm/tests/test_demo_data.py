@@ -347,7 +347,7 @@ class TestDemoDataForSetup(IntegrationTestCase):
 		clear_demo_data()
 		create_demo_data()
 		names = json.loads(frappe.db.get_default(DEMO_AUTOMATIONS_KEY))
-		self.assertEqual(len(names), 3)
+		self.assertEqual(len(names), 5)
 		for name in names:
 			flow = frappe.get_doc("Automation Flow", name)
 			self.assertFalse(flow.enabled)
