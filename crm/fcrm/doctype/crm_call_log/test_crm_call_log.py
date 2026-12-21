@@ -419,6 +419,27 @@ class TestCRMCallLog(IntegrationTestCase):
 		message = call.get_inbox_message("CRM Deal", deal.name, call.creation)
 		self.assertEqual((message.sender, message.sender_name), ("+919876500018", "Second Person"))
 
+	def test_deal_call_matches_a_contacts_other_listed_phone(self):
+		deal = create_test_deal_with_contacts(
+			("Primary Person", "+919876500019"), ("Second Person", "+919876500020")
+		)
+		second = frappe.get_doc("Contact", deal.contacts[1].contact)
+		second.append("phone_nos", {"phone": "+919876500021"})
+		second.save()
+		call = create_test_call_log(
+			from_number="+919876500021", reference_doctype="CRM Deal", reference_docname=deal.name
+		)
+
+		self.assertEqual(parse_call_log(call.as_dict())["_caller"]["label"], "Second Person")
+
+	def test_deal_call_from_a_withheld_number_names_no_contact(self):
+		deal = create_test_deal_with_contacts(("Primary Person", "+919876500022"))
+		call = create_test_call_log(
+			from_number="anonymous", reference_doctype="CRM Deal", reference_docname=deal.name
+		)
+
+		self.assertEqual(parse_call_log(call.as_dict())["_caller"]["label"], "Unknown")
+
 	def test_deal_call_from_another_number_names_no_contact(self):
 		deal = create_test_deal_with_contacts(("Primary Person", "+919876500013"))
 		call = create_test_call_log(

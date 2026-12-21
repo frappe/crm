@@ -5,7 +5,6 @@ import frappe
 from frappe import _, generate_hash
 from frappe.model.document import Document
 from frappe.utils import get_datetime, strip_html_tags
-from frappe.utils.caching import request_cache
 
 from crm.api import activity
 from crm.api import lead as lead_api
@@ -244,16 +243,15 @@ def get_call_contact(call, phone_number):
 def get_reference_contact(doctype, name, phone_number=None):
 	"""Who a call on this lead or deal was with, as {full_name, image}, plus `contact` (its ID)
 	for a deal's contact. On a deal with contacts, the contact with the call's number, else no
-	one, so the call shows the number and not another contact's name."""
+	one, so the call shows the number and not another contact's name; with no number (a call
+	logged by hand), the primary contact."""
 	if doctype == "CRM Lead":
 		lead = frappe.db.get_value("CRM Lead", name, ["lead_name", "image"], as_dict=True)
 		return lead and {"full_name": lead.lead_name, "image": lead.image}
 
-	contacts = get_deal_contacts(name)
+	contacts = get_deal_contact_numbers(name)
 	if contacts:
-		# a call logged by hand may have no number: the primary contact
-		target = normalize_phone(phone_number)
-		match = next((one for one in contacts if target in one["numbers"]), None) if target else contacts[0]
+		match = get_contact_with_number(contacts, phone_number) if phone_number else contacts[0]
 		return match and {key: match[key] for key in ("contact", "full_name", "image")}
 
 	deal = frappe.db.get_value(
@@ -263,10 +261,15 @@ def get_reference_contact(doctype, name, phone_number=None):
 	return deal_name and {"full_name": deal_name}
 
 
-@request_cache
-def get_deal_contacts(deal: str) -> list[dict]:
+def get_contact_with_number(contacts: list[dict], phone_number: str) -> dict | None:
+	"""The first of `contacts` with the number; none for a withheld one ("anonymous") that has no digits."""
+	target = normalize_phone(phone_number)
+	return next((contact for contact in contacts if target and target in contact["numbers"]), None)
+
+
+def get_deal_contact_numbers(deal: str) -> list[dict]:
 	"""The deal's contacts, the primary first, each {contact, full_name, image, numbers}: the set
-	of its mobile and listed phones, normalized. Cached for the request: a deal's calls share it."""
+	of its mobile and listed phones, normalized."""
 	names = frappe.get_all(
 		"CRM Contacts",
 		filters={"parenttype": "CRM Deal", "parent": deal},
