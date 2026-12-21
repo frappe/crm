@@ -69,12 +69,14 @@ def get_call_note_and_task_rows(doc) -> list[dict]:
 	calls = get_calls(doc)
 	links = get_list_links([call.name for call in calls])
 	for call in calls:
-		call_links = links.get(call.name, [])
-		call.update(get_summary_shape(call, call_links))
-		# the call's note: its note field, else the first note linked to it (add_note_to_call_log links one)
-		call.note = next(iter(get_linked_names(call.note, call_links)[0]), None)
+		call.update(get_summary_shape(call, links.get(call.name, [])))
 	call_links = get_call_links(calls, links)
 	note_rows = get_note_rows(doc, call_links["FCRM Note"])
+	readable_notes = {row["data"].name for row in note_rows}
+	for call in calls:
+		# its note field, else the first note linked to it (add_note_to_call_log links one), if the user can read it
+		note_names = get_linked_names(call.note, links.get(call.name, []))[0]
+		call.note = next((name for name in note_names if name in readable_notes), None)
 	return [
 		*get_rows("call", calls),
 		*note_rows,

@@ -1,7 +1,10 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import record
+from crm.api.record import additional_activities
 
 # no role at all: reads only the records shared with them
 SHARED_ONLY_USER = "timeline.shared@example.com"
@@ -76,6 +79,21 @@ class TestLeadDealActivities(IntegrationTestCase):
 		self.assertEqual(rows[f"call:{with_field.name}"]["data"]["note"], call_note.name)
 		self.assertEqual(rows[f"call:{linked_only.name}"]["data"]["note"], linked_note.name)
 		self.assertIsNone(rows[f"call:{no_note.name}"]["data"]["note"])
+
+	def test_a_calls_note_skips_a_note_the_user_cannot_read(self):
+		lead = create_lead()
+		hidden_note = create_note()
+		linked_note = create_note()
+		call = create_call(reference=lead, note=hidden_note.name, links=[linked_note])
+		get_note_rows = additional_activities.get_note_rows
+
+		def get_readable_note_rows(doc, names=()):
+			return [row for row in get_note_rows(doc, names) if row["data"].name != hidden_note.name]
+
+		with patch.object(additional_activities, "get_note_rows", get_readable_note_rows):
+			rows = get_rows("CRM Lead", lead.name)
+
+		self.assertEqual(rows[f"call:{call.name}"]["data"]["note"], linked_note.name)
 
 	def test_a_task_on_the_deal_and_on_its_call_shows_once(self):
 		deal = create_deal(create_lead())
