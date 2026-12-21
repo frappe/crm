@@ -42,7 +42,7 @@
         </template>
       </Button>
     </div>
-    <div class="-mb-2 -ms-2 mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="ghost"
         :label="__('Use another email')"
@@ -62,11 +62,12 @@
         :disabled="isBusy"
         @click="email.skip()"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import { emailIcon } from '@/components/Settings/emailConfig'
 import { Button, ErrorMessage } from 'frappe-ui'
 import { computed, inject } from 'vue'

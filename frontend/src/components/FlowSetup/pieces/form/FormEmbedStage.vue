@@ -32,7 +32,7 @@
         />
       </div>
     </Transition>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <template v-if="!kind">
         <Button
           variant="solid"
@@ -61,11 +61,12 @@
         />
       </template>
       <span class="ms-auto text-base text-ink-gray-5">{{ hint }}</span>
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import { parseDomains } from './formDraft'
 import { Button, TextInput, toast } from 'frappe-ui'
 import { computed, ref, watch } from 'vue'
@@ -104,7 +105,7 @@ watch(
   () =>
     emit(
       'update:site',
-      kind.value === 'code' ? parsed.value.domains[0] ?? '' : '',
+      kind.value === 'code' ? (parsed.value.domains[0] ?? '') : '',
     ),
   { immediate: true },
 )

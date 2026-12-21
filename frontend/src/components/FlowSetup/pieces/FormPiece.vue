@@ -65,7 +65,7 @@
       :disabled="isWorking"
       @click="addField"
     />
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="isChange ? __('Update form') : __('Publish form')"
@@ -97,11 +97,12 @@
       <span v-if="newCount" class="ms-auto text-base text-ink-gray-5">
         {{ createsHint }}
       </span>
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import FormEmbedStage from './form/FormEmbedStage.vue'
 import FormFieldRow from './form/FormFieldRow.vue'
 import { FormPublisher } from './form/formPublisher'

@@ -34,7 +34,7 @@
           :value="upload.progress.value"
         />
       </div>
-      <div class="mt-5 flex flex-wrap items-center gap-2">
+      <PieceActions class="mt-5">
         <Button
           ref="chooseButton"
           variant="solid"
@@ -62,7 +62,7 @@
         <span v-if="error" class="ms-auto text-base text-ink-red-4">
           {{ error }}
         </span>
-      </div>
+      </PieceActions>
     </template>
     <template v-else>
       <ImportColumns
@@ -81,7 +81,7 @@
           :value="importProgress"
         />
       </div>
-      <div class="mt-3 flex flex-wrap items-center gap-2">
+      <PieceActions class="mt-3">
         <Button
           v-if="stage === 'imported'"
           variant="solid"
@@ -115,12 +115,13 @@
         <span v-if="hint" class="ms-auto text-base" :class="hint.class">
           {{ hint.text }}
         </span>
-      </div>
+      </PieceActions>
     </template>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import ImportColumns from './import/ImportColumns.vue'
 import ImportExportTips from './import/ImportExportTips.vue'

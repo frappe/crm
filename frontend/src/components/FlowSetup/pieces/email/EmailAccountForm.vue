@@ -45,10 +45,7 @@
       </div>
       <ErrorMessage v-if="error" class="mt-3" :message="error" />
     </template>
-    <div
-      class="mt-5 flex flex-wrap items-center gap-2"
-      :class="!selected && '-mb-2 -ms-2'"
-    >
+    <PieceActions class="mt-5">
       <Button
         v-if="selected"
         type="submit"
@@ -79,11 +76,12 @@
       <span v-if="!selected" class="ms-auto text-base text-ink-gray-5">
         {{ __('Pick your mail provider') }}
       </span>
-    </div>
+    </PieceActions>
   </form>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import {
   customProviderFields,
   popularProviderFields,

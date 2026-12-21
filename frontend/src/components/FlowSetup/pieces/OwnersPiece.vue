@@ -1,6 +1,6 @@
 <template>
   <!-- "N leads have no owner yet. Share them out the same way?" -->
-  <div v-if="stage === 'share'" class="flex flex-wrap items-center gap-2 pt-4">
+  <PieceActions v-if="stage === 'share'" class="pt-4">
     <Button
       variant="solid"
       :label="__('Share them')"
@@ -13,7 +13,7 @@
       :disabled="saving"
       @click="leave"
     />
-  </div>
+  </PieceActions>
 
   <div v-else class="pt-4">
     <RadioGroup
@@ -77,7 +77,7 @@
       }}
     </p>
 
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="saveLabel"
@@ -99,11 +99,12 @@
         :disabled="saving"
         @click="setup.cancelChange()"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import {
   getOwnerLine,
   getPeople,

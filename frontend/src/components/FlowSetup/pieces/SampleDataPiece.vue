@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-wrap items-center gap-2 pt-4">
+  <PieceActions class="pt-4">
     <Button
       variant="solid"
       :label="__('Remove sample data')"
@@ -12,10 +12,11 @@
       :disabled="state.busy"
       @click="keep"
     />
-  </div>
+  </PieceActions>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import { useDemoData } from '@/composables/demoData'
 import { refreshHome } from '@/composables/homeWidget'
 import { Button, call, toast } from 'frappe-ui'

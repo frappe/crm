@@ -51,7 +51,7 @@
         )
       }}
     </p>
-    <div class="-mb-2 -ms-2 mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="count ? __('Continue') : __('None of these yet')"
@@ -71,11 +71,12 @@
         @click="showElsewhere = true"
       />
       <span class="ms-auto text-base text-ink-gray-5">{{ hint }}</span>
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import { BRANCHES } from '../steps'
 import { isTickedFromSite } from '../website'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'

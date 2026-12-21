@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-wrap items-center gap-2 pt-4">
+  <PieceActions class="pt-4">
     <Button
       variant="solid"
       :label="__('Continue')"
@@ -18,10 +18,11 @@
       :label="skipLabel"
       @click="setup.skipPiece(piece, skipLabel)"
     />
-  </div>
+  </PieceActions>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import { Button } from 'frappe-ui'
 import { inject } from 'vue'
 

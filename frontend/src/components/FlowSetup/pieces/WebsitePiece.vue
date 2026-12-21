@@ -13,7 +13,7 @@
       />
       <span v-if="question[1]">{{ question[1] }}</span>
     </div>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="__('Yes, read it')"
@@ -37,7 +37,7 @@
       <span v-if="reading" class="ms-auto text-base text-ink-gray-5">
         {{ __('Reading up to 3 pages') }}
       </span>
-    </div>
+    </PieceActions>
   </div>
 
   <!-- Flow was told there is no website -->
@@ -45,7 +45,7 @@
     <p class="text-p-base text-ink-gray-8">
       {{ __('No website, then. Your CRM keeps its own name and logo.') }}
     </p>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="__('Skip this step')"
@@ -56,7 +56,7 @@
         :label="__('I have a website')"
         @click="stage = 'ask'"
       />
-    </div>
+    </PieceActions>
   </div>
 
   <!-- What I found: every value edits in place -->
@@ -129,7 +129,7 @@
         />
       </div>
     </template>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="isChange ? __('Save changes') : __('Continue')"
@@ -153,11 +153,12 @@
       <span v-if="!isChange" class="ms-auto text-base text-ink-gray-5">
         {{ __('Nothing is saved until you continue') }}
       </span>
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import FlowSetupBrandImage from '../FlowSetupBrandImage.vue'
 import {
   getFoundDraft,

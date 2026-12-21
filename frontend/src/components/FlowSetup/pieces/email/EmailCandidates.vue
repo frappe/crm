@@ -64,7 +64,7 @@
     <div v-else :class="ROW" class="text-ink-gray-6">
       {{ getEmptyLine(piece.autoLead) }}
     </div>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="primaryLabel"
@@ -92,11 +92,12 @@
         :disabled="isBusy"
         @click="email.openConnect()"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import {
   SHORT_LIST,
   getAddLabel,

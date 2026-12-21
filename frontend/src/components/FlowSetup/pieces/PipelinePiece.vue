@@ -124,7 +124,7 @@
       {{ getMoveLine(move) }}
     </p>
 
-    <div class="mt-4 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-4">
       <Button
         variant="solid"
         :label="isApplied ? __('Save changes') : __('Apply pipeline')"
@@ -145,11 +145,12 @@
         :disabled="saving"
         @click="setup.cancelChange(isApplied ? undefined : __('Not now'))"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import Link from '@/components/Controls/Link.vue'
 import {
   getBoard,

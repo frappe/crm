@@ -75,7 +75,7 @@
       @close="uploading = false"
     />
 
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="saveLabel"
@@ -104,11 +104,12 @@
         :disabled="saving"
         @click="setup.skipPiece('team', __('Just me for now'))"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import TeamUpload from './TeamUpload.vue'
 import { getInviteChanges, nameOf, parseEmails, ROLES, toRole } from './team'
 import {

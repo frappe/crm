@@ -29,7 +29,7 @@
         <img :src="emailIcon.GMail" alt="" class="size-4 object-contain" />
       </template>
     </TextInput>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         type="submit"
         variant="solid"
@@ -62,11 +62,12 @@
       >
         {{ __("Next, you'll paste your app password.") }}
       </span>
-    </div>
+    </PieceActions>
   </form>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import { emailIcon } from '@/components/Settings/emailConfig'
 import { getGmailKind } from './emailPiece'
 import { Button, ErrorMessage, TextInput } from 'frappe-ui'
