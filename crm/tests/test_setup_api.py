@@ -400,6 +400,36 @@ class TestSetupProgress(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, setup.save_brand, "Acme")
 
 
+class TestRestartPage(IntegrationTestCase):
+	def setUp(self):
+		frappe.db.delete("Web Page", {"route": status.RESTART_PAGE})
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def make_page(self, published=1):
+		frappe.get_doc(
+			doctype="Web Page", title="Restart setup", route=status.RESTART_PAGE, published=published
+		).insert(ignore_permissions=True)
+
+	def test_a_system_manager_without_website_manager_sees_the_page(self):
+		self.make_page()
+		admin = make_user("setup.restart-admin@example.com", "System Manager")
+		frappe.get_doc("User", admin).remove_roles("Website Manager")
+		frappe.set_user(admin)
+		self.assertTrue(setup.get_setup_status()["has_restart_page"])
+
+	def test_no_published_page_is_no_row(self):
+		self.assertFalse(status.has_restart_page())
+		self.make_page(published=0)
+		self.assertFalse(status.has_restart_page())
+
+	def test_a_sales_user_gets_none(self):
+		self.make_page()
+		frappe.set_user(make_user(SALES_USER, "Sales User"))
+		self.assertFalse(status.has_restart_page())
+
+
 class TestSetupStatus(IntegrationTestCase):
 	def test_status_shape(self):
 		state = setup.get_setup_status()
@@ -425,6 +455,7 @@ class TestSetupStatus(IntegrationTestCase):
 			"lost_reasons": list,
 			"sample_data": str,
 			"sample_records": dict,
+			"has_restart_page": bool,
 		}
 		self.assertEqual(set(state), set(expected))
 		for key, kind in expected.items():

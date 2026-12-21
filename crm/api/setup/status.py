@@ -25,7 +25,8 @@ def get_setup_status() -> dict:
 	the Won and Lost ones last), lead_sources and lost_reasons (name, records: leads and deals that
 	pick it, locked: why it cannot be removed or null, fixed: it cannot be renamed either),
 	sample_data (none, creating, ready or failed) and sample_records (leads, deals: the sample ones
-	still in the CRM). Lists hold at most 50 rows; deal_stages 52, lead_statuses 100.
+	still in the CRM), has_restart_page (a published test page at /restart-setup-testing that
+	restarts setup). Lists hold at most 50 rows; deal_stages 52, lead_statuses 100.
 	Sample data's users are not in users. Needs System Manager.
 	"""
 	frappe.only_for("System Manager")
@@ -33,7 +34,19 @@ def get_setup_status() -> dict:
 		**get_overview(),
 		"flow_setup_eligible": is_flow_setup_eligible(),
 		"suggested_website": get_suggested_website(),
+		"has_restart_page": has_restart_page(),
 	}
+
+
+RESTART_PAGE = "restart-setup-testing"
+
+
+def has_restart_page() -> bool:
+	"""The site keeps the test page that restarts setup. Read here, not by the page: a System
+	Manager without Website Manager cannot read Web Page."""
+	if "System Manager" not in frappe.get_roles():
+		return False
+	return bool(frappe.db.exists("Web Page", {"route": RESTART_PAGE, "published": 1}))
 
 
 @frappe.whitelist(methods=["POST"])

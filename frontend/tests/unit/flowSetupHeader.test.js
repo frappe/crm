@@ -9,7 +9,7 @@ import {
 } from 'vue'
 
 const menu = {}
-const restartPage = reactive({ data: 0 })
+const status = reactive({ data: {} })
 
 vi.mock('frappe-ui', () => ({
   Button: defineComponent({
@@ -38,7 +38,6 @@ vi.mock('frappe-ui', () => ({
       }
     },
   }),
-  createResource: () => restartPage,
   useColorScheme: () => ({
     resolvedColorScheme: computed(() => 'light'),
     setColorScheme: vi.fn(),
@@ -69,6 +68,7 @@ async function mountHeader(switches, open) {
     isDone: (key) => key === 'website',
     getStepSwitch: (key) => switches[key] ?? null,
     switchToStep: vi.fn(),
+    status,
   }
   root = document.createElement('div')
   document.body.append(root)
@@ -105,10 +105,10 @@ describe('FlowSetupHeader', () => {
 
   it('shows Restart setup only when the site keeps a restart page', async () => {
     const labels = () => menu.options.map((o) => o.label)
-    restartPage.data = 0
+    status.data = { has_restart_page: false }
     await mountHeader({}, 'website')
     expect(labels()).not.toContain('Restart setup')
-    restartPage.data = 1
+    status.data = { has_restart_page: true }
     await nextTick()
     expect(labels()).toContain('Restart setup')
   })
