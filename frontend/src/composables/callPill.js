@@ -8,7 +8,9 @@ import {
 import {
   computed,
   nextTick,
+  onActivated,
   onBeforeUnmount,
+  onDeactivated,
   reactive,
   ref,
   shallowRef,
@@ -31,13 +33,17 @@ const bands = reactive(new Set())
 /** Lists a page's writer band, footer or bottom bar, so a minimized call's pill rises above it while `shown()`. */
 export function useCallPillBand(element, shown) {
   const { top, bottom, left, right, width } = useElementBounding(element)
+  // a page kept alive but out of view keeps its last bounds
+  const active = ref(true)
+  onDeactivated(() => (active.value = false))
+  onActivated(() => (active.value = true))
   const band = reactive({
     top,
     bottom,
     left,
     right,
     width,
-    shown: computed(() => toValue(shown)),
+    shown: computed(() => active.value && toValue(shown)),
   })
   bands.add(band)
   onBeforeUnmount(() => bands.delete(band))

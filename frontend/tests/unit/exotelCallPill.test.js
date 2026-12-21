@@ -140,4 +140,15 @@ describe('Exotel call pill', () => {
     })
     expect(pill.value.status).toBe('Call failed')
   })
+
+  it('ends an incoming call the caller dropped while it rang as "No answer"', async () => {
+    await emitEvent({
+      CallSid: 'EX3',
+      Direction: 'incoming',
+      CallType: 'incomplete',
+      DialCallStatus: '',
+    })
+    expect(pill.value.status).toBe('No answer')
+    expect(labels()).toEqual(['Call again', 'Close'])
+  })
 })

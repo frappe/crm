@@ -526,7 +526,10 @@ function getFinalStatus(data) {
   if (!ended) return
   counterUp.value.stop()
   const status = incoming ? data.DialCallStatus : data.Status
-  const finalStatus = FINAL_STATUSES[status] || 'Call ended'
+  // an incoming call that never connected, eg. the caller hung up while it rang
+  const missed = incoming && data.CallType == 'incomplete'
+  const finalStatus =
+    FINAL_STATUSES[status] || (missed ? 'No answer' : 'Call ended')
   if (finalStatus == 'Call ended') setCallDuration(data)
   return finalStatus
 }

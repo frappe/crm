@@ -1,7 +1,15 @@
 // Where a minimized call's pill sits (composables/callPill.js): the corner, above a page's
 // writer band, left of an open floating email writer, and the deck with an email pill.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue'
+import {
+  KeepAlive,
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+  ref,
+} from 'vue'
 
 const writerState = reactive({ open: false, floating: false })
 vi.mock('@framework/ui/components/Composer', () => ({
@@ -117,6 +125,48 @@ describe('call pill place', () => {
     mount({ band: { top: 400, left: 240, width: 1040, height: 45 } })
     await settle()
     expect(place.value.bottom).toBe('24px')
+  })
+
+  it('drops the band of a page kept alive out of view', async () => {
+    const Footer = defineComponent({
+      setup() {
+        const footer = ref(null)
+        useCallPillBand(footer, true)
+        return () =>
+          h('div', {
+            ref: (element) => {
+              if (element)
+                rect(element, { top: 755, left: 240, width: 1040, height: 45 })
+              footer.value = element
+            },
+          })
+      },
+    })
+    const showFooter = ref(true)
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp(
+      defineComponent({
+        setup() {
+          const pill = ref(null)
+          place = useCallPillPlace(pill, visible)
+          return () =>
+            h('div', [
+              h('div', { ref: pill }),
+              h(KeepAlive, null, [showFooter.value ? h(Footer) : h('span')]),
+            ])
+        },
+      }),
+    )
+    app.mount(root)
+    await settle()
+    expect(place.value.bottom).toBe('53px')
+    showFooter.value = false
+    await settle()
+    expect(place.value.bottom).toBe('24px')
+    showFooter.value = true
+    await settle()
+    expect(place.value.bottom).toBe('53px')
   })
 
   async function openWriter(box) {
