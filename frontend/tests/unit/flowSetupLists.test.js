@@ -185,8 +185,16 @@ describe('Ready offers the lists', () => {
     expect(setup.getSubStepAction('lead_statuses')).toBeNull()
   })
 
-  it('tells Flow the rows the open list holds', () => {
-    const preview = { lists: { lost_reasons: ['Price too high', 'Other'] } }
+  it('tells Flow the rows the open list holds, not the saved closed ones', () => {
+    const preview = {
+      lists: {
+        lost_reasons: [
+          { label: 'Price too high' },
+          { label: 'Other' },
+          { label: 'Lost', closed: true },
+        ],
+      },
+    }
     expect(getPieceState('lost_reasons', preview)).toEqual({
       lost_reasons: ['Price too high', 'Other'],
     })
@@ -310,7 +318,9 @@ describe('the list piece', () => {
     setup.state.open.prefill = { lead_sources: ['Referral', 'Walk In'] }
     await nextTick()
     expect(labels()).toEqual(['Referral', 'Walk In', 'Email', 'Cold Calling'])
-    expect(setup.setupPreview.lists.lead_sources).toEqual(labels())
+    expect(
+      setup.setupPreview.lists.lead_sources.map((row) => row.label),
+    ).toEqual(labels())
 
     button('Apply lead sources').click()
     await vi.waitFor(() => expect(setup.finishPiece).toHaveBeenCalled())

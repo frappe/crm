@@ -27,7 +27,8 @@
     @fresh="stage = 'fields'"
     @back="stage = 'own'"
   />
-  <div v-else class="pt-2.5">
+  <!-- the title's 8px box sits 8px in from the outline's top and side: concentric with its 16px corner -->
+  <div v-else class="pt-0.5">
     <div class="flex min-h-10 items-center gap-3">
       <TextInput
         :model-value="draft?.title ?? ''"

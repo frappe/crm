@@ -65,6 +65,7 @@
               :hot="play.hot"
               :page="appPage"
               :stages="preview.stages"
+              :record="recordScene"
             />
             <!-- while Flow applies a save, everything but the region is veiled -->
             <div
@@ -194,6 +195,8 @@ import {
   getZoom,
 } from './preview/previewCamera'
 import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
+import { RECORDS, getRecordScene } from './preview/previewRecord'
+import { getSavedRows } from './pieces/lists'
 import {
   ROUNDED_ICON,
   STORY_BRAND,
@@ -323,10 +326,18 @@ const region = computed(() => REGIONS[shown.value])
 // the CRM page under the region; the form page is drawn over the Leads list
 const appPage = computed(() => {
   if (props.expanded) return 'home'
-  return ['deals', 'deal'].includes(region.value.page)
+  return ['deals', 'record'].includes(region.value.page)
     ? region.value.page
     : 'leads'
 })
+const recordScene = computed(() =>
+  region.value.page === 'record'
+    ? getRecordScene(
+        { ...preview, region: shown.value },
+        setup?.status.data ?? {},
+      )
+    : null,
+)
 
 const zoom = computed(() =>
   props.expanded
@@ -414,7 +425,7 @@ const team = computed(() =>
 const TITLES = {
   form: () => __('Public form'),
   deals: () => __('Deals'),
-  deal: () => __('Deal'),
+  record: () => RECORDS[recordScene.value.record].list(),
 }
 const bar = computed(() => ({
   title:
@@ -433,6 +444,7 @@ function hasDraft() {
     return preview.invites.some((invite) => !sent.includes(invite.email))
   }
   if (region.value.page === 'form') return false
+  if (region.value.page === 'record') return isRecordDraft(saved)
   if (region.value.page) return isStagesDraft(preview.stages, saved.deal_stages)
   return rows.value.some(
     (row) => row.draft || (row.planned && shown.value === 'owners'),
@@ -461,8 +473,9 @@ const page = computed(() => {
       title: `${__('Deals')} - ${__('Kanban')}`,
     }
   }
-  if (region.value.page === 'deal') {
-    return { url: `${host}/crm/deals`, title: __('Deals') }
+  if (region.value.page === 'record') {
+    const { route, title } = RECORDS[recordScene.value.record]
+    return { url: `${host}/crm/${route.toLowerCase()}`, title }
   }
   return {
     url: `${host}/crm/leads/view/list`,
@@ -602,6 +615,18 @@ function settled() {
 
 function afterPaint(callback) {
   requestAnimationFrame(() => requestAnimationFrame(callback))
+}
+
+/* The open menu's rows (the record's statuses, or the open field's) are not the saved list's. */
+function isRecordDraft(saved) {
+  const { list, open, statuses, choices } = recordScene.value
+  if (!list) return isStagesDraft(preview.stages, saved.deal_stages)
+  const isStatus = open === 'status'
+  const kept = getSavedRows(saved, list).filter(
+    (row) => isStatus || !row.closed,
+  )
+  const labels = (rows) => rows.map((row) => row.label).join('\n')
+  return labels(isStatus ? statuses : choices) !== labels(kept)
 }
 
 /* The board's stages, in order, are not the saved deal statuses. */

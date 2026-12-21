@@ -14,6 +14,14 @@ import ScriptedField from './ScriptedField.vue'
 import TableField from './TableField.vue'
 import UserField from './UserField.vue'
 
+/* A record page's Details: no card, the tab strip a sticky full-width row, sections split by lines only. */
+export const FLAT_FORM_CLASS = [
+  '!rounded-none !border-0',
+  "[&_[role='tablist']]:sticky [&_[role='tablist']]:top-0 [&_[role='tablist']]:z-10 [&_[role='tablist']]:bg-surface-base [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']]:border-b",
+  '[&_.sections]:!my-0 [&_.sections]:mx-auto [&_.sections]:w-full [&_.sections]:max-w-3xl [&_.sections]:px-5 [&_.sections]:py-6',
+  '[&_.section-header]:!px-0 [&_.section-body]:!px-0 [&_.section-description]:!px-0',
+].join(' ')
+
 // the fieldtypes a script's `create`, `link` and `edit` act on
 const LINK_FIELDTYPES = ['Link', 'Dynamic Link', 'Table MultiSelect']
 

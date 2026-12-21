@@ -99,6 +99,19 @@ export function getSavedList(status, key) {
   }
 }
 
+/* The saved list as the preview draws it (ListPiece's draft once it opens): open rows, then closed. */
+export function getSavedRows(status, key) {
+  const { open, closed } = getSavedList(status, key)
+  return [
+    ...open.map((row) => ({ label: row.name, color: row.color })),
+    ...closed.map((row) => ({
+      label: row.name,
+      color: row.color,
+      closed: true,
+    })),
+  ]
+}
+
 /* { name: { reason, fixed } } for the rows that cannot be removed. */
 export function getLocks(open) {
   return Object.fromEntries(

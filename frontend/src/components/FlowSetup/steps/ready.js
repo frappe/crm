@@ -16,5 +16,6 @@ export default defineStep({
   // once deal stages are set, Ready shows them on a deal
   preview: {
     scene: (steps) => (steps.pipeline === 'done' ? 'status' : 'ready'),
+    record: 'deal',
   },
 })
