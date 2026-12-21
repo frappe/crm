@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 
 const call = vi.fn()
+const upload = vi.fn()
 const createLeadFields = vi.fn()
 // the piece's resources by url; tests fill in data and error
 const resources = {}
@@ -17,6 +18,11 @@ const stub = (tag) => ({
 
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
+  FileUploadHandler: class {
+    upload(...args) {
+      return upload(...args)
+    }
+  },
   createResource: (options) => {
     const resource = reactive({
       data: null,
@@ -93,6 +99,9 @@ const { addToForm, getOffRows, getShownRows, removeFromForm } = await import(
 const { setColumns } = await import('@/components/FormEditor/formLayout')
 const { getCopiedLine, getCopyFailLine, getCopyPrefill } = await import(
   '@/components/FlowSetup/pieces/form/formCopy'
+)
+const { getPastedImage, getShotProblem } = await import(
+  '@/components/FlowSetup/pieces/form/formShot'
 )
 const { FormPublisher } = await import(
   '@/components/FlowSetup/pieces/form/formPublisher'
@@ -411,6 +420,61 @@ describe('web form draft', () => {
       expect(
         getCopyFailLine({ url: 'acme.com', reason: 'unreachable' }),
       ).toContain("couldn't open acme.com")
+    })
+
+    it('offers a screenshot when a page form cannot be read', () => {
+      for (const reason of ['script_form', 'framed_form', 'no_form']) {
+        const line = getCopyFailLine({
+          url: 'https://frappe.io/contact-us',
+          reason,
+          provider: 'a Frappe Web Form',
+        })
+        expect(line).toContain('frappe.io/contact-us')
+        expect(line).toContain('Drop a screenshot of the form')
+      }
+      expect(getCopyFailLine({ url: 'acme.com', reason: 'no_form' })).toContain(
+        'a Frappe Web Form',
+      )
+    })
+
+    it('says what went wrong with a screenshot, with a fresh form the way out', () => {
+      const lines = ['not_a_form', 'unreadable', 'no_model'].map((reason) =>
+        getCopyFailLine({ url: '', reason }),
+      )
+      expect(lines[0]).toContain("couldn't see a form in that screenshot")
+      expect(lines[1]).toContain("couldn't read that image")
+      expect(lines[2]).toContain("setup's AI model")
+      for (const line of lines) expect(line).toContain('fresh form')
+    })
+
+    it('drafts a screenshot copy like a page copy, and says it came from the screenshot', () => {
+      const shot = { ...COPY, url: '', title: '' }
+      const draft = draftFromCopy(shot, CATALOG)
+      const shape = (rows) =>
+        rows.map(({ fieldtype, label, reqd }) => [fieldtype, label, reqd])
+      expect(shape(toFormFields(draft))).toEqual(
+        shape(toFormFields(draftFromCopy(COPY, CATALOG))),
+      )
+      expect(getCopiedLine(shot, draft)).toContain(
+        'I copied 5 fields from your screenshot, in 2 sections.',
+      )
+    })
+
+    it('takes PNG, JPG and WebP images under 5 MB', () => {
+      expect(getShotProblem({ name: 'Form.PNG', size: 1000 })).toBe('')
+      expect(getShotProblem({ name: 'form.webp', size: 1000 })).toBe('')
+      expect(getShotProblem({ name: 'form.pdf', size: 1000 })).toContain(
+        'PNG, JPG or WebP',
+      )
+      expect(getShotProblem({ name: 'form.jpg', size: 6_000_000 })).toContain(
+        'under 5 MB',
+      )
+    })
+
+    it('reads a pasted image, not pasted text', () => {
+      const image = new File(['x'], 'image.png', { type: 'image/png' })
+      expect(getPastedImage({ clipboardData: { files: [image] } })).toBe(image)
+      expect(getPastedImage({ clipboardData: { files: [] } })).toBeNull()
     })
 
     it('starts from the contact page found, else the website, else the email domain', () => {
@@ -1088,7 +1152,7 @@ describe('web form piece', () => {
       expect(setup.finishPiece).not.toHaveBeenCalled()
     })
 
-    it('a page with no form says why and offers a fresh form as the solid button', async () => {
+    it('a page with no form says why and offers a screenshot as the solid button', async () => {
       await openCopy()
       call.mockResolvedValueOnce({
         ...COPIED,
@@ -1100,11 +1164,96 @@ describe('web form piece', () => {
       button('Copy the form').click()
       await vi.waitFor(() => expect(button('Make a fresh form')).not.toBeNull())
       expect(said().at(-1)[1]).toContain('comes from HubSpot')
-      expect(button('Make a fresh form').getAttribute('variant')).toBe('solid')
-      expect(button('Copy the form').getAttribute('variant')).toBe('ghost')
+      expect(said().at(-1)[1]).toContain('Drop a screenshot of the form')
+      expect(button('Choose a screenshot').getAttribute('variant')).toBe(
+        'solid',
+      )
+      expect(button('Make a fresh form').getAttribute('variant')).toBe('ghost')
+      expect(button('Copy the form')).toBeNull()
+      expect(root.querySelectorAll('button[variant="solid"]')).toHaveLength(1)
+      expect(root.textContent).toContain(
+        'Drop a screenshot of the form here (.png, .jpg)',
+      )
       button('Make a fresh form').click()
       await nextTick()
       expect(labels()[0]).toBe('First Name')
+    })
+
+    it('the card offers a screenshot beside the page, Copy the form the one solid button', async () => {
+      await openCopy()
+      expect(root.textContent).toContain(
+        'Or drop a screenshot of the form here (.png, .jpg)',
+      )
+      expect(button('Choose a screenshot').getAttribute('variant')).toBe(
+        'ghost',
+      )
+      expect(button('Copy the form').getAttribute('variant')).toBe('solid')
+      expect(root.querySelectorAll('button[variant="solid"]')).toHaveLength(1)
+      expect(root.querySelector('input[type="file"]').accept).toBe(
+        '.png,.jpg,.jpeg,.webp',
+      )
+    })
+
+    it('copies a chosen screenshot into the editor through a private upload', async () => {
+      await openCopy()
+      let read
+      upload.mockResolvedValueOnce({ file_url: '/private/files/form.png' })
+      call.mockReturnValueOnce(new Promise((resolve) => (read = resolve)))
+      const input = root.querySelector('input[type="file"]')
+      const image = new File(['x'], 'form.png', { type: 'image/png' })
+      Object.defineProperty(input, 'files', { value: [image] })
+      input.dispatchEvent(new Event('change'))
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('Reading form.png'),
+      )
+      expect(upload).toHaveBeenCalledWith(image, { private: true })
+      expect(call).toHaveBeenCalledWith('crm.api.setup.read_form_image', {
+        file_url: '/private/files/form.png',
+      })
+      expect(root.textContent).toContain('This can take a minute')
+      expect(button('Stop')).not.toBeNull()
+      expect(button('Copy the form').getAttribute('disabled')).not.toBeNull()
+      read({ ...COPIED, url: '' })
+      await vi.waitFor(() => expect(editor.props.open).toBe(true))
+      expect(said().at(-2)).toEqual(['me', 'form.png'])
+      expect(said().at(-1)[1]).toContain(
+        'I copied 2 fields from your screenshot',
+      )
+      expect(labels()).toEqual(['Name', 'Message', 'Organization', 'Job Title'])
+    })
+
+    it('a pasted image is read; a wrong file says why without uploading', async () => {
+      await openCopy()
+      upload.mockClear()
+      const paste = new Event('paste')
+      paste.clipboardData = {
+        files: [new File(['x'], 'notes.txt', { type: 'image/png' })],
+      }
+      document.dispatchEvent(paste)
+      await nextTick()
+      expect(root.textContent).toContain('Use a PNG, JPG or WebP image')
+      expect(upload).not.toHaveBeenCalled()
+
+      upload.mockResolvedValueOnce({ file_url: '/private/files/image.png' })
+      call.mockResolvedValueOnce({
+        ...COPIED,
+        url: '',
+        fields: [],
+        sections: [],
+        reason: 'not_a_form',
+      })
+      paste.clipboardData = {
+        files: [new File(['x'], 'image.png', { type: 'image/png' })],
+      }
+      document.dispatchEvent(paste)
+      await vi.waitFor(() =>
+        expect(said().at(-1)[1]).toContain(
+          "couldn't see a form in that screenshot",
+        ),
+      )
+      expect(button('Choose a screenshot').getAttribute('variant')).toBe(
+        'solid',
+      )
     })
 
     it('Back goes to the three rows without asking again', async () => {
