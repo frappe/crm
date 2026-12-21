@@ -1,8 +1,13 @@
 /*
- * The deal stages piece's draft: the open stages as chips { id, name, label }.
- * `name` is the CRM Deal Status a chip keeps (renamed to `label`); a new chip
- * has none. Won and Lost end every pipeline and are not chips.
+ * The deal stages piece's draft: the open stages as choiceList chips. Won and
+ * Lost end every pipeline and are not chips.
  */
+import {
+  getChipColors,
+  getChipsFromLabels,
+  getRecordMoves,
+  resolve,
+} from './choiceList'
 
 // the deal status types that end a pipeline: every pipeline ends in Won and Lost
 const CLOSED_TYPES = ['Won', 'Lost']
@@ -23,11 +28,6 @@ export const STAGE_COLORS = [
   'amber',
 ]
 
-let lastId = 0
-export function newChip(label = '', name = null) {
-  return { id: ++lastId, name, label }
-}
-
 /* The statuses saved now, from get_setup_status: { open, closed }. */
 export function getSavedStages(status) {
   const stages = status?.deal_stages ?? []
@@ -37,111 +37,32 @@ export function getSavedStages(status) {
   }
 }
 
-export function getSavedChips(open) {
-  return open.map((stage) => newChip(stage.name, stage.name))
-}
-
-/*
- * Labels Flow drafted or the user typed: a label named like a saved stage keeps it.
- * A label `shown` already has keeps that row (its id and stage), so a fill moves
- * only the rows it changes.
- */
-export function getChipsFromLabels(labels, open, shown = []) {
-  const cleaned = labels
-    .map((label) => String(label ?? '').trim())
-    .filter((label) => label && !CLOSING.test(label))
-  const unused = [...shown]
-  const kept = cleaned.map((label) => {
-    const at = unused.findIndex(
-      (chip) => chip.label.trim().toLowerCase() === label.toLowerCase(),
-    )
-    return at < 0 ? null : unused.splice(at, 1)[0]
-  })
-  const taken = new Set(kept.map((chip) => chip?.name?.toLowerCase()))
-  const free = new Map(
-    open
-      .filter((stage) => !taken.has(stage.name.toLowerCase()))
-      .map((stage) => [stage.name.toLowerCase(), stage]),
+/* Stage labels Flow drafted or the user typed, closing ones left out. */
+export function getStageChips(labels, open, shown = []) {
+  const kept = labels.filter(
+    (label) => !CLOSING.test(String(label ?? '').trim()),
   )
-  return cleaned.map((label, index) => {
-    if (kept[index]) return { ...kept[index], label }
-    const stage = free.get(label.toLowerCase())
-    free.delete(label.toLowerCase())
-    return newChip(label, stage?.name ?? null)
-  })
-}
-
-/* A new chip named like a saved stage no other chip keeps takes it back, as the server does. */
-function resolve(chips, open) {
-  const kept = new Set(chips.map((chip) => chip.name).filter(Boolean))
-  const free = new Map(
-    open
-      .filter((stage) => !kept.has(stage.name))
-      .map((stage) => [stage.name.toLowerCase(), stage.name]),
-  )
-  return chips.map((chip) => {
-    if (chip.name) return chip
-    const name = free.get(chip.label.trim().toLowerCase())
-    free.delete(chip.label.trim().toLowerCase())
-    return name ? { ...chip, name } : chip
-  })
+  return getChipsFromLabels(kept, open, shown)
 }
 
 /* Saved stages that no chip keeps, and where their deals go: [{ status, to, deals }]. */
 export function getMoves(draft, open) {
-  const chips = resolve(draft, open)
-  const kept = new Set(chips.map((chip) => chip.name).filter(Boolean))
-  const labelOf = (name) => chips.find((chip) => chip.name === name)?.label
-  const first = chips.find((chip) => chip.label.trim())
-  const firstKept = chips.find((chip) => chip.name)
-  // a new first stage named like a status that stays falls back to the first kept stage
-  const taken = new Set(
-    open
-      .filter((stage) => kept.has(stage.name))
-      .map((stage) => stage.name.toLowerCase()),
+  return getRecordMoves(draft, open, (stage) => stage.deals).map(
+    ({ name, to, count }) => ({ status: name, to, deals: count }),
   )
-  const start =
-    first?.name || !taken.has(first?.label.trim().toLowerCase())
-      ? first?.label
-      : firstKept?.label
-  return open
-    .map((stage, index) => {
-      if (kept.has(stage.name) || !stage.deals) return null
-      const before = open
-        .slice(0, index)
-        .findLast((entry) => kept.has(entry.name))
-      const to = before ? labelOf(before.name) : start
-      return { status: stage.name, to, deals: stage.deals }
-    })
-    .filter((move) => move?.to)
 }
 
 /* Each chip's Kanban colour by id: its saved stage's, else the next colour no saved stage keeps. */
-export function getChipColors(draft, open) {
-  const chips = resolve(draft, open)
-  const savedOf = new Map(open.map((stage) => [stage.name, stage]))
-  const used = new Set(
-    chips.map((chip) => savedOf.get(chip.name)?.color).filter(Boolean),
-  )
-  const free = STAGE_COLORS.filter((color) => !used.has(color))
-  let next = 0
-  return new Map(
-    chips.map((chip) => [
-      chip.id,
-      savedOf.get(chip.name)?.color ??
-        free[next++ % free.length] ??
-        STAGE_COLORS[0],
-    ]),
-  )
+export function getStageColors(draft, open) {
+  return getChipColors(draft, open, STAGE_COLORS)
 }
 
 /* The board the live preview draws: [{ key, label, color, deals, closed }]. */
 export function getBoard(draft, { open, closed }) {
-  const chips = resolve(draft, open)
-  const savedOf = new Map(open.map((stage) => [stage.name, stage]))
-  const colors = getChipColors(draft, open)
+  const colors = getStageColors(draft, open)
   const moved = getMoves(draft, open)
-  const stages = chips
+  const savedOf = new Map(open.map((stage) => [stage.name, stage]))
+  const stages = resolve(draft, open)
     .filter((chip) => chip.label.trim())
     .map((chip) => {
       const deals =
@@ -164,31 +85,6 @@ export function getBoard(draft, { open, closed }) {
     closed: true,
   }))
   return [...stages, ...ends]
-}
-
-/* The chips with the one at `from` moved to `to`; null when it can't move there. */
-export function getMovedChips(chips, from, to) {
-  if (to < 0 || to >= chips.length || from === to) return null
-  const list = [...chips]
-  list.splice(to, 0, list.splice(from, 1)[0])
-  return list
-}
-
-/* What save_deal_stages takes. */
-export function getStagesToSave(chips) {
-  return chips
-    .filter((chip) => chip.label.trim())
-    .map((chip) => ({
-      label: chip.label.trim(),
-      ...(chip.name ? { name: chip.name } : {}),
-    }))
-}
-
-/* True when the chips say the same as `other`: same stages, same names, same order. */
-export function isSameDraft(chips, other) {
-  const key = (list) =>
-    JSON.stringify(list.map((chip) => [chip.name, chip.label.trim()]))
-  return key(chips) === key(other)
 }
 
 export function getMoveLine({ status, to, deals }) {

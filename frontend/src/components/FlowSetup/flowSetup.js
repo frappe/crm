@@ -8,7 +8,8 @@ import {
   isSectionDone,
   isSubStep,
 } from './steps'
-import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
+import { getSavedChips } from './pieces/choiceList'
+import { getBoard, getSavedStages } from './pieces/stages'
 import { forgetLinkLater, forgetPublished } from './pieces/form/savedForm'
 import { refreshHome } from '@/composables/homeWidget'
 

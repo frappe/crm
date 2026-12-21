@@ -29,16 +29,18 @@ const { NEXT, getNextPieceKey, getSection } = await import(
 )
 const {
   getBoard,
-  getChipColors,
-  getChipsFromLabels,
-  getMovedChips,
   getMoves,
-  getSavedChips,
   getSavedStages,
-  getStagesToSave,
+  getStageChips: getChipsFromLabels,
+  getStageColors: getChipColors,
+} = await import('@/components/FlowSetup/pieces/stages')
+const {
+  getMovedChips,
+  getRowsToSave: getStagesToSave,
+  getSavedChips,
   isSameDraft,
   newChip,
-} = await import('@/components/FlowSetup/pieces/stages')
+} = await import('@/components/FlowSetup/pieces/choiceList')
 const { getPieceState } = await import('@/components/FlowSetup/setupAgent')
 
 const ALL_DONE = Object.fromEntries(
