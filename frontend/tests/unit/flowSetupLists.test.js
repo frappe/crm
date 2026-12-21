@@ -156,6 +156,18 @@ describe('Ready offers the lists', () => {
     expect(pill('lead_sources').isDone(setup)).toBe(false)
   })
 
+  it('says "Back to the end of setup." once, however many lists are applied', async () => {
+    const setup = start()
+    for (const key of ['lead_statuses', 'lead_sources']) {
+      pill(key).open(setup)
+      await setup.finishPiece(key, { line: `${key} applied` })
+    }
+    const back = setup.state.messages.filter(
+      (m) => m.text === 'Back to the end of setup.',
+    )
+    expect(back).toHaveLength(1)
+  })
+
   it('folds into one Lists row that sums up what was applied', () => {
     const row = getSection('lists')
     const steps = { lead_statuses: 'done', lead_sources: 'done' }

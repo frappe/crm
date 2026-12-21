@@ -315,7 +315,11 @@ export function createFlowSetup({
   function openAfter(resume) {
     const next = state.queue[0] ?? getNextPieceKey(state.steps)
     if (resume && next === resume) {
-      return openPiece(next, { lines: [getPiece(next).back()] })
+      // said once: back from Ready's lists one after another, Ready says it the first time only
+      const line = getPiece(next).back()
+      const section = getPiece(next).section
+      const last = state.messages.findLast((entry) => entry.section === section)
+      return openPiece(next, { lines: last?.text === line ? [] : [line] })
     }
     openPiece(next)
   }
