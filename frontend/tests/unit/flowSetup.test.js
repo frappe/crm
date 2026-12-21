@@ -478,6 +478,79 @@ describe('Flow setup steps', () => {
   })
 })
 
+describe("a done step's lines after a reload", () => {
+  const LEADS_DONE = {
+    website: 'done',
+    channels: 'done',
+    email: 'off',
+    form: 'off',
+    import: 'off',
+  }
+  const linesOf = (setup, section) =>
+    setup.state.messages
+      .filter((message) => message.section === section && message.text)
+      .map((message) => message.text)
+  const reload = () =>
+    start({ setup_mode: 'flow', setup_steps: { ...stored } }).setup
+
+  it("keeps Flow's question and the answer under the step's row", async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: LEADS_DONE })
+    expect(setup.state.open.key).toBe('team')
+    await setup.send('Can I invite people later?')
+    await setup.skipPiece('team', 'Just me for now')
+    await nextTick()
+
+    const reloaded = reload()
+    expect(reloaded.state.open.key).toBe('owners')
+    expect(linesOf(reloaded, 'team')).toEqual([
+      "Welcome back. Let's carry on where you left off.",
+      "Next, your team. Who sells with you? I'll invite them.",
+      'Can I invite people later?',
+      'Just me for now',
+    ])
+  })
+
+  it('leaves out what the open piece said: it asks once again', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: LEADS_DONE })
+    await setup.skipPiece('team', 'Just me for now')
+    await nextTick()
+    reload()
+    await nextTick()
+
+    const reloaded = reload()
+    expect(linesOf(reloaded, 'owners')).toEqual([
+      "Welcome back. Let's carry on where you left off.",
+      'Last, owners. Who should get new leads?',
+    ])
+    expect(linesOf(reloaded, 'team')).toContain('Just me for now')
+  })
+
+  it('draws a step whose statuses moved on from saved data', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: LEADS_DONE })
+    await setup.skipPiece('team', 'Just me for now')
+    await nextTick()
+
+    // another browser sent the invites since
+    stored = { ...stored, team: 'done' }
+    expect(linesOf(reload(), 'team')).toEqual([])
+  })
+
+  it('forgets the lines on a new run', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: LEADS_DONE })
+    await setup.skipPiece('team', 'Just me for now')
+    await nextTick()
+    expect(localStorage.getItem('crm-flow-setup-transcript')).not.toBe(null)
+
+    const fresh = start({ setup_mode: null, setup_steps: {} }).setup
+    await fresh.startWithFlow()
+    await nextTick()
+    expect(linesOf(fresh, 'team')).toEqual([])
+    expect(
+      JSON.parse(localStorage.getItem('crm-flow-setup-transcript')).messages,
+    ).not.toContainEqual(expect.objectContaining({ text: 'Just me for now' }))
+  })
+})
+
 describe('preview leads after a reload', () => {
   const LEADS = [
     {
