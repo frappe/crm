@@ -28,7 +28,7 @@ export function provideRecordPeople(record, doc) {
       if (isDeal && !contacts.value)
         contacts.value = useDealContacts(record.name).contacts
     },
-    /** The person `{ label, email, phone }` stands for, or null. */
+    /** The person `{ contact, label, email, phone }` stands for, or null. */
     find: (who) => findPerson(people.value, who),
   })
 }
@@ -55,6 +55,7 @@ function recordPerson(record) {
 
 function contactPerson(contact, deal) {
   return {
+    contact: contact.name,
     full_name: contact.full_name,
     image: contact.image,
     details: [contact.designation, deal.organization],

@@ -428,6 +428,19 @@ describe('call cards', () => {
       line: 'Outgoing call · Daniel Okafor picked up · 3m 34s',
     })
   })
+  it("carries the deal contact the server matched by the number", () => {
+    const matched = {
+      ...incoming,
+      status: 'Completed',
+      _caller: { label: 'Meera Shah', contact: 'CT-0002' },
+    }
+    expect(getCallLines(matched).who).toEqual({
+      label: 'Meera Shah',
+      phone: '+2348031234567',
+      contact: 'CT-0002',
+      isKnown: true,
+    })
+  })
   it('names an unknown caller by the number', () => {
     const unknown = {
       ...incoming,
@@ -452,6 +465,14 @@ describe('people', () => {
     expect(findPerson(people, { phone: '9820041123' })).toBe(people[1])
     expect(findPerson(people, { label: 'Meera Shah' })).toBe(people[1])
     expect(findPerson(people, { email: 'x@y.com', label: 'Bo' })).toBe(null)
+  })
+  it("finds a deal's contact by the ID the server matched, before the number", () => {
+    const contacts = [
+      { contact: 'CT-1', full_name: 'Ana', emails: [], phones: ['9820041123'] },
+      { contact: 'CT-2', full_name: 'Bo', emails: [], phones: ['9820041123'] },
+    ]
+    const who = { contact: 'CT-2', phone: '9820041123', label: 'Bo' }
+    expect(findPerson(contacts, who)).toBe(contacts[1])
   })
   it("names an email's sender, the user as me", () => {
     const email = (sender, author) => ({ data: { sender }, author })

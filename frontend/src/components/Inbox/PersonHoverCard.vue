@@ -70,7 +70,7 @@ import { computed } from 'vue'
 const props = defineProps({
   /** A CRM user's ID: the card is theirs. */
   user: { type: String, default: '' },
-  /** Else a customer, `{ label, email, phone }`, as the pane shows them. */
+  /** Else a customer, `{ label, email, phone }`, as the pane shows them, with the deal `contact` the server matched. */
   person: { type: Object, default: null },
 })
 

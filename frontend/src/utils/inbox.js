@@ -351,14 +351,16 @@ export function getSenderName(email, user) {
 export function getCallLines(call) {
   const isIncoming = call.type === 'Incoming'
   const ours = (isIncoming ? call._receiver : call._caller)?.label || ''
-  const theirs = (isIncoming ? call._caller : call._receiver)?.label
+  const theirs = isIncoming ? call._caller : call._receiver
   // the server names an unmatched number "Unknown"
-  const contact = theirs && theirs !== 'Unknown' ? theirs : ''
+  const name = theirs?.label !== 'Unknown' ? theirs?.label : ''
   const phone = isIncoming ? call.from : call.to
   const customer = {
-    label: contact || phone || __('Unknown'),
+    label: name || phone || __('Unknown'),
     phone,
-    isKnown: Boolean(contact),
+    // the deal contact the server matched by the number: the card is theirs
+    contact: theirs?.contact || undefined,
+    isKnown: Boolean(name),
   }
   const user = { label: ours, user: isIncoming ? call.receiver : call.caller }
   return {
@@ -383,10 +385,11 @@ function getCallLine(call, picker) {
 
 /**
  * The person of a record a name in the Inbox stands for: the one with its
- * email, else its phone, else its name, or null. Each of `people` has
- * `full_name`, `emails` and `phones`.
+ * contact ID, else its email, else its phone, else its name, or null. Each of
+ * `people` has `full_name`, `emails` and `phones`, and a deal's contact its
+ * `contact` ID.
  */
-export function findPerson(people, { email, phone, label }) {
+export function findPerson(people, { contact, email, phone, label }) {
   const address = (email || '').toLowerCase()
   const number = phoneDigits(phone)
   const byEmail = (person) =>
@@ -394,6 +397,7 @@ export function findPerson(people, { email, phone, label }) {
   const byPhone = (person) =>
     person.phones.some((one) => phoneDigits(one) === number)
   return (
+    (contact && people.find((person) => person.contact === contact)) ||
     (address && people.find(byEmail)) ||
     (number && people.find(byPhone)) ||
     (label && people.find((person) => person.full_name === label)) ||

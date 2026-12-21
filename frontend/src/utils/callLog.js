@@ -24,6 +24,12 @@ export function getCallStatusLabel(status, type) {
   return status ? __(status) : status
 }
 
+/** A call party's name, else their number: the server names a number it matched to no one "Unknown". */
+export function getCallPartyName(party, number) {
+  const label = party?.label
+  return (label !== 'Unknown' && label) || number || label || ''
+}
+
 /** "+14155550123" as "+1 415 555 0123"; another number is grouped by its last four digits. */
 export function formatPhone(value) {
   if (!value) return ''

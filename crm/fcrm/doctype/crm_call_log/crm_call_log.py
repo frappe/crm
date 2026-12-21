@@ -5,6 +5,7 @@ import frappe
 from frappe import _, generate_hash
 from frappe.model.document import Document
 from frappe.utils import get_datetime, strip_html_tags
+from frappe.utils.caching import request_cache
 
 from crm.api import activity
 from crm.api import lead as lead_api
@@ -14,7 +15,7 @@ from crm.api.inbox.unmatched.hooks import on_call as on_unmatched_call
 from crm.api.inbox.writers import MISSED_CALL_STATUSES, Message, add_inbound, clear
 from crm.fcrm.doctype.crm_notification.crm_notification import get_record_title
 from crm.integrations.phone_lookup import find_contact_by_phone_number
-from crm.utils import seconds_to_duration
+from crm.utils import normalize_phone, seconds_to_duration
 
 CRM_REFERENCES = ("CRM Lead", "CRM Deal")
 # get_call_log's fields of the call itself
@@ -199,6 +200,7 @@ def parse_call_log(call):
 		call["_caller"] = {
 			"label": contact.get("full_name", "Unknown"),
 			"image": contact.get("image"),
+			"contact": contact.get("contact"),
 		}
 		call["_receiver"] = {
 			"label": receiver[0],
@@ -219,6 +221,7 @@ def parse_call_log(call):
 		call["_receiver"] = {
 			"label": contact.get("full_name", "Unknown"),
 			"image": contact.get("image"),
+			"contact": contact.get("contact"),
 		}
 
 	return call
@@ -227,7 +230,7 @@ def parse_call_log(call):
 def get_call_contact(call, phone_number):
 	"""The lead or deal the call points to, or the best match for the number when it
 	points to neither. Two records can share a number, so once the call points to a
-	record the number is never used to guess who it was."""
+	record the number only picks among that record's own people."""
 	doctype, name = call.get("reference_doctype"), call.get("reference_docname")
 	if doctype not in ("CRM Lead", "CRM Deal") or not name:
 		return find_contact_by_phone_number(phone_number, readable_only=True)
@@ -235,25 +238,63 @@ def get_call_contact(call, phone_number):
 	if not frappe.has_permission(doctype, "read", name):
 		return {}
 
-	return get_reference_contact(doctype, name) or {}
+	return get_reference_contact(doctype, name, phone_number) or {}
 
 
-def get_reference_contact(doctype, name):
+def get_reference_contact(doctype, name, phone_number=None):
+	"""Who a call on this lead or deal was with, as {full_name, image}, plus `contact` (its ID)
+	for a deal's contact. On a deal with contacts, the contact with the call's number, else no
+	one, so the call shows the number and not another contact's name."""
 	if doctype == "CRM Lead":
 		lead = frappe.db.get_value("CRM Lead", name, ["lead_name", "image"], as_dict=True)
 		return lead and {"full_name": lead.lead_name, "image": lead.image}
 
-	contact = frappe.db.get_value(
-		"CRM Contacts", {"parenttype": "CRM Deal", "parent": name, "is_primary": 1}, "contact"
-	)
-	if contact:
-		return frappe.db.get_value("Contact", contact, ["full_name", "image"], as_dict=True)
+	contacts = get_deal_contacts(name)
+	if contacts:
+		# a call logged by hand may have no number: the primary contact
+		target = normalize_phone(phone_number)
+		match = next((one for one in contacts if target in one["numbers"]), None) if target else contacts[0]
+		return match and {key: match[key] for key in ("contact", "full_name", "image")}
 
 	deal = frappe.db.get_value(
 		"CRM Deal", name, ["lead_name", "organization", "organization_name"], as_dict=True
 	)
 	deal_name = deal and (deal.lead_name or deal.organization or deal.organization_name)
 	return deal_name and {"full_name": deal_name}
+
+
+@request_cache
+def get_deal_contacts(deal: str) -> list[dict]:
+	"""The deal's contacts, the primary first, each {contact, full_name, image, numbers}: the set
+	of its mobile and listed phones, normalized. Cached for the request: a deal's calls share it."""
+	names = frappe.get_all(
+		"CRM Contacts",
+		filters={"parenttype": "CRM Deal", "parent": deal},
+		pluck="contact",
+		order_by="is_primary desc, idx asc",
+	)
+	if not names:
+		return []
+	rows = frappe.get_all(
+		"Contact", filters={"name": ("in", names)}, fields=["name", "full_name", "image", "mobile_no", "phone"]
+	)
+	phones = frappe.get_all(
+		"Contact Phone", filters={"parenttype": "Contact", "parent": ("in", names)}, fields=["parent", "phone"]
+	)
+	by_name = {
+		row.name: {
+			"contact": row.name,
+			"full_name": row.full_name,
+			"image": row.image,
+			"numbers": {normalize_phone(row.mobile_no), normalize_phone(row.phone)},
+		}
+		for row in rows
+	}
+	for phone in phones:
+		by_name[phone.parent]["numbers"].add(normalize_phone(phone.phone))
+	for contact in by_name.values():
+		contact["numbers"].discard("")
+	return [by_name[name] for name in names if name in by_name]
 
 
 def get_contact_summary(call) -> dict | None:
