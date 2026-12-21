@@ -13,6 +13,7 @@ import {
 } from './steps'
 import { getSavedChips } from './pieces/choiceList'
 import { getBoard, getSavedStages } from './pieces/stages'
+import { LISTS, getSavedRows } from './pieces/lists'
 import { forgetLinkLater, forgetPublished } from './pieces/form/savedForm'
 import {
   forgetTranscript,
@@ -97,13 +98,15 @@ export function createFlowSetup({
     owners: { mode: '', users: [] },
     // the deal stages piece's draft: open stages in order, as { label, color }
     stages: [],
-    // each choice list piece's draft labels, by list key: what Flow is told the piece holds
+    // each choice list piece's draft rows ({ label, color, closed }), by list key; Flow is told the open labels
     lists: {},
     // the open step's preview (steps/*.js `preview`): the camera's region, whether the window
-    // reaches into the chat, and the Settings page it stands for
+    // reaches into the chat, the Settings page it stands for, and a record scene's record and field
     region: 'brand',
     wide: false,
     settings: '',
+    record: '',
+    field: '',
   })
 
   // statuses this page saved: a cached or in-flight GET cannot undo them
@@ -147,6 +150,8 @@ export function createFlowSetup({
       region: getScene(entry, state.steps),
       wide: Boolean(entry.preview.wide),
       settings: entry.preview.settings?.() ?? '',
+      record: entry.preview.record ?? '',
+      field: entry.preview.field ?? '',
     })
   }
 
@@ -769,6 +774,8 @@ function seedPreview(preview, data) {
     const stages = getSavedStages(data)
     preview.stages = getBoard(getSavedChips(stages.open), stages)
   }
+  for (const key of Object.keys(LISTS))
+    preview.lists[key] ??= getSavedRows(data, key)
   if (!preview.invites.length) {
     preview.invites = (data.invitations ?? []).map((row) => ({
       email: row.email,

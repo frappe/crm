@@ -43,6 +43,10 @@ const { PIECES, SECTIONS, getResultLine, getScene, isSubStep } = await import(
   '@/components/FlowSetup/steps'
 )
 const { REGIONS } = await import('@/components/FlowSetup/preview/previewCamera')
+const { RECORDS, getRecordScene, getSceneFields } = await import(
+  '@/components/FlowSetup/preview/previewRecord'
+)
+const { LISTS } = await import('@/components/FlowSetup/pieces/lists')
 const { useStep } = await import('@/components/FlowSetup/useStep')
 const { default: PieceActions } = await import(
   '@/components/FlowSetup/pieces/PieceActions.vue'
@@ -177,6 +181,19 @@ describe.each(PIECES.map((step) => [step.key, step]))(
       expect(step.preview?.scene, 'preview.scene').toBeDefined()
       for (const steps of [{}, { pipeline: 'done' }])
         expect(Object.keys(REGIONS)).toContain(getScene(step, steps))
+      // a record scene names a sample record, and a field scene a Details field with a list
+      const { record, field } = step.preview
+      for (const steps of [{}, { pipeline: 'done' }]) {
+        const scene = getScene(step, steps)
+        if (REGIONS[scene].page === 'record')
+          expect(Object.keys(RECORDS), 'preview.record').toContain(record)
+        if (scene === 'field')
+          expect(getSceneFields(record), 'preview.field').toContain(field)
+        // a list step's scene holds open the list the step edits
+        if (!(step.key in LISTS)) continue
+        const preview = { ...EMPTY_PREVIEW, ...step.preview, region: scene }
+        expect(getRecordScene(preview, {}).list, 'the open list').toBe(step.key)
+      }
       expect(step.toFlow(EMPTY_PREVIEW)).toBeTypeOf('object')
       // the history's question reads the same whatever the status is now
       expect(step.say.asked({}), 'say.asked').toEqual(step.say.asked(SAVED))

@@ -93,7 +93,7 @@ const step = useStep({
   draft: (setup) =>
     getSavedChips(getSavedList(setup.status.data, setup.state.open.key).open),
   fill: takeFill,
-  restore: () => (setupPreview.lists[key] = getLabels(base)),
+  restore: () => (setupPreview.lists[key] = getPreviewRows(base)),
 })
 const {
   setup,
@@ -139,14 +139,26 @@ const canSave = computed(
     (!isApplied || !isSameDraft(chips.value, getSavedChips(saved.value.open))),
 )
 
-// Flow reads the list it fills from here (the step's toFlow)
-watch(chips, (rows) => (setupPreview.lists[key] = getLabels(rows)), {
+// the preview draws the list from here, and Flow reads it (the step's toFlow)
+watch(chips, (rows) => (setupPreview.lists[key] = getPreviewRows(rows)), {
   immediate: true,
   deep: true,
 })
 
-function getLabels(rows) {
-  return rows.map((chip) => chip.label.trim()).filter(Boolean)
+/* The list as its menu shows it: the draft's rows, then the closed rows it keeps. */
+function getPreviewRows(rows) {
+  const shades = list.ordered
+    ? getChipColors(rows, saved.value.open, list.palette)
+    : new Map()
+  const open = rows
+    .filter((chip) => chip.label.trim())
+    .map((chip) => ({ label: chip.label.trim(), color: shades.get(chip.id) }))
+  const closed = saved.value.closed.map((row) => ({
+    label: row.name,
+    color: row.color,
+    closed: true,
+  }))
+  return [...open, ...closed]
 }
 
 /* Flow's fill, from a typed list or its own draft; its draft never undoes the user's edits. */

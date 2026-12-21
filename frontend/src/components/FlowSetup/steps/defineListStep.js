@@ -2,8 +2,11 @@ import { defineStep } from './defineStep'
 import { definePiece } from '../pieceLoader'
 import { LISTS } from '../pieces/lists'
 
-/* A choice list Ready offers (lists.js), edited in ListPiece.vue. */
-export function defineListStep(key, say) {
+/*
+ * A choice list Ready offers (lists.js), edited in ListPiece.vue. `preview` is
+ * its record scene: the record's status menu, or a Details field, held open on the draft.
+ */
+export function defineListStep(key, say, preview) {
   const list = LISTS[key]
   return defineStep({
     key,
@@ -15,8 +18,11 @@ export function defineListStep(key, say) {
     }),
     say,
     result: (status) => list.count(status[key]?.length ?? 0),
-    // F2 draws the list itself: the status menu, or the field's dropdown on Details
-    preview: { scene: 'rows' },
-    toFlow: (preview) => ({ [key]: [...(preview.lists?.[key] ?? [])] }),
+    preview,
+    toFlow: (preview) => ({
+      [key]: (preview.lists?.[key] ?? [])
+        .filter((row) => !row.closed)
+        .map((row) => row.label),
+    }),
   })
 }
