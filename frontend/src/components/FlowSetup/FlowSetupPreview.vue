@@ -57,6 +57,7 @@
               :rows
               :team
               :crew="welcome ? getStoryTeam(frame) : null"
+              :sidebar-width="welcome ? welcomeSidebar : SIDEBAR"
               :glow="welcome ? frame.glow : {}"
               :collapsed="region.sidebar === 'rail' && !expanded"
               :planned-faint="shown === 'owners' && !play.applied"
@@ -81,6 +82,7 @@
               :brand="storyBrand"
               :rows="doneRows"
               :crew="getStoryTeam(STORY_DONE)"
+              :sidebar-width="welcomeSidebar"
             />
           </div>
           <div
@@ -178,6 +180,7 @@ import {
   EASE,
   FADE,
   REGIONS,
+  SIDEBAR,
   getAppWidth,
   getBoxPlace,
   getClearWidth,
@@ -188,6 +191,7 @@ import {
   getSceneStyle,
   getSpot,
   getVeilStyle,
+  getWelcomeSidebar,
   getZoom,
 } from './preview/previewCamera'
 import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
@@ -260,6 +264,9 @@ const boxPlace = computed(() =>
     viewHeight: viewHeight.value,
   }),
 )
+
+// the welcome window's sidebar, and the pane's copy of it while it glides in
+const welcomeSidebar = computed(() => getWelcomeSidebar(viewWidth.value))
 
 const motion = usePreferredReducedMotion()
 const reducedMotion = computed(() => motion.value === 'reduce')

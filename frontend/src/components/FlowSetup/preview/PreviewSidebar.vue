@@ -4,6 +4,7 @@
   <div class="relative flex h-full shrink-0 bg-surface-gray-1">
     <Sidebar
       :collapsed="collapsed"
+      :width="`${width}px`"
       class="border-r border-outline-gray-1 !duration-[400ms] !ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:!transition-none"
     >
       <div class="flex h-full w-full flex-col p-2">
@@ -124,7 +125,7 @@
 </template>
 
 <script setup>
-import { SWAP } from './previewCamera'
+import { SIDEBAR, SWAP } from './previewCamera'
 import { ROUNDED_ICON } from './welcomeStory'
 import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -143,6 +144,8 @@ defineProps({
   active: { type: String, default: '' },
   /** The brand just changed: it glows a moment. */
   glow: { type: Boolean, default: false },
+  /** The open width in px. */
+  width: { type: Number, default: SIDEBAR },
 })
 
 // the site's own main rows, as the real sidebar draws them; views and chats are empty on a new CRM

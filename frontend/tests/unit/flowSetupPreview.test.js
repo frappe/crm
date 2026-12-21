@@ -5,8 +5,12 @@ vi.mock('frappe-ui', () => ({}))
 const {
   BAR_STYLE,
   CHAT_SHARE,
+  COLUMNS,
+  FADE,
   REGIONS,
+  SIDEBAR,
   getAppWidth,
+  getWelcomeSidebar,
   WELCOME_SPLIT,
   getBoxPlace,
   getChatInset,
@@ -85,10 +89,28 @@ describe('previewCamera', () => {
     expect(
       getBoxPlace({ welcome: false, viewWidth: 1440, viewHeight: 900 }),
     ).toEqual({ left: 0, top: 0, width: 1336, height: 'calc(100% - 0px)' })
-    // from lg up: the window stays beside the text
+    // from lg up: the window stays beside the text, 16px nearer it under 1400
     expect(
       getBoxPlace({ welcome: true, viewWidth: WELCOME_SPLIT, viewHeight: 768 }),
-    ).toMatchObject({ left: 0, top: 20 })
+    ).toMatchObject({ left: -16, top: 20 })
+  })
+
+  it("brings the Leads list's Status into the welcome's fade at 1280, its columns as wide as ever", () => {
+    // the window starts 40px into its box; Status follows the sidebar, the list's start and three columns
+    const statusAt = (viewWidth) => {
+      const { left } = getBoxPlace({ welcome: true, viewWidth })
+      const beforeColumns = 20 - 8 + 32 + 8
+      const columns = COLUMNS.name + COLUMNS.source + COLUMNS.owner + 3 * 8
+      return left + 40 + getWelcomeSidebar(viewWidth) + beforeColumns + columns
+    }
+    const fadeAt = (viewWidth) => viewWidth * 0.6 - FADE
+    // 1280: Status starts just inside the fade, as the owner's pick showed it
+    expect(statusAt(1280) - fadeAt(1280)).toBeGreaterThanOrEqual(0)
+    expect(statusAt(1280) - fadeAt(1280)).toBeLessThan(FADE / 3)
+    // 1440 keeps the real sidebar and its place
+    expect(getWelcomeSidebar(1440)).toBe(SIDEBAR)
+    expect(getBoxPlace({ welcome: true, viewWidth: 1440 }).left).toBe(0)
+    expect(getWelcomeSidebar(1280)).toBe(192)
   })
 
   it("keeps the bar 12px above the pane's window, its 20px line on the chat's first line", () => {

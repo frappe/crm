@@ -4,6 +4,7 @@
     <PreviewSidebar
       :brand
       :collapsed
+      :width="sidebarWidth"
       :active="SIDEBAR_KEYS[page] || 'Leads'"
       :glow="glow.brand || hot === 'brand'"
     />
@@ -41,7 +42,7 @@ import PreviewDeal from './PreviewDeal.vue'
 import PreviewDeals from './PreviewDeals.vue'
 import PreviewLeads from './PreviewLeads.vue'
 import PreviewSidebar from './PreviewSidebar.vue'
-import { SWAP } from './previewCamera'
+import { SIDEBAR, SWAP } from './previewCamera'
 import SetupPreviewHome from '@/components/Setup/SetupPreviewHome.vue'
 
 // the page in the window → the sidebar link it lights (route names)
@@ -65,5 +66,7 @@ defineProps({
   crew: { type: Array, default: null },
   /** What just changed in the welcome story: { brand, team } glow a moment. */
   glow: { type: Object, default: () => ({}) },
+  /** The open sidebar's width in px (the welcome's is narrower on smaller screens). */
+  sidebarWidth: { type: Number, default: SIDEBAR },
 })
 </script>

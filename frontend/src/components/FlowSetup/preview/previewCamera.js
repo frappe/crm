@@ -25,6 +25,14 @@ export const BAR_STYLE = { bottom: `calc(100% - ${INSET - BAR_GAP}px)` }
 
 // from this screen width (Tailwind's lg) the welcome sets its window beside the text, not under it
 export const WELCOME_SPLIT = 1024
+/*
+ * Under this width (the welcome text's own min-[1400px] step) the welcome's
+ * window comes 16px nearer the text and its sidebar is drawn narrower, so the
+ * Leads list's Status column reaches the fade at 1280; its columns keep their widths.
+ */
+export const WELCOME_ROOMY = 1400
+const WELCOME_NEARER = 16
+const WELCOME_NARROW_SIDEBAR = 192
 
 /**
  * The box the frame draws the window in, in px. Every window runs off the
@@ -45,7 +53,8 @@ export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
     }
   }
   const top = welcome ? WELCOME_TOP : PANE_TOP
-  return { left: 0, top, width, height: `calc(100% - ${top}px)` }
+  const left = welcome && viewWidth < WELCOME_ROOMY ? -WELCOME_NEARER : 0
+  return { left, top, width, height: `calc(100% - ${top}px)` }
 }
 
 /**
@@ -110,6 +119,11 @@ export function getChatInset(reach) {
 export const RAIL = 48
 // the real sidebar's width (frappe-ui Sidebar's default)
 export const SIDEBAR = 240
+
+/* The welcome window's open sidebar width, in px: narrower under WELCOME_ROOMY. */
+export function getWelcomeSidebar(viewWidth) {
+  return viewWidth < WELCOME_ROOMY ? WELCOME_NARROW_SIDEBAR : SIDEBAR
+}
 // the kit List: its gutter is where the checkbox's ink lands, a row's own inset before it
 const GUTTER = 20
 const ROW_PADDING = 8

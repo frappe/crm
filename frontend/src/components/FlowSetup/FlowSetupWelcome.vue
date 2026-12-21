@@ -42,12 +42,13 @@
         <div
           class="mt-3 flex min-h-8 flex-wrap items-center gap-x-1 text-base text-ink-gray-5"
         >
-          <span>{{
+          <!-- Learn more sits 4px after the note; wrapped onto its own line, its label lines up with the note's text -->
+          <span class="me-2">{{
             __('Flow uses AI. Nothing is saved until you confirm.')
           }}</span>
           <Popover side="bottom" align="start">
             <template #trigger>
-              <Button variant="ghost" :label="__('Learn more')" />
+              <Button class="-ms-2" variant="ghost" :label="__('Learn more')" />
             </template>
             <div class="flex w-[26rem] flex-col gap-3 p-4">
               <div
