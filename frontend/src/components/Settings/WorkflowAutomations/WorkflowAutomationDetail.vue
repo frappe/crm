@@ -31,12 +31,21 @@
       </div>
     </template>
     <template #header-actions>
-      <Button
-        :label="__('Edit')"
-        variant="solid"
-        icon-left="lucide-pencil"
-        @click="$emit('edit')"
-      />
+      <div class="flex items-center gap-2">
+        <Button
+          v-if="canAskFlow"
+          :label="__('Edit with Flow')"
+          variant="subtle"
+          icon-left="lucide-sparkles"
+          @click="$emit('edit-with-flow')"
+        />
+        <Button
+          :label="__('Edit')"
+          variant="solid"
+          icon-left="lucide-pencil"
+          @click="$emit('edit')"
+        />
+      </div>
     </template>
     <template #content>
       <div v-if="loading" class="mt-12 flex justify-center">
@@ -44,7 +53,7 @@
       </div>
       <div
         v-else
-        class="h-[calc(100vh-14rem)] min-h-[480px] overflow-hidden rounded-4 border border-outline-gray-2"
+        class="h-full min-h-[480px] overflow-hidden rounded-4 border border-outline-gray-2"
       >
         <WorkflowFlow :nodes="nodes" :edges="edges" readonly />
       </div>
@@ -54,9 +63,19 @@
 
 <script setup>
 import SettingsLayoutBase from '@/components/Layouts/SettingsLayoutBase.vue'
+<<<<<<< HEAD
 import WorkflowFlow from './WorkflowFlow.vue'
 import { workflowEdges, workflowNodes } from './workflowGraph'
 import { toTree } from './workflowSteps'
+=======
+import { canAskFlow } from '@/components/FlowChat/askFlow'
+import { AutomationCanvas } from '@framework/ui/components/AutomationCanvas'
+import {
+  automationEdges,
+  automationNodes,
+  automationTree,
+} from '@framework/ui/components/AutomationBuilder'
+>>>>>>> 81d79e4 (feat: edit with Flow from the automation detail)
 import { Badge, Button, LoadingIndicator, call } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
 
@@ -64,7 +83,7 @@ const props = defineProps({
   automationName: { type: String, required: true },
 })
 
-defineEmits(['edit', 'back'])
+defineEmits(['edit', 'edit-with-flow', 'back'])
 
 const loading = ref(false)
 const doc = reactive({})
