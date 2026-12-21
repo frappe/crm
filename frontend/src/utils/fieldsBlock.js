@@ -1,3 +1,5 @@
+import { mergePanelSections } from '@/utils/pageExtensions'
+
 /**
  * The side panel's field sections (the Side Panel layout's) move, hide and
  * stay at the top as one block, the panel section named FIELDS_BLOCK. The
@@ -36,6 +38,22 @@ export function applyFieldsBlock(items = [], order = [], fieldNames = []) {
     ),
     order: getBlockOrder(order || [], fieldNames),
   }
+}
+
+/**
+ * Field sections `sections` with a record's script panel section items
+ * applied, as the record page's side panel applies them (applyFieldsBlock,
+ * then mergePanelSections): the scripts hide or collapse them. Items that
+ * draw their own section (a component, a linked list, a render) and items
+ * for other sections are left out. The Inbox details panel draws its field
+ * sections so.
+ */
+export function applyScriptToFieldSections(sections = [], items = []) {
+  const names = sections.map((section) => section.name)
+  const fieldItems = applyFieldsBlock(items, [], names).items.filter(
+    (item) => names.includes(item?.name) && !item.component && !item.linkedList,
+  )
+  return mergePanelSections(sections, fieldItems)
 }
 
 /**

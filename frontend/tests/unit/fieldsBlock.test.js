@@ -1,4 +1,8 @@
-import { applyFieldsBlock, getBlockOrder } from '@/utils/fieldsBlock'
+import {
+  applyFieldsBlock,
+  applyScriptToFieldSections,
+  getBlockOrder,
+} from '@/utils/fieldsBlock'
 import { mergePanelSections, orderByName } from '@/utils/pageExtensions'
 
 const FIELDS = ['details', 'organization', 'contacts_section']
@@ -117,5 +121,57 @@ describe('applyFieldsBlock', () => {
       'people',
     ])
     expect(merged.every((section) => section.isShown !== false)).toBe(true)
+  })
+})
+
+describe('applyScriptToFieldSections', () => {
+  const layout = () => [
+    { name: 'details', columns: [] },
+    { name: 'lost_reason_section', columns: [] },
+    { name: 'organization', columns: [], opened: true },
+  ]
+  const names = (sections) => sections.map((section) => section.name)
+
+  it("drops a section whose `shown` is false, as record.js's Lost Reason", () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'lost_reason_section', shown: false },
+    ])
+    expect(names(sections)).toEqual(['details', 'organization'])
+  })
+
+  it('keeps it once `shown` is true', () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'lost_reason_section', shown: true },
+    ])
+    expect(names(sections)).toEqual(layout().map((section) => section.name))
+  })
+
+  it('hides every field section by the block, as the record page does', () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'fields', condition: false },
+    ])
+    expect(sections).toEqual([])
+  })
+
+  it('collapses a section a script collapses', () => {
+    const [, , organization] = applyScriptToFieldSections(layout(), [
+      { name: 'organization', collapsed: true },
+    ])
+    expect(organization.opened).toBe(false)
+  })
+
+  it("leaves out the scripts' other sections and those that draw their own", () => {
+    const Panel = { name: 'Panel' }
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'next_step', component: Panel },
+      { name: 'organization', component: Panel },
+      { name: 'details', linkedList: { doctype: 'CRM Task', fieldname: 'x' } },
+      { name: 'connections', condition: false },
+    ])
+    expect(sections).toEqual(layout())
+  })
+
+  it('leaves the sections as they are with no script items', () => {
+    expect(applyScriptToFieldSections(layout(), undefined)).toEqual(layout())
   })
 })
