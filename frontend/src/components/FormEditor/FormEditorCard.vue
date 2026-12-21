@@ -247,8 +247,9 @@ import Draggable from 'vuedraggable'
  * in place; a click on a part selects it for the panel, a double-click
  * renames it, a right-click opens its menu. A section's Columns and ⋯ show on hover.
  */
+// the card edits the form in place
+const model = defineModel('model', { type: Object, required: true })
 const props = defineProps({
-  model: { type: Object, required: true },
   // { kind: 'form' | 'section' | 'field', key }
   selection: { type: Object, required: true },
   // fields Add field offers
@@ -271,7 +272,7 @@ const menuOptions = ref([])
 const openActions = ref(null)
 
 const menus = createFormMenus({
-  model: () => props.model,
+  model: () => model.value,
   maxColumns: () => props.maxColumns,
   select: (next) => emit('select', { key: '', ...next }),
   remove: (key) => emit('remove', key),
@@ -313,7 +314,7 @@ function saveRename(section, text) {
 }
 
 function saveFieldLabel(key, text) {
-  if (text !== null) getRow(props.model, key).label = text
+  if (text !== null) getRow(model.value, key).label = text
   renaming.value = null
   nextTick(() => document.querySelector(`[data-key="${key}"]`)?.focus())
 }
@@ -349,21 +350,21 @@ function setPicker(section, column, open) {
 }
 
 function addNewSection() {
-  const section = addSection(props.model.sections)
+  const section = addSection(model.value.sections)
   select('section', section.key)
 }
 
 /* Alt+↑/↓ within the column, Alt+←/→ to the column beside, keeping the field focused. */
 function moveByKey(key, { by = 0, column = 0 }) {
-  const at = findField(props.model.sections, key)
-  const columns = props.model.sections[at.section].columns
+  const at = findField(model.value.sections, key)
+  const columns = model.value.sections[at.section].columns
   const target = at.column + column
   if (!columns[target]) return
   const index = column
     ? Math.min(at.index, columns[target].keys.length)
     : at.index + by
   if (index < 0 || (!column && index >= columns[target].keys.length)) return
-  moveField(props.model.sections, key, {
+  moveField(model.value.sections, key, {
     section: at.section,
     column: target,
     index,
@@ -380,7 +381,7 @@ function fitDescription() {
 
 onMounted(fitDescription)
 watch(
-  () => props.model.description,
+  () => model.value.description,
   () => nextTick(fitDescription),
 )
 </script>

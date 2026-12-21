@@ -266,8 +266,9 @@ import { computed } from 'vue'
  * values), a section (title, columns, order) or a field (label, help text,
  * required, type, column). It changes `model` in place.
  */
+// the panel edits the form in place
+const model = defineModel('model', { type: Object, required: true })
 const props = defineProps({
-  model: { type: Object, required: true },
   // { kind: 'form' | 'section' | 'field', key }
   selection: { type: Object, required: true },
   maxColumns: { type: Number, default: 2 },
@@ -294,20 +295,20 @@ const inputSize = computed(() => (props.phone ? 'lg' : 'md'))
 
 const place = computed(() =>
   props.selection.kind === 'field'
-    ? findField(props.model.sections, props.selection.key)
+    ? findField(model.value.sections, props.selection.key)
     : null,
 )
 const field = computed(() =>
-  place.value ? getRow(props.model, props.selection.key) : null,
+  place.value ? getRow(model.value, props.selection.key) : null,
 )
 const sectionIndex = computed(() => {
   if (place.value) return place.value.section
-  return props.model.sections.findIndex(
+  return model.value.sections.findIndex(
     (entry) =>
       props.selection.kind === 'section' && entry.key === props.selection.key,
   )
 })
-const section = computed(() => props.model.sections[sectionIndex.value])
+const section = computed(() => model.value.sections[sectionIndex.value])
 const column = computed(() => section.value?.columns[place.value?.column])
 
 function columnOptions(count) {
@@ -328,21 +329,21 @@ function setOn(target, key) {
 }
 
 function setFieldColumn(number) {
-  moveField(props.model.sections, field.value.key, {
+  moveField(model.value.sections, field.value.key, {
     section: place.value.section,
     column: number - 1,
   })
 }
 
 function moveFieldBy(by) {
-  moveField(props.model.sections, field.value.key, {
+  moveField(model.value.sections, field.value.key, {
     ...place.value,
     index: place.value.index + by,
   })
 }
 
 function removeThisSection() {
-  removeSection(props.model.sections, sectionIndex.value)
+  removeSection(model.value.sections, sectionIndex.value)
   emit('select', { kind: 'form' })
 }
 </script>

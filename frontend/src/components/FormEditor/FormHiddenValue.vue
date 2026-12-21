@@ -33,43 +33,43 @@ import { Select, TextInput, createResource } from 'frappe-ui'
 import { computed } from 'vue'
 
 /* A value every submission gets, for a field visitors never see; a Select or Link picks from its options. */
-const props = defineProps({
-  // { fieldname, label, fieldtype, options, default }
-  field: { type: Object, required: true },
+// { fieldname, label, fieldtype, options, default }; its default changes in place
+const field = defineModel('field', { type: Object, required: true })
+defineProps({
   size: { type: String, default: 'md' },
 })
 
 const LINK_OPTIONS_LIMIT = 500
 
 const records =
-  props.field.fieldtype === 'Link'
+  field.value.fieldtype === 'Link'
     ? createResource({
         url: 'frappe.client.get_list',
         params: {
-          doctype: props.field.options,
+          doctype: field.value.options,
           fields: ['name'],
           order_by: 'name asc',
           limit_page_length: LINK_OPTIONS_LIMIT,
         },
-        cache: ['form-editor-link-options', props.field.options],
+        cache: ['form-editor-link-options', field.value.options],
         auto: true,
       })
     : null
 
 const options = computed(() => {
-  if (!['Select', 'Link'].includes(props.field.fieldtype)) return null
+  if (!['Select', 'Link'].includes(field.value.fieldtype)) return null
   const names =
-    props.field.fieldtype === 'Select'
-      ? (props.field.options || '').split('\n').filter(Boolean)
+    field.value.fieldtype === 'Select'
+      ? (field.value.options || '').split('\n').filter(Boolean)
       : (records.data ?? []).map((record) => record.name)
   // a saved value stays pickable while the list loads, or after its record went away
-  if (props.field.default && !names.includes(props.field.default)) {
-    names.unshift(props.field.default)
+  if (field.value.default && !names.includes(field.value.default)) {
+    names.unshift(field.value.default)
   }
   return names.map((name) => ({ label: name, value: name }))
 })
 
 const error = computed(() =>
-  String(props.field.default ?? '').trim() ? '' : __('Needs a value'),
+  String(field.value.default ?? '').trim() ? '' : __('Needs a value'),
 )
 </script>
