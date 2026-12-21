@@ -146,11 +146,25 @@ describe('applyScriptToFieldSections', () => {
     expect(names(sections)).toEqual(layout().map((section) => section.name))
   })
 
-  it('hides every field section by the block, as the record page does', () => {
+  it("leaves out the record page's Fields block", () => {
     const sections = applyScriptToFieldSections(layout(), [
-      { name: 'fields', condition: false },
+      { name: 'fields', condition: false, sticky: true },
     ])
-    expect(sections).toEqual([])
+    expect(sections).toEqual(layout())
+  })
+
+  it("ignores a single section's own hide, as the record page does", () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'details', condition: false },
+    ])
+    expect(names(sections)).toEqual(names(layout()))
+  })
+
+  it('hides a section by a condition that is not met', () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'details', condition: () => false },
+    ])
+    expect(names(sections)).toEqual(['lost_reason_section', 'organization'])
   })
 
   it('collapses a section a script collapses', () => {
@@ -160,7 +174,7 @@ describe('applyScriptToFieldSections', () => {
     expect(organization.opened).toBe(false)
   })
 
-  it("leaves out the scripts' other sections and those that draw their own", () => {
+  it("leaves out the scripts' other sections and draws the layout's in place of theirs", () => {
     const Panel = { name: 'Panel' }
     const sections = applyScriptToFieldSections(layout(), [
       { name: 'next_step', component: Panel },
@@ -169,6 +183,14 @@ describe('applyScriptToFieldSections', () => {
       { name: 'connections', condition: false },
     ])
     expect(sections).toEqual(layout())
+  })
+
+  it('hides a section whose own-drawing item hides it', () => {
+    const Panel = { name: 'Panel' }
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'organization', component: Panel, condition: () => false },
+    ])
+    expect(names(sections)).toEqual(['details', 'lost_reason_section'])
   })
 
   it('leaves the sections as they are with no script items', () => {
