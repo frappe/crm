@@ -472,7 +472,11 @@ function updateStatus(data) {
     data.Status == 'in-progress' &&
     data['Legs[1][Status]'] == 'in-progress'
   ) {
-    counterUp.value.start()
+    // from 0:00 once: Exotel repeats this event, and the last call's count stays
+    if (callStatus.value != 'In progress') {
+      counterUp.value.stop()
+      counterUp.value.start()
+    }
     return 'In progress'
   } else if (
     data.EventType == 'terminal' &&

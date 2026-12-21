@@ -59,9 +59,11 @@ function mount({ band } = {}) {
   app.mount(root)
 }
 
+// jsdom has no ResizeObserver: a resize makes useElementBounding measure again
 const settle = async () => {
-  window.dispatchEvent(new Event('resize'))
   for (let i = 0; i < 3; i++) await nextTick()
+  window.dispatchEvent(new Event('resize'))
+  await nextTick()
 }
 
 afterEach(() => {
@@ -134,8 +136,6 @@ describe('call pill place', () => {
     visible.value = false
     await nextTick()
     expect(document.body.dataset.callDeck).toBeUndefined()
-    expect(document.body.style.getPropertyValue('--call-pill-bottom')).toBe(
-      '',
-    )
+    expect(document.body.style.getPropertyValue('--call-pill-bottom')).toBe('')
   })
 })

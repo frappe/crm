@@ -109,6 +109,7 @@
     :ringing="isRinging"
     :actions="pillActions"
     :moreActions="recordActions"
+    :openable="!isFinished"
     @open="openFromPill"
   />
 </template>
@@ -426,18 +427,29 @@ const pillStatus = computed(() => {
   if (callStatus.value == 'no-answer') return __('No answer')
   if (onCall.value) return counterUp.value?.updatedTime
   if (callStatus.value == 'ringing') return __('Ringing...')
-  if (calling.value || callStatus.value == 'initiating')
-    return __('Calling...')
+  if (calling.value || callStatus.value == 'initiating') return __('Calling...')
   return __('Incoming call')
 })
 
 const pillActions = computed(() => {
-  const note = { label: __('Add a note'), icon: 'lucide-file-text', onClick: openNoteModal }
+  const note = {
+    label: __('Add a note'),
+    icon: 'lucide-file-text',
+    onClick: openNoteModal,
+  }
   const close = { label: __('Close'), icon: 'lucide-x', onClick: closeCall }
-  const end = (label, onClick) => ({ label, icon: 'lucide-phone-off', theme: 'red', onClick })
+  const end = (label, onClick) => ({
+    label,
+    icon: 'lucide-phone-off',
+    theme: 'red',
+    onClick,
+  })
   if (callStatus.value == 'ended') return [note, close]
   if (callStatus.value == 'no-answer')
-    return [{ label: __('Call again'), icon: 'lucide-phone', onClick: callAgain }, close]
+    return [
+      { label: __('Call again'), icon: 'lucide-phone', onClick: callAgain },
+      close,
+    ]
   if (onCall.value)
     return [
       {
@@ -452,7 +464,12 @@ const pillActions = computed(() => {
   if (isRinging.value)
     return [
       end(__('Decline'), rejectIncomingCall),
-      { label: __('Accept'), icon: 'lucide-phone', theme: 'green', onClick: acceptIncomingCall },
+      {
+        label: __('Accept'),
+        icon: 'lucide-phone',
+        theme: 'green',
+        onClick: acceptIncomingCall,
+      },
     ]
   return [end(__('End call'), cancelCall)]
 })

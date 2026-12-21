@@ -56,8 +56,7 @@ export function useCallPillPlace(pill, visible) {
     const pillLeft = windowWidth.value - EDGE - PILL_WIDTH
     let lift = EDGE
     for (const band of bands) {
-      const reachesCorner =
-        band.shown && band.width && band.right > pillLeft
+      const reachesCorner = band.shown && band.width && band.right > pillLeft
       if (reachesCorner)
         lift = Math.max(lift, windowHeight.value - band.top + GAP)
     }
