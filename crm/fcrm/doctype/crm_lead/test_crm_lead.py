@@ -565,7 +565,8 @@ class TestCRMLead(FrappeTestCase):
 
 		deal_name = lead.convert_to_deal()
 
-		self.assertEqual(frappe.db.get_value("CRM Deal", deal_name, "_user_tags"), "priority,trade-show")
+		deal_tags = frappe.db.get_value("CRM Deal", deal_name, "_user_tags")
+		self.assertEqual(set(filter(None, deal_tags.split(","))), {"priority", "trade-show"})
 		tagged = frappe.get_all(
 			"Tag Link", filters={"document_type": "CRM Deal", "document_name": deal_name}, pluck="tag"
 		)
