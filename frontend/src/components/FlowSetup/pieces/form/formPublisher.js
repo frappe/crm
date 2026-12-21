@@ -1,5 +1,10 @@
 import { createLeadFields } from '../../leadFields'
-import { getNewFields, parseDomains, toFormFields } from './formDraft'
+import {
+  getChanges,
+  getNewFields,
+  parseDomains,
+  toFormFields,
+} from './formDraft'
 import { call } from 'frappe-ui'
 
 /*
@@ -9,28 +14,28 @@ import { call } from 'frappe-ui'
  * updates the same form and makes no field twice.
  */
 export class FormPublisher {
-  /* `form` is what save_form gets besides the fields; `savedFields` the saved form's rows, to keep its layout. */
-  constructor({ name = null, form, savedFields = [] }) {
+  /* `form` is what save_form gets besides the draft's own settings. */
+  constructor({ name = null, form }) {
     this.name = name
     this.form = { ...form }
-    this.savedFields = savedFields
   }
 
   get domains() {
     return this.form.allowed_embedding_domains || ''
   }
 
-  /* `changes` are title and, for a new form, route and hidden_fields. Fills in the fieldname of each new row it makes. */
-  async publish(rows, changes) {
-    const newFields = getNewFields(rows)
+  /* `extra` is the route of a new form. Fills in the fieldname of each new row it makes. */
+  async publish(draft, extra = {}) {
+    const newFields = getNewFields(draft)
     const created = await createLeadFields(newFields)
-    for (const row of rows) {
+    for (const row of draft.rows) {
       if (created[row.key]) row.fieldname = created[row.key]
     }
     const saved = await this.save({
       ...this.form,
-      ...changes,
-      fields: toFormFields(rows, this.savedFields),
+      ...getChanges(draft),
+      ...extra,
+      fields: toFormFields(draft),
     })
     await call('crm.api.settings.set_published', {
       name: this.name,

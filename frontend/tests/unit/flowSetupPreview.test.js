@@ -1,6 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createApp, h } from 'vue'
 
-vi.mock('frappe-ui', () => ({}))
+// the preview form's controls, drawn as their tag with their attributes
+const stub = (tag) => ({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs }) =>
+    () =>
+      h(tag, attrs),
+})
+vi.mock('frappe-ui', () => ({
+  Button: stub('button'),
+  Checkbox: stub('span'),
+  Textarea: stub('textarea'),
+  TextInput: stub('input'),
+}))
 
 const {
   BAR_STYLE,
@@ -33,6 +47,10 @@ const {
   getPerson,
   nameOf,
 } = await import('@/components/FlowSetup/preview/previewRows')
+
+const { default: PreviewFormBody } = await import(
+  '@/components/FlowSetup/preview/PreviewFormBody.vue'
+)
 
 const person = (id) => ({ name: `user:${id}` })
 
@@ -387,5 +405,60 @@ describe('previewRows', () => {
     expect(rows.length).toBeGreaterThan(2)
     expect(rows[0].source).toBe('Email')
     expect(rows.every((row) => row.owner.name && row.status)).toBe(true)
+  })
+})
+
+describe('preview form', () => {
+  function draw(form) {
+    const root = document.createElement('div')
+    const app = createApp({ render: () => h(PreviewFormBody, { form }) })
+    app.config.globalProperties.__ = __
+    app.mount(root)
+    return { root, unmount: () => app.unmount() }
+  }
+
+  it('draws the description, section titles, columns and the button label', () => {
+    const { root, unmount } = draw({
+      title: 'Talk to us',
+      description: 'We reply in a day.',
+      submitLabel: 'Send',
+      sections: [
+        {
+          label: '',
+          columns: [[{ label: 'Name', reqd: true }], [{ label: 'Email' }]],
+        },
+        { label: 'Company', columns: [[{ label: 'Organization' }]] },
+      ],
+      fields: [],
+    })
+    expect(root.querySelector('p').textContent.trim()).toBe(
+      'We reply in a day.',
+    )
+    const grids = root.querySelectorAll('.preview-form-columns')
+    expect(grids).toHaveLength(2)
+    expect(grids[0].style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))')
+    expect(grids[0].children).toHaveLength(2)
+    expect(root.querySelector('h2').textContent.trim()).toBe('Company')
+    expect(root.querySelectorAll('h2')).toHaveLength(1)
+    expect(
+      root.querySelector('button[variant="solid"]').getAttribute('label'),
+    ).toBe('Send')
+    unmount()
+  })
+
+  it('draws an old flat form as one column, as before', () => {
+    const { root, unmount } = draw({
+      title: 'Contact us',
+      fields: [{ label: 'Name' }, { label: 'Notes', fieldtype: 'Small Text' }],
+    })
+    expect(root.querySelector('p')).toBe(null)
+    const grids = root.querySelectorAll('.preview-form-columns')
+    expect(grids).toHaveLength(1)
+    expect(grids[0].style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))')
+    expect(root.querySelectorAll('textarea')).toHaveLength(1)
+    expect(
+      root.querySelector('button[variant="solid"]').getAttribute('label'),
+    ).toBe('Submit')
+    unmount()
   })
 })

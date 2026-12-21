@@ -18,7 +18,7 @@
       <span class="flex shrink-0">
         <Checkbox
           size="md"
-          :model-value="row.on"
+          :model-value="on"
           :disabled="row.locked || disabled"
           :aria-label="__('Show {0} on the form', [row.label])"
           @update:model-value="emit('change', { on: $event })"
@@ -62,21 +62,23 @@
         @click="emit('remove')"
       />
     </span>
-    <span class="flex shrink-0" :class="REVEAL">
-      <Button
-        variant="ghost"
-        icon="lucide-chevron-up"
-        :label="__('Move up')"
-        :disabled="disabled || isFirst"
-        @click="emit('move', -1)"
-      />
-      <Button
-        variant="ghost"
-        icon="lucide-chevron-down"
-        :label="__('Move down')"
-        :disabled="disabled || isLast"
-        @click="emit('move', 1)"
-      />
+    <span class="flex w-14 shrink-0" :class="REVEAL">
+      <template v-if="movable">
+        <Button
+          variant="ghost"
+          icon="lucide-chevron-up"
+          :label="__('Move up')"
+          :disabled="disabled || isFirst"
+          @click="emit('move', -1)"
+        />
+        <Button
+          variant="ghost"
+          icon="lucide-chevron-down"
+          :label="__('Move down')"
+          :disabled="disabled || isLast"
+          @click="emit('move', 1)"
+        />
+      </template>
     </span>
   </div>
 </template>
@@ -94,6 +96,10 @@ const REVEAL =
 /* One field of the web form draft; edits go up as `change` patches. */
 const props = defineProps({
   row: { type: Object, required: true },
+  // on the form (ticked)
+  on: { type: Boolean, default: false },
+  // off-form rows have no order to change
+  movable: { type: Boolean, default: true },
   // a row just added with "New field": its label is typed first
   focusOnMount: { type: Boolean, default: false },
   isFirst: { type: Boolean, default: false },

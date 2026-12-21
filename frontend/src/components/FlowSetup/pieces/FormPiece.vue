@@ -12,53 +12,38 @@
   <div v-else class="pt-2.5">
     <div class="flex min-h-10 items-center gap-3">
       <TextInput
-        v-model="title"
+        :model-value="draft?.title ?? ''"
         variant="ghost"
         class="fill-part -ms-2 w-56 shrink-0 rounded-4 font-semibold"
-        :disabled="isWorking"
+        :disabled="isWorking || !draft"
         :aria-label="__('Form title')"
+        @update:model-value="draft.title = $event"
       />
       <span class="min-w-0 truncate text-base text-ink-gray-5">
         {{ summary }}
       </span>
     </div>
     <div
-      v-if="!rows && isConfigFailed"
+      v-if="!draft && isConfigFailed"
       class="flex min-h-10 items-center gap-3 text-base"
     >
       <span class="text-ink-red-4">{{ __("Couldn't load the form") }}</span>
       <Button variant="ghost" :label="__('Try again')" @click="loadConfig" />
     </div>
     <div
-      v-else-if="!rows"
+      v-else-if="!draft"
       class="flex min-h-10 items-center gap-3 text-base text-ink-gray-5"
     >
       <LoadingIndicator class="size-4" />{{ __('Loading fields') }}
     </div>
-    <TransitionGroup
+    <FormOutline
       v-else
-      tag="div"
-      move-class="transition-transform duration-200 ease-in-out motion-reduce:transition-none"
-    >
-      <FormFieldRow
-        v-for="(row, index) in rows"
-        :key="row.key"
-        class="fill-part rounded-4"
-        :row="row"
-        :is-first="index === 0"
-        :is-last="index === rows.length - 1"
-        :disabled="isWorking"
-        :focus-on-mount="row.key === addedKey"
-        @change="Object.assign(row, $event)"
-        @move="(by) => (rows = moveRow(rows, index, index + by))"
-        @remove="rows.splice(index, 1)"
-        @dragstart="dragFrom = index"
-        @dragend="dragFrom = -1"
-        @drop="drop(index)"
-      />
-    </TransitionGroup>
+      :draft="draft"
+      :disabled="isWorking"
+      :added-key="addedKey"
+    />
     <Button
-      v-if="rows"
+      v-if="draft"
       class="mt-1"
       variant="ghost"
       icon-left="lucide-plus"
@@ -112,7 +97,7 @@
 <script setup>
 import PieceActions from './PieceActions.vue'
 import FormEmbedStage from './form/FormEmbedStage.vue'
-import FormFieldRow from './form/FormFieldRow.vue'
+import FormOutline from './form/FormOutline.vue'
 import { FormPublisher } from './form/formPublisher'
 import {
   forgetPublished,
@@ -130,10 +115,10 @@ import {
   getNewFields,
   getShownRows,
   isBlocked,
-  moveRow,
   newField,
   toPreviewForm,
 } from './form/formDraft'
+import { addToForm } from '../../FormEditor/formModel'
 import {
   Button,
   LoadingIndicator,
@@ -159,8 +144,7 @@ const config = createResource({
   method: 'GET',
 })
 
-const title = ref('')
-const rows = ref(null)
+const draft = ref(null)
 const base = ref('')
 const publishing = ref(false)
 const published = ref(null)
@@ -172,21 +156,23 @@ const previewSite = ref('')
 const addedKey = ref('')
 let publisher = null
 let pendingPrefill = null
-let dragFrom = -1
 
 const isWorking = computed(() => publishing.value || state.busy)
-const shownCount = computed(() => getShownRows(rows.value ?? []).length)
-const newCount = computed(() => getNewFields(rows.value ?? []).length)
+const shownCount = computed(() =>
+  draft.value ? getShownRows(draft.value).length : 0,
+)
+const newCount = computed(() =>
+  draft.value ? getNewFields(draft.value).length : 0,
+)
 const isEdited = computed(
-  () => Boolean(rows.value) && snapshot() !== base.value,
+  () => Boolean(draft.value) && snapshot() !== base.value,
 )
 // a Change edits the saved form, so it never falls back to a new one
 const isConfigFailed = computed(() => isChange && Boolean(config.error))
 const canPublish = computed(
   () =>
-    rows.value &&
-    !isBlocked(rows.value) &&
-    title.value.trim() &&
+    draft.value &&
+    !isBlocked(draft.value) &&
     (publisher.name || hiddenSeed.data),
 )
 const summary = computed(() =>
@@ -228,31 +214,27 @@ function loadConfig() {
 watch(
   () => catalog.data && isSavedFormIn(),
   (isReady) => {
-    if (isReady && !rows.value) build()
+    if (isReady && !draft.value) build()
   },
   { immediate: true },
 )
 
-/* A first run with a failed config still starts a new draft. */
+/* A first run with a failed config still starts a new draft, with the hidden values once they are in. */
 function isSavedFormIn() {
   if (savedForm.value === undefined) return false
-  if (!savedForm.value || config.data) return true
-  return Boolean(config.error) && !isChange
+  if (savedForm.value && config.data) return true
+  if (savedForm.value && (!config.error || isChange)) return false
+  return Boolean(hiddenSeed.data || hiddenSeed.error)
 }
 
 function build() {
   const saved = config.data?.document_type === DOCTYPE ? config.data : null
   publisher = saved
-    ? new FormPublisher({
-        name: saved.name,
-        form: saved,
-        savedFields: saved.fields,
-      })
+    ? new FormPublisher({ name: saved.name, form: saved })
     : new FormPublisher({ form: getNewForm() })
-  rows.value = saved
+  draft.value = saved
     ? draftFromConfig(saved, catalog.data)
-    : createDraft(catalog.data)
-  title.value = saved?.title || __('Contact us')
+    : createDraft(catalog.data, hiddenSeed.data ?? [])
   base.value = snapshot()
   isLive.value = Boolean(saved?.published)
   // this run published it before a reload, Continue not pressed yet: back to the embed stage.
@@ -276,7 +258,7 @@ function backToEmbed() {
 
 function addField() {
   const row = newField()
-  rows.value.push(row)
+  addToForm(draft.value, row)
   addedKey.value = row.key
 }
 
@@ -301,40 +283,34 @@ watch(
 )
 
 function applyPending() {
-  if (!pendingPrefill || !rows.value || (published.value && !editing.value))
+  if (!pendingPrefill || !draft.value || (published.value && !editing.value))
     return
-  if (pendingPrefill.title) title.value = pendingPrefill.title
-  rows.value = applyPrefill(rows.value, catalog.data, pendingPrefill.fields)
+  const next = applyPrefill(draft.value, catalog.data, pendingPrefill.fields)
+  if (pendingPrefill.title) next.title = pendingPrefill.title
+  draft.value = next
   pendingPrefill = null
 }
 
 watchEffect(() => {
-  if (!rows.value) return
+  if (!draft.value) return
   Object.assign(
     setupPreview.form,
-    toPreviewForm(title.value, rows.value, previewSite.value),
+    toPreviewForm(draft.value, previewSite.value),
   )
 })
 
 function snapshot() {
-  return JSON.stringify([title.value, rows.value])
+  return JSON.stringify(draft.value)
 }
 
 function reset() {
-  const [savedTitle, savedRows] = JSON.parse(base.value)
-  title.value = savedTitle
-  rows.value = savedRows
-}
-
-function drop(index) {
-  if (dragFrom >= 0) rows.value = moveRow(rows.value, dragFrom, index)
-  dragFrom = -1
+  draft.value = JSON.parse(base.value)
 }
 
 async function publish() {
   publishing.value = true
   try {
-    const result = await publisher.publish(rows.value, getChanges())
+    const result = await publisher.publish(draft.value, getRoute())
     const isUpdate = isLive.value
     const line = getResultLine(result, isUpdate)
     isLive.value = true
@@ -354,16 +330,11 @@ async function publish() {
   }
 }
 
-/* A new form gets a free route and the hidden required fields (Status) on its first save. */
-function getChanges() {
-  const changes = { title: title.value.trim() }
-  if (publisher.name) return changes
+/* A new form gets a free route on its first save. */
+function getRoute() {
+  if (publisher.name) return {}
   const taken = (setup.status.data?.forms ?? []).map((form) => form.route)
-  return {
-    ...changes,
-    route: getFreeRoute(changes.title, taken),
-    hidden_fields: hiddenSeed.data,
-  }
+  return { route: getFreeRoute(draft.value.title.trim(), taken) }
 }
 
 function getResultLine({ route, created }, isUpdate) {
@@ -414,7 +385,7 @@ onBeforeUnmount(() => {
   reset()
   Object.assign(
     setupPreview.form,
-    toPreviewForm(title.value, rows.value, previewSite.value),
+    toPreviewForm(draft.value, previewSite.value),
   )
 })
 </script>

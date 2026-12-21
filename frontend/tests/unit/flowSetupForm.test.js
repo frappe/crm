@@ -47,18 +47,21 @@ const {
   applyPrefill,
   createDraft,
   draftFromConfig,
-  flowIntoLayout,
+  getChanges,
   getFreeRoute,
   getNewFields,
   getTypeLabel,
   guessType,
   isBlocked,
-  moveRow,
   newField,
   parseDomains,
   toFormFields,
   toPreviewForm,
 } = await import('@/components/FlowSetup/pieces/form/formDraft')
+const { addToForm, getOffRows, getShownRows, removeFromForm } = await import(
+  '@/components/FormEditor/formModel'
+)
+const { setColumns } = await import('@/components/FormEditor/formLayout')
 const { FormPublisher } = await import(
   '@/components/FlowSetup/pieces/form/formPublisher'
 )
@@ -103,8 +106,56 @@ const CATALOG = [
   },
 ]
 
-const shown = (rows) =>
-  rows.filter((row) => row.on).map((row) => row.fieldname || row.label)
+const shown = (draft) =>
+  getShownRows(draft).map((row) => row.fieldname || row.label)
+const keysOf = (draft) =>
+  draft.sections.map((section) => section.columns.map((column) => column.keys))
+const HIDDEN_SEED = [
+  {
+    fieldname: 'status',
+    label: 'Status',
+    fieldtype: 'Link',
+    options: 'CRM Lead Status',
+    default: 'New',
+  },
+]
+// a saved form with two sections, the first in two columns
+const TWO_SECTIONS = {
+  title: 'Talk to us',
+  description: 'We reply in a day.',
+  submit_button_label: 'Send',
+  hidden_fields: HIDDEN_SEED,
+  fields: [
+    {
+      fieldname: 'section_break_a1',
+      fieldtype: 'Section Break',
+      label: 'You',
+    },
+    { fieldname: 'first_name', label: 'Name', fieldtype: 'Data', reqd: 1 },
+    { fieldname: 'column_break_b2', fieldtype: 'Column Break', label: '' },
+    {
+      fieldname: 'email',
+      label: 'Work email',
+      fieldtype: 'Data',
+      options: 'Email',
+      reqd: 0,
+      placeholder: 'you@company.com',
+      field_description: 'We never share it',
+    },
+    {
+      fieldname: 'section_break_c3',
+      fieldtype: 'Section Break',
+      label: 'Company',
+    },
+    {
+      fieldname: 'organization',
+      label: 'Organization',
+      fieldtype: 'Data',
+      options: '',
+      reqd: 0,
+    },
+  ],
+}
 
 beforeEach(() => {
   call.mockReset()
@@ -112,53 +163,104 @@ beforeEach(() => {
 })
 
 describe('web form draft', () => {
-  it('starts from the seed fields, with suggestions unticked', () => {
-    const rows = createDraft(CATALOG)
-    expect(shown(rows)).toEqual(['first_name', 'last_name', 'email', 'phone'])
-    expect(rows.map((row) => row.fieldname)).toEqual([
+  it('starts as one untitled section of the seed fields, suggestions off the form', () => {
+    const draft = createDraft(CATALOG, HIDDEN_SEED)
+    expect(draft.sections).toHaveLength(1)
+    expect(draft.sections[0]).toMatchObject({ label: '', marker: null })
+    expect(keysOf(draft)).toEqual([
+      [['first_name', 'last_name', 'email', 'phone']],
+    ])
+    expect(getOffRows(draft).map((row) => row.fieldname)).toEqual([
+      'organization',
+      'job_title',
+    ])
+    expect(draft).toMatchObject({
+      title: 'Contact us',
+      submitLabel: 'Submit',
+      description: '',
+      hidden: [{ fieldname: 'status', default: 'New' }],
+    })
+    expect(draft.rows[0]).toMatchObject({ locked: true, reqd: true })
+    expect(draft.rows[1].locked).toBe(false)
+  })
+
+  it('reads a saved form back: sections, columns, markers, settings and hidden values', () => {
+    const draft = draftFromConfig(TWO_SECTIONS, CATALOG)
+    expect(keysOf(draft)).toEqual([
+      [['first_name'], ['email']],
+      [['organization']],
+    ])
+    expect(draft.sections.map((section) => section.label)).toEqual([
+      'You',
+      'Company',
+    ])
+    expect(draft.sections[0].marker.fieldname).toBe('section_break_a1')
+    expect(draft.sections[0].columns[1].marker.fieldname).toBe(
+      'column_break_b2',
+    )
+    const email = draft.rows.find((row) => row.key === 'email')
+    expect(email).toMatchObject({
+      label: 'Work email',
+      description: 'We never share it',
+    })
+    expect(email.saved.placeholder).toBe('you@company.com')
+    expect(draft).toMatchObject({
+      title: 'Talk to us',
+      description: 'We reply in a day.',
+      submitLabel: 'Send',
+      hidden: [{ fieldname: 'status', default: 'New' }],
+    })
+    expect(getOffRows(draft).map((row) => row.fieldname)).toEqual(['job_title'])
+  })
+
+  it('writes a saved two-section, two-column form back unchanged', () => {
+    const rows = toFormFields(draftFromConfig(TWO_SECTIONS, CATALOG))
+    expect(rows.map((row) => row.fieldname)).toEqual(
+      TWO_SECTIONS.fields.map((row) => row.fieldname),
+    )
+    expect(rows[0]).toMatchObject({ fieldtype: 'Section Break', label: 'You' })
+    expect(rows[3]).toMatchObject({
+      label: 'Work email',
+      placeholder: 'you@company.com',
+      field_description: 'We never share it',
+    })
+  })
+
+  it('leaves out the break of an untitled first section that had none', () => {
+    const draft = createDraft(CATALOG)
+    expect(toFormFields(draft).map((row) => row.fieldname)).toEqual([
       'first_name',
       'last_name',
       'email',
       'phone',
-      'organization',
-      'job_title',
     ])
-    expect(rows[0]).toMatchObject({ locked: true, reqd: true })
-    expect(rows[1].locked).toBe(false)
+    draft.sections[0].label = 'You'
+    const [first] = toFormFields(draft)
+    expect(first).toMatchObject({ fieldtype: 'Section Break', label: 'You' })
+    expect(first.fieldname).toMatch(/^section_break_/)
   })
 
-  it('reads a saved form back, keeping its labels and order', () => {
-    const rows = draftFromConfig(
-      {
-        fields: [
-          { fieldname: 'section_break_seed1', fieldtype: 'Section Break' },
-          { fieldname: 'email', label: 'Work email', fieldtype: 'Data' },
-          {
-            fieldname: 'first_name',
-            label: 'Name',
-            fieldtype: 'Data',
-            reqd: 1,
-          },
-        ],
-      },
-      CATALOG,
-    )
-    expect(shown(rows)).toEqual(['email', 'first_name'])
-    expect(rows[0]).toMatchObject({ label: 'Work email', on: true })
-    expect(rows[1]).toMatchObject({ label: 'Name', locked: true })
-    expect(rows.slice(2).map((row) => row.fieldname)).toEqual([
-      'organization',
-      'job_title',
-    ])
+  it('keeps every field when two columns go down to one', () => {
+    const draft = draftFromConfig(TWO_SECTIONS, CATALOG)
+    setColumns(draft.sections[0], 1)
+    expect(keysOf(draft)[0]).toEqual([['first_name', 'email']])
   })
 
-  it("applies Flow's fill: ticks matches, adds known fields, makes the rest", () => {
-    const rows = applyPrefill(createDraft(CATALOG), CATALOG, [
+  it('never takes a field the doctype requires off the form', () => {
+    const draft = createDraft(CATALOG)
+    expect(removeFromForm(draft, 'first_name')).toBe(false)
+    expect(removeFromForm(draft, 'phone')).toBe(true)
+    expect(shown(draft)).toEqual(['first_name', 'last_name', 'email'])
+  })
+
+  it("applies Flow's fill on a copy: puts matches on, adds known fields, makes the rest", () => {
+    const draft = createDraft(CATALOG)
+    const next = applyPrefill(draft, CATALOG, [
       'organization',
       'No. of employees',
       'Your message',
     ])
-    expect(shown(rows)).toEqual([
+    expect(shown(next)).toEqual([
       'first_name',
       'last_name',
       'email',
@@ -167,7 +269,8 @@ describe('web form draft', () => {
       'no_of_employees',
       'Your message',
     ])
-    expect(rows.at(-1)).toMatchObject({ isNew: true, type: 'long' })
+    expect(next.rows.at(-1)).toMatchObject({ isNew: true, type: 'long' })
+    expect(shown(draft)).toHaveLength(4)
   })
 
   it('guesses a new field type from its label', () => {
@@ -180,36 +283,42 @@ describe('web form draft', () => {
   })
 
   it('names field types in words', () => {
-    const [first, , email] = createDraft(CATALOG)
+    const [first, , email] = createDraft(CATALOG).rows
     expect(getTypeLabel(first)).toBe('Text')
     expect(getTypeLabel(email)).toBe('Email')
     expect(getTypeLabel(newField('Budget', 'number'))).toBe('Number')
   })
 
-  it('blocks publishing with no field on, or an empty label', () => {
-    const rows = createDraft(CATALOG)
-    expect(isBlocked(rows)).toBe(false)
-    expect(isBlocked([...rows, newField('  ')])).toBe(true)
-    expect(isBlocked(rows.map((row) => ({ ...row, on: false })))).toBe(true)
+  it('blocks a save with no field, an empty label, title or hidden value', () => {
+    const fresh = () => createDraft(CATALOG, HIDDEN_SEED)
+    expect(isBlocked(fresh())).toBe(false)
+
+    const noFields = fresh()
+    noFields.sections[0].columns[0].keys = []
+    expect(isBlocked(noFields)).toBe(true)
+
+    const emptyLabel = fresh()
+    addToForm(emptyLabel, newField('  '))
+    expect(isBlocked(emptyLabel)).toBe(true)
+
+    const noTitle = fresh()
+    noTitle.title = ' '
+    expect(isBlocked(noTitle)).toBe(true)
+
+    const noStatus = fresh()
+    noStatus.hidden[0].default = ''
+    expect(isBlocked(noStatus)).toBe(true)
   })
 
-  it('moves a row, and ignores a move off either end', () => {
-    const rows = createDraft(CATALOG)
-    expect(moveRow(rows, 0, 1).map((row) => row.key)[0]).toBe('last_name')
-    expect(moveRow(rows, 0, -1)).toBe(rows)
-  })
-
-  it('lists only ticked new fields not made yet, as Custom Field values', () => {
-    const made = { ...newField('Budget', 'number'), fieldname: 'budget' }
-    const rows = [
-      ...createDraft(CATALOG),
-      newField('Work email', 'email'),
-      { ...newField('Notes', 'long'), on: false },
-      made,
-    ]
-    expect(getNewFields(rows)).toEqual([
+  it('lists only new fields on the form and not made yet, as Custom Field values', () => {
+    const draft = createDraft(CATALOG)
+    const work = newField('Work email', 'email')
+    addToForm(draft, work)
+    draft.rows.push(newField('Notes', 'long'))
+    addToForm(draft, { ...newField('Budget', 'number'), fieldname: 'budget' })
+    expect(getNewFields(draft)).toEqual([
       {
-        key: rows[6].key,
+        key: work.key,
         label: 'Work email',
         fieldtype: 'Data',
         options: 'Email',
@@ -217,65 +326,51 @@ describe('web form draft', () => {
     ])
   })
 
-  it('flows fields through a saved layout and drops trailing breaks', () => {
-    const layout = [
-      { fieldname: 's1', fieldtype: 'Section Break' },
-      { fieldname: 'first_name' },
-      { fieldname: 'c1', fieldtype: 'Column Break' },
-      { fieldname: 'last_name' },
-      { fieldname: 'c2', fieldtype: 'Column Break' },
-      { fieldname: 'phone' },
-    ]
-    const fields = [{ fieldname: 'email' }, { fieldname: 'first_name' }]
-    expect(flowIntoLayout(layout, fields).map((row) => row.fieldname)).toEqual([
-      's1',
-      'email',
-      'c1',
-      'first_name',
-    ])
-    expect(flowIntoLayout([], fields)).toEqual(fields)
+  it('sends the description, button label and hidden values every time', () => {
+    const draft = draftFromConfig(TWO_SECTIONS, CATALOG)
+    draft.hidden[0].default = 'Qualified'
+    expect(getChanges(draft)).toEqual({
+      title: 'Talk to us',
+      description: 'We reply in a day.',
+      submit_button_label: 'Send',
+      hidden_fields: [{ ...HIDDEN_SEED[0], default: 'Qualified' }],
+    })
   })
 
-  it('makes save_form rows, keeping a saved row’s other settings', () => {
-    const rows = draftFromConfig(
-      {
-        fields: [
-          {
-            fieldname: 'email',
-            label: 'Email',
-            fieldtype: 'Data',
-            placeholder: 'you@company.com',
-          },
-        ],
-      },
-      CATALOG,
-    )
-    rows[0].label = ' Work email '
-    expect(toFormFields(rows)).toEqual([
-      {
-        fieldname: 'email',
-        label: 'Work email',
-        fieldtype: 'Data',
-        options: 'Email',
-        placeholder: 'you@company.com',
-        reqd: 0,
-      },
-    ])
-  })
-
-  it('gives the preview the ticked fields and the embed site', () => {
-    const rows = [...createDraft(CATALOG), newField('Budget', 'number')]
-    expect(toPreviewForm(' Contact us ', rows, 'acme.com')).toEqual({
-      title: 'Contact us',
-      fields: [
-        { label: 'First Name', fieldtype: 'Data', reqd: true },
-        { label: 'Last Name', fieldtype: 'Data', reqd: false },
-        { label: 'Email', fieldtype: 'Data', reqd: false },
-        { label: 'Phone', fieldtype: 'Data', reqd: false },
-        { label: 'Budget', fieldtype: 'Int', reqd: false },
-      ],
+  it('gives the preview sections of columns, the fields flat, and the embed site', () => {
+    const draft = draftFromConfig(TWO_SECTIONS, CATALOG)
+    addToForm(draft, newField('Budget', 'number'))
+    const form = toPreviewForm(draft, 'acme.com')
+    expect(form).toMatchObject({
+      title: 'Talk to us',
+      description: 'We reply in a day.',
+      submitLabel: 'Send',
       site: 'acme.com',
     })
+    expect(form.sections).toEqual([
+      {
+        label: 'You',
+        columns: [
+          [{ label: 'Name', fieldtype: 'Data', reqd: true }],
+          [{ label: 'Work email', fieldtype: 'Data', reqd: false }],
+        ],
+      },
+      {
+        label: 'Company',
+        columns: [
+          [
+            { label: 'Organization', fieldtype: 'Data', reqd: false },
+            { label: 'Budget', fieldtype: 'Int', reqd: false },
+          ],
+        ],
+      },
+    ])
+    expect(form.fields.map((field) => field.label)).toEqual([
+      'Name',
+      'Work email',
+      'Organization',
+      'Budget',
+    ])
   })
 
   it('picks a free route from the title', () => {
@@ -321,13 +416,11 @@ describe('web form publisher', () => {
   it('creates new fields, saves the form, then publishes it', async () => {
     const publisher = start()
     const budget = newField('Budget', 'number')
-    const rows = [...createDraft(CATALOG), budget]
+    const draft = createDraft(CATALOG, HIDDEN_SEED)
+    addToForm(draft, budget)
     createLeadFields.mockResolvedValue({ [budget.key]: 'custom_budget' })
 
-    const result = await publisher.publish(rows, {
-      title: 'Contact us',
-      route: 'contact-us',
-    })
+    const result = await publisher.publish(draft, { route: 'contact-us' })
 
     expect(createLeadFields).toHaveBeenCalledWith([
       { key: budget.key, label: 'Budget', fieldtype: 'Int', options: '' },
@@ -339,6 +432,8 @@ describe('web form publisher', () => {
     expect(saveArgs.form).toMatchObject({
       title: 'Contact us',
       route: 'contact-us',
+      submit_button_label: 'Submit',
+      hidden_fields: HIDDEN_SEED,
       published: 0,
       allowed_embedding_domains: 'acme.com',
     })
@@ -359,20 +454,19 @@ describe('web form publisher', () => {
   it('retries on the same form without making a field twice', async () => {
     const publisher = start()
     const budget = newField('Budget', 'number')
-    const rows = [...createDraft(CATALOG), budget]
+    const draft = createDraft(CATALOG)
+    addToForm(draft, budget)
     createLeadFields.mockResolvedValue({ [budget.key]: 'custom_budget' })
     call.mockImplementation((method) =>
       method.endsWith('set_published')
         ? Promise.reject(new Error('Set a default value'))
         : Promise.resolve(saved),
     )
-    await expect(
-      publisher.publish(rows, { title: 'Contact us' }),
-    ).rejects.toThrow()
+    await expect(publisher.publish(draft)).rejects.toThrow()
 
     createLeadFields.mockResolvedValue({})
     call.mockImplementation(() => Promise.resolve(saved))
-    await publisher.publish(rows, { title: 'Contact us' })
+    await publisher.publish(draft)
     expect(createLeadFields).toHaveBeenLastCalledWith([])
     expect(call.mock.calls.at(-2)[1].name).toBe('contact-us')
   })
@@ -380,7 +474,7 @@ describe('web form publisher', () => {
   it('saves new domains once, as published, and skips unchanged ones', async () => {
     const publisher = start()
     createLeadFields.mockResolvedValue({})
-    await publisher.publish(createDraft(CATALOG), { title: 'Contact us' })
+    await publisher.publish(createDraft(CATALOG))
     call.mockClear()
 
     expect(await publisher.saveDomains(' acme.com ')).toBe(false)
@@ -497,6 +591,7 @@ describe('web form piece', () => {
     app.provide('flowSetup', setup)
     app.mount(root)
     resources['crm.api.settings.ui.get_form_fields'].data = CATALOG
+    resources['crm.api.settings.ui.get_hidden_seed'].data = HIDDEN_SEED
     return nextTick()
   }
 
@@ -591,6 +686,31 @@ describe('web form piece', () => {
     expect(setup.setupPreview.form.fields.map((field) => field.label)).toEqual([
       'Work email',
     ])
+  })
+
+  it('outlines sections, columns and the fields off the form', async () => {
+    const status = reactive({
+      data: {
+        forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 0 }],
+      },
+      fetched: true,
+    })
+    await mountPiece({ status })
+    config().data = { ...SAVED, ...TWO_SECTIONS }
+    await nextTick()
+    const text = root.textContent
+    for (const line of ['You', '2 columns', 'Column 2', 'Company']) {
+      expect(text).toContain(line)
+    }
+    expect(text).toContain('Not on the form')
+    expect(text).toContain('3 fields on the form')
+    expect(labels()).toEqual([
+      'Name',
+      'Work email',
+      'Organization',
+      'Job Title',
+    ])
+    expect(setup.setupPreview.form.sections[0].columns).toHaveLength(2)
   })
 
   describe('with a live form already on the site', () => {
