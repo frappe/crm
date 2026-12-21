@@ -95,10 +95,7 @@
               @remove="emit('remove', key)"
             />
           </template>
-          <template
-            v-if="!column.keys.length && section.columns.length > 1 && !phone"
-            #footer
-          >
+          <template v-if="!column.keys.length && !phone" #footer>
             <span class="flex h-9 items-center text-base text-ink-gray-4">
               {{ __('Drop a field here') }}
             </span>
@@ -109,6 +106,7 @@
         <FormFieldPicker
           :fields="pickable"
           :field-noun="fieldNoun"
+          :phone
           @pick="emit('add', { section: sectionIndex, ...$event })"
         />
       </div>
@@ -116,6 +114,7 @@
     <div>
       <Button
         variant="ghost"
+        :size="phone ? 'lg' : 'sm'"
         icon-left="lucide-plus"
         :label="__('Add section')"
         @click.stop="addNewSection"

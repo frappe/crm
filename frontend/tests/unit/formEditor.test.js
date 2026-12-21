@@ -1,0 +1,206 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, reactive } from 'vue'
+
+// draws a control as its tag with its attributes, and its default slot
+const stub = (tag) => ({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs, slots }) =>
+    () =>
+      h(tag, attrs, slots.default?.()),
+})
+const passThrough = {
+  setup:
+    (_, { slots }) =>
+    () =>
+      slots.default?.(),
+}
+const Dialog = {
+  props: ['open'],
+  setup:
+    (props, { slots }) =>
+    () =>
+      props.open ? h('div', { role: 'dialog' }, slots.default?.()) : null,
+}
+Dialog.Title = stub('h2')
+
+vi.mock('frappe-ui', () => ({
+  BottomSheet: passThrough,
+  Button: stub('button'),
+  Dialog,
+  Popover: {
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('div', [slots.trigger?.(), slots.default?.()]),
+  },
+  Select: stub('div'),
+  Switch: stub('div'),
+  TabButtons: stub('div'),
+  TextInput: stub('div'),
+  Tooltip: passThrough,
+  createResource: () => reactive({ data: null }),
+}))
+vi.mock('@/composables/settings', async () => {
+  const { ref } = await import('vue')
+  return { isMobileView: ref(false) }
+})
+vi.mock('vuedraggable', () => ({
+  default: {
+    props: ['list'],
+    setup:
+      (props, { slots }) =>
+      () =>
+        h('div', [
+          ...props.list.map((element) => slots.item({ element })),
+          slots.footer?.(),
+        ]),
+  },
+}))
+
+const { default: FormEditorDialog } = await import(
+  '@/components/FormEditor/FormEditorDialog.vue'
+)
+const { createDraft } = await import(
+  '@/components/FlowSetup/pieces/form/formDraft'
+)
+
+const CATALOG = [
+  { fieldname: 'first_name', label: 'First Name', fieldtype: 'Data', reqd: 1 },
+  { fieldname: 'email', label: 'Email', fieldtype: 'Data', options: 'Email' },
+  { fieldname: 'organization', label: 'Organization', fieldtype: 'Data' },
+]
+const HIDDEN = [
+  { fieldname: 'status', label: 'Status', fieldtype: 'Data', default: 'New' },
+]
+
+let app
+let root
+afterEach(() => {
+  app?.unmount()
+  document.body.innerHTML = ''
+})
+
+function mountEditor() {
+  const state = reactive({
+    open: true,
+    draft: createDraft(CATALOG, HIDDEN),
+    closed: 0,
+  })
+  root = document.createElement('div')
+  document.body.append(root)
+  app = createApp({
+    render: () =>
+      h(FormEditorDialog, {
+        open: state.open,
+        draft: state.draft,
+        catalog: CATALOG,
+        fieldNoun: 'Lead field',
+        lockedHint: 'Every lead needs this field',
+        'onUpdate:open': (value) => {
+          state.open = value
+          if (!value) state.closed++
+        },
+        'onUpdate:draft': (value) => (state.draft = value),
+      }),
+  })
+  app.config.globalProperties.__ = __
+  app.mount(root)
+  return state
+}
+
+const button = (label) => root.querySelector(`button[label="${label}"]`)
+const field = (key) => root.querySelector(`[data-key="${key}"]`)
+const esc = () =>
+  root
+    .querySelector('[role=dialog] > div')
+    .dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+
+describe('form editor dialog', () => {
+  it('hands the edited copy back on Done', async () => {
+    const state = mountEditor()
+    const before = state.draft
+    field('email').click()
+    await nextTick()
+    root.querySelector('button[label="Remove from form"]').click()
+    await nextTick()
+    expect(state.draft).toBe(before)
+    button('Done').click()
+    await nextTick()
+    expect(state.draft).not.toBe(before)
+    expect(state.draft.sections[0].columns[0].keys).toEqual(['first_name'])
+    expect(before.sections[0].columns[0].keys).toEqual(['first_name', 'email'])
+    expect(state.open).toBe(false)
+  })
+
+  it('leaves the draft as it was on Cancel', async () => {
+    const state = mountEditor()
+    const before = JSON.stringify(state.draft)
+    field('email').click()
+    await nextTick()
+    root.querySelector('button[label="Remove from form"]').click()
+    button('Cancel').click()
+    await nextTick()
+    expect(state.open).toBe(false)
+    expect(JSON.stringify(state.draft)).toBe(before)
+  })
+
+  it('switches the panel with the selection; Esc goes back to Form, then cancels', async () => {
+    const state = mountEditor()
+    expect(root.textContent).toContain('Click a field to edit it.')
+    field('email').click()
+    await nextTick()
+    expect(field('email').getAttribute('aria-pressed')).toBe('true')
+    expect(root.textContent).toContain('Lead field')
+    expect(button('Remove from form')).not.toBeNull()
+
+    esc()
+    await nextTick()
+    expect(button('Remove from form')).toBeNull()
+    expect(root.textContent).toContain('Click a field to edit it.')
+    expect(state.closed).toBe(0)
+
+    esc()
+    await nextTick()
+    expect(state.closed).toBe(1)
+  })
+
+  it('keeps a field the doctype requires on the form', async () => {
+    mountEditor()
+    field('first_name').click()
+    await nextTick()
+    expect(button('Remove from form').hasAttribute('disabled')).toBe(true)
+    field('first_name').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }),
+    )
+    await nextTick()
+    expect(field('first_name')).not.toBeNull()
+  })
+
+  it('offers a new field with its guessed type in Add field, and adds it selected', async () => {
+    mountEditor()
+    const search = root.querySelector('input[aria-label="Search fields"]')
+    expect(root.textContent).toContain('Organization')
+    search.value = 'Budget'
+    search.dispatchEvent(new Event('input'))
+    await nextTick()
+    const options = [...root.querySelectorAll('[role=option]')]
+    expect(options[0].textContent).toContain('New field “Budget”')
+    expect(
+      options[0]
+        .querySelector('[aria-label="Field type"]')
+        .getAttribute('modelvalue'),
+    ).toBe('number')
+    expect(root.textContent).toContain('No Lead field matches “Budget”')
+
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    )
+    await nextTick()
+    const added = root.querySelector('[data-key^="new-"]')
+    expect(added.getAttribute('aria-pressed')).toBe('true')
+    expect(added.textContent).toContain('Number')
+  })
+})

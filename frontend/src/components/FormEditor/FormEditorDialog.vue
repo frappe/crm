@@ -141,7 +141,7 @@ import {
 } from './formModel'
 import { isMobileView } from '@/composables/settings'
 import { BottomSheet, Button, Dialog } from 'frappe-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 /*
  * The form editor: the form as visitors see it in a card, and the settings of
@@ -199,6 +199,7 @@ function add({ section, field, label, type }) {
   const row = field ? { ...field } : newField(label, type)
   addToForm(work.value, row, section)
   select({ kind: 'field', key: row.key })
+  nextTick(() => document.querySelector(`[data-key="${row.key}"]`)?.focus())
 }
 
 function remove(key) {
