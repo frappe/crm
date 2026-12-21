@@ -59,7 +59,12 @@ export function useRecordActivities(doctype, name, socket) {
       ...getOlderPagedRows(timeline.data, response),
     ],
     onSuccess: (response) => {
+      // once paged to the end, a reload's first page says "more" again
+      const isPagedToEnd =
+        !pagedSources.hasMoreEmails.value &&
+        hasOlderOwnEmails(timeline.data, response)
       applyFirstPage(pagedSources, response)
+      if (isPagedToEnd) pagedSources.hasMoreEmails.value = false
       lentEmails.applyFirstPage(response)
     },
   })
@@ -141,6 +146,14 @@ export function getOlderPagedRows(rows, response) {
     if (row.type !== 'email') return true
     return Boolean(response.has_more_emails && row.timestamp < oldestEmail)
   })
+}
+
+/** Whether the rows hold the record's own emails from pages older than the response's first page. */
+export function hasOlderOwnEmails(rows, response) {
+  const keys = new Set(response.activities.map((row) => row.key))
+  return (rows || []).some(
+    (row) => row.type === 'email' && !isLentEmail(row) && !keys.has(row.key),
+  )
 }
 
 /** The CRM Tasks of a record's open timeline, as its task rows carry them. */

@@ -6,7 +6,7 @@
       :class="isPhone ? 'px-3' : 'px-5'"
       :style="{ paddingBottom: `${bottomInset || 24}px` }"
     >
-      <!-- the fold's look: older emails are still on the server -->
+      <!-- the "N more" fold's look, while the server holds older emails -->
       <Button
         v-if="older?.hasMore"
         variant="ghost"
@@ -164,22 +164,28 @@ onBeforeUnmount(() => clearTimeout(settle))
 
 // a page of older emails shows in full. A click leaves the view at the top,
 // on the oldest; scrolling up keeps the card the user reads where it was
-let loadedKeys = null
-let anchor = null
-function loadOlder({ keepPlace = false } = {}) {
+let oldest = null
+let keepPlace = false
+function loadOlder({ keepView = false } = {}) {
   if (!props.older?.hasMore || props.older.isLoading) return
-  loadedKeys = new Set(props.emails.map((email) => email.key))
-  anchor = keepPlace ? getTopCard() : null
+  oldest = props.emails.reduce(
+    (min, email) => (email.timestamp < min ? email.timestamp : min),
+    props.emails[0]?.timestamp || '',
+  )
+  keepPlace = keepView
   props.older.fetch()
 }
 watch(
   () => props.older?.isLoading,
   async (isLoading) => {
-    if (isLoading || !loadedKeys) return
+    if (isLoading || oldest === null) return
+    // an email that came in meanwhile is newer: only the older page shows in full
     props.emails
-      .filter((email) => !loadedKeys.has(email.key))
+      .filter((email) => email.timestamp < oldest)
       .forEach((email) => expanded.add(email.key))
-    loadedKeys = null
+    oldest = null
+    // the page has not drawn yet: where the user reads now is the place to keep
+    const anchor = keepPlace ? getTopCard() : null
     await nextTick()
     const card = anchor && findCard(anchor.key)
     if (card)
@@ -214,7 +220,7 @@ let lastScrollTop = 0
 function onScroll(event) {
   const { scrollTop } = event.target
   if (scrollTop < lastScrollTop && scrollTop <= NEAR_TOP_PX)
-    loadOlder({ keepPlace: true })
+    loadOlder({ keepView: true })
   lastScrollTop = scrollTop
 }
 onMounted(() =>

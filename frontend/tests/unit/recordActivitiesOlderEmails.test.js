@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, reactive, ref } from 'vue'
 
 const history = reactive({
@@ -8,7 +8,8 @@ const history = reactive({
   isPagedRow: () => false,
 })
 vi.mock('frappe-ui', () => ({
-  call: vi.fn(),
+  // a lent page that never lands keeps its paging loading
+  call: vi.fn(() => new Promise(() => {})),
   createResource: (options) => ({ data: null, reload: vi.fn(), options }),
   getCachedResource: vi.fn(),
   toast: { error: vi.fn() },
@@ -29,9 +30,13 @@ vi.mock('@framework/ui/components/ActivityTimeline/pagination', () => ({
 }))
 vi.mock('@framework/ui/socket', () => ({ subscribeToDoc: () => () => {} }))
 
-import { useRecordActivities } from '@/data/recordActivities'
+import { hasOlderOwnEmails, useRecordActivities } from '@/data/recordActivities'
+
+const email = (key, extra = {}) => ({ type: 'email', key, ...extra })
+const lead = { doctype: 'CRM Lead', name: 'CRM-LEAD-1' }
 
 let visits = 0
+let apps = []
 function visit(response) {
   let activities
   const Page = defineComponent({
@@ -40,30 +45,74 @@ function visit(response) {
       return () => null
     },
   })
-  createApp(Page).mount(document.createElement('div'))
+  const app = createApp(Page)
+  app.mount(document.createElement('div'))
+  apps.push(app)
   activities.timeline.options.onSuccess({ activities: [], ...response })
-  return activities.olderEmails
+  return activities
 }
+
+beforeEach(() => {
+  history.isFetchingNextPage = false
+  history.fetchNextPage.mockClear()
+})
+afterEach(() => {
+  apps.forEach((app) => app.unmount())
+  apps = []
+})
 
 describe("useRecordActivities' olderEmails", () => {
   it('has more while the record has older emails of its own', () => {
-    expect(visit({ has_more_emails: true }).hasMore).toBe(true)
+    expect(visit({ has_more_emails: true }).olderEmails.hasMore).toBe(true)
   })
 
   it('has more while a lending record has older emails', () => {
-    const lead = { doctype: 'CRM Lead', name: 'CRM-LEAD-1' }
-    expect(visit({ more_emails_from: [lead] }).hasMore).toBe(true)
+    expect(visit({ more_emails_from: [lead] }).olderEmails.hasMore).toBe(true)
   })
 
   it('has none when only older milestones are left', () => {
-    expect(visit({ has_more_milestones: true }).hasMore).toBe(false)
+    expect(visit({ has_more_milestones: true }).olderEmails.hasMore).toBe(false)
   })
 
   it('fetches through the history paging and shows its loading', () => {
-    const older = visit({ has_more_emails: true })
-    older.fetch()
+    const { olderEmails } = visit({ has_more_emails: true })
+    olderEmails.fetch()
     expect(history.fetchNextPage).toHaveBeenCalled()
     history.isFetchingNextPage = true
-    expect(older.isLoading).toBe(true)
+    expect(olderEmails.isLoading).toBe(true)
+  })
+
+  it("shows the loading of a lending record's page", () => {
+    const { olderEmails, timeline } = visit({ more_emails_from: [lead] })
+    timeline.data = []
+    olderEmails.fetch()
+    expect(olderEmails.isLoading).toBe(true)
+  })
+
+  it('stays without more after a reload once paged to the end', () => {
+    const { olderEmails, timeline } = visit({
+      activities: [email('e3')],
+      has_more_emails: false,
+    })
+    // the older page is loaded, and the reload's first page says "more"
+    timeline.data = [email('e3'), email('e4'), email('e1')]
+    timeline.options.onSuccess({
+      activities: [email('e3'), email('e4')],
+      has_more_emails: true,
+    })
+    expect(olderEmails.hasMore).toBe(false)
+  })
+})
+
+describe('hasOlderOwnEmails', () => {
+  const response = { activities: [email('e3')] }
+
+  it('finds own emails from older pages', () => {
+    expect(hasOlderOwnEmails([email('e3'), email('e1')], response)).toBe(true)
+  })
+
+  it('leaves out the first page and lent emails', () => {
+    const lent = email('l1', { from_record: lead })
+    expect(hasOlderOwnEmails([email('e3'), lent], response)).toBe(false)
   })
 })
