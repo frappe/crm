@@ -86,7 +86,7 @@ import { useRoute, useRouter } from 'vue-router'
 const emit = defineEmits(['flow'])
 const router = useRouter()
 
-// the Flow-led setup's first System Manager can go back to its welcome
+// a System Manager who may use the Flow-led setup can go back to its welcome
 const canUseFlow = Boolean(window.flow_setup_eligible)
 const reopening = ref(false)
 

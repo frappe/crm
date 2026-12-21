@@ -12,7 +12,8 @@ from crm.demo.data import add_demo_data, get_demo_data_state
 def get_setup_status() -> dict:
 	"""Return the first-run setup state and what it has made so far.
 
-	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session,
+	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session (the setup
+	chat's Flow session when it is the user's own, else null),
 	setup_steps ({step: done, skipped or off: a lead channel not picked}), setup_left (steps still
 	to do: unanswered, or put off and not done elsewhere), flow_setup_eligible, suggested_website (the domain
 	of the user's email, empty for free mail), brand (brand_name, brand_logo, favicon),
@@ -24,7 +25,8 @@ def get_setup_status() -> dict:
 	the Won and Lost ones last), lead_sources and lost_reasons (name, records: leads and deals that
 	pick it, locked: why it cannot be removed or null, fixed: it cannot be renamed either),
 	sample_data (none, creating, ready or failed) and sample_records (leads, deals: the sample ones
-	still in the CRM). Lists hold at most 50 rows; deal_stages 52, lead_statuses 100.
+	still in the CRM), has_restart_page (a published test page at /restart-setup-testing that
+	restarts setup). Lists hold at most 50 rows; deal_stages 52, lead_statuses 100.
 	Sample data's users are not in users. Needs System Manager.
 	"""
 	frappe.only_for("System Manager")
@@ -32,7 +34,19 @@ def get_setup_status() -> dict:
 		**get_overview(),
 		"flow_setup_eligible": is_flow_setup_eligible(),
 		"suggested_website": get_suggested_website(),
+		"has_restart_page": has_restart_page(),
 	}
+
+
+RESTART_PAGE = "restart-setup-testing"
+
+
+def has_restart_page() -> bool:
+	"""The site keeps the test page that restarts setup. Read here, not by the page: a System
+	Manager without Website Manager cannot read Web Page."""
+	if "System Manager" not in frappe.get_roles():
+		return False
+	return bool(frappe.db.exists("Web Page", {"route": RESTART_PAGE, "published": 1}))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -86,7 +100,7 @@ def set_step(step: Step, status: StepStatus) -> dict:
 def complete_setup(skip: bool = False) -> dict:
 	"""Finish setup for the site; returns the setup state.
 
-	The first admin can still reopen the setup chat from Home for steps left (setup_left).
+	System Managers can still reopen the setup chat from Home for steps left (setup_left).
 	skip: "Skip for now" on the Flow welcome: setup ends on the Flow path with every step left.
 	Needs a user who may see the Flow-led setup.
 	"""
