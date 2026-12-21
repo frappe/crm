@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, createApp, defineComponent, h, nextTick, reactive } from 'vue'
+import {
+  computed,
+  createApp,
+  defineComponent,
+  h,
+  nextTick,
+  reactive,
+} from 'vue'
 
 vi.mock('frappe-ui', () => ({
   Button: defineComponent({
@@ -20,7 +27,10 @@ vi.mock('frappe-ui', () => ({
     },
   }),
   Dropdown: defineComponent({
-    setup: (_, { slots }) => () => h('div', slots.default?.()),
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('div', slots.default?.()),
   }),
   useColorScheme: () => ({
     resolvedColorScheme: computed(() => 'light'),
@@ -28,7 +38,9 @@ vi.mock('frappe-ui', () => ({
   }),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('@/components/BrandLogo.vue', () => ({ default: defineComponent(() => () => h('i')) }))
+vi.mock('@/components/BrandLogo.vue', () => ({
+  default: defineComponent(() => () => h('i')),
+}))
 
 const { default: FlowSetupHeader } = await import(
   '@/components/FlowSetup/FlowSetupHeader.vue'
@@ -59,7 +71,9 @@ async function mountHeader(switches, open) {
   app.mount(root)
   await nextTick()
   const step = (label) =>
-    [...root.querySelectorAll('nav button')].find((b) => b.textContent === label)
+    [...root.querySelectorAll('nav button')].find(
+      (b) => b.textContent === label,
+    )
   return { setup, step }
 }
 
