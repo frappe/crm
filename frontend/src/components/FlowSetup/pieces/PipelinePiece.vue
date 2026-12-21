@@ -45,7 +45,7 @@
               >
                 <TextInput
                   variant="ghost"
-                  class="fill-part -ms-2 min-w-0 flex-1 rounded-4 border border-transparent focus-within:border-outline-gray-4 focus-within:shadow-sm"
+                  class="fill-part -ms-[9px] min-w-0 flex-1 rounded-4 border border-transparent focus-within:border-outline-gray-4 focus-within:shadow-sm"
                   :class="editingId !== chip.id && 'pointer-events-none'"
                   :model-value="chip.label"
                   :placeholder="__('Stage name')"
@@ -109,7 +109,7 @@
       </span>
       <span
         v-if="savedCurrency"
-        class="flex items-center gap-1.5 text-base text-ink-gray-8"
+        class="flex items-center gap-2 text-base text-ink-gray-8"
       >
         <span class="lucide-lock size-4 text-ink-gray-5" aria-hidden="true" />
         {{ savedCurrency }}
@@ -358,11 +358,16 @@ async function add() {
   focusChip(chip)
 }
 
-function shift(from, to) {
+/* Moving a row in the DOM blurs its field, so a keyboard move focuses it again. */
+async function shift(from, to, refocus = false) {
   const list = getMovedChips(chips.value, from, to)
   if (!list) return
+  const chip = chips.value[from]
   chips.value = list
   edited()
+  if (!refocus) return
+  await nextTick()
+  focusChip(chip)
 }
 
 function onKey(event, chip, index) {
@@ -371,10 +376,10 @@ function onKey(event, chip, index) {
     remove(chip)
   else if (event.altKey && event.key === 'ArrowUp') {
     event.preventDefault()
-    shift(index, index - 1)
+    shift(index, index - 1, true)
   } else if (event.altKey && event.key === 'ArrowDown') {
     event.preventDefault()
-    shift(index, index + 1)
+    shift(index, index + 1, true)
   }
 }
 
