@@ -8,7 +8,8 @@
       <Button
         variant="solid"
         :label="__('Open your CRM')"
-        :loading="state.busy"
+        :loading="state.busy && !state.removingSamples"
+        :disabled="state.removingSamples"
         @click="setup.openCrm()"
       />
     </div>
