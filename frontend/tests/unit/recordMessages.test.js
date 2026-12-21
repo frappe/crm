@@ -5,9 +5,8 @@ const controller = reactive({ messages: [] })
 const useMessages = vi.fn()
 vi.mock('@/composables/whatsapp', () => ({ whatsappEnabled: { value: true } }))
 
-const { getReplyRecipient, useRecordMessages } = await import(
-  '@/composables/recordMessages'
-)
+const recordMessages = await import('@/composables/recordMessages')
+const { getReplyRecipient, useRecordMessages } = recordMessages
 
 const incoming = (to) => ({ direction: 'Incoming', to })
 const outgoing = (to) => ({ direction: 'Outgoing', to })
@@ -74,5 +73,80 @@ describe('useRecordMessages', () => {
     await nextTick()
 
     expect(options.to()).toBe('PROFILE-A')
+  })
+})
+
+describe('getWriterName', () => {
+  const { getWriterName, getWriterPerson } = recordMessages
+  const ravi = { full_name: 'Ravi Kulkarni', phones: ['+91 99300 44551'] }
+  const people = {
+    find: ({ phone }) => (phone.endsWith('44551') ? ravi : null),
+  }
+  const writer = (fields) => ({ direction: 'Incoming', to: 'P', ...fields })
+
+  it("names the record's person whose number wrote", () => {
+    const message = writer({
+      sender_name: 'Ravi K',
+      sender_phone: '+919930044551',
+    })
+    expect(getWriterPerson(message, people)).toBe(ravi)
+    expect(getWriterName(message, people)).toBe('Ravi Kulkarni')
+  })
+
+  it('falls back to the WhatsApp name, then the number', () => {
+    const named = writer({
+      sender_name: 'Priya',
+      sender_phone: '+919820012345',
+    })
+    expect(getWriterPerson(named, people)).toBeNull()
+    expect(getWriterName(named, people)).toBe('Priya')
+    expect(
+      getWriterName(writer({ sender_phone: '+919820012345' }), people),
+    ).toBe('+91 98200 12345')
+  })
+
+  it('names nothing on a message from an older server without the writer', () => {
+    expect(getWriterPerson(writer({}), people)).toBeNull()
+    expect(getWriterName(writer({}), people)).toBe('')
+  })
+})
+
+describe('getWriterAvatar', () => {
+  const { getWriterAvatar } = recordMessages
+  const ravi = {
+    full_name: 'Ravi Kulkarni',
+    image: '/files/ravi.png',
+    phones: ['+91 99300 44551'],
+  }
+  const people = {
+    find: ({ phone }) => (phone.endsWith('44551') ? ravi : null),
+  }
+  const writer = (fields) => ({ direction: 'Incoming', to: 'P', ...fields })
+
+  it("shows the record's person's photo and name", () => {
+    const message = writer({
+      sender_name: 'Ravi K',
+      sender_phone: '+919930044551',
+    })
+    expect(getWriterAvatar(message, people)).toEqual({
+      label: 'Ravi Kulkarni',
+      image: '/files/ravi.png',
+    })
+  })
+
+  it('uses the WhatsApp name, and nothing for a bare number', () => {
+    const named = writer({
+      sender_name: 'Priya',
+      sender_phone: '+919820012345',
+    })
+    expect(getWriterAvatar(named, people)).toEqual({
+      label: 'Priya',
+      image: undefined,
+    })
+    const bare = writer({ sender_phone: '+919811122233' })
+    expect(getWriterAvatar(bare, people)).toEqual({
+      label: '',
+      image: undefined,
+    })
   })
 })

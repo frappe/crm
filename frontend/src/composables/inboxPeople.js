@@ -5,7 +5,7 @@ import { computed, inject, provide, shallowRef } from 'vue'
 const PEOPLE = Symbol('inboxPeople')
 
 /**
- * Gives the Inbox pane's hover cards the open record's people: the lead
+ * Gives the Inbox pane's hover cards, and a record's WhatsApp tab, the open record's people: the lead
  * itself, or the deal's contacts, which load when the first card opens, and
  * the deal itself.
  * `doc` is the record's document, a computed.
@@ -23,14 +23,16 @@ export function provideRecordPeople(record, doc) {
     return [...rows.map((row) => contactPerson(row, doc.value)), own]
   })
 
-  provide(PEOPLE, {
+  const recordPeople = {
     load() {
       if (isDeal && !contacts.value)
         contacts.value = useDealContacts(record.name).contacts
     },
     /** The person `{ contact, label, email, phone }` stands for, or null. */
     find: (who) => findPerson(people.value, who),
-  })
+  }
+  provide(PEOPLE, recordPeople)
+  return recordPeople
 }
 
 /** The pane's people, or null outside the pane. */
