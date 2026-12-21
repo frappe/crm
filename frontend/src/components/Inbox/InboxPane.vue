@@ -220,7 +220,7 @@
           class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
         >
           <UserAvatar :user="item.user" size="sm" class="shrink-0" hideStatus />
-          <span class="truncate">{{ users.getUserLabel(item.user) }}</span>
+          <span class="truncate"><PersonHoverCard :user="item.user" /></span>
         </div>
         <InboxSnooze
           v-if="isOwn"
