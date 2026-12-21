@@ -1,6 +1,7 @@
 import json
 
 import frappe
+from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.telemetry import capture
 
 DEMO_STATE_KEY = "crm_demo_data_created"
@@ -12,6 +13,7 @@ DEMO_ACTIVITIES_KEY = "crm_demo_activities"
 DEMO_DEALS_KEY = "crm_demo_deals"
 DEMO_HOME_KEY = "crm_demo_home"
 DEMO_DISCARDED_KEY = "crm_demo_data_discarded"
+DEMO_FAILED_KEY = "crm_demo_data_failed"
 DEMO_JOB_ID = "crm_demo_data"
 
 
@@ -19,7 +21,43 @@ def queue_demo_data():
 	"""Create demo data in the background, unless it exists or the user replaced it with their own."""
 	if frappe.db.get_default(DEMO_STATE_KEY) or frappe.db.get_default(DEMO_DISCARDED_KEY):
 		return
-	frappe.enqueue(create_demo_data_in_background, queue="long", job_id=DEMO_JOB_ID, deduplicate=True)
+	# after commit: the job reads the flags this request changed
+	frappe.enqueue(
+		create_demo_data_in_background,
+		queue="long",
+		job_id=DEMO_JOB_ID,
+		deduplicate=True,
+		enqueue_after_commit=True,
+	)
+
+
+def add_demo_data():
+	"""Queue demo data the user asked for, also after it was discarded or a run failed."""
+	frappe.db.set_default(DEMO_DISCARDED_KEY, None)
+	frappe.db.set_default(DEMO_FAILED_KEY, None)
+	queue_demo_data()
+
+
+def get_demo_data_state() -> str:
+	"""ready, creating (the job is queued or running), failed (the last run) or none."""
+	if frappe.db.get_default(DEMO_STATE_KEY):
+		return "ready"
+	if is_job_enqueued(DEMO_JOB_ID):
+		return "creating"
+	if frappe.db.get_default(DEMO_FAILED_KEY):
+		return "failed"
+	return "none"
+
+
+def count_demo_records() -> dict:
+	"""How many demo leads and deals are still in the CRM."""
+	lead_names = json.loads(frappe.db.get_default(DEMO_LEADS_KEY) or "[]")
+	deal_data = json.loads(frappe.db.get_default(DEMO_DEALS_KEY) or "{}")
+	deal_names = deal_data.get("deals", []) if isinstance(deal_data, dict) else []
+	return {
+		"leads": frappe.db.count("CRM Lead", {"name": ["in", lead_names]}) if lead_names else 0,
+		"deals": frappe.db.count("CRM Deal", {"name": ["in", deal_names]}) if deal_names else 0,
+	}
 
 
 def create_demo_data(_args: dict | None = None):
@@ -64,7 +102,15 @@ def create_demo_data(_args: dict | None = None):
 
 
 def create_demo_data_in_background():
-	create_demo_data()
+	try:
+		create_demo_data()
+	except Exception:
+		# none of a half-made run stays; the setup chat shows Try again
+		frappe.db.rollback()
+		frappe.db.set_default(DEMO_FAILED_KEY, "1")
+		frappe.db.commit()  # nosemgrep
+		frappe.publish_realtime("crm_demo_data_failed", user=frappe.session.user)
+		raise
 	frappe.db.commit()  # discard_demo_data reads the state key from another request  # nosemgrep
 	# the user may have imported their own leads while this was running
 	if _get_committed_default(DEMO_DISCARDED_KEY):

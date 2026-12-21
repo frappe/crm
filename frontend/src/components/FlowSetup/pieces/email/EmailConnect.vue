@@ -17,10 +17,15 @@
         {{ __('How to turn it on') }}
       </a>
     </div>
-    <ErrorMessage v-if="piece.error" :message="piece.error" />
+    <ErrorMessage
+      v-if="piece.error"
+      :class="!failure && 'mt-2.5'"
+      :message="piece.error"
+    />
     <div
+      v-if="oneClickButtons.length"
       class="flex flex-wrap items-center gap-2"
-      :class="{ 'mt-5': failure || piece.error }"
+      :class="failure || piece.error ? 'mt-5' : 'mt-2.5'"
     >
       <Button
         v-for="button in oneClickButtons"
@@ -39,6 +44,8 @@
           />
         </template>
       </Button>
+    </div>
+    <PieceActions class="mt-5">
       <Button
         variant="ghost"
         :label="__('Use another email')"
@@ -58,11 +65,12 @@
         :disabled="isBusy"
         @click="email.skip()"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import { emailIcon } from '@/components/Settings/emailConfig'
 import { Button, ErrorMessage } from 'frappe-ui'
 import { computed, inject } from 'vue'

@@ -12,9 +12,10 @@
         )
       }}
     </p>
+    <!-- one solid button on screen: an open piece still saves, so its button stays the primary one -->
     <div class="mt-4 flex flex-wrap items-center gap-2">
       <Button
-        variant="solid"
+        :variant="state.open ? 'subtle' : 'solid'"
         icon-left="lucide-rotate-cw"
         :label="__('Try again')"
         @click="setup.tryAgain()"

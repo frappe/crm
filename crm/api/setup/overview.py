@@ -4,9 +4,12 @@ import frappe
 
 from crm.api.me import CRM_ALLOWED_ROLES
 from crm.api.settings import web_forms
+from crm.api.setup.choice_lists import LISTS, get_choice_lists, get_rows
 from crm.api.setup.deal_stages import get_currency, get_deal_stages
 from crm.api.setup.progress import SetupProgress
 from crm.api.setup.website import get_suggested_website
+from crm.demo.data import count_demo_records, get_demo_data_state
+from crm.demo.users import demo_user_ids
 
 ROWS_LIMIT = 50
 OPEN_STATUS_TYPES = ("Open", "Ongoing", "On Hold")
@@ -26,6 +29,9 @@ def get_overview() -> dict:
 		"unowned_leads": count_unowned_leads(),
 		"deal_stages": get_deal_stages(),
 		"currency": get_currency(),
+		**get_choice_lists(),
+		"sample_data": get_demo_data_state(),
+		"sample_records": count_demo_records(),
 	}
 
 
@@ -42,6 +48,7 @@ def get_step_overview(step: str) -> dict:
 			"unowned_leads": count_unowned_leads(),
 		},
 		"pipeline": lambda: {"deal_stages": get_deal_stages(), "currency": get_currency()},
+		**{config.key: lambda config=config: {config.key: get_rows(config)} for config in LISTS},
 	}
 	part = parts.get(step)
 	return {"setup_steps": SetupProgress().steps, **(part() if part else {})}
@@ -76,7 +83,7 @@ def get_forms() -> list[dict]:
 
 
 def get_users() -> list[dict]:
-	"""The enabled users with a CRM role, each with their highest one."""
+	"""The enabled users with a CRM role, each with their highest one. Sample data's users are left out."""
 	rows = frappe.get_all(
 		"Has Role",
 		filters={"parenttype": "User", "role": ["in", CRM_ALLOWED_ROLES]},
@@ -87,7 +94,10 @@ def get_users() -> list[dict]:
 		roles_by_user.setdefault(row.parent, set()).add(row.role)
 	users = frappe.get_all(
 		"User",
-		filters={"enabled": 1, "name": ["in", list(set(roles_by_user) - {"Administrator"}) or [""]]},
+		filters={
+			"enabled": 1,
+			"name": ["in", list(set(roles_by_user) - {"Administrator", *demo_user_ids().values()}) or [""]],
+		},
 		fields=["name", "full_name"],
 		order_by="creation asc",
 		limit=ROWS_LIMIT,

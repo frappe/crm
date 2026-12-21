@@ -14,6 +14,7 @@ vi.mock('@framework/ui/experimental/List', async () => {
             { 'data-slot': 'list-header' },
             props.columns.map((column) => h('span', column.label)),
           ),
+          ...(props.rows.length ? [] : [slots.empty?.()]),
           ...props.rows.map((row) =>
             h(
               'div',
@@ -34,11 +35,23 @@ vi.mock('@/components/ListViews/EmptyState.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return {
     default: defineComponent({
-      props: ['title', 'description', 'docsLink', 'importDoctype', 'onCreate'],
+      props: [
+        'name',
+        'icon',
+        'title',
+        'description',
+        'docsLink',
+        'importDoctype',
+        'onCreate',
+        'top',
+      ],
       setup: (props) => () =>
-        h('div', { 'data-slot': 'empty-state' }, [
+        h('div', { 'data-slot': 'empty-state', 'data-top': props.top }, [
           h('span', { 'data-test': 'title' }, props.title),
+          h('span', { 'data-test': 'description' }, props.description),
+          h('span', { 'data-test': 'docs' }, props.docsLink),
           h('span', { 'data-test': 'import' }, props.importDoctype),
+          h('span', { 'data-test': 'create' }, String(!!props.onCreate)),
         ]),
     }),
   }
@@ -87,10 +100,7 @@ const {
 const { getFormFields } = await import(
   '@/components/FlowSetup/preview/previewForm'
 )
-const { hasLeadRows } = await import(
-  '@/components/FlowSetup/preview/previewRows'
-)
-const { COLUMNS, REGIONS, getEmptyRegionKey } = await import(
+const { COLUMNS, REGIONS, getRegionKey } = await import(
   '@/components/FlowSetup/preview/previewCamera'
 )
 const PreviewLeads = (
@@ -146,17 +156,11 @@ describe('the preview list, as the real Leads list draws it', () => {
     expect(REGIONS.ready.w).toBe(240 + REGIONS.owners.w - 48)
   })
 
-  it('frames the whole page while the list is empty', () => {
-    const preview = { leads: [], channels: [], owners: null }
-    expect(hasLeadRows(preview, 'rows')).toBe(false)
-    expect(getEmptyRegionKey('rows')).toBe('page')
-    expect(REGIONS.page.w).toBeUndefined()
-    // the whole page at 1:1, laid out only as wide as the part left of the right fade
-    expect(REGIONS.page).toMatchObject({ zoom: 1, fill: true })
-    // a picked channel or the owner rule draws draft rows; the team keeps its menu
-    expect(hasLeadRows({ ...preview, channels: ['email'] }, 'rows')).toBe(true)
-    expect(hasLeadRows(preview, 'owners')).toBe(true)
-    expect(getEmptyRegionKey('team')).toBe('team')
+  it('keeps the rows framing while the list is empty', () => {
+    // no whole-page region: an empty list keeps its column titles, with the Leads empty state under them
+    expect(REGIONS.page).toBeUndefined()
+    expect(getRegionKey('channels')).toBe('rows')
+    expect(getRegionKey('import')).toBe('rows')
   })
 
   it('offers the quick filters the install gives CRM Lead', () => {
@@ -238,16 +242,63 @@ describe('GenericCell, fed a preview row', () => {
 })
 
 describe('PreviewLeads', () => {
-  it('shows the real empty state when there are no leads', () => {
+  it("keeps the column titles with no leads, and shows the Leads page's own empty state under them", () => {
     const root = mount(PreviewLeads, { rows: [] })
-    expect(root.querySelector('[data-slot="list"]')).toBeNull()
-    expect(root.querySelector('[data-test="title"]').textContent).toBe(
-      'No leads yet',
+    const list = root.querySelector('[data-slot="list"]')
+    expect(list.querySelector('[data-slot="list-header"]').textContent).toBe(
+      'Full NameSourceAssigned ToStatusOrganization',
     )
-    expect(root.querySelector('[data-test="import"]').textContent).toBe(
-      'CRM Lead',
+    const state = root.querySelector('[data-slot="empty-state"]')
+    const text = (test) =>
+      state.querySelector(`[data-test="${test}"]`).textContent
+    expect(text('title')).toBe('No leads yet')
+    expect(text('description')).toBe(
+      'A lead is someone who might buy from you.',
     )
+    expect(text('docs')).toBe('https://docs.frappe.io/crm/lead')
+    // Create and Import, as the real page offers them
+    expect(text('import')).toBe('CRM Lead')
+    expect(text('create')).toBe('true')
+    expect(root.querySelector('[data-slot="list-row"]')).toBeNull()
+    // no footer counts under an empty list
+    expect(root.textContent).not.toContain('of 0')
     expect(root.querySelector('nav').textContent).toBe('Leads / List')
+  })
+
+  it('lays the empty state out as the real Leads page: down the whole body, at its default top', () => {
+    const state = mount(PreviewLeads, { rows: [] }).querySelector(
+      '[data-slot="empty-state"]',
+    )
+    expect(state.parentElement.className).toBe(
+      'absolute inset-y-0 start-0 flex',
+    )
+    expect(state.parentElement.style.width).toBe('100%')
+    expect(state.dataset.top).toBeUndefined()
+  })
+
+  it('centres the empty state across the window, not the part on screen', async () => {
+    // the list is 1000px wide, drawn at half size from 100px; the window runs from 76px to 476px
+    const frame = document.createElement('div')
+    frame.className = 'setup-preview-open'
+    frame.getBoundingClientRect = () => ({ left: 76, right: 476, width: 400 })
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(1000),
+      vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ left: 100, right: 600, width: 500 }),
+    ]
+    const root = document.createElement('div')
+    frame.append(root)
+    app = createApp({ render: () => h(PreviewLeads, { rows: [] }) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await nextTick()
+    const span = root.querySelector('[data-slot="empty-state"]').parentElement
+    expect(span.style.insetInlineStart).toBe('-48px')
+    expect(span.style.width).toBe('800px')
+    spies.forEach((spy) => spy.mockRestore())
   })
 
   it('draws the rows in the kit list, with the welcome story targets', async () => {

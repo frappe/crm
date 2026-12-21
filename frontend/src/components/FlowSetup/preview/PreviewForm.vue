@@ -15,12 +15,14 @@
     </div>
   </div>
 
-  <!-- the public page at /crm-form/<route>: crm_form.html's page and card, held at the left so the card stays clear of the window's faded edge -->
-  <div v-else class="h-full bg-surface-gray-2 px-4 pt-12">
-    <div
-      class="w-[560px] max-w-full rounded-[14px] border border-outline-gray-2 bg-surface-base px-7 pb-[26px] pt-7 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_rgba(0,0,0,0.05)]"
-    >
-      <PreviewFormBody :form />
+  <!-- the public page at /crm-form/<route>: crm_form.html's page and card, centred in the part of the window left of its faded edge (`lane`) -->
+  <div v-else class="h-full bg-surface-gray-2 pt-12">
+    <div class="px-4" :style="lane > 0 ? { width: `${lane}px` } : null">
+      <div
+        class="mx-auto w-[560px] max-w-full rounded-[14px] border border-outline-gray-2 bg-surface-base px-7 pb-[26px] pt-7 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_rgba(0,0,0,0.05)]"
+      >
+        <PreviewFormBody :form />
+      </div>
     </div>
   </div>
 </template>
@@ -34,5 +36,7 @@ defineProps({
   brand: { type: Object, required: true },
   /** The site the form is embedded on; unset shows the public page. */
   site: { type: String, default: '' },
+  /** How wide the part of the window left of its fade is, in the page's pixels: the card centres in it. */
+  lane: { type: Number, default: 0 },
 })
 </script>

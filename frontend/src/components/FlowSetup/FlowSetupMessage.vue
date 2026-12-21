@@ -28,6 +28,8 @@
       aria-hidden="true"
     />
     <span class="min-w-0">{{ message.text }}</span>
+    <!-- a sub-step's Change, or its Changing badge -->
+    <slot name="end" />
   </div>
 </template>
 

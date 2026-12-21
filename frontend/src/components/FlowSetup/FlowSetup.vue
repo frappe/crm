@@ -1,12 +1,11 @@
 <template>
   <div class="h-screen overflow-hidden bg-surface-base">
-    <FlowSetupWelcome v-if="state.phase === 'welcome'">
+    <FlowSetupWelcome v-if="state.phase === 'welcome'" :style="leave.page">
       <template #window="{ story, forward }">
         <FlowSetupPreview
           welcome
           :story
           :forward
-          :site="suggestedSite"
           @place="arriveFrom = $event"
         />
       </template>
@@ -29,7 +28,6 @@
         <FlowSetupPreview
           class="min-w-0 flex-1"
           :arrive-from="arriveFrom"
-          :site="suggestedSite"
           :expanded="expanded"
           :reach
           @expanded="openHome"
@@ -62,6 +60,7 @@ import {
   returnToConnector,
 } from '@/components/Setup/handOver'
 import { useDemoData } from '@/composables/demoData'
+import { globalStore } from '@/stores/global'
 import { usePreferredReducedMotion, useWindowSize } from '@vueuse/core'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
@@ -70,11 +69,14 @@ import { useRouter } from 'vue-router'
 const emit = defineEmits(['guided', 'welcome'])
 
 const { isDemoDataCreated } = useDemoData()
+const { $socket } = globalStore()
 const setup = createFlowSetup({
   onGuided: (step) => emit('guided', step),
   onWelcome: () => emit('welcome'),
   hasSampleData: isDemoDataCreated,
+  socket: $socket,
 })
+onBeforeUnmount(setup.dispose)
 const { state } = setup
 provide('flowSetup', setup)
 provide('setupPreview', setup.setupPreview)
@@ -93,13 +95,12 @@ const slow = ref(false)
 // the welcome window's place: the preview pane's window glides in from there
 const arriveFrom = ref(null)
 // the website the welcome story reads: the one guessed from the user's email
-const suggestedSite = computed(() => setup.status.data?.suggested_website || '')
 const slowTimer = setTimeout(() => (slow.value = true), 400)
 
 /*
  * "Open your CRM": the chat slides out to the left while the preview window
  * grows into the CRM at 1:1; its `expanded` event opens Home, loaded meanwhile.
- * Reduced motion fades the page out instead.
+ * Reduced motion, and "Skip for now" on the welcome, fade the page out instead.
  */
 const router = useRouter()
 const motion = usePreferredReducedMotion()
@@ -114,7 +115,7 @@ watch(
   (opening) => {
     if (!opening || returnToConnector()) return
     shellReady = preloadHome()
-    if (motion.value === 'reduce') return fadeOut()
+    if (isFaded()) return fadeOut()
     leaving.value = true
     expanded.value = true
   },
@@ -129,7 +130,7 @@ async function fadeOut() {
 
 const leave = computed(() => {
   if (!leaving.value) return {}
-  if (motion.value === 'reduce') {
+  if (isFaded()) {
     return { page: { opacity: 0, transition: 'opacity 200ms ease-out' } }
   }
   const faded = { opacity: 0, transition: LEAVE }
@@ -155,6 +156,10 @@ const chatInset = computed(() => {
         : ['margin', 'padding'].map((side) => `${side} ${EASE}`).join(', '),
   }
 })
+
+function isFaded() {
+  return motion.value === 'reduce' || state.phase === 'welcome'
+}
 
 function openHome() {
   return openHomeAfter(router, shellReady)

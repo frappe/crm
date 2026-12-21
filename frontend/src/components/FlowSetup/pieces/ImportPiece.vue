@@ -1,6 +1,6 @@
 <template>
   <div
-    class="-mx-2 rounded-6 px-2 pb-2 pt-4 transition-colors duration-200 motion-reduce:transition-none"
+    class="-mx-3 -mb-3 mt-1.5 rounded-6 px-3 pb-3 transition-colors duration-200 motion-reduce:transition-none"
     :class="{ 'bg-surface-gray-2': dragging }"
     @dragenter.prevent="onDragEnter"
     @dragover.prevent
@@ -34,7 +34,7 @@
           :value="upload.progress.value"
         />
       </div>
-      <div class="mt-5 flex flex-wrap items-center gap-2">
+      <PieceActions class="mt-5">
         <Button
           ref="chooseButton"
           variant="solid"
@@ -45,11 +45,18 @@
           @click="chooseFile"
         />
         <Button
-          v-if="state.open?.change"
+          v-if="isOffer"
+          variant="ghost"
+          :label="__('Not now')"
+          :disabled="isWorking"
+          @click="notNow"
+        />
+        <Button
+          v-else-if="state.open?.change"
           variant="ghost"
           :label="__('Keep it as it was')"
           :disabled="isWorking"
-          @click="keep"
+          @click="setup.cancelChange()"
         />
         <Button
           v-else
@@ -62,7 +69,7 @@
         <span v-if="error" class="ms-auto text-base text-ink-red-4">
           {{ error }}
         </span>
-      </div>
+      </PieceActions>
     </template>
     <template v-else>
       <ImportColumns
@@ -81,7 +88,7 @@
           :value="importProgress"
         />
       </div>
-      <div class="mt-3 flex flex-wrap items-center gap-2">
+      <PieceActions class="mt-3">
         <Button
           v-if="stage === 'imported'"
           variant="solid"
@@ -108,19 +115,20 @@
             variant="ghost"
             :label="__('Keep it as it was')"
             :disabled="isWorking"
-            @click="keep"
+            @click="setup.cancelChange()"
           />
         </template>
         <ImportFailures :result="result" />
         <span v-if="hint" class="ms-auto text-base" :class="hint.class">
           {{ hint.text }}
         </span>
-      </div>
+      </PieceActions>
     </template>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import ImportColumns from './import/ImportColumns.vue'
 import ImportExportTips from './import/ImportExportTips.vue'
@@ -138,7 +146,7 @@ import { getCreatedLabels, useSheetImport } from './import/useSheetImport'
 import { SHEET_TYPES, useSheetUpload } from './import/useSheetUpload'
 import { getMeta } from '@/stores/meta'
 import { Button, Progress } from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const UNSUPPORTED_TYPES = [
   'Table',
@@ -151,6 +159,8 @@ const UNOFFERED_FIELDS = ['naming_series', 'lead_name']
 
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
+// opened by the form step for the past entries of the site's own form
+const isOffer = state.open?.offer === 'past_entries'
 const { getFields, meta } = getMeta('CRM Lead')
 const upload = useSheetUpload()
 const sheet = useSheetImport()
@@ -163,6 +173,7 @@ const error = ref('')
 const dragging = ref(false)
 const fileInput = ref(null)
 const chooseButton = ref(null)
+let hasImported = false
 
 const fields = computed(() =>
   getFields().filter(
@@ -185,7 +196,9 @@ const pickLine = computed(() => {
   const name = upload.fileName.value
   if (stage.value === 'uploading') return __('Uploading {0}', [name])
   if (stage.value === 'reading') return __('Reading {0}', [name])
-  return __('Drop a CSV or Excel file anywhere here')
+  return isOffer
+    ? __("Drop your form's export here (.csv, .xlsx)")
+    : __('Drop a CSV or Excel file anywhere here')
 })
 const importLabel = computed(() =>
   plural(rows.value, __('Import 1 lead'), __('Import {0} leads', [rows.value])),
@@ -273,6 +286,7 @@ async function importLeads() {
     return
   }
   const kind = getResultKind(result.value)
+  hasImported = kind !== 'failed'
   if (kind === 'done') return finish(result.value)
   stage.value = kind === 'partial' ? 'imported' : 'map'
   if (kind === 'failed') error.value = __('The import did not go through')
@@ -298,12 +312,16 @@ function skip() {
   setup.skipPiece('import', __('No spreadsheet for now'))
 }
 
-function keep() {
+/* A sheet not picked as a channel stays off; one picked is put off. */
+function notNow() {
+  if (state.steps.import !== 'off') return skip()
   reset()
-  setup.cancelChange()
+  setup.say('me', __('Not now'))
+  setup.finishPiece('import', { status: 'off' })
 }
 
 function reset() {
+  hasImported = false
   stage.value = 'drop'
   columns.value = []
   result.value = null
@@ -363,4 +381,9 @@ function getMessage(failure) {
     failure?.messages?.[0] || failure?.message || __('Something went wrong')
   )
 }
+
+// left before importing (Keep it as it was, or another step's line): the sheet's draft rows leave the preview
+onBeforeUnmount(() => {
+  if (!hasImported) setPreviewLeads([])
+})
 </script>

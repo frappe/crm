@@ -2,7 +2,7 @@
   <div
     ref="root"
     class="relative text-start"
-    :class="welcome && '-mx-6 h-full'"
+    :class="welcome && '-mx-6 h-full lg:mx-0'"
     :style="reachStyle"
     @animationend="settled"
   >
@@ -33,6 +33,7 @@
             v-if="tabBrand.favicon"
             :src="tabBrand.favicon"
             class="size-full object-contain"
+            :class="tabBrand.rounded && ROUNDED_ICON"
           />
           <Avatar
             v-else-if="tabBrand.mark"
@@ -56,6 +57,7 @@
               :rows
               :team
               :crew="welcome ? getStoryTeam(frame) : null"
+              :sidebar-width="welcome ? welcomeSidebar : SIDEBAR"
               :glow="welcome ? frame.glow : {}"
               :collapsed="region.sidebar === 'rail' && !expanded"
               :planned-faint="shown === 'owners' && !play.applied"
@@ -80,6 +82,7 @@
               :brand="storyBrand"
               :rows="doneRows"
               :crew="getStoryTeam(STORY_DONE)"
+              :sidebar-width="welcomeSidebar"
             />
           </div>
           <div
@@ -87,7 +90,12 @@
             :class="region.page === 'form' && !expanded ? '' : 'opacity-0'"
           >
             <div class="origin-top-left" :style="formStyle">
-              <PreviewForm :form="preview.form" :brand :site="formSite" />
+              <PreviewForm
+                :form="preview.form"
+                :brand
+                :site="formSite"
+                :lane="clear / formZoom"
+              />
             </div>
           </div>
           <!-- Flow applying a save: its cursor, in the app's pixels -->
@@ -99,6 +107,30 @@
           />
         </div>
       </SetupPreviewFrame>
+      <!-- just above the window, riding with it: what it shows, whether that is a draft, and where the setting is kept -->
+      <div
+        v-if="!welcome"
+        class="absolute inset-x-0 flex h-5 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
+        :class="arriving && 'opacity-0'"
+        :style="BAR_STYLE"
+      >
+        <span class="truncate text-base text-ink-gray-5">
+          {{ __('Your CRM · {0}', [bar.title]) }}
+        </span>
+        <Badge v-if="bar.draft" theme="amber" :label="__('Draft')" />
+        <span
+          v-if="bar.stored"
+          class="flex shrink-0 items-center gap-1 text-base text-ink-gray-5"
+        >
+          <span class="lucide-settings size-4" aria-hidden="true" />
+          {{ __('Settings') }}
+          <span
+            class="lucide-chevron-right size-4 text-ink-gray-4 rtl:rotate-180"
+            aria-hidden="true"
+          />
+          {{ bar.stored }}
+        </span>
+      </div>
     </div>
 
     <FlowSetupCursor
@@ -107,49 +139,16 @@
       :y="cursor.y"
       :label="cursor.label"
       :pressed="cursor.pressed"
+      :flip="cursor.flip"
       :shown="Boolean(frame.beat)"
     />
 
-    <!-- the left edge stays crisp; the window runs off the screen's right edge and fades there -->
+    <!-- the window runs off the screen's right edge and fades there, on the welcome and in the pane -->
     <div
       aria-hidden="true"
       class="pointer-events-none absolute inset-y-0 end-0 z-40 w-20 bg-gradient-to-l from-surface-base transition-opacity duration-300 rtl:bg-gradient-to-r"
       :class="expanded && 'opacity-0'"
     />
-    <!-- the welcome window fades out at the bottom of the screen; it lifts as the window arrives -->
-    <div
-      v-if="welcome || glide"
-      aria-hidden="true"
-      class="pointer-events-none inset-x-0 bottom-0 z-40 bg-gradient-to-b from-transparent to-surface-base to-80% transition-opacity duration-500 motion-reduce:transition-none"
-      :class="[
-        welcome ? 'absolute h-2/5' : 'fixed',
-        glide?.moving && 'opacity-0',
-      ]"
-      :style="welcome ? null : { top: `${arriveFrom.fadeTop}px` }"
-    />
-    <!-- above the window: what it shows, whether that is a draft, and where the setting is kept -->
-    <div
-      v-if="!welcome"
-      class="absolute inset-x-0 top-0 flex h-9 items-center gap-2 pe-6 ps-10 transition-opacity duration-300"
-      :class="glide && 'opacity-0'"
-    >
-      <span class="truncate text-base text-ink-gray-5">
-        {{ __('Your CRM · {0}', [bar.title]) }}
-      </span>
-      <Badge v-if="bar.draft" theme="amber" :label="__('Draft')" />
-      <span
-        v-if="bar.stored"
-        class="flex shrink-0 items-center gap-1 text-base text-ink-gray-5"
-      >
-        <span class="lucide-settings size-4" aria-hidden="true" />
-        {{ __('Settings') }}
-        <span
-          class="lucide-chevron-right size-4 text-ink-gray-4 rtl:rotate-180"
-          aria-hidden="true"
-        />
-        {{ bar.stored }}
-      </span>
-    </div>
     <!-- under the window: what Flow is doing, then Done -->
     <div
       v-if="!welcome"
@@ -177,31 +176,32 @@ import PreviewApp from './preview/PreviewApp.vue'
 import PreviewForm from './preview/PreviewForm.vue'
 import { useApplyPlay } from './preview/applyPlay'
 import {
+  BAR_STYLE,
   EASE,
+  FADE,
   REGIONS,
+  SIDEBAR,
   getAppWidth,
   getBoxPlace,
   getClearWidth,
-  getEmptyRegionKey,
   getFormZoom,
+  getGlideStart,
+  getPillWidth,
   getRegionKey,
   getSceneStyle,
   getSpot,
   getVeilStyle,
+  getWelcomeSidebar,
   getZoom,
 } from './preview/previewCamera'
+import { getLeadRows, getTeam, getPerson } from './preview/previewRows'
 import {
-  getLeadRows,
-  hasLeadRows,
-  getTeam,
-  getPerson,
-} from './preview/previewRows'
-import {
+  ROUNDED_ICON,
+  STORY_BRAND,
   STORY_DONE,
-  getStoryBrand,
+  STORY_SITE,
   getStoryCursor,
   getStoryRows,
-  getStorySite,
   getStoryTeam,
 } from './preview/welcomeStory'
 import { usersStore } from '@/stores/users'
@@ -240,8 +240,6 @@ const props = defineProps({
   story: { type: Object, default: null },
   /** "Set up with Flow" is hovered or pressed: the welcome window comes forward. */
   forward: { type: Boolean, default: false },
-  /** The website the welcome story reads: the one guessed from the user's email. */
-  site: { type: String, default: '' },
   /** How far the pane reaches back into the chat column, in px, for a wide piece (FlowSetup.vue). */
   reach: { type: Number, default: 0 },
 })
@@ -266,7 +264,9 @@ const boxPlace = computed(() =>
     viewHeight: viewHeight.value,
   }),
 )
-const appWidth = computed(() => getAppWidth(boxPlace.value.width))
+
+// the welcome window's sidebar, and the pane's copy of it while it glides in
+const welcomeSidebar = computed(() => getWelcomeSidebar(viewWidth.value))
 
 const motion = usePreferredReducedMotion()
 const reducedMotion = computed(() => motion.value === 'reduce')
@@ -275,6 +275,11 @@ const root = ref(null)
 const box = ref(null)
 const app = ref(null)
 const { width: rootWidth } = useElementSize(root)
+// from the box's measured width, so the app stays at 1:1 while the glide widens it
+const { width: boxWidth } = useElementSize(box)
+const appWidth = computed(() =>
+  getAppWidth(boxWidth.value || boxPlace.value.width),
+)
 
 /* The app area in app pixels, and how large the frame draws one of them on screen. */
 const metrics = reactive({ scale: 1, height: 0 })
@@ -300,11 +305,10 @@ const clear = computed(() =>
 )
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
-const target = computed(() => {
-  if (props.welcome) return 'overview'
-  const key = getRegionKey(preview.region)
-  return hasLeadRows(preview, key) ? key : getEmptyRegionKey(key)
-})
+// an empty list keeps the rows framing: its column titles, then the Leads empty state (PreviewLeads)
+const target = computed(() =>
+  props.welcome ? 'overview' : getRegionKey(preview.region),
+)
 const shown = ref(props.arriveFrom ? 'overview' : target.value)
 const fading = ref(false)
 let fadeTimer
@@ -355,16 +359,14 @@ const reachStyle = computed(() => {
 })
 
 const formSite = computed(() => preview.form.site || '')
-const formStyle = computed(() =>
-  getSceneStyle(
-    getFormZoom({
-      clear: clear.value,
-      embedded: Boolean(formSite.value),
-      scale: metrics.scale,
-    }),
-    false,
-  ),
+const formZoom = computed(() =>
+  getFormZoom({
+    clear: clear.value,
+    embedded: Boolean(formSite.value),
+    scale: metrics.scale,
+  }),
 )
+const formStyle = computed(() => getSceneStyle(formZoom.value, false))
 
 /*
  * The welcome story: the sample CRM fills in, its brand comes in, and Flow's
@@ -372,15 +374,14 @@ const formStyle = computed(() =>
  * the user's own CRM while it glides in, then fades it out.
  */
 const frame = computed(() => props.story ?? STORY_DONE)
-const storySite = computed(() => getStorySite(props.site))
-const storyBrand = computed(() => getStoryBrand(brand.value, storySite.value))
+const storyBrand = STORY_BRAND
 const UNBRANDED = { name: '', logo: '', favicon: '' }
 const welcomeBrand = computed(() =>
-  frame.value.brand ? storyBrand.value : UNBRANDED,
+  frame.value.brand ? storyBrand : UNBRANDED,
 )
 const tabBrand = computed(() => {
   if (props.welcome) return welcomeBrand.value
-  return sampleLayer.value ? storyBrand.value : brand.value
+  return sampleLayer.value ? storyBrand : brand.value
 })
 const doneRows = getStoryRows(STORY_DONE)
 
@@ -480,12 +481,12 @@ const page = computed(() => {
 /* The welcome copy says where it is, so the pane's copy can start there. */
 function place() {
   const rect = box.value?.getBoundingClientRect()
-  const rootRect = root.value?.getBoundingClientRect()
-  if (!rect || !rootRect) return
+  if (!rect) return
   emit('place', {
     left: rect.left,
     top: rect.top,
-    fadeTop: rootRect.bottom - rootRect.height * 0.4,
+    width: rect.width,
+    height: rect.height,
   })
 }
 if (props.welcome) {
@@ -500,10 +501,7 @@ if (props.welcome) {
 const cursor = ref(null)
 function aim() {
   if (!props.welcome || !frame.value.beat) return
-  const { label, target, pressed } = getStoryCursor(
-    frame.value,
-    storySite.value,
-  )
+  const { label, target, pressed } = getStoryCursor(frame.value, STORY_SITE)
   const element = root.value?.querySelector(target)
   if (!element) return
   const spot = element.getBoundingClientRect()
@@ -511,20 +509,19 @@ function aim() {
   // just inside the element's start edge, where its avatar or logo is
   const inset = Math.min(24, spot.width / 2)
   const rtl = getComputedStyle(element).direction === 'rtl'
+  const x = (rtl ? spot.right - inset : spot.left + inset) - origin.left
+  // the window runs off the right edge: the cursor stays left of its fade; its pill flips before it fades out
+  const clear = origin.width - FADE
   cursor.value = {
-    x: Math.round((rtl ? spot.right - inset : spot.left + inset) - origin.left),
+    x: Math.round(Math.min(x, clear)),
     y: Math.round(spot.top - origin.top + spot.height / 2),
     label,
     pressed,
+    flip: x + getPillWidth(label) > clear + FADE / 2,
   }
 }
 watch(
-  [
-    () => frame.value.beat,
-    () => frame.value.rows,
-    () => frame.value.pressed,
-    storySite,
-  ],
+  [() => frame.value.beat, () => frame.value.rows, () => frame.value.pressed],
   aim,
   { flush: 'post' },
 )
@@ -532,16 +529,21 @@ onMounted(aim)
 
 /* The pane's copy: drawn at the welcome window's place first, then eased into the pane. */
 const glide = ref(null)
+// the bar stays out from the first frame until the window lands
+const arriving = ref(Boolean(props.arriveFrom))
 const sampleLayer = ref(false)
 let glideTimer
 onMounted(() => {
   const from = props.arriveFrom
   if (props.welcome || !from) return
   const rect = box.value.getBoundingClientRect()
+  const rtl = getComputedStyle(box.value).direction === 'rtl'
   sampleLayer.value = true
+  // starts as large as the welcome's window, and takes the pane's size as it moves
   glide.value = {
-    x: from.left - rect.left,
-    y: from.top - rect.top,
+    ...getGlideStart(from, rect, rtl),
+    width: from.width,
+    height: from.height,
     moving: false,
   }
   if (reducedMotion.value)
@@ -552,6 +554,7 @@ onMounted(() => {
       shown.value = target.value
       glideTimer = setTimeout(() => {
         glide.value = null
+        arriving.value = false
         sampleLayer.value = false
       }, 560)
     })
@@ -575,16 +578,27 @@ const boxStyle = computed(() => {
     height,
   }
   if (!glide.value) return style
-  const { x, y, moving, hidden } = glide.value
+  const {
+    x,
+    y,
+    width: fromWidth,
+    height: fromHeight,
+    moving,
+    hidden,
+  } = glide.value
   return {
     ...style,
+    width: fromWidth ? `${fromWidth}px` : style.width,
+    height: fromHeight ? `${fromHeight}px` : style.height,
     transform: x || y ? `translate(${x}px, ${y}px)` : undefined,
     opacity: hidden ? 0 : 1,
     transition: !moving
       ? 'none'
       : reducedMotion.value
         ? 'opacity 200ms ease-out'
-        : 'transform 500ms cubic-bezier(.2,.8,.2,1)',
+        : ['transform', 'width', 'height']
+            .map((property) => `${property} 500ms cubic-bezier(.2,.8,.2,1)`)
+            .join(', '),
   }
 })
 

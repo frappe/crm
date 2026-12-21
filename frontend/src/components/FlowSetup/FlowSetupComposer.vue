@@ -16,9 +16,10 @@
         :placeholder="placeholder"
         @keydown.enter="sendOnEnter"
       />
+      <!-- an open piece holds the screen's one solid button; typing is its second way -->
       <Button
         type="submit"
-        variant="solid"
+        :variant="state.open ? 'subtle' : 'solid'"
         icon="lucide-arrow-up"
         :aria-label="__('Send')"
         :disabled="!text.trim() || isClosed"

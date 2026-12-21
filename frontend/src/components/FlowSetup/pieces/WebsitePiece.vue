@@ -13,7 +13,7 @@
       />
       <span v-if="question[1]">{{ question[1] }}</span>
     </div>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="__('Yes, read it')"
@@ -37,7 +37,7 @@
       <span v-if="reading" class="ms-auto text-base text-ink-gray-5">
         {{ __('Reading up to 3 pages') }}
       </span>
-    </div>
+    </PieceActions>
   </div>
 
   <!-- Flow was told there is no website -->
@@ -45,7 +45,7 @@
     <p class="text-p-base text-ink-gray-8">
       {{ __('No website, then. Your CRM keeps its own name and logo.') }}
     </p>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="__('Skip this step')"
@@ -56,12 +56,12 @@
         :label="__('I have a website')"
         @click="stage = 'ask'"
       />
-    </div>
+    </PieceActions>
   </div>
 
   <!-- What I found: every value edits in place -->
   <div v-else class="pt-4">
-    <div class="flex h-8 items-center gap-2">
+    <div class="flex items-center gap-2">
       <h3 class="text-base font-semibold text-ink-gray-9">
         {{ isChange ? __('Your brand') : __('What I found') }}
       </h3>
@@ -77,7 +77,7 @@
       <TextInput
         v-model="draft.name"
         variant="ghost"
-        class="fill-part -ms-2 min-w-0 flex-1 rounded-4"
+        class="fill-part min-w-0 flex-1 rounded-4"
         :placeholder="__('Your company')"
         :aria-label="__('Brand name')"
       />
@@ -86,7 +86,6 @@
       <span :class="LABEL">{{ __('Logo') }}</span>
       <FlowSetupBrandImage
         v-model="draft.logo"
-        class="-ms-2"
         :name="draft.name"
         :options="draft.logoOptions"
         :another-label="__('Try another logo')"
@@ -98,7 +97,6 @@
       <span :class="LABEL">{{ __('Favicon') }}</span>
       <FlowSetupBrandImage
         v-model="draft.favicon"
-        class="-ms-2"
         size="xs"
         :name="draft.name"
         :options="draft.faviconOptions"
@@ -113,7 +111,7 @@
         <TextInput
           v-model="draft.email"
           variant="ghost"
-          class="-ms-2 min-w-0 flex-1"
+          class="min-w-0 flex-1"
           :placeholder="__('None found')"
           :aria-label="__('Support email')"
         />
@@ -123,13 +121,13 @@
         <TextInput
           v-model="draft.contactUrl"
           variant="ghost"
-          class="-ms-2 min-w-0 flex-1"
+          class="min-w-0 flex-1"
           :placeholder="__('None found')"
           :aria-label="__('Contact page')"
         />
       </div>
     </template>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="isChange ? __('Save changes') : __('Continue')"
@@ -153,11 +151,12 @@
       <span v-if="!isChange" class="ms-auto text-base text-ink-gray-5">
         {{ __('Nothing is saved until you continue') }}
       </span>
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import FlowSetupBrandImage from '../FlowSetupBrandImage.vue'
 import {
   getFoundDraft,
@@ -249,7 +248,7 @@ function showFound(url, found) {
 function skipWebsite() {
   setup.say('me', __("I don't have a website"))
   // no website: the saved brand stays, and nothing is offered for embedding
-  Object.assign(setupPreview.brand, savedBrand, { website: '' })
+  Object.assign(setupPreview.brand, savedBrand, { website: '', contactUrl: '' })
   saved = true
   setup.skipPiece('website')
 }
@@ -291,6 +290,8 @@ function keepSaved(brand) {
     logo: draft.logo,
     favicon: draft.favicon,
     website: draft.website || savedBrand.website,
+    // the Website form piece copies a form from it
+    contactUrl: draft.contactUrl.trim(),
   })
   if (!isChange) {
     setupPreview.channels = getSiteChannels(draft)

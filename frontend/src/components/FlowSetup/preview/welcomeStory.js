@@ -12,7 +12,6 @@ const HOLD = 3000
 const PAUSE = 4000
 const GLOW = 600
 const TICK = 50
-const SAMPLE_SITE = 'brightdesk.in'
 
 // when each change starts, and how far apart its rows or people come in (ms)
 const BRAND_AT = 800
@@ -136,6 +135,22 @@ export function getStoryRows(frame) {
   }))
 }
 
+/**
+ * The welcome's setup steps as the story plays them: the beat's step is
+ * current, the ones before it done. Done at the end; all next between runs.
+ */
+export function getStorySteps(frame) {
+  const at = frame.beat
+    ? BEATS.findIndex((item) => item.key === frame.beat)
+    : frame.dots
+      ? BEATS.length
+      : -1
+  return BEATS.slice(0, -1).map(({ key }, index) => ({
+    key,
+    status: index < at ? 'done' : index === at ? 'current' : 'next',
+  }))
+}
+
 /* The team avatars in the list header, the ones invited so far shown. */
 export function getStoryTeam(frame) {
   return TEAM.map((person, index) => ({
@@ -145,21 +160,17 @@ export function getStoryTeam(frame) {
   }))
 }
 
-/* The site Flow reads: the one guessed from the user's email, else a sample. */
-export function getStorySite(suggested) {
-  return suggested || SAMPLE_SITE
-}
-
-/* The brand the story brings in: the site's own if it has one, else named after the site. */
-export function getStoryBrand(brand, site) {
-  if (brand?.name) return { ...brand, mark: !brand.logo }
-  const name = site.replace(/^www\./, '').split('.')[0]
-  return {
-    name: name.charAt(0).toUpperCase() + name.slice(1),
-    logo: '',
-    favicon: '',
-    mark: true,
-  }
+/* The story's company, whatever the site's own brand is: Flow reads frappe.io and brings in Frappe. */
+export const STORY_SITE = 'frappe.io'
+const FRAPPE_LOGO = '/assets/frappe/images/frappe-logo.png'
+export const ROUNDED_ICON = 'overflow-hidden rounded-[22%]'
+export const STORY_BRAND = {
+  name: 'Frappe',
+  logo: FRAPPE_LOGO,
+  favicon: FRAPPE_LOGO,
+  mark: false,
+  // the file is a full square: round it as frappe.io's own icon is
+  rounded: true,
 }
 
 /* What the cursor's label says, and the element it points at, per beat. */

@@ -1,11 +1,12 @@
 <template>
-  <div class="pt-4">
+  <!-- a stage's first 40px row sits 16px in; a row of buttons adds its own 10px -->
+  <div class="pt-1.5">
     <EmailConnect v-if="piece.stage === 'connect'" />
     <EmailGmail v-else-if="piece.stage === 'gmail'" />
     <EmailAccountForm v-else-if="piece.stage === 'form'" />
     <EmailCandidates v-else-if="piece.stage === 'pick'" />
     <template v-else-if="piece.stage === 'reading'">
-      <ErrorMessage v-if="piece.error" :message="piece.error" />
+      <ErrorMessage v-if="piece.error" class="mt-2.5" :message="piece.error" />
       <div
         v-else
         class="flex min-h-10 items-center gap-3 text-base text-ink-gray-5"
@@ -14,7 +15,7 @@
         <LoadingIndicator class="size-4" />
         {{ __('Reading your inbox') }}
       </div>
-      <div class="mt-5 flex flex-wrap items-center gap-2">
+      <PieceActions class="mt-5">
         <Button
           v-if="piece.retry"
           variant="solid"
@@ -40,7 +41,7 @@
           :disabled="isBusy"
           @click="email.skip()"
         />
-      </div>
+      </PieceActions>
     </template>
     <!-- loading: holds the piece's first row until it knows where to start -->
     <div v-else class="min-h-10" />
@@ -48,6 +49,7 @@
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import EmailAccountForm from './email/EmailAccountForm.vue'
 import EmailCandidates from './email/EmailCandidates.vue'
 import EmailConnect from './email/EmailConnect.vue'

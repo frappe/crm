@@ -1,15 +1,37 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createApp, h } from 'vue'
 
-vi.mock('frappe-ui', () => ({}))
+// the preview form's controls, drawn as their tag with their attributes
+const stub = (tag) => ({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs }) =>
+    () =>
+      h(tag, attrs),
+})
+vi.mock('frappe-ui', () => ({
+  Button: stub('button'),
+  Checkbox: stub('span'),
+  Textarea: stub('textarea'),
+  TextInput: stub('input'),
+}))
 
 const {
+  BAR_STYLE,
   CHAT_SHARE,
+  COLUMNS,
+  FADE,
   REGIONS,
+  SIDEBAR,
   getAppWidth,
+  getWelcomeSidebar,
+  WELCOME_SPLIT,
   getBoxPlace,
   getChatInset,
   getClearWidth,
   getFormZoom,
+  getGlideStart,
+  getPillWidth,
   getReach,
   getRegionKey,
   getZoom,
@@ -25,6 +47,10 @@ const {
   getPerson,
   nameOf,
 } = await import('@/components/FlowSetup/preview/previewRows')
+
+const { default: PreviewFormBody } = await import(
+  '@/components/FlowSetup/preview/PreviewFormBody.vue'
+)
 
 const person = (id) => ({ name: `user:${id}` })
 
@@ -72,39 +98,86 @@ describe('previewCamera', () => {
     expect(REGIONS.overview).toEqual({ sidebar: 'open', zoom: 1 })
   })
 
-  it('runs the welcome window off the bottom of the screen', () => {
-    // the window starts at the centred column's left edge (144 at 1440)
+  it('sets the welcome window in the right column the way the pane sets its own', () => {
+    // 1440: the box starts the 60% column, its window 40px in, and runs off the right edge
     expect(
       getBoxPlace({ welcome: true, viewWidth: 1440, viewHeight: 900 }),
-    ).toEqual({ left: 104, top: -40, width: 1336, height: '852px' })
-    // a narrow screen keeps 24px on the left
+    ).toEqual({ left: 0, top: 20, width: 1336, height: 'calc(100% - 20px)' })
+    // the pane's box fills the pane: its window starts 40px down, just under the bar
     expect(
-      getBoxPlace({ welcome: true, viewWidth: 1000, viewHeight: 800 }),
-    ).toMatchObject({ left: -16, width: 1016 })
+      getBoxPlace({ welcome: false, viewWidth: 1440, viewHeight: 900 }),
+    ).toEqual({ left: 0, top: 0, width: 1336, height: 'calc(100% - 0px)' })
+    // from lg up: the window stays beside the text, 16px nearer it under 1400
+    expect(
+      getBoxPlace({ welcome: true, viewWidth: WELCOME_SPLIT, viewHeight: 768 }),
+    ).toMatchObject({ left: -16, top: 20 })
   })
 
-  it("draws the pane's window as wide as the welcome's, off the screen's right edge", () => {
-    const welcome = getBoxPlace({
-      welcome: true,
-      viewWidth: 1440,
-      viewHeight: 900,
-    })
+  it("brings the Leads list's Status into the welcome's fade at 1280, its columns as wide as ever", () => {
+    // the window starts 40px into its box; Status follows the sidebar, the list's start and three columns
+    const statusAt = (viewWidth) => {
+      const { left } = getBoxPlace({ welcome: true, viewWidth })
+      const beforeColumns = 20 - 8 + 32 + 8
+      const columns = COLUMNS.name + COLUMNS.source + COLUMNS.owner + 3 * 8
+      return left + 40 + getWelcomeSidebar(viewWidth) + beforeColumns + columns
+    }
+    const fadeAt = (viewWidth) => viewWidth * 0.6 - FADE
+    // 1280: Status starts just inside the fade, as the owner's pick showed it
+    expect(statusAt(1280) - fadeAt(1280)).toBeGreaterThanOrEqual(0)
+    expect(statusAt(1280) - fadeAt(1280)).toBeLessThan(FADE / 3)
+    // 1440 keeps the real sidebar and its place
+    expect(getWelcomeSidebar(1440)).toBe(SIDEBAR)
+    expect(getBoxPlace({ welcome: true, viewWidth: 1440 }).left).toBe(0)
+    expect(getWelcomeSidebar(1280)).toBe(192)
+  })
+
+  it("keeps the bar 12px above the pane's window, its 20px line on the chat's first line", () => {
+    // the bar rides in the box: its bottom edge 28px down, 12px above the window's top edge (40px down)
+    expect(BAR_STYLE).toEqual({ bottom: 'calc(100% - 28px)' })
+    for (const viewWidth of [1280, 1440, 1920]) {
+      const { top } = getBoxPlace({
+        welcome: false,
+        viewWidth,
+        viewHeight: 800,
+      })
+      expect(top + 28 - 20).toBe(8)
+    }
+  })
+
+  it('puts the welcome window under the text on a narrow screen, 24px in, off the right and the bottom', () => {
+    expect(
+      getBoxPlace({ welcome: true, viewWidth: 390, viewHeight: 844 }),
+    ).toEqual({ left: -16, top: -40, width: 406, height: '796px' })
+  })
+
+  it("runs the pane's window from the pane's start off the screen's right edge", () => {
     const pane = getBoxPlace({
       welcome: false,
       viewWidth: 1440,
       viewHeight: 900,
     })
-    expect(pane).toEqual({
-      left: 0,
-      top: 20,
-      width: 1336,
-      height: 'calc(100% - 20px)',
-    })
-    // the glide is a move only
-    expect(pane.width).toBe(welcome.width)
     // a wide piece's pane starts 68px further left and still runs off the edge
     const paneStart = 1440 * CHAT_SHARE - getReach('form', 1440 * CHAT_SHARE)
     expect(paneStart + pane.width).toBeGreaterThan(1440)
+    // 1280: the narrowest split still runs off the edge from the 40% column
+    const narrow = getBoxPlace({ welcome: true, viewWidth: 1280 })
+    expect(1280 * 0.4 + narrow.width).toBeGreaterThan(1280)
+  })
+
+  it("starts the pane's glide at the welcome window's place, by its start edge", () => {
+    // 1440: the welcome's box at the right column (576), the pane's at the pane's top (792, under the 48px header)
+    const from = { left: 576, top: 20, width: 1336, height: 880 }
+    const rect = { left: 792, right: 2128, top: 48 }
+    expect(getGlideStart(from, rect, false)).toEqual({ x: -216, y: -28 })
+    // RTL: the columns swap and the box keeps its right edge (864 on the welcome, 648 in the pane)
+    const rtlFrom = { left: -472, top: 20, width: 1336, height: 880 }
+    const rtlRect = { left: -688, right: 648, top: 48 }
+    expect(getGlideStart(rtlFrom, rtlRect, true)).toEqual({ x: 216, y: -28 })
+  })
+
+  it("sizes the cursor's pill by its label, so the welcome flips it only near the fade", () => {
+    expect(getPillWidth('Done')).toBe(86)
+    expect(getPillWidth('Adding leads from Gmail')).toBe(238)
   })
 
   it('lays the app out about 23% wider than the window, so it shows at 1:1', () => {
@@ -195,6 +268,15 @@ describe('previewCamera', () => {
     expect(getSceneStyle(0.5, false, 528).width).toBe('1056px')
     // before the first measure the clear part is not known yet: the window's width
     expect(getSceneStyle(1, false, -120).width).toBe('100%')
+  })
+
+  it("draws the sample deal at 1:1, as wide as the clear part, with Flow's cursor on its status menu", () => {
+    expect(REGIONS.status).toMatchObject({ page: 'deal', zoom: 1, fill: true })
+    expect(getVeilStyle('status')).toBeNull()
+    // 1440: 528 clear pixels; the status button sits near the header's end
+    const spot = getSpot('status', { zoom: 1, clear: 528, height: 700 })
+    expect(spot.x).toBeCloseTo(448.8)
+    expect(spot.y).toBeLessThan(40)
   })
 })
 
@@ -323,5 +405,60 @@ describe('previewRows', () => {
     expect(rows.length).toBeGreaterThan(2)
     expect(rows[0].source).toBe('Email')
     expect(rows.every((row) => row.owner.name && row.status)).toBe(true)
+  })
+})
+
+describe('preview form', () => {
+  function draw(form) {
+    const root = document.createElement('div')
+    const app = createApp({ render: () => h(PreviewFormBody, { form }) })
+    app.config.globalProperties.__ = __
+    app.mount(root)
+    return { root, unmount: () => app.unmount() }
+  }
+
+  it('draws the description, section titles, columns and the button label', () => {
+    const { root, unmount } = draw({
+      title: 'Talk to us',
+      description: 'We reply in a day.',
+      submitLabel: 'Send',
+      sections: [
+        {
+          label: '',
+          columns: [[{ label: 'Name', reqd: true }], [{ label: 'Email' }]],
+        },
+        { label: 'Company', columns: [[{ label: 'Organization' }]] },
+      ],
+      fields: [],
+    })
+    expect(root.querySelector('p').textContent.trim()).toBe(
+      'We reply in a day.',
+    )
+    const grids = root.querySelectorAll('.preview-form-columns')
+    expect(grids).toHaveLength(2)
+    expect(grids[0].style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))')
+    expect(grids[0].children).toHaveLength(2)
+    expect(root.querySelector('h2').textContent.trim()).toBe('Company')
+    expect(root.querySelectorAll('h2')).toHaveLength(1)
+    expect(
+      root.querySelector('button[variant="solid"]').getAttribute('label'),
+    ).toBe('Send')
+    unmount()
+  })
+
+  it('draws an old flat form as one column, as before', () => {
+    const { root, unmount } = draw({
+      title: 'Contact us',
+      fields: [{ label: 'Name' }, { label: 'Notes', fieldtype: 'Small Text' }],
+    })
+    expect(root.querySelector('p')).toBe(null)
+    const grids = root.querySelectorAll('.preview-form-columns')
+    expect(grids).toHaveLength(1)
+    expect(grids[0].style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))')
+    expect(root.querySelectorAll('textarea')).toHaveLength(1)
+    expect(
+      root.querySelector('button[variant="solid"]').getAttribute('label'),
+    ).toBe('Submit')
+    unmount()
   })
 })

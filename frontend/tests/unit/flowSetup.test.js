@@ -24,15 +24,27 @@ vi.mock('frappe-ui', () => ({
   toast,
 }))
 
+vi.mock('@/composables/homeWidget', () => ({ refreshHome: vi.fn() }))
+
 const { APPLY_TIMES, createFlowSetup, getGuidedStep, reopenWelcome } =
   await import('@/components/FlowSetup/flowSetup')
-const { getNextPieceKey, getSection } = await import(
+const { getNextPieceKey, getPiece, getSection } = await import(
   '@/components/FlowSetup/steps'
+)
+const { rememberLinkLater } = await import(
+  '@/components/FlowSetup/pieces/form/savedForm'
 )
 
 // each test's watchers live in its own scope, stopped after it
 let scope
+// the sample data question is answered, unless a test gives its own answer or asks for none
 function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
+  const { askSamples, ...setupOptions } = options
+  if (!askSamples && !('sample_data' in data.setup_steps))
+    data = {
+      ...data,
+      setup_steps: { sample_data: 'skipped', ...data.setup_steps },
+    }
   // a test that starts twice (a reload) stops the first, so it cannot answer the shared status
   scope?.stop()
   stored = { ...data.setup_steps }
@@ -41,13 +53,16 @@ function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
   const onWelcome = vi.fn()
   scope = effectScope()
   const setup = scope.run(() =>
-    createFlowSetup({ onGuided, onWelcome, ...options }),
+    createFlowSetup({ onGuided, onWelcome, ...setupOptions }),
   )
   return { setup, onGuided, onWelcome }
 }
 
+// a folded step's row has no text
 const okLines = (setup) =>
-  setup.state.messages.filter((m) => m.kind === 'ok').map((m) => m.text)
+  setup.state.messages
+    .filter((m) => m.kind === 'ok' && m.text)
+    .map((m) => m.text)
 const flowLines = (setup) =>
   setup.state.messages.filter((m) => m.kind === 'flow').map((m) => m.text)
 
@@ -136,6 +151,43 @@ describe('Flow setup steps', () => {
     expect(setup.isDone('leads')).toBe(true)
   })
 
+  it("opens a piece with an offer after a piece's line, then carries on", async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'off' },
+    })
+    setup.state.queue = ['form']
+    await setup.finishPiece('form', {
+      status: 'skipped',
+      line: 'Using your own form · link it later',
+      next: { key: 'import', offer: 'past_entries', lines: ['Past entries?'] },
+    })
+    expect(setup.state.open).toMatchObject({
+      key: 'import',
+      offer: 'past_entries',
+      change: false,
+    })
+    expect(flowLines(setup).at(-1)).toBe('Past entries?')
+    expect(setup.state.queue).toEqual([])
+
+    await setup.finishPiece('import', { status: 'off' })
+    expect(setup.state.open.key).toBe('team')
+    expect(setup.state.open.offer).toBeNull()
+  })
+
+  it("says a piece's next lines, then opens the next piece", async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'off' },
+    })
+    await setup.finishPiece('form', {
+      status: 'skipped',
+      next: { lines: ['It waits in Still to do.'] },
+    })
+    expect(flowLines(setup)).toContain('It waits in Still to do.')
+    expect(setup.state.open.key).toBe('import')
+  })
+
   it('reopens a done piece on Change and comes back after', async () => {
     const { setup } = start({
       setup_mode: 'flow',
@@ -173,6 +225,44 @@ describe('Flow setup steps', () => {
     window.history.replaceState(null, '', '/crm/setup')
   })
 
+  it('maps a step click to Change, back to the set-aside step, or nothing', () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    const switches = () =>
+      ['website', 'leads', 'team', 'ready'].map(setup.getStepSwitch)
+    // on Leads: the done Website opens its Change; the open step and later ones do nothing
+    expect(switches()).toEqual(['change', null, null, null])
+
+    setup.switchToStep('website')
+    expect(setup.state.open).toMatchObject({ key: 'website', change: true })
+    // Changing Website: Leads, set aside, goes back
+    expect(switches()).toEqual([null, 'back', null, null])
+
+    setup.switchToStep('leads')
+    expect(setup.state.open).toMatchObject({ key: 'channels', change: false })
+    expect(flowLines(setup).at(-1)).toBe('Back to how leads reach you.')
+    expect(setup.state.messages.at(-2)).toMatchObject({
+      kind: 'me',
+      text: 'Keep it as it was',
+    })
+  })
+
+  it('ignores a step click while a save runs', () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    setup.switchToStep('website')
+    setup.state.busy = true
+    setup.switchToStep('leads')
+    expect(setup.state.open.key).toBe('website')
+    setup.state.busy = false
+    setup.switchToStep('leads')
+    expect(setup.state.open.key).toBe('channels')
+  })
+
   it('keeps a piece as it was on cancel', () => {
     const { setup } = start({
       setup_mode: 'flow',
@@ -201,7 +291,7 @@ describe('Flow setup steps', () => {
     ])
   })
 
-  it('refuses Change on a step while one of its pieces waits', async () => {
+  it('refuses Change on a step while one of its pieces waits, not on its done sub-steps', async () => {
     const { setup } = start({
       setup_mode: 'flow',
       setup_steps: {
@@ -217,8 +307,58 @@ describe('Flow setup steps', () => {
     await setup.finishPiece('channels', { queue: ['form'] })
     expect(setup.state.open.key).toBe('form')
     expect(setup.isDone('leads')).toBe(false)
-    setup.startChange('channels')
+    expect(setup.getStepSwitch('leads')).toBe(null)
+    setup.switchToStep('leads')
     expect(setup.state.open).toMatchObject({ key: 'form' })
+    // its result line still redoes it
+    setup.startChange('channels')
+    expect(setup.state.open).toMatchObject({
+      key: 'channels',
+      change: true,
+      resume: 'form',
+    })
+  })
+
+  it('redoes a finished sub-step, and goes back to the one it set aside', async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    await setup.finishPiece('channels', {
+      line: 'Leads come from Email and Website form',
+      queue: ['email', 'form'],
+    })
+    await setup.skipPiece('email', 'Email skipped for now')
+    expect(setup.state.open.key).toBe('form')
+    expect(setup.state.messages.at(-2)).toMatchObject({
+      kind: 'ok',
+      piece: 'email',
+    })
+    expect(setup.getSubStepAction('email')).toBe('change')
+    expect(setup.getSubStepAction('form')).toBe(null)
+    // a step with one piece has no sub-step lines
+    expect(setup.getSubStepAction('website')).toBe(null)
+
+    setup.startChange('email')
+    expect(setup.state.open).toMatchObject({
+      key: 'email',
+      change: true,
+      resume: 'form',
+    })
+    expect(flowLines(setup).at(-1)).toBe('Changing your inbox.')
+    expect(setup.getSubStepAction('email')).toBe('changing')
+    expect(setup.setAsideSubStep.value).toBe('form')
+    expect(setup.isDone('leads')).toBe(false)
+
+    setup.cancelChange()
+    expect(setup.state.open).toMatchObject({ key: 'form', change: false })
+    expect(flowLines(setup).at(-1)).toBe('Back to your web form.')
+    expect(setup.setAsideSubStep.value).toBe(null)
+
+    setup.startChange('email')
+    await setup.finishPiece('email', { line: 'Inbox connected' })
+    expect(setup.state.open).toMatchObject({ key: 'form', change: false })
+    expect(setup.state.steps.email).toBe('done')
   })
 
   it('takes a fresh server status over the cached one', async () => {
@@ -398,11 +538,13 @@ describe('preview leads after a reload', () => {
     expect(listCalls()).toHaveLength(2)
   })
 
-  it('asks for none before a piece made leads', async () => {
+  it("shows the site's leads before a piece made any: samples, a form", async () => {
     lists = [LEADS]
-    start({ setup_mode: 'flow', setup_steps: { website: 'done' } })
-    await nextTick()
-    expect(listCalls()).toHaveLength(0)
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    await vi.waitFor(() => expect(setup.setupPreview.leads).toHaveLength(1))
   })
 })
 
@@ -481,6 +623,26 @@ describe('Ready', () => {
     ),
   )
 
+  it('names a form kept for later as linking it, and a new run forgets it', async () => {
+    expect(getPiece('form').todo()).toBe('Put a form on your website')
+    rememberLinkLater()
+    expect(getPiece('form').todo()).toBe('Link your website form')
+    const { setup } = start(undefined, { askSamples: true })
+    await setup.startWithFlow()
+    expect(getPiece('form').todo()).toBe('Put a form on your website')
+  })
+
+  it('goes back to Ready, set aside by a Change made from it', () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    expect(setup.state.open.key).toBe('ready')
+    expect(setup.getStepSwitch('ready')).toBeNull()
+    setup.switchToStep('team')
+    expect(setup.state.open).toMatchObject({ key: 'team', resume: 'ready' })
+    expect(setup.getStepSwitch('ready')).toBe('back')
+    setup.switchToStep('ready')
+    expect(setup.state.open.key).toBe('ready')
+  })
+
   it('opens Ready with no line of its own: the folded rows are the summary', () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
     expect(setup.state.open.key).toBe('ready')
@@ -517,12 +679,29 @@ describe('Ready', () => {
     window.crm_setup_pending = true
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
     await setup.openCrm()
-    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup')
+    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup', {
+      skip: false,
+    })
     expect(window.crm_setup_pending).toBe(false)
     expect(setup.state.opening).toBe(true)
     expect(setup.state.busy).toBe(true)
     setup.startChange('team')
     expect(setup.state.open.key).toBe('ready')
+  })
+
+  it('skips from the welcome: setup ends with every step left for Home', async () => {
+    window.crm_setup_pending = true
+    const { setup } = start()
+    const left = ['website', 'channels', 'team', 'owners']
+    call.mockResolvedValueOnce({ setup_left: left })
+    await setup.skipSetup()
+    expect(call).toHaveBeenLastCalledWith('crm.api.setup.complete_setup', {
+      skip: true,
+    })
+    expect(window.crm_setup_pending).toBe(false)
+    expect(window.flow_setup_eligible).toBe(true)
+    expect(window.flow_setup_left).toEqual(left)
+    expect(setup.state.opening).toBe(true)
   })
 
   it('keeps the setup chat open from Home while steps are left', async () => {
@@ -631,6 +810,21 @@ describe('Back to the welcome', () => {
     expect(toast.error).toHaveBeenCalled()
   })
 
+  it('forgets the form an earlier run published when a new run starts', async () => {
+    localStorage.setItem('crm-flow-setup-published-form', 'contact-us')
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'skipped' },
+    })
+    expect(setup.state.open.key).toBe('form')
+    expect(localStorage.getItem('crm-flow-setup-published-form')).toBe(
+      'contact-us',
+    )
+
+    await start(undefined, { askSamples: true }).setup.startWithFlow()
+    expect(localStorage.getItem('crm-flow-setup-published-form')).toBe(null)
+  })
+
   it('carries on with done steps folded when Flow is picked again', async () => {
     const { setup } = start({
       setup_mode: null,
@@ -643,7 +837,7 @@ describe('Back to the welcome', () => {
       "Welcome back. Let's carry on where you left off.",
     )
     const folded = setup.state.messages.filter((m) => m.kind === 'ok')
-    expect(folded.map((m) => m.section)).toEqual(['website'])
+    expect(folded.map((m) => m.section)).toEqual(['sample_data', 'website'])
   })
 
   it('leaves the cache alone when it has none', async () => {
@@ -654,33 +848,39 @@ describe('Back to the welcome', () => {
   })
 })
 
-describe('Sample data from guided Setup', () => {
-  const withSample = { hasSampleData: ref(true) }
+describe('Sample data', () => {
+  const ask = { askSamples: true }
 
-  it('asks first, then goes on to the first step', async () => {
-    const { setup } = start(undefined, withSample)
+  it('is asked first in every run, then goes on to the first step', async () => {
+    const { setup } = start(undefined, ask)
     await setup.startWithFlow()
     expect(setup.state.open.key).toBe('sample_data')
-    await setup.finishPiece('sample_data', {
-      line: 'Sample data kept',
-      status: 'skipped',
-    })
+    expect(flowLines(setup)[1]).toMatch(/^Want sample data/)
+    await setup.finishPiece('sample_data', { line: 'Adding sample data' })
     expect(setup.state.open.key).toBe('website')
     expect(setup.isDone('sample_data')).toBe(true)
-    // kept in the browser, never sent as a server step
-    expect(call).not.toHaveBeenCalledWith(
-      'crm.api.setup.set_step',
-      expect.objectContaining({ step: 'sample_data' }),
-    )
+    // the answer is a server step, so a reload or another browser never asks again
+    expect(call).toHaveBeenCalledWith('crm.api.setup.set_step', {
+      step: 'sample_data',
+      status: 'done',
+    })
   })
 
-  it('is asked once: a reload remembers the answer', async () => {
-    const first = start(undefined, withSample)
-    await first.setup.startWithFlow()
-    await first.setup.finishPiece('sample_data', { status: 'skipped' })
-    scope.stop()
+  it('asks to keep or remove sample data guided Setup left', async () => {
+    const { setup } = start(
+      { setup_mode: null, setup_steps: {}, sample_data: 'ready' },
+      ask,
+    )
+    await setup.startWithFlow()
+    expect(setup.state.open.key).toBe('sample_data')
+    expect(flowLines(setup)[1]).toMatch(/^Your CRM already has sample data/)
+  })
 
-    const { setup } = start({ setup_mode: 'flow', setup_steps: {} }, withSample)
+  it('is asked once: a reload remembers the answer', () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { sample_data: 'skipped' },
+    })
     expect(setup.state.open.key).toBe('website')
     expect(setup.state.messages[0]).toMatchObject({
       kind: 'ok',
@@ -688,28 +888,81 @@ describe('Sample data from guided Setup', () => {
     })
   })
 
-  it('asks after all when the sample data lands after the chat opened', async () => {
-    const hasSampleData = ref(false)
-    const { setup } = start(
-      { setup_mode: 'flow', setup_steps: {} },
-      { hasSampleData },
+  it('adds sample data in the background and marks it creating', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} }, ask)
+    call.mockImplementationOnce(() =>
+      Promise.resolve({ sample_data: 'creating' }),
     )
-    expect(setup.state.open.key).toBe('website')
-    hasSampleData.value = true
-    await nextTick()
-    expect(setup.state.open.key).toBe('website')
-    await setup.finishPiece('website', { status: 'skipped' })
-    expect(setup.state.open.key).toBe('sample_data')
+    expect(await setup.addSampleData()).toBe(true)
+    expect(call).toHaveBeenCalledWith('crm.api.setup.add_sample_data')
+    expect(status.data.sample_data).toBe('creating')
+    expect(setup.state.busy).toBe(false)
   })
 
-  it('is not asked, and has no row, when there is no sample data', () => {
+  it('follows the job: ready reloads the status and the preview, failed shows Try again', () => {
+    const handlers = {}
+    const socket = { on: (event, fn) => (handlers[event] = fn), off: vi.fn() }
+    const hasSampleData = ref(false)
     const { setup } = start(
-      { setup_mode: 'flow', setup_steps: { website: 'done' } },
-      { hasSampleData: ref(false) },
+      {
+        setup_mode: 'flow',
+        setup_steps: { sample_data: 'done' },
+        sample_data: 'creating',
+      },
+      { socket, hasSampleData },
     )
-    expect(setup.state.open.key).toBe('channels')
+    handlers.crm_demo_data_failed()
+    expect(status.data.sample_data).toBe('failed')
+    expect(getSection('sample_data').retry.when(status.data)).toBe(true)
+
+    handlers.crm_demo_data_ready()
+    expect(status.reload).toHaveBeenCalled()
+    expect(hasSampleData.value).toBe(true)
+
+    setup.dispose()
+    expect(socket.off).toHaveBeenCalledWith(
+      'crm_demo_data_ready',
+      expect.any(Function),
+    )
+  })
+
+  it('removes sample data and leaves the sample leads out of the lead count', async () => {
+    const hasSampleData = ref(true)
+    const { setup } = start(
+      {
+        setup_mode: 'flow',
+        setup_steps: { sample_data: 'done' },
+        sample_data: 'ready',
+        sample_records: { leads: 12, deals: 7 },
+      },
+      { hasSampleData },
+    )
+    call.mockImplementationOnce(() => Promise.resolve(40))
+    await setup.loadLeadCount()
+    expect(setup.state.leadCount).toBe(28)
+
+    expect(await setup.removeSampleData()).toBe(true)
+    expect(call).toHaveBeenCalledWith('crm.api.settings.discard_demo_data')
+    expect(status.data).toMatchObject({
+      sample_data: 'none',
+      sample_records: { leads: 0, deals: 0 },
+    })
+    expect(hasSampleData.value).toBe(false)
+  })
+
+  it('draws the Samples row from the live state', () => {
+    const summary = (status) => getSection('sample_data').summary(status)
+    expect(summary({ sample_data: 'creating' })).toBe('Adding sample data')
+    expect(getSection('sample_data').isBusy({ sample_data: 'creating' })).toBe(
+      true,
+    )
     expect(
-      setup.state.messages.filter((m) => m.section === 'sample_data'),
-    ).toEqual([])
+      summary({
+        sample_data: 'ready',
+        sample_records: { leads: 12, deals: 7 },
+      }),
+    ).toBe('12 leads, 7 deals')
+    expect(summary({ sample_data: 'failed' })).toBe('Could not add sample data')
+    expect(summary({ sample_data: 'none' })).toBe('No sample data')
   })
 })

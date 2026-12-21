@@ -6,7 +6,7 @@
   >
     <span
       draggable="true"
-      class="flex w-4 shrink-0 cursor-grab items-center text-ink-gray-4"
+      class="flex w-4 shrink-0 cursor-grab items-center text-ink-gray-4 max-sm:hidden"
       :class="REVEAL"
       :title="__('Drag to reorder')"
       @dragstart="emit('dragstart')"
@@ -18,7 +18,7 @@
       <span class="flex shrink-0">
         <Checkbox
           size="md"
-          :model-value="row.on"
+          :model-value="on"
           :disabled="row.locked || disabled"
           :aria-label="__('Show {0} on the form', [row.label])"
           @update:model-value="emit('change', { on: $event })"
@@ -28,14 +28,14 @@
     <TextInput
       ref="labelInput"
       variant="ghost"
-      class="w-56 shrink-0 font-medium"
+      class="min-w-0 flex-1 font-medium sm:w-56 sm:flex-none"
       :model-value="row.label"
       :placeholder="__('Field name')"
       :disabled="disabled"
       :aria-label="__('Label')"
       @update:model-value="emit('change', { label: $event })"
     />
-    <div class="w-36 shrink-0">
+    <div class="w-24 shrink-0 sm:w-36">
       <!-- a field made by a failed publish keeps its type for the retry -->
       <Select
         v-if="row.isNew"
@@ -50,7 +50,7 @@
         {{ getTypeLabel(row) }}
       </span>
     </div>
-    <span class="flex-1" />
+    <span class="flex-1 max-sm:hidden" />
     <span class="flex size-7 shrink-0">
       <Button
         v-if="row.isNew"
@@ -62,21 +62,24 @@
         @click="emit('remove')"
       />
     </span>
-    <span class="flex shrink-0" :class="REVEAL">
-      <Button
-        variant="ghost"
-        icon="lucide-chevron-up"
-        :label="__('Move up')"
-        :disabled="disabled || isFirst"
-        @click="emit('move', -1)"
-      />
-      <Button
-        variant="ghost"
-        icon="lucide-chevron-down"
-        :label="__('Move down')"
-        :disabled="disabled || isLast"
-        @click="emit('move', 1)"
-      />
+    <!-- a phone can't drag or hover: order and columns are set in the editor -->
+    <span class="flex w-14 shrink-0 max-sm:hidden" :class="REVEAL">
+      <template v-if="movable">
+        <Button
+          variant="ghost"
+          icon="lucide-chevron-up"
+          :label="__('Move up')"
+          :disabled="disabled || isFirst"
+          @click="emit('move', -1)"
+        />
+        <Button
+          variant="ghost"
+          icon="lucide-chevron-down"
+          :label="__('Move down')"
+          :disabled="disabled || isLast"
+          @click="emit('move', 1)"
+        />
+      </template>
     </span>
   </div>
 </template>
@@ -94,6 +97,10 @@ const REVEAL =
 /* One field of the web form draft; edits go up as `change` patches. */
 const props = defineProps({
   row: { type: Object, required: true },
+  // on the form (ticked)
+  on: { type: Boolean, default: false },
+  // off-form rows have no order to change
+  movable: { type: Boolean, default: true },
   // a row just added with "New field": its label is typed first
   focusOnMount: { type: Boolean, default: false },
   isFirst: { type: Boolean, default: false },

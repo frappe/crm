@@ -1,89 +1,37 @@
 <template>
-  <div ref="root" class="pt-4">
-    <div class="flex items-start gap-3 py-1.5">
-      <span
-        class="flex h-7 w-24 shrink-0 items-center text-base text-ink-gray-5"
-      >
-        {{ __('Deal stages') }}
+  <div class="pt-2.5">
+    <ChoiceList
+      :label="__('Deal stages')"
+      :rows="chips"
+      :colors="colors"
+      can-drag
+      :add-label="__('Add stage')"
+      :placeholder="__('Stage name')"
+      :item-label="(index) => __('Deal stage {0}', [index])"
+      :max="MAX_STAGES"
+      :disabled="saving"
+      @change="setChips"
+    />
+
+    <div class="flex min-h-10 items-center gap-3 py-1.5">
+      <span class="w-24 shrink-0 text-base text-ink-gray-5">
+        {{ __('Ends in') }}
       </span>
-      <TransitionGroup
-        tag="div"
-        class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-2"
-        :move-class="MOVE"
-        :enter-active-class="ENTER"
-        enter-from-class="scale-95 opacity-0"
-      >
-        <div
-          v-for="(chip, index) in chips"
-          :key="chip.id"
-          class="group flex items-center gap-1.5"
-          @dragover.prevent
-          @drop.prevent="drop(index)"
-        >
+      <Tooltip :text="__('Every pipeline ends in Won or Lost')">
+        <span class="flex items-center gap-5 text-base text-ink-gray-8">
           <span
-            v-if="index > 0"
-            class="lucide-chevron-right size-3.5 text-ink-gray-4 rtl:rotate-180"
-            aria-hidden="true"
-          />
-          <TextInput
-            class="fill-part rounded-4"
-            :model-value="chip.label"
-            :style="{ width: getChipWidth(chip.label) }"
-            :data-chip="chip.id"
-            :aria-label="__('Deal stage {0}', [index + 1])"
-            :disabled="saving"
-            @update:model-value="rename(chip, $event)"
-            @keydown="onKey($event, chip, index)"
-            @blur="dropIfEmpty(chip)"
+            v-for="stage in saved.closed"
+            :key="stage.name"
+            class="flex items-center gap-2"
           >
-            <template #prefix>
-              <span
-                class="lucide-grip-vertical size-3.5 cursor-grab text-ink-gray-4"
-                draggable="true"
-                :title="__('Drag to reorder')"
-                @dragstart="dragStart($event, index)"
-                @dragend="dragging = null"
-              />
-            </template>
-            <template #suffix>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon="lucide-x"
-                class="-me-1.5"
-                :class="REVEAL"
-                :aria-label="__('Remove {0}', [chip.label])"
-                :disabled="saving"
-                @click="remove(chip)"
-              />
-            </template>
-          </TextInput>
-        </div>
-        <span key="closed" class="flex items-center gap-1.5">
-          <template v-for="stage in saved.closed" :key="stage.name">
-            <span
-              class="lucide-chevron-right size-3.5 text-ink-gray-4 rtl:rotate-180"
+            <IndicatorIcon
+              :class="parseColor(stage.color)"
               aria-hidden="true"
             />
-            <Tooltip :text="__('Every pipeline ends in Won or Lost')">
-              <Badge
-                size="lg"
-                :theme="stage.type === 'Won' ? 'green' : 'red'"
-                :label="stage.name"
-              />
-            </Tooltip>
-          </template>
+            {{ stage.name }}
+          </span>
         </span>
-        <Button
-          key="add"
-          variant="ghost"
-          icon-left="lucide-plus"
-          :label="__('Add')"
-          :aria-label="__('Add a deal stage')"
-          :disabled="saving || chips.length >= MAX_STAGES"
-          @click="add"
-        />
-      </TransitionGroup>
+      </Tooltip>
     </div>
 
     <div class="flex min-h-10 items-center gap-3 py-1.5">
@@ -92,7 +40,7 @@
       </span>
       <span
         v-if="savedCurrency"
-        class="flex items-center gap-1.5 text-base text-ink-gray-8"
+        class="flex items-center gap-2 text-base text-ink-gray-8"
       >
         <span class="lucide-lock size-4 text-ink-gray-5" aria-hidden="true" />
         {{ savedCurrency }}
@@ -124,7 +72,7 @@
       {{ getMoveLine(move) }}
     </p>
 
-    <div class="mt-4 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-4">
       <Button
         variant="solid"
         :label="isApplied ? __('Save changes') : __('Apply pipeline')"
@@ -145,44 +93,30 @@
         :disabled="saving"
         @click="setup.cancelChange(isApplied ? undefined : __('Not now'))"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import ChoiceList from './ChoiceList.vue'
+import PieceActions from './PieceActions.vue'
 import Link from '@/components/Controls/Link.vue'
+import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import { getRowsToSave, getSavedChips, isSameDraft } from './choiceList'
 import {
   getBoard,
-  getChipsFromLabels,
   getMoveLine,
   getMoves,
-  getSavedChips,
   getSavedStages,
-  getStagesToSave,
-  isSameDraft,
-  newChip,
+  getStageChips,
+  getStageColors,
 } from './stages'
 import { statusesStore } from '@/stores/statuses'
-import { Badge, Button, TextInput, Tooltip, call, toast } from 'frappe-ui'
-import {
-  computed,
-  inject,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue'
+import { parseColor } from '@/utils'
+import { Button, Tooltip, call, toast } from 'frappe-ui'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const MAX_STAGES = 50
-const MOVE =
-  'transition-transform duration-200 ease-in-out motion-reduce:transition-none'
-const ENTER =
-  'transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none'
-// the remove button shows on the chip's hover or focus
-const REVEAL =
-  'opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100'
-
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
 const { dealStatuses } = statusesStore()
@@ -199,12 +133,11 @@ const currency = ref(savedCurrency.value || window.sysdefaults?.currency || '')
 const isEdited = ref(false)
 const saving = ref(false)
 const drafting = ref(false)
-const dragging = ref(null)
-const root = ref(null)
 let done = false
 const boardAtOpen = setupPreview.stages
 
 const moves = computed(() => getMoves(chips.value, saved.value.open))
+const colors = computed(() => getStageColors(chips.value, saved.value.open))
 const canSave = computed(
   () =>
     !saving.value &&
@@ -222,9 +155,11 @@ watch(
   () => state.open?.prefill,
   (prefill) => {
     if (!prefill || (drafting.value && isEdited.value)) return
-    const filled = getChipsFromLabels(
+    // rows the fill leaves as they are stay put: no remount, no fade
+    const filled = getStageChips(
       prefill.deal_stages ?? [],
       saved.value.open,
+      chips.value,
     )
     if (filled.length) {
       base.value = filled
@@ -258,58 +193,9 @@ async function draftFromWebsite() {
   }
 }
 
-function edited() {
-  isEdited.value = true
-}
-
-function rename(chip, label) {
-  chip.label = label
-  edited()
-}
-
-function remove(chip) {
-  chips.value = chips.value.filter((entry) => entry !== chip)
-  edited()
-}
-
-function dropIfEmpty(chip) {
-  if (!chip.label.trim() && chips.value.length > 1) remove(chip)
-}
-
-async function add() {
-  const chip = newChip()
-  chips.value = [...chips.value, chip]
-  edited()
-  await nextTick()
-  const field = root.value?.querySelector(`[data-chip="${chip.id}"]`)
-  ;(field?.matches('input') ? field : field?.querySelector('input'))?.focus()
-}
-
-function shift(from, to) {
-  if (to < 0 || to >= chips.value.length || from === to) return
-  const list = [...chips.value]
-  list.splice(to, 0, list.splice(from, 1)[0])
+function setChips(list) {
   chips.value = list
-  edited()
-}
-
-function onKey(event, chip, index) {
-  if (event.key === 'Enter') event.target.blur()
-  else if (event.key === 'Backspace' && !chip.label && chips.value.length > 1)
-    remove(chip)
-  else if (event.altKey && event.key === 'ArrowLeft') shift(index, index - 1)
-  else if (event.altKey && event.key === 'ArrowRight') shift(index, index + 1)
-}
-
-function dragStart(event, index) {
-  dragging.value = index
-  event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('text/plain', chips.value[index].label)
-}
-
-function drop(index) {
-  if (dragging.value != null) shift(dragging.value, index)
-  dragging.value = null
+  isEdited.value = true
 }
 
 function undo() {
@@ -321,21 +207,12 @@ function copy(list) {
   return list.map((chip) => ({ ...chip }))
 }
 
-/* A chip is as wide as its text, plus the grip and the remove button. */
-let pen = null
-function getChipWidth(text) {
-  pen ??= document.createElement('canvas').getContext('2d')
-  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`
-  const width = Math.ceil(pen.measureText(text || '').width) + 4
-  return `${Math.max(width, 32) + 66}px`
-}
-
 async function apply() {
   if (!canSave.value) return
   saving.value = true
   try {
     const result = await call('crm.api.setup.save_deal_stages', {
-      stages: getStagesToSave(chips.value),
+      stages: getRowsToSave(chips.value),
       currency: savedCurrency.value ? null : currency.value || null,
     })
     done = true
@@ -350,7 +227,7 @@ async function apply() {
       line: getAppliedLine(result),
       applying: __('Applying your pipeline'),
       saved: {
-        deal_stages: getStagesToSave(chips.value).map((stage) => stage.label),
+        deal_stages: getRowsToSave(chips.value).map((stage) => stage.label),
         currency: result.currency,
       },
     })

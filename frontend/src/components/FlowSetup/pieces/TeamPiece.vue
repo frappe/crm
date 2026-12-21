@@ -1,5 +1,6 @@
 <template>
-  <div class="pt-4">
+  <!-- the first invite's remove button sits 16px in from the corner, as every button does -->
+  <div class="pt-2.5">
     <TransitionGroup
       tag="div"
       :enter-active-class="RISE_IN"
@@ -44,7 +45,10 @@
       </div>
     </TransitionGroup>
 
-    <div class="mt-2 flex items-center gap-2">
+    <div
+      class="flex items-center gap-2"
+      :class="draft.length ? 'mt-2' : 'mt-3'"
+    >
       <TextInput
         v-model="text"
         class="min-w-0 flex-1"
@@ -71,7 +75,7 @@
       @close="uploading = false"
     />
 
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         variant="solid"
         :label="saveLabel"
@@ -100,11 +104,12 @@
         :disabled="saving"
         @click="setup.skipPiece('team', __('Just me for now'))"
       />
-    </div>
+    </PieceActions>
   </div>
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import TeamUpload from './TeamUpload.vue'
 import { getInviteChanges, nameOf, parseEmails, ROLES, toRole } from './team'
 import {

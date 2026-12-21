@@ -5,12 +5,13 @@ vi.mock('frappe-ui', () => ({}))
 const {
   STORY_DONE,
   createWelcomeStory,
-  getStoryBrand,
   getStoryCursor,
   getStoryFrame,
   getStoryRows,
-  getStorySite,
+  getStorySteps,
   getStoryTeam,
+  STORY_BRAND,
+  STORY_SITE,
 } = await import('@/components/FlowSetup/preview/welcomeStory')
 
 describe('welcome story frames', () => {
@@ -60,21 +61,12 @@ describe('welcome story frames', () => {
 })
 
 describe('welcome story brand and cursor', () => {
-  it('reads the suggested website, else a sample', () => {
-    expect(getStorySite('acme.com')).toBe('acme.com')
-    expect(getStorySite('')).toBe('brightdesk.in')
-  })
-
-  it('names the brand after the site unless the site has one', () => {
-    expect(getStoryBrand({ name: '' }, 'www.acme.co.in')).toMatchObject({
-      name: 'Acme',
-      mark: true,
-    })
-    const own = { name: 'Northwind', logo: '/files/logo.png', favicon: '' }
-    expect(getStoryBrand(own, 'acme.com')).toMatchObject({
-      name: 'Northwind',
-      mark: false,
-    })
+  it("tells Frappe's story whatever the site's own brand is", () => {
+    expect(STORY_SITE).toBe('frappe.io')
+    expect(STORY_BRAND).toMatchObject({ name: 'Frappe', mark: false })
+    expect(STORY_BRAND.logo).toContain('frappe-logo.png')
+    // the file is a full square; the preview rounds it like frappe.io's icon
+    expect(STORY_BRAND.rounded).toBe(true)
   })
 
   it('points at the element each beat changes', () => {
@@ -151,5 +143,46 @@ describe('welcome story clock', () => {
     expect(story.frame.value.rows).toBe(3)
     story.settle()
     expect(story.frame.value.rows).toBe(3)
+  })
+})
+
+describe('welcome steps', () => {
+  const statuses = (frame) => getStorySteps(frame).map((step) => step.status)
+
+  it('lists the story beats in order', () => {
+    expect(getStorySteps(getStoryFrame(0)).map((step) => step.key)).toEqual([
+      'website',
+      'leads',
+      'team',
+      'owners',
+    ])
+  })
+
+  it('lights the step the story is on and checks the ones it finished', () => {
+    expect(statuses(getStoryFrame(100))).toEqual([
+      'current',
+      'next',
+      'next',
+      'next',
+    ])
+    expect(statuses(getStoryFrame(1600))).toEqual([
+      'done',
+      'current',
+      'next',
+      'next',
+    ])
+    expect(statuses(getStoryFrame(4500))).toEqual([
+      'done',
+      'done',
+      'done',
+      'current',
+    ])
+    expect(statuses(getStoryFrame(5200))).toEqual(Array(4).fill('done'))
+  })
+
+  it('checks every step once the story settles, and resets between runs', () => {
+    expect(statuses(STORY_DONE)).toEqual(Array(4).fill('done'))
+    const pause = { ...getStoryFrame(0), beat: null }
+    expect(statuses(pause)).toEqual(Array(4).fill('next'))
   })
 })

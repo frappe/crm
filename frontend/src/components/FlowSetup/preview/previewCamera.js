@@ -10,33 +10,62 @@
  */
 // the frame's padding (!py-10 !ps-10), the right fade and the page header above the welcome
 const INSET = 40
-const FADE = 80
+export const FADE = 80
 const HEADER = 48
-// the bar above the pane's window; it sits partly in the frame's top padding
-const BAR_TOP = 20
+// the welcome window's top in its column
+const WELCOME_TOP = 20
+/*
+ * The bar above the pane's window (FlowSetupPreview) rides in the box, in the
+ * frame's top padding: its bottom edge BAR_GAP above the window's top edge.
+ * The box's top puts the bar's 20px line 8px down the pane, on the chat's first line.
+ */
+const BAR_GAP = 12
+const PANE_TOP = 8 + 20 + BAR_GAP - INSET
+export const BAR_STYLE = { bottom: `calc(100% - ${INSET - BAR_GAP}px)` }
+
+// from this screen width (Tailwind's lg) the welcome sets its window beside the text, not under it
+export const WELCOME_SPLIT = 1024
+/*
+ * Under this width (the welcome text's own min-[1400px] step) the welcome's
+ * window comes 16px nearer the text and its sidebar is drawn narrower, so the
+ * Leads list's Status column reaches the fade at 1280; its columns keep their widths.
+ */
+export const WELCOME_ROOMY = 1400
+const WELCOME_NEARER = 16
+const WELCOME_NARROW_SIDEBAR = 192
 
 /**
- * The box the frame draws the window in, in px. Both copies are as wide as
- * from the welcome window's left edge to the screen's right edge, so the
- * hand-over is a move and nothing more. The welcome's runs off the bottom of
- * the screen; the pane's fills the pane under its bar and runs off the right.
+ * The box the frame draws the window in, in px. Every window runs off the
+ * screen's right edge and fades there. The pane's fills the pane, its window
+ * just under the bar; the welcome's fills the right column the same way, so
+ * the glide between them only moves it. On a narrow screen the welcome's window sits
+ * under the text and runs off the bottom too.
  */
 export function getBoxPlace({ welcome, viewWidth, viewHeight }) {
-  const windowLeft = Math.max(24, Math.round((viewWidth - 1152) / 2))
-  const width = viewWidth - windowLeft + INSET
-  if (!welcome) {
+  const margin = Math.max(24, Math.round((viewWidth - 1152) / 2))
+  const width = viewWidth - margin + INSET
+  if (welcome && viewWidth < WELCOME_SPLIT) {
     return {
-      left: 0,
-      top: BAR_TOP,
+      left: 24 - INSET,
+      top: -INSET,
       width,
-      height: `calc(100% - ${BAR_TOP}px)`,
+      height: `${viewHeight - HEADER}px`,
     }
   }
+  const top = welcome ? WELCOME_TOP : PANE_TOP
+  const left = welcome && viewWidth < WELCOME_ROOMY ? -WELCOME_NEARER : 0
+  return { left, top, width, height: `calc(100% - ${top}px)` }
+}
+
+/**
+ * Where the pane's window starts its glide, as an offset from its own place:
+ * the welcome window's place (`from`). The box keeps its start edge, so in
+ * RTL the offset is between the right edges.
+ */
+export function getGlideStart(from, rect, rtl) {
   return {
-    left: windowLeft - INSET,
-    top: -INSET,
-    width,
-    height: `${viewHeight - HEADER}px`,
+    x: rtl ? from.left + from.width - rect.right : from.left - rect.left,
+    y: from.top - rect.top,
   }
 }
 
@@ -87,9 +116,14 @@ export function getChatInset(reach) {
   return Math.max(0, reach - INSET)
 }
 
-const RAIL = 48
+export const RAIL = 48
 // the real sidebar's width (frappe-ui Sidebar's default)
-const SIDEBAR = 240
+export const SIDEBAR = 240
+
+/* The welcome window's open sidebar width, in px: narrower under WELCOME_ROOMY. */
+export function getWelcomeSidebar(viewWidth) {
+  return viewWidth < WELCOME_ROOMY ? WELCOME_NARROW_SIDEBAR : SIDEBAR
+}
 // the kit List: its gutter is where the checkbox's ink lands, a row's own inset before it
 const GUTTER = 20
 const ROW_PADDING = 8
@@ -111,8 +145,6 @@ const BOARD_START = RAIL + 20
 // a Deals board column, as wide as the real one, with the gap after it
 export const BOARD_COLUMN = 288
 const BOARD_GAP = 8
-// the deal page is drawn this wide, so its status menu at the far end stays in view
-export const DEAL_WIDTH = 560
 
 export const REGIONS = {
   // the welcome screen's window: the whole CRM at 1:1
@@ -122,8 +154,6 @@ export const REGIONS = {
   owners: { x: 0, y: 0, w: OWNERS_END, h: 440, sidebar: 'rail', least: 0.85 },
   team: { x: 0, y: 0, w: 440, h: 440, sidebar: 'rail', least: 0.85 },
   form: { page: 'form', sidebar: 'rail', zoom: 1 },
-  // an empty Leads page at 1:1, laid out only as wide as the clear part: its empty state is in the middle
-  page: { sidebar: 'rail', zoom: 1, fill: true },
   // the Deals board: its first two columns left of the fade, readable as the Leads list; the next runs into the fade
   deals: {
     page: 'deals',
@@ -134,16 +164,8 @@ export const REGIONS = {
     sidebar: 'rail',
     least: 0.85,
   },
-  // a deal's header with its status menu open: the stages a deal moves through
-  status: {
-    page: 'deal',
-    x: 0,
-    y: 0,
-    w: RAIL + DEAL_WIDTH,
-    h: 400,
-    sidebar: 'rail',
-    least: 0.85,
-  },
+  // a sample deal at 1:1, laid out only as wide as the clear part: its status menu, open at the header's end, stays left of the fade
+  status: { page: 'deal', sidebar: 'rail', zoom: 1, fill: true },
   // the open CRM, as "Open your CRM" will show it; the far columns run into the fade
   ready: {
     x: 0,
@@ -173,15 +195,10 @@ export function getRegionKey(piece) {
   return PIECE_REGIONS[piece] || 'rows'
 }
 
-/* With no leads to frame, the rows region frames the whole page. */
-export function getEmptyRegionKey(key) {
-  return key === 'rows' ? 'page' : key
-}
-
 /*
  * Where Flow's cursor presses while it applies a save, as fractions of the
  * region: the brand name, the first lead's name, its owner, the people a lead
- * can go to. The form page has no region: the spot is in its clear part.
+ * can go to. The form and deal pages have no region: the spot is in the clear part.
  */
 export const SPOTS = {
   brand: { x: 0.4, y: 0.16 },
@@ -191,7 +208,7 @@ export const SPOTS = {
   form: { x: 0.4, y: 0.4 },
   ready: { x: 0.5, y: 0.38 },
   deals: { x: 0.3, y: 0.09 },
-  status: { x: 0.85, y: 0.07 },
+  status: { x: 0.85, y: 0.035 },
 }
 
 // what glows once the change is in
@@ -222,6 +239,11 @@ export function getSpot(key, { zoom, clear, height }) {
   return { ...spot, flip: spot.x + PILL > clear }
 }
 const PILL = 240
+
+/* About how wide the cursor's pill draws `label`: its offset, icon, gap and padding, then ~8px a letter. */
+export function getPillWidth(label) {
+  return 54 + label.length * 8
+}
 
 /*
  * The veil over everything but the region, in scene pixels: a very thick

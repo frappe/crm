@@ -57,47 +57,53 @@
       </div>
     </div>
 
-    <div class="relative flex min-h-0 flex-1 flex-col">
-      <template v-if="rows.length">
-        <List
-          v-model:sort="sort"
-          :columns="COLUMNS"
-          :rows="records"
-          row-key="key"
-          gutter="1.25rem"
-        >
-          <template #cell="{ row, column }">
-            <div
-              class="flex min-w-0"
-              :class="row.item.draft && !applied && 'opacity-60'"
-            >
-              <PreviewCell
-                :item="row.item"
-                :index="row.index"
-                :column
-                :hot
-                :planned-faint="plannedFaint"
-              />
-            </div>
-          </template>
-        </List>
-        <GenericListFooter
-          class="px-5"
-          :row-count="rows.length"
-          :total-count="rows.length"
-          has-counts
+    <div ref="body" class="relative flex min-h-0 flex-1 flex-col">
+      <List
+        v-model:sort="sort"
+        :columns="COLUMNS"
+        :rows="records"
+        row-key="key"
+        gutter="1.25rem"
+      >
+        <template #cell="{ row, column }">
+          <div
+            class="flex min-w-0"
+            :class="row.item.draft && !applied && 'opacity-60'"
+          >
+            <PreviewCell
+              :item="row.item"
+              :index="row.index"
+              :column
+              :hot
+              :planned-faint="plannedFaint"
+            />
+          </div>
+        </template>
+        <!-- no leads yet: the column titles stay, with a blank for the List's own "No records" -->
+        <template #empty><span /></template>
+      </List>
+      <!-- the Leads page's empty state, a third of the way down the body as GenericList lays it out; centred across the window, so the screen's edge and the fade crop it as they crop the page -->
+      <div
+        v-if="!rows.length"
+        class="absolute inset-y-0 start-0 flex"
+        :style="frameSpan"
+      >
+        <EmptyState
+          name="CRM Lead"
+          :icon="emptyState.icon"
+          :title="emptyState.title"
+          :description="emptyState.description"
+          :docs-link="emptyState.docsLink"
+          import-doctype="CRM Lead"
+          :on-create="() => {}"
         />
-      </template>
-      <!-- the real page's empty state, with the Leads list script's words -->
-      <EmptyState
-        v-else
-        name="CRM Lead"
-        :icon="emptyState.icon"
-        :title="emptyState.title"
-        :description="emptyState.description"
-        :docs-link="emptyState.docsLink"
-        import-doctype="CRM Lead"
-        :on-create="() => {}"
+      </div>
+      <GenericListFooter
+        v-if="rows.length"
+        class="px-5"
+        :row-count="rows.length"
+        :total-count="rows.length"
+        has-counts
       />
 
       <!-- a still of the open "Assign to" menu, drawn as frappe-ui's menus are -->
@@ -158,7 +164,8 @@ import leadList from '@pages/doctypes/crm_lead/list.js'
 import QuickFilterInputs from '@framework/ui/components/QuickFilter/QuickFilterInputs.vue'
 import { List } from '@framework/ui/experimental/List'
 import { Avatar, Badge, Button, ItemListRow } from 'frappe-ui'
-import { computed, markRaw, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { computed, markRaw, nextTick, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   rows: { type: Array, required: true },
@@ -188,6 +195,36 @@ const QUICK_FILTERS = getQuickFilterFields()
 const emptyState = getLeadsEmptyState(leadList)
 // bound, so the headers draw as the real list's sortable ones
 const sort = ref([])
+
+/*
+ * The window's span in the list's own pixels: the app is laid out wider
+ * than the window, so centring across the list alone puts the empty state
+ * past the window's end.
+ */
+const body = ref(null)
+const frameSpan = ref({ width: '100%' })
+function measureFrameSpan() {
+  const element = body.value
+  const frame = element?.closest('.setup-preview-open')
+  if (props.rows.length || !frame || !element.offsetWidth) return
+  const list = element.getBoundingClientRect()
+  const box = frame.getBoundingClientRect()
+  const scale = list.width / element.offsetWidth
+  const rtl = getComputedStyle(element).direction === 'rtl'
+  const start = rtl ? list.right - box.right : box.left - list.left
+  frameSpan.value = {
+    insetInlineStart: `${start / scale}px`,
+    width: `${box.width / scale}px`,
+  }
+}
+onMounted(measureFrameSpan)
+watch(
+  () => props.rows.length,
+  () => nextTick(measureFrameSpan),
+)
+useEventListener(window, 'resize', measureFrameSpan)
+// the window zooms, slides and widens with CSS transitions: measure where it stops
+useEventListener(document, 'transitionend', measureFrameSpan)
 
 const records = computed(() =>
   props.rows.map((item, index) => ({ key: item.key, item, index })),

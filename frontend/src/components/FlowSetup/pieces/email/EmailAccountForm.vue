@@ -3,7 +3,11 @@
     <div v-if="piece.formNote" :class="ROW" class="text-ink-gray-6">
       {{ piece.formNote }}
     </div>
-    <div class="flex flex-wrap items-center gap-2" role="group">
+    <div
+      class="flex flex-wrap items-center gap-2"
+      :class="!piece.formNote && 'mt-2.5'"
+      role="group"
+    >
       <Button
         v-for="service in INBOX_SERVICES"
         :key="service.name"
@@ -44,7 +48,7 @@
       </div>
       <ErrorMessage v-if="error" class="mt-3" :message="error" />
     </template>
-    <div class="mt-5 flex flex-wrap items-center gap-2">
+    <PieceActions class="mt-5">
       <Button
         v-if="selected"
         type="submit"
@@ -75,11 +79,12 @@
       <span v-if="!selected" class="ms-auto text-base text-ink-gray-5">
         {{ __('Pick your mail provider') }}
       </span>
-    </div>
+    </PieceActions>
   </form>
 </template>
 
 <script setup>
+import PieceActions from '../PieceActions.vue'
 import {
   customProviderFields,
   popularProviderFields,

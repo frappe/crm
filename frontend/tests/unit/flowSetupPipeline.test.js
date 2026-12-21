@@ -29,20 +29,31 @@ const { NEXT, getNextPieceKey, getSection } = await import(
 )
 const {
   getBoard,
-  getChipsFromLabels,
   getMoves,
-  getSavedChips,
   getSavedStages,
-  getStagesToSave,
+  getStageChips: getChipsFromLabels,
+  getStageColors: getChipColors,
+} = await import('@/components/FlowSetup/pieces/stages')
+const {
+  getMovedChips,
+  getRowsToSave: getStagesToSave,
+  getSavedChips,
   isSameDraft,
   newChip,
-} = await import('@/components/FlowSetup/pieces/stages')
+} = await import('@/components/FlowSetup/pieces/choiceList')
 const { getPieceState } = await import('@/components/FlowSetup/setupAgent')
 
 const ALL_DONE = Object.fromEntries(
-  ['website', 'channels', 'email', 'form', 'import', 'team', 'owners'].map(
-    (key) => [key, 'done'],
-  ),
+  [
+    'sample_data',
+    'website',
+    'channels',
+    'email',
+    'form',
+    'import',
+    'team',
+    'owners',
+  ].map((key) => [key, 'done']),
 )
 const DEAL_STAGES = [
   { name: 'Qualification', type: 'Open', color: 'gray', deals: 2 },
@@ -78,7 +89,7 @@ afterEach(() => scope?.stop())
 
 describe('Deal stages from Ready', () => {
   it('is not a setup step: Ready comes once the steps are done', () => {
-    expect(getNextPieceKey({ sample_data: 'none', ...ALL_DONE })).toBe('ready')
+    expect(getNextPieceKey(ALL_DONE)).toBe('ready')
   })
 
   it('opens from its pill, and Not now goes back to Ready', () => {
@@ -115,7 +126,7 @@ describe('Deal stages from Ready', () => {
 
   it('reopens on Change once applied, and folds again after a reload', () => {
     const setup = start({ ...ALL_DONE, pipeline: 'done' })
-    expect(lines(setup, 'ok')).toHaveLength(5)
+    expect(lines(setup, 'ok')).toHaveLength(6)
     expect(setup.setupPreview.region).toBe('deal_status')
     setup.startChange('pipeline')
     expect(setup.state.open).toMatchObject({ key: 'pipeline', change: true })
@@ -234,6 +245,38 @@ describe('Deal stage drafts', () => {
     ])
   })
 
+  it('keeps the rows a fill does not change: same ids, so nothing remounts', () => {
+    const shown = chips('Qualification', 'Demo', 'Pitch')
+    const same = getChipsFromLabels(
+      ['Qualification', 'Demo', 'Pitch'],
+      saved.open,
+      shown,
+    )
+    expect(same.map((chip) => chip.id)).toEqual(shown.map((chip) => chip.id))
+    expect(isSameDraft(same, shown)).toBe(true)
+
+    const next = getChipsFromLabels(
+      ['pitch', 'Proposal', 'Demo'],
+      saved.open,
+      shown,
+    )
+    expect(next.map((chip) => [chip.id, chip.name, chip.label])).toEqual([
+      [shown[2].id, null, 'pitch'],
+      [expect.any(Number), 'Proposal', 'Proposal'],
+      [shown[1].id, 'Demo', 'Demo'],
+    ])
+    expect(shown.map((chip) => chip.id)).not.toContain(next[1].id)
+  })
+
+  it("never gives a kept row's stage to another label", () => {
+    const shown = [newChip('Pitch', 'Demo')]
+    const filled = getChipsFromLabels(['Demo', 'Pitch'], saved.open, shown)
+    expect(filled.map((chip) => [chip.name, chip.label])).toEqual([
+      [null, 'Demo'],
+      ['Demo', 'Pitch'],
+    ])
+  })
+
   it("moves a removed stage's deals to the kept stage before it", () => {
     expect(getMoves(chips('Qualification', 'Proposal'), saved.open)).toEqual([
       { status: 'Demo', to: 'Qualification', deals: 3 },
@@ -285,6 +328,40 @@ describe('Deal stage drafts', () => {
       ['Won', 'green', 1, true],
       ['Lost', 'red', 0, true],
     ])
+  })
+
+  it('gives an added row the next free colour before it has a name, as the board does once named', () => {
+    const list = [...chips('Qualification', 'Demo'), newChip()]
+    const colors = getChipColors(list, saved.open)
+    expect(list.map((chip) => colors.get(chip.id))).toEqual([
+      'gray',
+      'orange',
+      'blue',
+    ])
+    list[2].label = 'Pitch'
+    expect(getBoard(list, saved)[2]).toMatchObject({
+      label: 'Pitch',
+      color: 'blue',
+    })
+  })
+
+  it('moves a row up or down, and nowhere past either end', () => {
+    const list = chips('Qualification', 'Demo', 'Proposal')
+    const labels = (moved) => moved.map((chip) => chip.label)
+    expect(labels(getMovedChips(list, 2, 0))).toEqual([
+      'Proposal',
+      'Qualification',
+      'Demo',
+    ])
+    expect(labels(getMovedChips(list, 0, 1))).toEqual([
+      'Demo',
+      'Qualification',
+      'Proposal',
+    ])
+    expect(getMovedChips(list, 0, -1)).toBeNull()
+    expect(getMovedChips(list, 2, 3)).toBeNull()
+    expect(getMovedChips(list, 1, 1)).toBeNull()
+    expect(labels(list)).toEqual(['Qualification', 'Demo', 'Proposal'])
   })
 
   it('saves the named stages with their names, and drops empty ones', () => {
