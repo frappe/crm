@@ -1,8 +1,8 @@
 <template>
   <div ref="scroller" class="overflow-y-auto">
     <div ref="content" class="relative mx-auto w-full max-w-[672px] px-4 pt-1">
-      <div class="flex h-7 items-center gap-1.5 text-sm text-ink-gray-5">
-        <FlowIcon class="size-3.5" />Flow
+      <div class="flex h-7 items-center gap-1.5 text-base text-ink-gray-5">
+        <FlowIcon class="size-4" />Flow
       </div>
       <div v-for="(row, index) in rows" :key="row.key">
         <!-- a finished step: one line, with Change -->
