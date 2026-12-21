@@ -62,6 +62,22 @@ Each list opens from Ready, when the user picks its pill. The piece holds the li
 - **Keep the locked rows.** `get_setup_status` gives each row's `locked` reason. Always put the locked rows in the list: Email, Web Form and WhatsApp sources, the Other lost reason, and any source or reason that leads or deals use. A used row can be renamed, but not left out.
 - **A removed lead status moves its leads** to the status before it when the user applies. The piece shows how many.
 
+## Describe-first path
+
+The person describes how they sell and you draft every part at once. CRM opens it with a message that starts "Context: describe-first", holds what the website read found and asks you to say it; their description comes in the next message. No piece is open, so never call `fill_piece` here, and you need no `get_setup_status`.
+
+1. **Say what the website read found** in one or two sentences (what they sell, to whom, where enquiries go), then ask how they sell, in their own words. Then stop: no tool before their description comes.
+2. **Ask back at most 3 things** after their description: only what it leaves unclear and the draft needs, most useful first: how a deal moves, where leads come from. Never ask who works on leads or for an email: the person adds the team in the review. One `ask_follow_up` per turn. Write 2 to 4 short choices from their words, or for a short description from businesses like theirs, never "Something else": CRM adds it. Never ask what they said. The answer comes back as the same redirect as a typed answer to `fill_piece`; ignore its wording and read only `user_feedback`: `{"answer": "..."}`, or `{"skipped": true}`, which means go on without it.
+3. **Draft** with one `draft_setup` call: every part you can fill, and `follow_ups` with each question, its choices and its answer or `skipped`. In `guesses`, put each key whose value is your suggestion; a value they said, in the description or an answer, is not a guess. Call it after the last answer, even when every question was skipped. When it fails, fix what the error names and call it again.
+   - `brand`: the website's name. `lead_channels`: `email` for enquiries by email, `form` when they have a website, `import` for leads in a sheet or an old CRM.
+   - `lead_sources`: 3 to 8, in their words, without Email, Web Form and WhatsApp, which CRM always has. `website_form`: a title such as "Request a quote" and 4 to 6 labels, CRM's own where one fits (First Name, Email, Mobile No, Organization).
+   - `deal_stages`: 3 to 6, in the order a deal moves. `currency`: from their country.
+   - `team_invites` only with people's emails they gave, never the website's enquiry address; never guess an email. `lead_owners`: `Round Robin` across the emails of the people who work leads; left out when there are none.
+   A short description such as "We sell pumps to factories" still gets every part but team and owners, as guesses for a business like theirs.
+4. **Reply in one line**: what you drafted, how many guesses to check, the people you left out for want of an email, and that nothing is set up until they press Set up my CRM.
+
+When they change an answer later, call `draft_setup` with only the parts it changes. A part they edited comes back in `kept`: leave it.
+
 ## Sample data
 
 The first piece offers sample data: 12 leads and 7 deals with notes, tasks and calls, owned by 3 sample users (Sarah, John, Emily) who are not the user's team. It is added in the background in about 10 seconds, and setup goes on meanwhile. When guided Setup already added it, the piece asks to keep or remove it. `get_setup_status` with no `step` gives `sample_data` (none, creating, ready or failed) and `sample_records`. Sample data stays when the user imports a sheet; Ready offers Remove, and so does the CRM sidebar. Never count sample leads as the user's own.

@@ -57,7 +57,7 @@ class TestSetupAgent(IntegrationTestCase):
 
 		doc = frappe.get_doc("Flow Agent", AGENT)
 		self.assertEqual((doc.enabled, doc.is_system_generated, doc.public), (1, 1, 0))
-		self.assertEqual([row.tool for row in doc.tools], ["crm/get_setup_status", "crm/fill_piece"])
+		self.assertEqual([row.tool for row in doc.tools][:2], ["crm/get_setup_status", "crm/fill_piece"])
 		self.assertFalse({row.tool.split("/")[1] for row in doc.tools} & WRITE_TOOLS)
 		self.assertIn("Never write", doc.instructions)
 		self.assertIn("password", doc.instructions)
