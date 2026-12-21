@@ -144,8 +144,12 @@ def _link_contacts(profile_name: str, phone_number: str) -> None:
 
 
 def update_reference_modified(doc, method=None):
-	"""A sent or received message bumps its lead or deal's modified time, as an email does."""
-	if doc.reference_doctype not in ("CRM Lead", "CRM Deal") or not doc.reference_docname:
+	"""A sent or received message bumps its lead or deal's modified time, as an email does.
+
+	A reaction, added or removed, is not a message: see `record_interaction`."""
+	if doc.reaction is not None or doc.reference_doctype not in ("CRM Lead", "CRM Deal"):
+		return
+	if not doc.reference_docname:
 		return
 	if not frappe.db.get_single_value("FCRM Settings", "update_timestamp_on_new_communication"):
 		return
