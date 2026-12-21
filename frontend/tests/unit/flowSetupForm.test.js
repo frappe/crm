@@ -75,6 +75,7 @@ const {
   applyPrefill,
   createDraft,
   draftFromConfig,
+  draftFromCopy,
   getChanges,
   getFreeRoute,
   getNewFields,
@@ -90,6 +91,9 @@ const { addToForm, getOffRows, getShownRows, removeFromForm } = await import(
   '@/components/FormEditor/formModel'
 )
 const { setColumns } = await import('@/components/FormEditor/formLayout')
+const { getCopiedLine, getCopyFailLine, getCopyPrefill } = await import(
+  '@/components/FlowSetup/pieces/form/formCopy'
+)
 const { FormPublisher } = await import(
   '@/components/FlowSetup/pieces/form/formPublisher'
 )
@@ -257,6 +261,169 @@ describe('web form draft', () => {
       label: 'Work email',
       placeholder: 'you@company.com',
       field_description: 'We never share it',
+    })
+  })
+
+  describe('copied from a page', () => {
+    const COPY = {
+      url: 'https://www.fashionrazor.com/contact/',
+      title: 'Talk to our studio',
+      sections: [
+        { label: '', columns: 2 },
+        { label: 'Your project', columns: 1 },
+      ],
+      fields: [
+        {
+          label: 'Your name',
+          type: 'text',
+          required: true,
+          lead_field: 'first_name',
+          section: 0,
+          column: 1,
+        },
+        {
+          label: 'Work email',
+          type: 'email',
+          required: true,
+          lead_field: 'email',
+          section: 0,
+          column: 2,
+        },
+        {
+          label: 'Budget',
+          type: 'select',
+          required: false,
+          lead_field: '',
+          section: 1,
+          column: 1,
+        },
+        {
+          label: 'Start date',
+          type: 'date',
+          required: false,
+          lead_field: '',
+          section: 1,
+          column: 1,
+        },
+        {
+          label: 'Message',
+          type: 'long',
+          required: true,
+          lead_field: '',
+          section: 1,
+          column: 1,
+        },
+      ],
+      more_fields: 0,
+    }
+
+    it('keeps the sections, columns and visitor labels, with Lead fields matched', () => {
+      const draft = draftFromCopy(COPY, CATALOG, HIDDEN_SEED)
+      expect(draft.title).toBe('Talk to our studio')
+      expect(keysOf(draft)[0]).toEqual([['first_name'], ['email']])
+      expect(draft.sections.map((section) => section.label)).toEqual([
+        '',
+        'Your project',
+      ])
+      const rows = getShownRows(draft)
+      expect(rows.map((row) => row.label)).toEqual([
+        'Your name',
+        'Work email',
+        'Budget',
+        'Start date',
+        'Message',
+      ])
+      expect(rows[1]).toMatchObject({
+        fieldname: 'email',
+        isNew: false,
+        reqd: true,
+      })
+      expect(draft.hidden).toEqual([
+        expect.objectContaining({ fieldname: 'status' }),
+      ])
+    })
+
+    it('makes the rest new fields, ticked on, a choice as text', () => {
+      const draft = draftFromCopy(COPY, CATALOG)
+      expect(
+        getNewFields(draft).map((field) => [field.label, field.fieldtype]),
+      ).toEqual([
+        ['Budget', 'Data'],
+        ['Start date', 'Date'],
+        ['Message', 'Small Text'],
+      ])
+      expect(getShownRows(draft).at(-1).reqd).toBe(true)
+      expect(getOffRows(draft).map((row) => row.fieldname)).toEqual([
+        'organization',
+        'job_title',
+      ])
+    })
+
+    it('puts a field every lead needs on top when the page lacks it', () => {
+      const copy = { ...COPY, fields: COPY.fields.slice(1) }
+      const draft = draftFromCopy(copy, CATALOG)
+      expect(shown(draft)[0]).toBe('first_name')
+      expect(getShownRows(draft)[0].locked).toBe(true)
+    })
+
+    it('drops sections left empty, and keeps one', () => {
+      const copy = { ...COPY, fields: COPY.fields.slice(0, 2) }
+      expect(draftFromCopy(copy, CATALOG).sections).toHaveLength(1)
+      const empty = draftFromCopy(
+        { ...COPY, sections: [], fields: [] },
+        CATALOG,
+      )
+      expect(empty.sections).toHaveLength(1)
+      expect(empty.title).toBe('Talk to our studio')
+    })
+
+    it('writes the copied layout back as save_form rows', () => {
+      const rows = toFormFields(draftFromCopy(COPY, CATALOG))
+      expect(rows.map((row) => row.fieldtype)).toEqual([
+        'Data',
+        'Column Break',
+        'Data',
+        'Section Break',
+        'Data',
+        'Date',
+        'Small Text',
+      ])
+      expect(rows[3].label).toBe('Your project')
+    })
+
+    it('says what it copied, Lead fields and new ones', () => {
+      const line = getCopiedLine(COPY, draftFromCopy(COPY, CATALOG))
+      expect(line).toBe(
+        'I copied 5 fields from fashionrazor.com/contact, in 2 sections. Your name and Work email are Lead fields. Budget, Start date, and Message are new fields, made when you publish. Check it in the editor.',
+      )
+    })
+
+    it('names the form tool of a script-drawn form', () => {
+      const line = getCopyFailLine({
+        url: 'https://acme.com/contact',
+        reason: 'script_form',
+        provider: 'HubSpot',
+      })
+      expect(line).toContain('acme.com/contact comes from HubSpot')
+      expect(getCopyFailLine({ url: 'acme.com', reason: 'no_form' })).toContain(
+        "couldn't find a form",
+      )
+      expect(
+        getCopyFailLine({ url: 'acme.com', reason: 'unreachable' }),
+      ).toContain("couldn't open acme.com")
+    })
+
+    it('starts from the contact page found, else the website, else the email domain', () => {
+      expect(
+        getCopyPrefill({
+          contactUrl: 'https://acme.com/contact/',
+          website: 'acme.com',
+        }),
+      ).toBe('acme.com/contact')
+      expect(getCopyPrefill({ website: 'acme.com' }, 'mail.com')).toBe(
+        'acme.com',
+      )
+      expect(getCopyPrefill({}, 'acme.io')).toBe('acme.io')
     })
   })
 
@@ -783,13 +950,14 @@ describe('web form piece', () => {
       expect(button('Publish form')).not.toBeNull()
     })
 
-    it('Yes offers a fresh form or keeping the own one, with no Skip', async () => {
+    it('Yes offers to copy the form, a fresh one or keeping it, with no Skip', async () => {
       await mountPiece({ status: NO_FORMS() })
       row('Yes, my site has one').click()
       await nextTick()
       expect(said().at(-2)).toEqual(['me', 'Yes, my site has one'])
       expect(said().at(-1)[1]).toContain("don't reach the CRM")
       expect(rows()).toEqual([
+        'Copy my form into the CRM',
         'Make a fresh form',
         'Keep my form, link it later',
       ])
@@ -856,6 +1024,100 @@ describe('web form piece', () => {
       await nextTick()
       expect(rows()).toEqual([])
       expect(labels()[0]).toBe('First Name')
+    })
+
+    const COPIED = {
+      url: 'https://acme.com/contact',
+      title: 'Write to us',
+      sections: [{ label: '', columns: 1 }],
+      fields: [
+        {
+          label: 'Name',
+          type: 'text',
+          required: true,
+          lead_field: 'first_name',
+          section: 0,
+          column: 1,
+        },
+        {
+          label: 'Message',
+          type: 'long',
+          required: false,
+          lead_field: '',
+          section: 0,
+          column: 1,
+        },
+      ],
+      more_fields: 0,
+      reason: '',
+      provider: '',
+    }
+
+    async function openCopy() {
+      await mountPiece({ status: NO_FORMS() })
+      setup.setupPreview.brand = {
+        website: 'acme.com',
+        contactUrl: 'https://acme.com/contact',
+      }
+      row('Yes, my site has one').click()
+      await nextTick()
+      row('Copy my form into the CRM').click()
+      await nextTick()
+    }
+
+    it('copies a page form into the editor, with Publish form the one solid button', async () => {
+      await openCopy()
+      expect(
+        root
+          .querySelector('[aria-label="Page with your form"]')
+          .getAttribute('modelvalue'),
+      ).toBe('acme.com/contact')
+      call.mockResolvedValueOnce(COPIED)
+      button('Copy the form').click()
+      await vi.waitFor(() => expect(editor.props.open).toBe(true))
+      expect(call).toHaveBeenCalledWith('crm.api.setup.read_form', {
+        url: 'acme.com/contact',
+      })
+      expect(said().at(-2)).toEqual(['me', 'acme.com/contact'])
+      expect(said().at(-1)[1]).toContain(
+        'I copied 2 fields from acme.com/contact',
+      )
+      expect(labels()).toEqual(['Name', 'Message', 'Organization', 'Job Title'])
+      expect(root.querySelectorAll('button[variant="solid"]')).toHaveLength(1)
+      expect(button('Publish form')).not.toBeNull()
+      expect(setup.finishPiece).not.toHaveBeenCalled()
+    })
+
+    it('a page with no form says why and offers a fresh form as the solid button', async () => {
+      await openCopy()
+      call.mockResolvedValueOnce({
+        ...COPIED,
+        fields: [],
+        sections: [],
+        reason: 'script_form',
+        provider: 'HubSpot',
+      })
+      button('Copy the form').click()
+      await vi.waitFor(() => expect(button('Make a fresh form')).not.toBeNull())
+      expect(said().at(-1)[1]).toContain('comes from HubSpot')
+      expect(button('Make a fresh form').getAttribute('variant')).toBe('solid')
+      expect(button('Copy the form').getAttribute('variant')).toBe('ghost')
+      button('Make a fresh form').click()
+      await nextTick()
+      expect(labels()[0]).toBe('First Name')
+    })
+
+    it('Back goes to the three rows without asking again', async () => {
+      await openCopy()
+      const asked = said().length
+      button('Back').click()
+      await nextTick()
+      expect(said().slice(asked)).toEqual([['me', 'Back']])
+      expect(rows()).toEqual([
+        'Copy my form into the CRM',
+        'Make a fresh form',
+        'Keep my form, link it later',
+      ])
     })
 
     it('a saved form opens its fields, not the question', async () => {

@@ -248,7 +248,7 @@ function showFound(url, found) {
 function skipWebsite() {
   setup.say('me', __("I don't have a website"))
   // no website: the saved brand stays, and nothing is offered for embedding
-  Object.assign(setupPreview.brand, savedBrand, { website: '' })
+  Object.assign(setupPreview.brand, savedBrand, { website: '', contactUrl: '' })
   saved = true
   setup.skipPiece('website')
 }
@@ -290,6 +290,8 @@ function keepSaved(brand) {
     logo: draft.logo,
     favicon: draft.favicon,
     website: draft.website || savedBrand.website,
+    // the Website form piece copies a form from it
+    contactUrl: draft.contactUrl.trim(),
   })
   if (!isChange) {
     setupPreview.channels = getSiteChannels(draft)

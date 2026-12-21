@@ -3,6 +3,7 @@ import {
   fieldsFromSections,
   newSection,
   sectionsFromFields,
+  setColumns,
 } from '../../../FormEditor/formLayout'
 import {
   addToForm,
@@ -79,6 +80,68 @@ export function draftFromConfig(config, catalog) {
     sections: sectionsFromFields(config.fields),
     hidden: (config.hidden_fields ?? []).map(toHidden),
   }
+}
+
+// read_form's field types the editor makes as they are; a choice or a tick box is text for now
+const COPIED_TYPES = ['text', 'long', 'number', 'date', 'email', 'phone']
+
+/*
+ * A draft copied from a page's form (`crm.api.setup.read_form`): its sections,
+ * columns and labels. A field that matches a Lead field uses it; the rest are
+ * new fields. A field every lead needs and the page lacks goes on top.
+ */
+export function draftFromCopy(copy, catalog, hiddenSeed = []) {
+  const byName = Object.fromEntries(
+    catalog.map((field) => [field.fieldname, field]),
+  )
+  // break rows are made on save (fieldsFromSections)
+  const sections = copy.sections.map((entry) => {
+    const section = newSection()
+    section.label = entry.label || ''
+    setColumns(section, entry.columns === 2 ? 2 : 1)
+    return section
+  })
+  if (!sections.length) sections.push(newSection())
+  const rows = copy.fields.map((field) => {
+    const row = toCopiedRow(field, byName[field.lead_field])
+    const section = sections[field.section] ?? sections[0]
+    const column = section.columns[field.column - 1] ?? section.columns[0]
+    column.keys.push(row.key)
+    return row
+  })
+  const missing = catalog
+    .filter(
+      (field) => field.reqd && !rows.some((row) => row.key === field.fieldname),
+    )
+    .map(rowFromField)
+  sections[0].columns[0].keys.unshift(...missing.map((row) => row.key))
+  const used = [...rows, ...missing].map((row) => row.fieldname)
+  const rest = SUGGESTED_FIELDS.filter((fieldname) => !used.includes(fieldname))
+  return {
+    title: copy.title || __('Contact us'),
+    description: '',
+    submitLabel: __('Submit'),
+    rows: [...missing, ...rows, ...pickFields(catalog, rest)],
+    sections: dropEmptySections(sections),
+    hidden: hiddenSeed.map(toHidden),
+  }
+}
+
+function toCopiedRow(field, leadField) {
+  if (leadField) {
+    const row = rowFromField(leadField)
+    return { ...row, label: field.label, reqd: row.reqd || field.required }
+  }
+  const type = COPIED_TYPES.includes(field.type) ? field.type : 'text'
+  return { ...newField(field.label, type), reqd: Boolean(field.required) }
+}
+
+/* Sections left with no field (past the 40 read) go; one always stays. */
+function dropEmptySections(sections) {
+  const kept = sections.filter((section) =>
+    section.columns.some((column) => column.keys.length),
+  )
+  return kept.length ? kept : [sections[0]]
 }
 
 /*

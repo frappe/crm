@@ -15,7 +15,19 @@
     @undo="reset"
   />
   <PieceLoading v-else-if="!stage" :height="140" />
-  <FormAskStage v-else-if="stage === 'ask'" @fresh="stage = 'fields'" />
+  <FormAskStage
+    v-else-if="stage === 'ask' || stage === 'own'"
+    :start="stage"
+    @fresh="stage = 'fields'"
+    @copy="stage = 'copy'"
+  />
+  <FormCopyStage
+    v-else-if="stage === 'copy'"
+    :ready="Boolean(draft)"
+    @copied="useCopy"
+    @fresh="stage = 'fields'"
+    @back="stage = 'own'"
+  />
   <div v-else class="pt-2.5">
     <div class="flex min-h-10 items-center gap-3">
       <TextInput
@@ -113,6 +125,8 @@
 import PieceActions from './PieceActions.vue'
 import PieceLoading from './PieceLoading.vue'
 import FormAskStage from './form/FormAskStage.vue'
+import FormCopyStage from './form/FormCopyStage.vue'
+import { getCopiedLine } from './form/formCopy'
 import FormEmbedStage from './form/FormEmbedStage.vue'
 import FormOutline from './form/FormOutline.vue'
 import FormEditorDialog from '../../FormEditor/FormEditorDialog.vue'
@@ -129,6 +143,7 @@ import {
   applyPrefill,
   createDraft,
   draftFromConfig,
+  draftFromCopy,
   getFieldsCount,
   getFreeRoute,
   getNewFields,
@@ -172,7 +187,8 @@ const isLive = ref(false)
 const isEditorOpen = ref(false)
 const previewSite = ref('')
 const addedKey = ref('')
-// '' until the saved form is known; ask: does the site have a form? fields: the form's fields
+// '' until the saved form is known; ask: does the site have a form? own: what to do with it;
+// copy: the page to copy it from; fields: the form's fields
 const stage = ref('')
 let publisher = null
 let pendingPrefill = null
@@ -270,6 +286,15 @@ function build() {
 /* The editor dialog, from the fields stage or the embed stage; Flow's fill waiting for the draft goes in first. */
 function openEditor() {
   applyPending(true)
+  isEditorOpen.value = true
+}
+
+/* A page's form copied: it takes the fresh draft's place, and the editor opens on it. Nothing is published. */
+function useCopy(copy) {
+  draft.value = draftFromCopy(copy, catalog.data, hiddenSeed.data ?? [])
+  base.value = snapshot()
+  setup.say('flow', getCopiedLine(copy, draft.value))
+  stage.value = 'fields'
   isEditorOpen.value = true
 }
 

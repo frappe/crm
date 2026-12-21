@@ -34,18 +34,23 @@ import { inject, ref } from 'vue'
  * form; Yes asks what to do with the site's own form. `fresh` and `copy` go to
  * the form piece; "link it later" puts the step off here.
  */
+const props = defineProps({
+  // own: back from the copy stage, at the three rows for the site's own form
+  start: { type: String, default: 'ask' },
+})
 const emit = defineEmits(['fresh', 'copy'])
 
 const setup = inject('flowSetup')
 const { state } = setup
 const isChange = Boolean(state.open?.change)
-const stage = ref('ask')
+const stage = ref(props.start)
 
 const askChoices = [
   { key: 'no', icon: 'lucide-file-plus', label: __('No, make one here') },
   { key: 'yes', icon: 'lucide-globe', label: __('Yes, my site has one') },
 ]
 const ownChoices = [
+  { key: 'copy', icon: 'lucide-copy', label: __('Copy my form into the CRM') },
   { key: 'make', icon: 'lucide-file-plus', label: __('Make a fresh form') },
   {
     key: 'later',
@@ -54,7 +59,8 @@ const ownChoices = [
   },
 ]
 
-setup.say('flow', __('Do you already have a contact form on your website?'))
+if (stage.value === 'ask')
+  setup.say('flow', __('Do you already have a contact form on your website?'))
 
 function pick({ key, label }) {
   if (state.busy) return
