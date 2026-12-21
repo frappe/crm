@@ -123,6 +123,7 @@
         :key="openRow.name"
         :item="openRow"
         @removed="onRemoved"
+        @reassigned="onReassigned"
         @back="backToList"
       />
       <EmptyState
@@ -230,10 +231,13 @@ watch(openRow, (row) => (lastOpen.value = row))
 // an item in the path that the loaded rows lack (a shared link, an item further
 // down, another folder's) loads on its own; a missing one says so
 const missingName = ref(null)
+// an item this page just took out of the list, while the route moves on from it
+let leavingName = null
+watch(openName, (name) => name !== leavingName && (leavingName = null))
 watch(
   () => items.value.fetched && !openRow.value && openName.value,
   async (name) => {
-    if (!name) return
+    if (!name || name === leavingName) return
     let row = null
     try {
       row = await getItem(name)
@@ -263,6 +267,7 @@ watch(openRow, (row) => row && setRead(row, true), { immediate: true })
 // a done or snoozed item leaves the list, and the next record's row opens
 // (in Everyone I can see, a teammate's row of the same record takes its place)
 function onRemoved(name) {
+  leavingName = name
   // a phone goes back to the list, where the next item waits
   if (isPhone.value) {
     removeRows([name])
@@ -280,6 +285,13 @@ function onRemoved(name) {
     rows.value.slice(Math.max(index, 0)).find(isOther) ||
     rows.value.slice(0, Math.max(index, 0)).findLast(isOther)
   router.replace(inboxRoute({ item: next?.name }))
+}
+
+// a reassigned item moves on as a done one does; the update reaches only the
+// old and new holders, so this list reloads itself to show the new one
+function onReassigned(name) {
+  onRemoved(name)
+  refresh()
 }
 
 // where the open row sits; it stays when a refresh drops that row (a reply),
