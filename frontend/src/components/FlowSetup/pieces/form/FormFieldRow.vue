@@ -6,7 +6,7 @@
   >
     <span
       draggable="true"
-      class="flex w-4 shrink-0 cursor-grab items-center text-ink-gray-4"
+      class="flex w-4 shrink-0 cursor-grab items-center text-ink-gray-4 max-sm:hidden"
       :class="REVEAL"
       :title="__('Drag to reorder')"
       @dragstart="emit('dragstart')"
@@ -28,14 +28,14 @@
     <TextInput
       ref="labelInput"
       variant="ghost"
-      class="w-56 shrink-0 font-medium"
+      class="min-w-0 flex-1 font-medium sm:w-56 sm:flex-none"
       :model-value="row.label"
       :placeholder="__('Field name')"
       :disabled="disabled"
       :aria-label="__('Label')"
       @update:model-value="emit('change', { label: $event })"
     />
-    <div class="w-36 shrink-0">
+    <div class="w-28 shrink-0 sm:w-36">
       <!-- a field made by a failed publish keeps its type for the retry -->
       <Select
         v-if="row.isNew"
@@ -50,7 +50,7 @@
         {{ getTypeLabel(row) }}
       </span>
     </div>
-    <span class="flex-1" />
+    <span class="flex-1 max-sm:hidden" />
     <span class="flex size-7 shrink-0">
       <Button
         v-if="row.isNew"
@@ -62,7 +62,8 @@
         @click="emit('remove')"
       />
     </span>
-    <span class="flex w-14 shrink-0" :class="REVEAL">
+    <!-- a phone can't drag or hover: order and columns are set in the editor -->
+    <span class="flex w-14 shrink-0 max-sm:hidden" :class="REVEAL">
       <template v-if="movable">
         <Button
           variant="ghost"
