@@ -33,7 +33,7 @@ vi.mock('frappe-ui', () => ({
     setup:
       (_, { attrs, slots }) =>
       () =>
-        h('button', attrs, slots.default?.()),
+        h('div', attrs, slots.default?.()),
   },
   Skeleton: stub('div'),
   Checkbox: stub('div'),

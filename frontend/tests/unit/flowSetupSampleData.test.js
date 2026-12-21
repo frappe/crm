@@ -2,23 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
 vi.mock('frappe-ui', () => ({
+  // the row's visuals; PieceChoices wraps it in a native button
   ItemListRow: defineComponent({
-    props: ['disabled'],
     setup:
-      (props, { attrs, slots }) =>
+      (_, { slots }) =>
       () =>
-        h('button', { disabled: props.disabled, onClick: attrs.onClick }, [
-          slots.prefix?.(),
-          slots.default?.(),
-        ]),
+        h('div', [slots.prefix?.(), slots.default?.()]),
   }),
   LoadingIndicator: defineComponent({
     setup: () => () => h('i', { 'data-loading': '' }),
   }),
 }))
 
-const { default: SampleDataPiece } =
-  await import('@/components/FlowSetup/pieces/SampleDataPiece.vue')
+const { default: SampleDataPiece } = await import(
+  '@/components/FlowSetup/pieces/SampleDataPiece.vue'
+)
 
 let app
 function mount(sampleData = 'none') {
