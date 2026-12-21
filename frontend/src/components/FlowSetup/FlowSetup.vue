@@ -143,7 +143,7 @@ const leave = computed(() => {
  */
 const { width: viewWidth } = useWindowSize()
 const reach = computed(() =>
-  getReach(setup.setupPreview.region, viewWidth.value * CHAT_SHARE),
+  getReach(setup.setupPreview.wide, viewWidth.value * CHAT_SHARE),
 )
 const chatInset = computed(() => {
   const inset = `${getChatInset(reach.value)}px`

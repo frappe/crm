@@ -33,7 +33,6 @@ const {
   getGlideStart,
   getPillWidth,
   getReach,
-  getRegionKey,
   getZoom,
   getSceneStyle,
   getSpot,
@@ -47,6 +46,9 @@ const {
   getPerson,
   nameOf,
 } = await import('@/components/FlowSetup/preview/previewRows')
+const { PIECES, getPiece, getScene } = await import(
+  '@/components/FlowSetup/steps'
+)
 
 const { default: PreviewFormBody } = await import(
   '@/components/FlowSetup/preview/PreviewFormBody.vue'
@@ -59,26 +61,29 @@ function preview(values = {}) {
 }
 
 describe('previewCamera', () => {
-  it('frames each piece in its region, rows by default', () => {
-    expect(getRegionKey('website')).toBe('brand')
-    expect(getRegionKey('email')).toBe('rows')
-    expect(getRegionKey('form')).toBe('form')
-    expect(getRegionKey('owners')).toBe('owners')
-    expect(getRegionKey('unknown')).toBe('rows')
+  it('frames each step in the scene its step file declares', () => {
+    expect(getScene(getPiece('website'), {})).toBe('brand')
+    expect(getScene(getPiece('email'), {})).toBe('rows')
+    expect(getScene(getPiece('form'), {})).toBe('form')
+    expect(getScene(getPiece('owners'), {})).toBe('owners')
   })
 
-  it('grows the window of a wide piece into the empty space beside the chat text', () => {
+  it('grows the window of a wide step into the empty space beside the chat text', () => {
+    // the owner's list of steps whose preview needs more width
+    const wide = PIECES.filter((step) => step.preview.wide)
+    expect(wide.map((step) => step.key)).toEqual([
+      'form',
+      'import',
+      'team',
+      'pipeline',
+    ])
     // 1440: the 792px chat column leaves 60px each side of its 672px text
-    expect(getReach('form', 792)).toBe(68)
-    expect(getReach('import', 792)).toBe(68)
-    expect(getReach('team', 792)).toBe(68)
-    expect(getReach('pipeline', 792)).toBe(68)
-    expect(getReach('email', 792)).toBe(0)
-    expect(getReach('website', 792)).toBe(0)
+    expect(getReach(true, 792)).toBe(68)
+    expect(getReach(false, 792)).toBe(0)
     // 1280: 16px each side; the window still keeps 48px from the text
-    expect(getReach('form', 704)).toBe(24)
+    expect(getReach(true, 704)).toBe(24)
     // 1200: no empty space beside the text, the pane stays at 45%
-    expect(getReach('form', 660)).toBe(0)
+    expect(getReach(true, 660)).toBe(0)
   })
 
   it('ends the chat scroller where the grown window starts', () => {
@@ -157,7 +162,7 @@ describe('previewCamera', () => {
       viewHeight: 900,
     })
     // a wide piece's pane starts 68px further left and still runs off the edge
-    const paneStart = 1440 * CHAT_SHARE - getReach('form', 1440 * CHAT_SHARE)
+    const paneStart = 1440 * CHAT_SHARE - getReach(true, 1440 * CHAT_SHARE)
     expect(paneStart + pane.width).toBeGreaterThan(1440)
     // 1280: the narrowest split still runs off the edge from the 40% column
     const narrow = getBoxPlace({ welcome: true, viewWidth: 1280 })

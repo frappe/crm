@@ -79,15 +79,11 @@
           </div>
         </TransitionGroup>
       </ActionContextMenu>
-      <div class="pt-1">
-        <Button
-          variant="subtle"
-          icon-left="lucide-plus"
-          :label="addLabel"
-          :disabled="disabled || rows.length >= max"
-          @click="add"
-        />
-      </div>
+      <PieceAddRow
+        :label="addLabel"
+        :disabled="disabled || rows.length >= max"
+        @add="add"
+      />
     </div>
   </div>
 </template>
@@ -95,6 +91,7 @@
 <script setup>
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
+import PieceAddRow from './PieceAddRow.vue'
 import { getMovedChips, newChip } from './choiceList'
 import { parseColor } from '@/utils'
 import { Button, TextInput, Tooltip } from 'frappe-ui'

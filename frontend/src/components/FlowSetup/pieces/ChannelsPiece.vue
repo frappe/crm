@@ -52,26 +52,21 @@
         )
       }}
     </p>
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="count ? __('Continue') : __('None of these yet')"
-        :loading="state.busy"
-        @click="save"
-      />
-      <Button
-        v-if="state.open?.change"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        @click="setup.cancelChange()"
-      />
+    <PieceActions
+      class="mt-5"
+      :primary="{
+        label: count ? __('Continue') : __('None of these yet'),
+        loading: state.busy,
+        onClick: save,
+      }"
+    >
       <Button
         v-if="!showElsewhere"
         variant="ghost"
         :label="__('Somewhere else')"
         @click="showElsewhere = true"
       />
-      <span class="ms-auto text-base text-ink-gray-5">{{ hint }}</span>
+      <template #hint>{{ hint }}</template>
     </PieceActions>
   </div>
 </template>
@@ -79,13 +74,15 @@
 <script setup>
 import PieceActions from './PieceActions.vue'
 import { BRANCHES } from '../steps'
+import { getChannelsResult } from '../steps/channels'
+import { useStep } from '../useStep'
 import { isTickedFromSite } from '../website'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'
 import FileSpreadsheetIcon from '@/components/Icons/FileSpreadsheetIcon.vue'
 import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import { Button, Tooltip } from 'frappe-ui'
-import { computed, h, inject, reactive, ref, watch } from 'vue'
+import { computed, h, reactive, ref, watch } from 'vue'
 
 const ICONS = {
   email: EmailIcon,
@@ -99,9 +96,8 @@ const LATER = [
   { key: 'calls', label: () => __('Calls'), icon: PhoneIcon },
 ]
 
-const setup = inject('flowSetup')
-const { state, setupPreview } = setup
-const list = new Intl.ListFormat(undefined, { type: 'conjunction' })
+const step = useStep({ fill: takeFill })
+const { setup, state, preview: setupPreview } = step
 
 /* Ticked from the website piece's draft, what is already set up, or what Flow filled in. */
 const picked = reactive(
@@ -150,16 +146,12 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => state.open?.prefill?.channels,
-  (channels) => {
-    if (!channels) return
-    for (const branch of BRANCHES)
-      picked[branch.key] = channels.includes(branch.key)
-    fromSite.value = false
-  },
-  { immediate: true },
-)
+function takeFill({ channels }) {
+  if (!channels) return
+  for (const branch of BRANCHES)
+    picked[branch.key] = channels.includes(branch.key)
+  fromSite.value = false
+}
 
 /* Branches not picked are off (not a to-do): one set up before keeps its records but leaves the
    list. Picked ones with no answer yet open next (on a Change, only the ones added); one that
@@ -176,13 +168,8 @@ function save() {
       return status === 'off' ? [] : [[branch.key, 'off']]
     }),
   )
-  const labels = BRANCHES.filter((branch) => picked[branch.key]).map((branch) =>
-    branch.label(),
-  )
-  setup.finishPiece('channels', {
-    line: labels.length
-      ? __('Leads come from {0}', [list.format(labels)])
-      : __('No lead channels for now'),
+  step.finish({
+    line: getChannelsResult({ ...state.steps, ...steps }),
     steps,
     queue,
   })

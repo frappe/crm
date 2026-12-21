@@ -12,11 +12,12 @@
 <script setup>
 import PieceChoices from './PieceChoices.vue'
 import { hasSampleData } from '../steps'
-import { computed, inject } from 'vue'
+import { useStep } from '../useStep'
+import { computed } from 'vue'
 
 // answered once per run: "done" keeps or adds sample data, "skipped" goes without it
-const setup = inject('flowSetup')
-const { state } = setup
+const step = useStep()
+const { setup, state } = step
 
 // guided Setup's sample data (in, or still being made) is kept or removed; otherwise it is offered
 const isKeepOrRemove = computed(() => hasSampleData(setup.status.data))
@@ -62,6 +63,6 @@ function pick(choice) {
 }
 
 function finish(line, status = 'done') {
-  return setup.finishPiece('sample_data', { line, status })
+  return step.finish({ line, status })
 }
 </script>

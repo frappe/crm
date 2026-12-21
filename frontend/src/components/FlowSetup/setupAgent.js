@@ -271,32 +271,9 @@ export function createSetupAgent(
   return { chat, answer, settle, retry, dispose }
 }
 
-/* What the open piece holds now, from the preview drafts. */
+/* What the open piece holds now, from the preview drafts (its step's `toFlow`). */
 export function getPieceState(key, preview) {
-  switch (key) {
-    case 'website':
-      return { brand_name: preview.brand.name }
-    case 'channels':
-      return { channels: [...preview.channels] }
-    case 'form':
-      return { title: preview.form.title, fields: [...preview.form.fields] }
-    case 'team':
-      return { invites: preview.invites.map((row) => ({ ...row })) }
-    case 'owners':
-      return { mode: preview.owners.mode, users: [...preview.owners.users] }
-    case 'pipeline':
-      return {
-        deal_stages: preview.stages
-          .filter((stage) => !stage.closed)
-          .map((stage) => stage.label),
-      }
-    case 'lead_statuses':
-    case 'lead_sources':
-    case 'lost_reasons':
-      return { [key]: [...(preview.lists?.[key] ?? [])] }
-    default:
-      return {}
-  }
+  return getPiece(key)?.toFlow(preview) ?? {}
 }
 
 /* The typed message with the open step and its piece, for Flow to read first. */

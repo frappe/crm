@@ -17,15 +17,11 @@
         {{ __('How to turn it on') }}
       </a>
     </div>
-    <ErrorMessage
-      v-if="piece.error"
-      :class="!failure && 'mt-2.5'"
-      :message="piece.error"
-    />
+    <PieceStatus v-if="piece.error" state="failed" :text="piece.error" />
     <div
       v-if="oneClickButtons.length"
       class="flex flex-wrap items-center gap-2"
-      :class="failure || piece.error ? 'mt-5' : 'mt-2.5'"
+      :class="failure || piece.error ? 'mt-1' : 'mt-2.5'"
     >
       <Button
         v-for="button in oneClickButtons"
@@ -45,25 +41,12 @@
         </template>
       </Button>
     </div>
-    <PieceActions class="mt-5">
+    <PieceActions class="mt-5" :skip="__('Skip email')" :disabled="isBusy">
       <Button
         variant="ghost"
         :label="__('Use another email')"
         :disabled="Boolean(piece.connecting)"
         @click="email.openForm()"
-      />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        @click="email.keepAsItWas()"
-      />
-      <Button
-        v-else
-        variant="ghost"
-        :label="__('Skip email')"
-        :disabled="isBusy"
-        @click="email.skip()"
       />
     </PieceActions>
   </div>
@@ -71,11 +54,12 @@
 
 <script setup>
 import PieceActions from '../PieceActions.vue'
+import PieceStatus from '../PieceStatus.vue'
 import { emailIcon } from '@/components/Settings/emailConfig'
-import { Button, ErrorMessage } from 'frappe-ui'
+import { Button } from 'frappe-ui'
 import { computed, inject } from 'vue'
 
 const email = inject('emailPiece')
-const { piece, oneClickButtons, isChange, isBusy } = email
+const { piece, oneClickButtons, isBusy } = email
 const failure = computed(() => piece.signInFailure)
 </script>

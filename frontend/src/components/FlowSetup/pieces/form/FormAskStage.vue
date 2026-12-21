@@ -4,29 +4,19 @@
     :disabled="state.busy"
     @pick="pick"
   />
-  <PieceActions v-if="stage === 'ask' || isChange" class="mt-3">
-    <Button
-      v-if="isChange"
-      variant="ghost"
-      :label="__('Keep it as it was')"
-      :disabled="state.busy"
-      @click="setup.cancelChange()"
-    />
-    <Button
-      v-else
-      variant="ghost"
-      :label="__('Skip the form')"
-      :disabled="state.busy"
-      @click="skip"
-    />
-  </PieceActions>
+  <PieceActions
+    v-if="stage === 'ask' || isChange"
+    class="mt-3"
+    :skip="__('Skip the form')"
+    :on-skip="skip"
+    :disabled="state.busy"
+  />
 </template>
 
 <script setup>
 import PieceActions from '../PieceActions.vue'
 import PieceChoices from '../PieceChoices.vue'
 import { forgetLinkLater, rememberLinkLater } from './savedForm'
-import { Button } from 'frappe-ui'
 import { inject, ref } from 'vue'
 
 /*

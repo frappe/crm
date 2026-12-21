@@ -71,7 +71,11 @@ describe('spreadsheet piece', () => {
 
   it("takes the sheet's draft rows out of the preview when it closes unimported", async () => {
     const setup = {
-      state: reactive({ busy: false, open: { key: 'import', change: true } }),
+      state: reactive({
+        busy: false,
+        steps: {},
+        open: { key: 'import', change: true },
+      }),
       setupPreview: reactive({
         leads: [{ name: 'Nina Patel', source: 'form' }],
       }),

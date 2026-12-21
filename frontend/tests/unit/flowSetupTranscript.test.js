@@ -38,8 +38,9 @@ vi.mock('@/components/FlowSetup/steps', () => {
     getSection: section,
     getPiece: (key) => ({
       section: key,
-      change: () => '',
-      component: stub('form', `${key} piece`),
+      kind: key === 'ready' ? 'end' : 'step',
+      say: { change: () => '' },
+      piece: stub('form', `${key} piece`),
     }),
   }
 })

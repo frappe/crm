@@ -13,30 +13,25 @@
       />
       <span v-if="question[1]">{{ question[1] }}</span>
     </div>
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="__('Yes, read it')"
-        :loading="reading"
-        :disabled="!domain.trim()"
-        @click="readSite"
-      />
+    <PieceActions
+      class="mt-5"
+      :primary="{
+        label: __('Yes, read it'),
+        loading: reading,
+        disabled: !domain.trim(),
+        onClick: readSite,
+      }"
+      :disabled="reading"
+    >
       <Button
         variant="ghost"
         :label="__('I don\'t have a website')"
         :disabled="reading"
         @click="skipWebsite"
       />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        :disabled="reading"
-        @click="setup.cancelChange()"
-      />
-      <span v-if="reading" class="ms-auto text-base text-ink-gray-5">
+      <template v-if="reading" #hint>
         {{ __('Reading up to 3 pages') }}
-      </span>
+      </template>
     </PieceActions>
   </div>
 
@@ -45,12 +40,10 @@
     <p class="text-p-base text-ink-gray-8">
       {{ __('No website, then. Your CRM keeps its own name and logo.') }}
     </p>
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="__('Skip this step')"
-        @click="skipWebsite"
-      />
+    <PieceActions
+      class="mt-5"
+      :primary="{ label: __('Skip this step'), onClick: skipWebsite }"
+    >
       <Button
         variant="ghost"
         :label="__('I have a website')"
@@ -127,30 +120,25 @@
         />
       </div>
     </template>
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="isChange ? __('Save changes') : __('Continue')"
-        :loading="saving"
-        :disabled="!draft.name.trim()"
-        @click="saveBrand"
-      />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        :disabled="saving"
-        @click="setup.cancelChange()"
-      />
+    <PieceActions
+      class="mt-5"
+      :primary="{
+        label: isChange ? __('Save changes') : __('Continue'),
+        loading: saving,
+        disabled: !draft.name.trim(),
+        onClick: saveBrand,
+      }"
+      :disabled="saving"
+    >
       <Button
         variant="ghost"
         :label="__('Read another website')"
         :disabled="saving"
         @click="stage = 'ask'"
       />
-      <span v-if="!isChange" class="ms-auto text-base text-ink-gray-5">
+      <template v-if="!isChange" #hint>
         {{ __('Nothing is saved until you continue') }}
-      </span>
+      </template>
     </PieceActions>
   </div>
 </template>
@@ -166,18 +154,22 @@ import {
   hasFoundAnything,
   rememberSiteChannels,
 } from '../website'
+import { useStep } from '../useStep'
 import { getSettings } from '@/stores/settings'
 import { Button, TextInput, call, toast } from 'frappe-ui'
-import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 const ROW = 'flex min-h-10 items-center gap-3'
 const LABEL = 'w-28 shrink-0 text-base text-ink-gray-5'
 
-const setup = inject('flowSetup')
-const { state, setupPreview } = setup
-
-const isChange = state.open.change
-const hasSavedBrand = isChange && state.steps.website === 'done'
+// left without saving: the preview shows the saved brand again
+const step = useStep({
+  fill: takeFill,
+  path: (path) => path === 'no_website' && (stage.value = 'none'),
+  restore: () => Object.assign(setupPreview.brand, savedBrand),
+})
+const { setup, state, preview: setupPreview, isChange } = step
+const hasSavedBrand = isChange && step.isApplied
 // the preview holds the saved brand until this piece drafts over it
 const savedBrand = { website: '', ...setupPreview.brand }
 
@@ -189,7 +181,6 @@ const stage = ref(getFirstStage())
 const draft = reactive(getSavedDraft(savedBrand))
 const reading = ref(false)
 const saving = ref(false)
-let saved = false
 let alive = true
 // a brand name Flow filled in before the site was read
 let pendingName = ''
@@ -249,8 +240,8 @@ function skipWebsite() {
   setup.say('me', __("I don't have a website"))
   // no website: the saved brand stays, and nothing is offered for embedding
   Object.assign(setupPreview.brand, savedBrand, { website: '', contactUrl: '' })
-  saved = true
-  setup.skipPiece('website')
+  step.keep()
+  step.skip(null)
 }
 
 async function saveBrand() {
@@ -271,7 +262,7 @@ async function saveBrand() {
   } finally {
     saving.value = state.busy = false
   }
-  setup.finishPiece('website', {
+  step.finish({
     line: isChange ? __('Brand updated') : __('Brand saved'),
     applying: __('Setting your brand'),
   })
@@ -279,7 +270,7 @@ async function saveBrand() {
 
 /* The saved brand goes into the preview, the real sidebar and tab, and ticks lead channels. */
 function keepSaved(brand) {
-  saved = true
+  step.keep()
   // copied images are files now: a retry must not download them again
   Object.assign(draft, {
     logo: brand.brand_logo || '',
@@ -309,28 +300,17 @@ const draftBrand = computed(() =>
 watch(draftBrand, (brand) => brand && Object.assign(setupPreview.brand, brand))
 
 // Flow fills the piece from what the user typed
-watch(
-  () => state.open?.prefill,
-  (prefill) => {
-    if (!prefill || reading.value) return
-    if (prefill.brand_name) {
-      pendingName = prefill.brand_name
-      if (stage.value === 'found') draft.name = pendingName
-    }
-    if (prefill.domain) {
-      domain.value = suggested.value = prefill.domain
-      stage.value = 'ask'
-    }
-  },
-)
-watch(
-  () => state.open?.path,
-  (path) => path === 'no_website' && (stage.value = 'none'),
-)
+function takeFill(prefill) {
+  if (reading.value) return
+  if (prefill.brand_name) {
+    pendingName = prefill.brand_name
+    if (stage.value === 'found') draft.name = pendingName
+  }
+  if (prefill.domain) {
+    domain.value = suggested.value = prefill.domain
+    stage.value = 'ask'
+  }
+}
 
-// left without saving: the preview shows the saved brand again
-onBeforeUnmount(() => {
-  alive = false
-  if (!saved) Object.assign(setupPreview.brand, savedBrand)
-})
+onBeforeUnmount(() => (alive = false))
 </script>

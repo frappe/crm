@@ -47,7 +47,11 @@ describe('owners piece after a reload', () => {
   function mountPiece({ status, change = false }) {
     const setup = {
       status,
-      state: reactive({ busy: false, open: { key: 'owners', change } }),
+      state: reactive({
+        busy: false,
+        steps: {},
+        open: { key: 'owners', change },
+      }),
       setupPreview: reactive({ owners: { mode: '', users: [] } }),
       say: vi.fn(),
       finishPiece: vi.fn(() => Promise.resolve(true)),

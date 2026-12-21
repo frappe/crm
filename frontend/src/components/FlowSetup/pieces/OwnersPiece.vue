@@ -1,12 +1,11 @@
 <template>
   <!-- "N leads have no owner yet. Share them out the same way?" -->
-  <PieceActions v-if="stage === 'share'" class="pt-4">
-    <Button
-      variant="solid"
-      :label="__('Share them')"
-      :loading="saving"
-      @click="share"
-    />
+  <PieceActions
+    v-if="stage === 'share'"
+    class="pt-4"
+    :primary="{ label: __('Share them'), loading: saving, onClick: share }"
+    no-leave
+  >
     <Button
       variant="ghost"
       :label="__('Leave them')"
@@ -76,14 +75,16 @@
       }}
     </p>
 
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="saveLabel"
-        :loading="saving"
-        :disabled="!canSave"
-        @click="save"
-      />
+    <PieceActions
+      class="mt-5"
+      :primary="{
+        label: saveLabel,
+        loading: saving,
+        disabled: !canSave,
+        onClick: save,
+      }"
+      :disabled="saving"
+    >
       <Button
         v-if="!splitting"
         variant="ghost"
@@ -91,19 +92,13 @@
         :disabled="saving"
         @click="splitting = true"
       />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        :disabled="saving"
-        @click="setup.cancelChange()"
-      />
     </PieceActions>
   </div>
 </template>
 
 <script setup>
 import PieceActions from './PieceActions.vue'
+import { useStep } from '../useStep'
 import {
   getOwnerLine,
   getPeople,
@@ -124,16 +119,21 @@ import {
   call,
   toast,
 } from 'frappe-ui'
-import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 // assign_unowned_leads gives out at most 100 a call; this caps a runaway loop
 const MAX_SHARE_CALLS = 50
 // a site with many users shows the people picked, then this many more
 const SHOWN_PEOPLE = 8
 
-const setup = inject('flowSetup')
-const { state, setupPreview } = setup
-const isChange = Boolean(state.open?.change)
+// left without saving: the preview goes back to what it showed
+const step = useStep({
+  fill: (prefill) =>
+    stage.value === 'pick' &&
+    Object.assign(draft, getPrefillDraft(prefill, draft, people)),
+  restore: () => (setupPreview.owners = previewAtOpen),
+})
+const { setup, preview: setupPreview, isChange, saving } = step
 const me = sessionStore().user
 
 const people = getPeople(setup.status.data, me)
@@ -142,17 +142,8 @@ const draft = reactive({ ...savedDraft, turns: [...savedDraft.turns] })
 const stage = ref('pick')
 // Share them shares among the users the rule was saved with
 let shareUsers = []
-watch(
-  () => state.open?.prefill,
-  (prefill) =>
-    prefill &&
-    stage.value === 'pick' &&
-    Object.assign(draft, getPrefillDraft(prefill, draft, people)),
-  { immediate: true },
-)
 const splitting = ref(false)
 const showAll = ref(people.length <= SHOWN_PEOPLE + 2)
-const saving = ref(false)
 let saved = false
 const previewAtOpen = { ...setupPreview.owners }
 
@@ -201,6 +192,7 @@ watch(
     const freshPeople = getPeople(data, me)
     Object.assign(draft, getSavedDraft(data, freshPeople, me))
     saved = true
+    step.keep()
     setup.say('ok', getOwnerLine(draft, freshPeople))
     setup.say('flow', getShareQuestion(data.unowned_leads))
     stage.value = 'share'
@@ -232,10 +224,11 @@ async function save() {
       invitees,
     })
     saved = true
+    step.keep()
     const count = setup.status.data?.unowned_leads ?? 0
     const applying = __('Turning on the rule')
     if (isChange || !users.length || !count) {
-      await setup.finishPiece('owners', { line, applying })
+      await step.finish({ line, applying })
       return
     }
     shareUsers = users
@@ -278,7 +271,7 @@ async function share() {
       remaining = result.remaining
       if (!result.assigned || remaining <= 0) break
     }
-    await setup.finishPiece('owners', {
+    await step.finish({
       line: getSharedLine(assigned, failed.size + Math.max(remaining, 0)),
       applying: assigned ? __('Assigning owners') : undefined,
     })
@@ -302,7 +295,7 @@ function getSharedLine(assigned, left) {
 }
 
 function leave() {
-  setup.finishPiece('owners', {
+  step.finish({
     line: __('Leads with no owner stay as they are'),
   })
 }
@@ -310,10 +303,4 @@ function leave() {
 function showError(failure) {
   toast.error(failure?.messages?.[0] || __('Could not save. Try again.'))
 }
-
-// left without saving: the preview goes back to what it showed
-onBeforeUnmount(() => {
-  if (saved) return
-  setupPreview.owners = previewAtOpen
-})
 </script>

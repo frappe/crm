@@ -21,7 +21,12 @@ const { default: SampleDataPiece } = await import(
 let app
 function mount(sampleData = 'none') {
   const setup = {
-    state: reactive({ busy: false, removingSamples: false }),
+    state: reactive({
+      busy: false,
+      removingSamples: false,
+      steps: {},
+      open: { key: 'sample_data' },
+    }),
     status: reactive({ data: { sample_data: sampleData } }),
     finishPiece: vi.fn(() => Promise.resolve(true)),
     addSampleData: vi.fn(() => Promise.resolve(true)),

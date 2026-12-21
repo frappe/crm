@@ -32,57 +32,28 @@
         />
       </div>
     </Transition>
-    <PieceActions class="mt-5">
-      <!-- edits from the editor wait for Update form, or Undo edits -->
-      <template v-if="isEdited">
-        <Button
-          variant="solid"
-          :label="__('Update form')"
-          :loading="publishing"
-          :disabled="disabled || !canUpdate"
-          @click="emit('update')"
-        />
-        <Button
-          variant="ghost"
-          :label="__('Undo edits')"
-          :disabled="disabled"
-          @click="emit('undo')"
-        />
-      </template>
-      <template v-else-if="!kind">
-        <Button
-          variant="solid"
-          :label="__('Get embed code')"
-          @click="pick('code')"
-        />
-        <Button
-          variant="ghost"
-          :label="__('Just the link')"
-          @click="pick('link')"
-        />
-      </template>
-      <template v-else>
-        <Button
-          variant="solid"
-          :label="__('Continue')"
-          :loading="disabled"
-          :disabled="Boolean(invalid.length)"
-          @click="emit('continue', { kind, domains })"
-        />
-        <Button
-          variant="ghost"
-          :label="kind === 'code' ? __('Just the link') : __('Get embed code')"
-          :disabled="disabled"
-          @click="pick(kind === 'code' ? 'link' : 'code')"
-        />
-      </template>
+    <!-- published already: no Keep it as it was. Edits from the editor wait for Update form, or Undo -->
+    <PieceActions class="mt-5" :primary="primary" no-leave :disabled="disabled">
+      <Button
+        v-if="!isEdited && !kind"
+        variant="ghost"
+        :label="__('Just the link')"
+        @click="pick('link')"
+      />
+      <Button
+        v-else-if="!isEdited"
+        variant="ghost"
+        :label="kind === 'code' ? __('Just the link') : __('Get embed code')"
+        :disabled="disabled"
+        @click="pick(kind === 'code' ? 'link' : 'code')"
+      />
       <Button
         variant="ghost"
         :label="__('Edit form')"
         :disabled="disabled"
         @click="emit('edit')"
       />
-      <span class="ms-auto text-base text-ink-gray-5">{{ hint }}</span>
+      <template #hint>{{ hint }}</template>
     </PieceActions>
   </div>
 </template>
@@ -110,7 +81,7 @@ const props = defineProps({
   canUpdate: { type: Boolean, default: true },
 })
 // `site` is the allowed domain while the embed code shows, for the live preview
-const emit = defineEmits(['continue', 'edit', 'update', 'undo', 'update:site'])
+const emit = defineEmits(['continue', 'edit', 'update', 'update:site'])
 
 const domains = ref(parseDomains(props.initialDomains).domains.join(' '))
 const kind = ref('')
@@ -121,6 +92,26 @@ const invalid = computed(() => parsed.value.invalid)
 const snippet = computed(() =>
   kind.value === 'link' ? props.publicUrl : props.embedCode,
 )
+// the row's one solid button: Update form while edited, else the next move
+const primary = computed(() => {
+  if (props.isEdited)
+    return {
+      label: __('Update form'),
+      loading: props.publishing,
+      disabled: props.disabled || !props.canUpdate,
+      onClick: () => emit('update'),
+    }
+  if (!kind.value)
+    return { label: __('Get embed code'), onClick: () => pick('code') }
+  return {
+    label: __('Continue'),
+    loading: props.disabled,
+    disabled: Boolean(invalid.value.length),
+    onClick: () =>
+      emit('continue', { kind: kind.value, domains: domains.value }),
+  }
+})
+
 const hint = computed(() => {
   if (props.isEdited) return __('Your edits go live when you update the form')
   return invalid.value.length

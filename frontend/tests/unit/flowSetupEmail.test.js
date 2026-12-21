@@ -59,7 +59,7 @@ function mountPiece({
   status = { data: { email_accounts: accounts }, fetched: true },
 } = {}) {
   setup = {
-    state: reactive({ busy: false, open: { key: 'email', change } }),
+    state: reactive({ busy: false, steps: {}, open: { key: 'email', change } }),
     setupPreview: reactive({
       leads: [{ name: 'Sheet row', source: 'import' }],
     }),
@@ -502,8 +502,11 @@ describe('email piece', () => {
     await email.start()
     email.piece.picked['ravi@delhi.in'] = true
     await flush()
-    email.keepAsItWas()
+    email.step.cancel()
     expect(setup.cancelChange).toHaveBeenCalled()
+    // the piece closes once Change is cancelled: closing unsaved drops its rows
+    app.unmount()
+    app = null
     expect(setup.setupPreview.leads).toEqual([
       { name: 'Sheet row', source: 'import' },
     ])

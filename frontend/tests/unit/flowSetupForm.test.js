@@ -932,7 +932,7 @@ describe('web form piece', () => {
     await mountPiece({ status })
     expect(labels()).toEqual([])
     expect(root.querySelector('[role="status"]')).not.toBeNull()
-    expect(button('Undo edits')).toBeNull()
+    expect(button('Undo my changes')).toBeNull()
 
     status.data = {
       forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 0 }],
@@ -945,7 +945,7 @@ describe('web form piece', () => {
     config().data = SAVED
     await nextTick()
     expect(labels()[0]).toBe('Work email')
-    expect(button('Undo edits')).toBeNull()
+    expect(button('Undo my changes')).toBeNull()
   })
 
   it('on a Change, shows a failed form load with Try again, not a new form', async () => {
@@ -1428,7 +1428,7 @@ describe('web form piece', () => {
       expect(button('Get embed code')).toBeNull()
       expect(setup.setupPreview.form.submitLabel).toBe('Send')
 
-      button('Undo edits').click()
+      button('Undo my changes').click()
       await nextTick()
       expect(button('Update form')).toBeNull()
       expect(button('Get embed code')).not.toBeNull()
