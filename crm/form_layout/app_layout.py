@@ -39,7 +39,7 @@ def has_part(doctype: str, part: str) -> bool:
 def check_part(doctype: str, part: str):
 	if not has_part(doctype, part):
 		frappe.throw(
-			_("Only {0} have an {1} layout.").format(_(" and ").join(INBOX_PANEL_DOCTYPES), part),
+			_("Only {0} and {1} have an {2} layout.").format(*INBOX_PANEL_DOCTYPES, part),
 			frappe.ValidationError,
 		)
 
