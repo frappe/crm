@@ -2,7 +2,7 @@
 <template>
   <ActionContextMenu :groups="menu" :title="name">
     <div
-      class="flex max-w-72 cursor-pointer items-center gap-3 rounded-4 border border-outline-gray-2 p-2 hover:border-outline-gray-3"
+      class="flex max-w-80 cursor-pointer items-center gap-3 rounded-4 border border-outline-gray-2 p-2 hover:border-outline-gray-3"
       role="link"
       tabindex="0"
       @click="open"

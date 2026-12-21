@@ -43,9 +43,17 @@ const saving = ref(false)
 const isEmpty = computed(() => !htmlToText(content.value).trim())
 
 const field = useTemplateRef('field')
+// the caret goes after the note's text, to add to it
 onMounted(async () => {
   await nextTick()
-  field.value?.$el.querySelector('[contenteditable]')?.focus()
+  const editor = field.value?.$el.querySelector('[contenteditable]')
+  if (!editor) return
+  editor.focus()
+  const range = document.createRange()
+  range.selectNodeContents(editor)
+  range.collapse(false)
+  window.getSelection()?.removeAllRanges()
+  window.getSelection()?.addRange(range)
 })
 
 async function save() {
