@@ -20,6 +20,7 @@ export {
   getFieldtype,
   getShownRows,
   getTypeLabel,
+  getTypeOptions,
   guessType,
   isBlocked,
   newField,
@@ -82,7 +83,7 @@ export function draftFromConfig(config, catalog) {
   }
 }
 
-// read_form's field types the editor makes as they are; a choice or a tick box is text for now
+// read_form's field types the editor makes as they are
 const COPIED_TYPES = ['text', 'long', 'number', 'date', 'email', 'phone']
 
 /*
@@ -132,8 +133,31 @@ function toCopiedRow(field, leadField) {
     const row = rowFromField(leadField)
     return { ...row, label: field.label, reqd: row.reqd || field.required }
   }
-  const type = COPIED_TYPES.includes(field.type) ? field.type : 'text'
-  return { ...newField(field.label, type), reqd: Boolean(field.required) }
+  const row = { ...newField(field.label), reqd: Boolean(field.required) }
+  const choiceType = getChoiceType(field)
+  if (choiceType)
+    return {
+      ...row,
+      type: choiceType,
+      copiedType: choiceType,
+      options: field.options.join('\n'),
+    }
+  return {
+    ...row,
+    type: COPIED_TYPES.includes(field.type) ? field.type : 'text',
+  }
+}
+
+/*
+ * A dropdown, radio buttons or a group of tick boxes with their choices read
+ * becomes a dropdown of those choices; one tick box stays a tick box. A
+ * dropdown whose choices could not be read stays text.
+ */
+function getChoiceType(field) {
+  const options = field.options ?? []
+  if (['select', 'checkbox'].includes(field.type) && options.length)
+    return 'select'
+  return field.type === 'checkbox' ? 'check' : ''
 }
 
 /* Sections left with no field (past the 40 read) go; one always stays. */

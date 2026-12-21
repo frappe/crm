@@ -246,9 +246,9 @@ import {
   setColumns,
 } from './formLayout'
 import {
-  NEW_FIELD_TYPES,
   getRow,
   getTypeLabel,
+  getTypeOptions,
   isAlwaysRequired,
 } from './formModel'
 import {
@@ -282,10 +282,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['select', 'remove', 'close'])
 
-const typeOptions = NEW_FIELD_TYPES.map((type) => ({
-  label: type.label(),
-  value: type.value,
-}))
+const typeOptions = computed(() => getTypeOptions(field.value))
 
 const requiredHint = computed(() =>
   field.value?.locked ? props.lockedHint : props.mandatoryHint,

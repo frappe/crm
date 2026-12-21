@@ -36,8 +36,9 @@ Reply with one JSON object and nothing else, in this shape:
  "fields": [{"label": "", "type": "text", "required": false, "options": [], "section": 0, "half": false, "column": 1}]}
 - fields: in reading order, top to bottom; in a row of two, left (column 1) then right (column 2).
 - label: the field's visible label, word for word; its placeholder when it has no label.
-- type: text, long (a box of several lines), email, phone, number, date, select (a dropdown or a
-  group of radio buttons, with its visible choices in options) or checkbox (one tick box).
+- type: text, long (a box of several lines), email, phone, number, date, select (a dropdown, or a
+  group of radio buttons or tick boxes, with its visible choices in options) or checkbox (one tick
+  box).
 - required: true when the field is marked with * or "required".
 - half: true when the field is half the form's width (in a row of two, or alone in one half of
   a two-column grid); false when it spans the form's full width. column: 2 when a half-width
