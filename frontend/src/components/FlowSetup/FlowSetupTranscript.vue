@@ -176,9 +176,9 @@
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
             <!-- a thin outline sets the piece apart from Flow's lines. Each piece pads its own
-                 top, so its first text sits 16px in, as at the sides and bottom. A button in a
-                 corner is pulled 8px in on both sides (PieceActions), so its 8px corners are
-                 concentric with the outline's 16px. Ready is the end page, not a piece to fill. -->
+                 top, so its first row's boxes (buttons, inputs, a line of text) sit 16px in, as
+                 at the sides and bottom. Buttons line up by their box, never by their text, so
+                 none is pulled into the padding. Ready is the end page, not a piece to fill. -->
             <div
               :class="
                 state.open.key !== 'ready' &&

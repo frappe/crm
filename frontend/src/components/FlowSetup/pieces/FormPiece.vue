@@ -9,7 +9,7 @@
     @continue="place"
     @edit="editFields"
   />
-  <div v-else class="pt-3">
+  <div v-else class="pt-2.5">
     <div class="flex min-h-10 items-center gap-3">
       <TextInput
         v-model="title"
@@ -59,7 +59,7 @@
     </TransitionGroup>
     <Button
       v-if="rows"
-      class="-ms-2 mt-1"
+      class="mt-1"
       variant="ghost"
       icon-left="lucide-plus"
       :label="__('New field')"
