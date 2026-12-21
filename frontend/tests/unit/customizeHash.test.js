@@ -11,6 +11,7 @@ describe('the Customize dialog hash', () => {
   it('names each part', () => {
     expect(getCustomizeHash('Details')).toBe('#customize/details')
     expect(getCustomizeHash('Side Panel')).toBe('#customize/side-panel')
+    expect(getCustomizeHash('Inbox Panel')).toBe('#customize/inbox-panel')
     expect(getCustomizeHash('Quick Entry')).toBe('#customize/quick-entry')
     expect(getCustomizeHash('Required Fields')).toBe(
       '#customize/required-fields',
@@ -24,6 +25,7 @@ describe('the Customize dialog hash', () => {
     for (const part of [
       'Details',
       'Side Panel',
+      'Inbox Panel',
       'Quick Entry',
       'Required Fields',
       'Grid Row:CRM Products',

@@ -1,4 +1,4 @@
-<!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. A section is selected, renamed and moved as in Details: a ring around the whole section, its title line the drag handle, ⋯ on hover. Rows drag from anywhere on them, across sections; a right-click opens the target's menu. A hidden section (Visible: Never) draws its rows muted. Each section ends with a quiet Add field button (AddFieldPicker). While a panel row is hovered, or the Add field picker is open, a 2px line shows where a field would land. It draws inside a 380px outlined column, the panel's width, as desk v2's editor does, under one quiet line that says the other side panel blocks (People, SLA, Contacts) are set in Arrange page; a hairline parts the sections, as on the page. -->
+<!-- The Side panel part as the panel draws it: field sections of one column, each row a label and the record's value. A section is selected, renamed and moved as in Details: a ring around the whole section, its title line the drag handle, ⋯ on hover. Rows drag from anywhere on them, across sections; a right-click opens the target's menu. A hidden section (Visible: Never) draws its rows muted. Each section ends with a quiet Add field button (AddFieldPicker). While a panel row is hovered, or the Add field picker is open, a 2px line shows where a field would land. It draws inside a 380px outlined column, the panel's width, as desk v2's editor does, under one quiet line that says the other side panel blocks (People, SLA, Contacts) are set in Arrange page (fixed, on the Inbox Panel part); a hairline parts the sections, as on the page. -->
 <template>
   <div
     class="customize-editor mx-auto mb-10 mt-6 flex w-[380px] flex-col rounded-7 border border-outline-gray-2"
@@ -6,7 +6,9 @@
     <p class="flex h-10 items-center gap-2 px-4 text-base text-ink-gray-5">
       <span class="lucide-lock size-4 shrink-0" aria-hidden="true" />
       <span class="truncate">{{
-        __('Other blocks are set in Arrange page')
+        isInboxPanel
+          ? __('Other blocks are fixed in the Inbox panel')
+          : __('Other blocks are set in Arrange page')
       }}</span>
     </p>
     <Draggable
@@ -210,6 +212,8 @@ const props = defineProps({
   picker: { type: Object, required: true },
   /** Whose fields Add field finds. */
   doctypeLabel: { type: String, required: true },
+  /** The Inbox Panel part, whose other blocks (SLA, contacts, tasks) no page arranges yet. */
+  isInboxPanel: { type: Boolean, default: false },
 })
 const emit = defineEmits(['context'])
 

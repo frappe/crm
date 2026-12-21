@@ -35,6 +35,7 @@
             :menus="menus"
             :picker="picker"
             :doctypeLabel="fieldsOwner"
+            :isInboxPanel="part.type === 'Inbox Panel'"
             @context="onContext"
           />
         </CreateDialogFrame>

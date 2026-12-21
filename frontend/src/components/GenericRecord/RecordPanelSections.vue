@@ -19,6 +19,7 @@
       :doctype="doctype"
       :docname="name"
       :editButton="editButton && index === firstFieldRun"
+      :part="part"
       detailsTab="details"
       @reload="emit('reload')"
     >
@@ -46,6 +47,8 @@ const props = defineProps({
   getScriptProps: { type: Function, required: true },
   /** Whether the first field section here has the Edit Fields Layout pencil. */
   editButton: { type: Boolean, default: true },
+  /** The Customize dialog's part the field sections are: the Inbox's details panel draws its `Inbox Panel`. */
+  part: { type: String, default: 'Side Panel' },
 })
 
 const emit = defineEmits(['reload'])

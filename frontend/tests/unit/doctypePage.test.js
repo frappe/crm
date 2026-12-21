@@ -485,6 +485,7 @@ describe('the page', () => {
     expect(menuLabels(partMenu())).toEqual([
       'Details',
       'Side panel',
+      'Inbox panel',
       'Quick entry',
       'Required fields',
       'Products',
