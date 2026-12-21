@@ -16,8 +16,9 @@ vi.mock('@/components/Inbox/InboxEmail.vue', () => ({
 }))
 vi.mock('@/composables/phone', () => ({ isPhone: { value: false } }))
 
-const { default: InboxEmailThread } =
-  await import('@/components/Inbox/InboxEmailThread.vue')
+const { default: InboxEmailThread } = await import(
+  '@/components/Inbox/InboxEmailThread.vue'
+)
 
 // six emails on one subject: the latest open, five folded, three of them behind "N more"
 const emails = Array.from({ length: 6 }, (_, index) => ({

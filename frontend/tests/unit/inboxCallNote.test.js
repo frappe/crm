@@ -77,8 +77,9 @@ vi.mock('@/components/ContextMenu/actionMenu', () => ({
   menuOptions: () => [],
 }))
 
-const { default: InboxCalls } =
-  await import('@/components/Inbox/InboxCalls.vue')
+const { default: InboxCalls } = await import(
+  '@/components/Inbox/InboxCalls.vue'
+)
 
 const NOTE = { name: 'NOTE-1', content: '<p>Wants a demo</p>' }
 
@@ -222,7 +223,9 @@ describe('InboxCalls call note', () => {
     await settle()
     expect(root.textContent).toContain('Wants a demo on Monday')
 
-    state.notes = [{ data: { ...NOTE, content: '<p>Wants a demo on Monday</p>' } }]
+    state.notes = [
+      { data: { ...NOTE, content: '<p>Wants a demo on Monday</p>' } },
+    ]
     await settle()
     state.notes = [{ data: { ...NOTE, content: '<p>Edited elsewhere</p>' } }]
     await settle()
