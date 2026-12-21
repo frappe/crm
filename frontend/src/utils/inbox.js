@@ -1,10 +1,11 @@
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import LucideInbox from '~icons/lucide/inbox'
 import { dayjsLocal } from 'frappe-ui'
+import { formatPhone } from '@/utils/callLog'
 import { recordRoute } from '@/utils/home'
 import { markRaw } from 'vue'
 
-export const FOLDERS = ['inbox', 'snoozed', 'done']
+export const FOLDERS = ['inbox', 'snoozed', 'done', 'unmatched']
 export const SCOPES = ['me', 'unassigned', 'all', 'user']
 export const CHANNELS = ['Email', 'WhatsApp', 'Call']
 
@@ -20,6 +21,15 @@ export function getInboxFilters(route) {
   const folder = FOLDERS.includes(route.params.folder)
     ? route.params.folder
     : 'inbox'
+  // Unmatched lists the user's own senders on every channel
+  if (folder === 'unmatched')
+    return {
+      folder: 'Unmatched',
+      scope: 'me',
+      user: null,
+      channel: null,
+      unread: null,
+    }
   return {
     folder: folder[0].toUpperCase() + folder.slice(1),
     ...getListFilters(route.query),
@@ -133,15 +143,37 @@ export function getRecordHolders(rows, sessionUser) {
   return holders
 }
 
-/** A row's lead or deal, as one key: the same name can be a lead and a deal. */
+/** A row's lead or deal, as one key: the same name can be a lead and a deal. An Unmatched row, on none, is its own. */
 export function recordKey(row) {
+  if (isUnmatched(row)) return row.name
   return `${row.reference_doctype}\u0000${row.reference_name}`
+}
+
+/** An Unmatched row: a sender on no lead or deal. */
+export function isUnmatched(row) {
+  return !row.reference_doctype
+}
+
+/** An Unmatched sender's email address, not a phone number. */
+export function isEmailSender(row) {
+  return (row.sender || '').includes('@')
+}
+
+/** A row's title: its record's, else an Unmatched sender's name, else their address or number. */
+export function getRowTitle(row) {
+  if (!isUnmatched(row)) return row.title || row.reference_name
+  return row.sender_name?.trim() || getSenderAddress(row)
+}
+
+/** An Unmatched sender's address, or their number grouped for reading. */
+export function getSenderAddress(row) {
+  return isEmailSender(row) ? row.sender : formatPhone(row.sender)
 }
 
 /** The name before a row's preview: none when it is the row's own title. */
 export function getRowSenderName(row) {
   const name = row.sender_name?.trim()
-  const title = (row.title || row.reference_name || '').trim()
+  const title = (getRowTitle(row) || '').trim()
   if (!name || name.toLowerCase() === title.toLowerCase()) return ''
   return name
 }
@@ -423,7 +455,7 @@ export function getCallLines(call) {
   const name = theirs?.label !== 'Unknown' ? theirs?.label : ''
   const phone = isIncoming ? call.from : call.to
   const customer = {
-    label: name || phone || __('Unknown'),
+    label: name || formatPhone(phone) || phone || __('Unknown'),
     phone,
     // the deal contact the server matched by the number: the card is theirs
     contact: theirs?.contact || undefined,

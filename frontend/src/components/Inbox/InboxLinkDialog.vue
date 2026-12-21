@@ -1,0 +1,146 @@
+<!-- Link Unmatched senders to a lead or deal: one field that searches leads and deals together, each option with its status and a Lead or Deal badge, and whether to add the address or number to the record. A Dialog on a computer, a BottomSheet on a phone. -->
+<template>
+  <SheetDialog
+    v-model:open="open"
+    :title="__('Link to a lead or deal')"
+    size="md"
+  >
+    <div class="flex flex-col gap-4">
+      <p class="text-p-base text-ink-gray-6">{{ description }}</p>
+      <Combobox
+        ref="field"
+        v-model:open="searchOpen"
+        :modelValue="picked?.value || null"
+        :options="found"
+        :query="query"
+        :loading="searching"
+        :filterable="false"
+        :label="__('Lead or deal')"
+        :placeholder="__('Search leads and deals')"
+        :emptyText="emptyText"
+        openOnFocus
+        @update:modelValue="pick"
+        @update:query="(text) => (query = text)"
+      >
+        <!-- no width of its own: the list keeps the field's width, a long name truncates -->
+        <template #item-label="{ item }">
+          <div class="w-0 min-w-full truncate">{{ item.label }}</div>
+        </template>
+        <template #item-suffix="{ item }">
+          <span class="flex shrink-0 items-center gap-2">
+            <span v-if="item.status" class="text-sm text-ink-gray-5">
+              {{ item.status }}
+            </span>
+            <Badge variant="subtle" :label="item.kind" />
+          </span>
+        </template>
+      </Combobox>
+      <Checkbox v-model="addToRecord" :label="addLabel" />
+    </div>
+    <template #actions>
+      <Button
+        class="w-full"
+        variant="solid"
+        :label="__('Link')"
+        :disabled="!picked"
+        :loading="unmatched.acting.value"
+        @click="submit"
+      />
+    </template>
+  </SheetDialog>
+</template>
+
+<script setup>
+import SheetDialog from '@/components/SheetDialog.vue'
+import { useUnmatchedActions } from '@/composables/inboxUnmatched'
+import { getRowTitle, getSenderAddress } from '@/utils/inbox'
+import { findLinkOptions } from '@/utils/inboxUnmatched'
+import { watchDebounced } from '@vueuse/core'
+import { Badge, Button, Checkbox, Combobox } from 'frappe-ui'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+
+const unmatched = useUnmatchedActions()
+const rows = computed(() => unmatched.linking.value || [])
+
+const open = computed({
+  get: () => rows.value.length > 0,
+  set: (value) => value || (unmatched.linking.value = null),
+})
+
+const query = ref('')
+const searchOpen = ref(false)
+const picked = ref(null)
+const addToRecord = ref(true)
+// each opening starts afresh, typing in the field; the dialog focuses its
+// first control on open, so the field takes focus after it
+const field = useTemplateRef('field')
+watch(open, (isOpen) => {
+  if (!isOpen) return
+  query.value = ''
+  picked.value = null
+  addToRecord.value = true
+  // the last opening's options are gone, and a search still on its way is dropped
+  found.value = []
+  searching.value = false
+  searchId++
+  setTimeout(() => field.value?.focus(), 50)
+})
+
+const description = computed(() =>
+  rows.value.length === 1
+    ? __("Moves {0}'s messages to the lead or deal you pick.", [
+        getRowTitle(rows.value[0]),
+      ])
+    : __('Moves the messages of {0} senders to the lead or deal you pick.', [
+        rows.value.length,
+      ]),
+)
+const addLabel = computed(() =>
+  rows.value.length === 1
+    ? __('Add {0} to the record', [getSenderAddress(rows.value[0])])
+    : __('Add their addresses and numbers to the record'),
+)
+
+// the record search, then each found lead's or deal's status; a newer search drops an older one's answer
+const found = ref([])
+const searching = ref(false)
+let searchId = 0
+watchDebounced(
+  query,
+  async (text) => {
+    // the picked option's title fills the field; it is not a new search
+    if (picked.value && text === picked.value.label) return
+    picked.value = null
+    const id = ++searchId
+    if (text.trim().length < 2) {
+      found.value = []
+      searching.value = false
+      return
+    }
+    searching.value = true
+    const options = await findLinkOptions(text.trim()).catch(() => [])
+    if (id !== searchId) return
+    found.value = options
+    searching.value = false
+  },
+  { debounce: 200 },
+)
+const emptyText = computed(() =>
+  query.value.trim().length < 2
+    ? __('Type a name, email or phone')
+    : __('No leads or deals found'),
+)
+
+function pick(value) {
+  picked.value = found.value.find((option) => option.value === value) || null
+}
+
+async function submit() {
+  const record = picked.value
+  if (!record) return
+  const linked = await unmatched.link(rows.value, record, {
+    addToRecord: addToRecord.value,
+  })
+  if (linked) open.value = false
+}
+</script>

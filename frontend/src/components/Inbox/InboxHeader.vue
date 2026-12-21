@@ -1,9 +1,11 @@
-<!-- The Inbox's app header, over the list: "Inbox / <view> ▾", the view switcher as the Leads header draws it (scopes, saved views, Create View), and Filter, its menu the channels and Unread only, with the active filters' count. Beside a call pill, Filter drops its label. -->
+<!-- The Inbox's app header, over the list: "Inbox / <view> ▾", the view switcher as the Leads header draws it (scopes, saved views, Create View), and Filter, its menu the channels and Unread only, with the active filters' count. Beside a call pill, Filter drops its label. Unmatched has "Inbox" alone and no Filter. -->
 <template>
   <LayoutHeader>
     <template #left-header>
+      <!-- no view slot or model: Unmatched shows "Inbox" alone -->
+      <ViewBreadcrumbs v-if="isUnmatched" routeName="Inbox" />
       <ViewBreadcrumbs
-        v-if="!isPhone"
+        v-else-if="!isPhone"
         v-model="views.controls"
         routeName="Inbox"
       />
@@ -21,7 +23,7 @@
         </DropdownSheet>
       </ViewBreadcrumbs>
     </template>
-    <template #right-header>
+    <template v-if="!isUnmatched" #right-header>
       <DropdownSheet align="end" :options="filterOptions" :title="__('Filter')">
         <Button
           v-if="isTight && !filterCount"
@@ -89,6 +91,9 @@ const appHeader = shallowRef(null)
 onMounted(() => (appHeader.value = document.getElementById('app-header')))
 const { width } = useElementSize(appHeader)
 const isTight = computed(() => width.value > 0 && width.value < ROOMY_HEADER)
+
+// Unmatched is the user's own on every channel: no view or filter to pick
+const isUnmatched = computed(() => props.filters.folder === 'Unmatched')
 
 const filterCount = computed(
   () => (props.filters.channel ? 1 : 0) + (props.filters.unread ? 1 : 0),

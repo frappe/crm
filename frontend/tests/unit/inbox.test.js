@@ -450,7 +450,7 @@ describe('call cards', () => {
       _caller: { label: 'Unknown' },
     }
     expect(getCallLines(unknown).who).toEqual({
-      label: '+2348031234567',
+      label: '+234803123 4567',
       phone: '+2348031234567',
       isKnown: false,
     })
@@ -488,7 +488,11 @@ describe('people', () => {
 
 describe('getRowSenderName', () => {
   it('names another person, not the row itself', () => {
-    const row = { title: 'Acme Logistics', sender_name: 'Priya Raman' }
+    const row = {
+      reference_doctype: 'CRM Deal',
+      title: 'Acme Logistics',
+      sender_name: 'Priya Raman',
+    }
     expect(getRowSenderName(row)).toBe('Priya Raman')
     expect(
       getRowSenderName({

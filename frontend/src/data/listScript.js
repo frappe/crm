@@ -3,6 +3,7 @@ import {
   getDefaults,
   hasRun,
   mergeAction,
+  stayOnPage,
 } from '@/pageScripts/actions'
 import { runHandler } from '@/pageScripts/core/controller'
 import { getListPage } from '@/pageScripts'
@@ -69,6 +70,7 @@ function useViewScript(doctype, view, list) {
  * are where New was pressed, such as a kanban column's `{ status }`. An
  * action resolves `{ result, ownRun }` once it ran (`ownRun`: the scripts'
  * own `run`, whose `afterRun` says what follows, so `onCreated` did not run).
+ * `stay`: the action's hooks do not open the new record, as the caller moves on itself.
  */
 export function useListCreate(doctype, script, onCreated) {
   const dialog = reactive({
@@ -79,7 +81,7 @@ export function useListCreate(doctype, script, onCreated) {
   })
 
   // a click before the scripts ran still gets their `create`
-  async function create(values = {}) {
+  async function create(values = {}, { stay = false } = {}) {
     await script.ready
     if (typeof script.create === 'function') return script.create(values)
     const layers = script.create?.actionLayers || []
@@ -99,6 +101,7 @@ export function useListCreate(doctype, script, onCreated) {
           },
         ]
     const action = mergeAction([...base, ...layers])
+    if (stay) stayOnPage(action)
     const run = () => runPageAction(action, { values, reload: false })
     const done = await runHandler(run, 'create', [], action.report)
     return done && { ...done, ownRun: !base.length }

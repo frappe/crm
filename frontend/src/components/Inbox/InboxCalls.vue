@@ -172,8 +172,8 @@ const props = defineProps({
   calls: { type: Array, required: true },
   /** The record's note rows, where a call's note is. */
   notes: { type: Array, default: () => [] },
-  /** The record, `{ doctype, name }`, a task is made for. */
-  record: { type: Object, required: true },
+  /** The record, `{ doctype, name }`, a task is made for; none for an Unmatched sender's calls. */
+  record: { type: Object, default: null },
 })
 
 const router = useRouter()
@@ -248,7 +248,7 @@ function callMenu(call) {
             icon: 'lucide-phone',
             onClick: () => makeCall(number),
           },
-        {
+        props.record && {
           label: __('Create a task'),
           icon: 'lucide-square-check',
           onClick: () =>

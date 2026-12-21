@@ -38,9 +38,9 @@ export function formatPhone(value) {
     ? GROUPED_CODES.find((c) => digits.startsWith(c))
     : null
   const number = code ? digits.slice(code.length) : digits
-  return [code && `+${code}`, ...groupDigits(number, code)]
-    .filter(Boolean)
-    .join(' ')
+  const grouped = groupDigits(number, code).join(' ')
+  if (code) return `+${code} ${grouped}`
+  return String(value).startsWith('+') ? `+${grouped}` : grouped
 }
 
 function groupDigits(number, code) {

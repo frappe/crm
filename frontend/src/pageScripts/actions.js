@@ -99,6 +99,17 @@ function runAction(action, values, { args = [], callArgs = {} }) {
   return page.call(run, params)
 }
 
+/** Keep the user where they are: each `afterRun` gets its page with an `open` that does nothing. */
+export function stayOnPage(action) {
+  for (const hook of action.hooks.afterRun) {
+    const page = hook.page
+    hook.page = new Proxy(
+      {},
+      { get: (_, name) => (name === 'open' ? () => {} : page?.[name]) },
+    )
+  }
+}
+
 /** Run every layer's `afterRun` with `args` (a row action's row) and what `run` returned; a throw is reported. */
 export async function runAfterRun(action, result, args = []) {
   for (const hook of action.hooks.afterRun) {
