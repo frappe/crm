@@ -275,6 +275,11 @@ export function channelTab(channel) {
   return CHANNEL_TABS[channel] || 'email'
 }
 
+/** The tab a pane opens on: Email when the address names one email (`?email=`), else the item's channel's. */
+export function getDefaultPaneTab(item, query) {
+  return query.email ? 'email' : channelTab(item.last_channel)
+}
+
 /** The pane's tabs as `{ value, count }`: the channels with a message, in fixed order. */
 export function getPaneTabs(counts) {
   return PANE_TABS.filter((value) => counts[value] > 0).map((value) => ({

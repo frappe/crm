@@ -380,9 +380,9 @@ useShortcut({
 })
 
 // a folder or filter change keeps the others; with no item, none is open;
-// another item opens on its own channel's tab, so the pane's tab is dropped
+// another item opens on its own channel's tab, so the pane's tab and linked email are dropped
 function inboxRoute({ folder = route.params.folder, item, ...query }) {
-  const merged = { ...route.query, tab: null, ...query }
+  const merged = { ...route.query, tab: null, email: null, ...query }
   for (const key of Object.keys(merged)) if (!merged[key]) delete merged[key]
   return {
     name: 'Inbox',

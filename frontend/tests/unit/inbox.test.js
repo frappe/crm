@@ -7,6 +7,7 @@ import {
   fullDateTime,
   getAddressNames,
   getCallLines,
+  getDefaultPaneTab,
   getInboxFilters,
   getPaneTabs,
   getRecipientSummary,
@@ -243,6 +244,12 @@ describe('pane tabs', () => {
     expect(channelTab('Email')).toBe('email')
     expect(channelTab('WhatsApp')).toBe('whatsapp')
     expect(channelTab('Call')).toBe('calls')
+  })
+
+  it('opens on Email when the address names one email', () => {
+    const item = { last_channel: 'Call' }
+    expect(getDefaultPaneTab(item, {})).toBe('calls')
+    expect(getDefaultPaneTab(item, { email: 'COMM-1' })).toBe('email')
   })
 
   it('has a tab per channel with a message, in fixed order', () => {

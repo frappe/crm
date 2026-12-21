@@ -247,7 +247,7 @@ import {
 import EmailContent from '@framework/ui/components/ActivityTimeline/EmailContent.vue'
 import { Avatar, Badge, BottomSheet, Button, Popover, Tooltip } from 'frappe-ui'
 import { computed, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
   /** The email's timeline row. */
@@ -282,6 +282,7 @@ useBackClose(
   () => (showDetails.value = false),
 )
 
+const route = useRoute()
 const router = useRouter()
 const users = usersStore()
 const data = computed(() => props.email.data)
@@ -292,15 +293,26 @@ const followUps = useEmailFollowUps(
   () => emit('changed'),
 )
 
-const copyTextGroup = {
+// Copy link opens this email in the Inbox item; the record link is for anyone, on the record's Emails tab
+const copyGroup = computed(() => ({
   items: [
     {
       label: __('Copy text'),
       icon: 'lucide-copy',
       onClick: () => copyToClipboard(htmlToText(data.value.content || '')),
     },
-  ],
-}
+    !props.email.pending && {
+      label: __('Copy link'),
+      icon: 'lucide-link',
+      onClick: () => copyToClipboard(inboxLink()),
+    },
+    props.record && {
+      label: __('Copy record link'),
+      icon: 'lucide-link-2',
+      onClick: () => copyToClipboard(recordLink()),
+    },
+  ].filter(Boolean),
+}))
 
 // the ⋯ and right-click menu: the replies (or a scheduled email's actions), Follow up in, Copy
 const ownMenu = computed(() => [
@@ -317,16 +329,7 @@ const ownMenu = computed(() => [
           ],
         },
       ]),
-  {
-    items: [
-      ...copyTextGroup.items,
-      {
-        label: __('Copy link'),
-        icon: 'lucide-link',
-        onClick: () => copyToClipboard(recordLink()),
-      },
-    ],
-  },
+  copyGroup.value,
 ])
 const actions = useEmailActions(
   () => ({
@@ -338,12 +341,20 @@ const actions = useEmailActions(
   }),
   () => emit('changed'),
 )
-// with no record, only the text can be copied
+// with no record, only the copies
 const menu = computed(() =>
-  props.record ? actions.contextGroups : [copyTextGroup],
+  props.record ? actions.contextGroups : [copyGroup.value],
 )
 
-// the record's Emails tab: an Inbox item is the user's own, a record link is not
+// the open item's address with ?email=: an Inbox item is the user's own
+function inboxLink() {
+  const href = router.resolve({
+    path: route.path,
+    query: { email: data.value.name },
+  }).href
+  return new URL(href, window.location.origin).href
+}
+
 function recordLink() {
   const href = router.resolve({
     ...recordRoute(props.record),

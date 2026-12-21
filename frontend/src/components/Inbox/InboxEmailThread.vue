@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. Older emails than the record's first page load at the top, on a click or when the user scrolls up to it, and show folded in full. -->
+<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. The email the address names (`?email=`) opens, out of an "N more" too, and shows in place of the latest; one not loaded leaves the thread as it is. Older emails than the record's first page load at the top, on a click or when the user scrolls up to it, and show folded in full. -->
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <div
@@ -83,6 +83,8 @@ import {
 const props = defineProps({
   /** The record's email rows. */
   emails: { type: Array, required: true },
+  /** The Communication the address names (`?email=`), opened and shown. */
+  linkedEmail: { type: String, default: '' },
   /** The record, `{ doctype, name }`; none for an Unmatched sender's emails. */
   record: { type: Object, default: null },
   /** The session user's email address. */
@@ -138,17 +140,32 @@ function expand(emails) {
   emails.forEach((email) => expanded.add(email.key))
 }
 
-// the thread opens at the latest email's top, again once its body has drawn
+const linkedKey = computed(
+  () =>
+    props.linkedEmail &&
+    props.emails.find((email) => email.data?.name === props.linkedEmail)?.key,
+)
+// once per linked email: the user may fold it back after
+watch(
+  linkedKey,
+  (key) => {
+    if (!key) return
+    open(key)
+    expanded.add(key)
+    showOpenEmail()
+  },
+  { immediate: true },
+)
+
+// the thread opens at the linked email's top, else the latest's, again once its body has drawn
 const scrollArea = ref(null)
 let settle
-async function showLatest() {
+async function showOpenEmail() {
   await nextTick()
   // scrolls only the thread: scrollIntoView would move the page's hidden overflow too
   const scroll = () => {
     const viewport = scrollArea.value?.viewportElement
-    const card = viewport?.querySelector(
-      `[data-email="${CSS.escape(latest.value || '')}"]`,
-    )
+    const card = findCard(linkedKey.value || latest.value || '')
     if (!card) return
     const offset =
       card.getBoundingClientRect().top - viewport.getBoundingClientRect().top
@@ -158,8 +175,8 @@ async function showLatest() {
   clearTimeout(settle)
   settle = setTimeout(scroll, 400)
 }
-onMounted(showLatest)
-onActivated(showLatest)
+onMounted(showOpenEmail)
+onActivated(showOpenEmail)
 onBeforeUnmount(() => clearTimeout(settle))
 
 // a page of older emails shows in full. A click leaves the view at the top,
