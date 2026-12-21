@@ -110,8 +110,14 @@
            A question and Flow's reply come in above it and it slides down under
            them, keeping its edits. It folds away while Flow applies its save in
            the preview, and stays mounted: a piece with a next stage (the form's
-           embed) opens again. -->
-      <Transition :enter-active-class="RISE_IN" :enter-from-class="RISE_FROM">
+           embed) opens again. The piece it switches from goes at once: Vue would keep it
+           until its own fold transition ends, with the new piece rising in under it, which
+           then jumped up into its place. -->
+      <Transition
+        :enter-active-class="RISE_IN"
+        :enter-from-class="RISE_FROM"
+        @leave="(element, done) => done()"
+      >
         <div
           v-if="state.open"
           ref="piece"
@@ -122,9 +128,9 @@
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
             <!-- a thin outline sets the piece apart from Flow's lines. Each piece pads its own
-                 top, so its first text sits 16px in, as at the sides and bottom. A ghost button
-                 in a corner is pulled 8px in on both sides, so its 8px corners are concentric
-                 with the outline's 16px. Ready is the end page, not a piece to fill. -->
+                 top, so its first text sits 16px in, as at the sides and bottom. A button in a
+                 corner is pulled 8px in on both sides (PieceActions), so its 8px corners are
+                 concentric with the outline's 16px. Ready is the end page, not a piece to fill. -->
             <div
               :class="
                 state.open.key !== 'ready' &&

@@ -140,6 +140,17 @@ describe('FlowSetupTranscript', () => {
     ).toBe('true')
   })
 
+  it('drops the piece it switches from at once, so the new one rises in its place', async () => {
+    const setup = await mountTranscript({
+      open: { key: 'website', change: true, resume: 'pipeline' },
+      done: ['website'],
+    })
+    setup.state.open = { key: 'pipeline' }
+    await nextTick()
+    const pieces = [...root.querySelectorAll('form')]
+    expect(pieces.map((piece) => piece.textContent)).toEqual(['pipeline piece'])
+  })
+
   it('sets the open piece apart in an outline', async () => {
     await mountTranscript({ open: { key: 'pipeline' }, done: ['website'] })
     const piece = root.querySelector('form')
