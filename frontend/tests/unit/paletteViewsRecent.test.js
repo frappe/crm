@@ -9,6 +9,7 @@ vi.mock('frappe-ui', async (importOriginal) => ({
 }))
 
 const { groupCommands } = await import('@/utils/commandPalette')
+const { getViewIcon } = await import('@/utils/inbox')
 const { navigateCommands, pageViewCommands } = await import(
   '@/components/CommandPalette/navigateCommands'
 )
@@ -82,6 +83,8 @@ describe('saved views as Navigate rows', () => {
       'View',
     ])
     expect(row.keywords).toContain('Inbox')
+    // the sidebar's icon: the view's channel
+    expect(row.icon).toBe(getViewIcon(inbox))
   })
 
   it('finds a view from anywhere by its name, typed only', () => {

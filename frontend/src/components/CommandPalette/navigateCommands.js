@@ -1,4 +1,5 @@
 import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getViewIcon } from '@/utils/inbox'
 import { viewRoute } from '@/utils/landingPage'
 import { DOCTYPE_ICON, VIEW_ICON, viewPageLabel } from '@/utils/navigation'
 
@@ -68,7 +69,7 @@ export function pageViewCommands(
       translate: false,
       subtitle: __('View'),
       group,
-      icon: view.icon || VIEW_ICON,
+      icon: savedViewIcon(view),
       // with Search in, New and Filter: a phone keeps them among its top rows
       primary: true,
       rank: rank - index / 1000,
@@ -96,6 +97,13 @@ function viewHref(view, resolve) {
   }
 }
 
+// as the sidebar draws it: an Inbox view's channel, else the view's own icon
+function savedViewIcon(view) {
+  return view.route_name === 'Inbox'
+    ? getViewIcon(view)
+    : view.icon || VIEW_ICON
+}
+
 function savedViewCommand(view, resolve) {
   const to = viewRoute(view)
   const href = resolve(to)
@@ -110,7 +118,7 @@ function savedViewCommand(view, resolve) {
     value: list,
     subtitle: __('View'),
     group: 'Navigate',
-    icon: view.icon || VIEW_ICON,
+    icon: savedViewIcon(view),
     weight: VIEW_WEIGHT,
     keywords: `go open view ${list}`,
     // typed for: the empty palette lists only the sidebar's
