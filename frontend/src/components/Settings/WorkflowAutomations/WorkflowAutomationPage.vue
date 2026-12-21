@@ -6,7 +6,7 @@
   >
     <template #title>
       <div class="flex items-center gap-2">
-        <h2 class="flex text-2xl-semibold leading-none h-5">
+        <h2 class="flex h-5 whitespace-nowrap text-2xl-semibold leading-none">
           {{ __('Workflow Automations') }}
         </h2>
         <Tooltip :text="__('View documentation')">
