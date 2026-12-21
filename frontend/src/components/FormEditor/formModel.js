@@ -148,11 +148,16 @@ export function getOffRows(model) {
 }
 
 /* Adds a row (kept in `rows` if new) at the end of a section's first column; the last section by default. */
-export function addToForm(model, row, section = model.sections.length - 1) {
+export function addToForm(
+  model,
+  row,
+  section = model.sections.length - 1,
+  column = 0,
+) {
   if (!getRow(model, row.key)) model.rows.push(row)
   if (isOnForm(model, row.key)) return
   if (!model.sections.length) addSection(model.sections)
-  moveField(model.sections, row.key, { section, column: 0 })
+  moveField(model.sections, row.key, { section, column })
 }
 
 /* A field the doctype requires never leaves the form. */

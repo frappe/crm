@@ -33,7 +33,6 @@
 <script setup>
 import FormFieldPickerList from './FormFieldPickerList.vue'
 import { BottomSheet, Button, Popover } from 'frappe-ui'
-import { ref } from 'vue'
 
 /* Add field: a popover under the button, or a sheet on a phone. */
 defineProps({
@@ -45,10 +44,12 @@ defineProps({
 })
 const emit = defineEmits(['pick'])
 
-const open = ref(false)
+// the host can open it (a menu's Add field here)
+const open = defineModel('open', { type: Boolean, default: false })
 
+// the host reads where to add before the picker closes
 function pick(choice) {
-  open.value = false
   emit('pick', choice)
+  open.value = false
 }
 </script>

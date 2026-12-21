@@ -34,6 +34,7 @@
             :selection
             :pickable
             :field-noun="fieldNoun"
+            :max-columns="maxColumns"
             @select="openSheet"
             @add="add"
             @remove="remove"

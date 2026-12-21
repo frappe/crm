@@ -37,10 +37,10 @@ export function useFormEditor(model, selection, options) {
     selection.value = { key: '', ...next }
   }
 
-  /* A field picked or made in Add field goes at the end of its section's first column, selected. */
-  function add({ section, field, label, type }) {
+  /* A field picked or made in Add field goes at the end of its column (the first by default), selected. */
+  function add({ section, column = 0, field, label, type }) {
     const row = field ? { ...field } : newField(label, type)
-    addToForm(model.value, row, section)
+    addToForm(model.value, row, section, column)
     select({ kind: 'field', key: row.key })
     onAdded?.(getRow(model.value, row.key))
     // after the picker has given the focus back to its button

@@ -13,8 +13,8 @@
         ref="search"
         v-model="query"
         class="h-full w-full border-0 bg-transparent p-0 text-base text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
-        :placeholder="__('Search fields')"
-        :aria-label="__('Search fields')"
+        :placeholder="isCreating ? __('New field label') : __('Search fields')"
+        :aria-label="isCreating ? __('New field label') : __('Search fields')"
         role="combobox"
         aria-expanded="true"
         :aria-activedescendant="activeId"
@@ -44,7 +44,7 @@
           {{ option.label }}
         </span>
         <Select
-          v-if="option.isNew"
+          v-if="option.isNew && !option.isStart"
           v-model="newType"
           class="w-28 shrink-0"
           variant="ghost"
@@ -52,19 +52,16 @@
           :aria-label="__('Field type')"
           @click.stop
         />
-        <span v-else class="shrink-0 text-ink-gray-5">
+        <span v-else-if="!option.isNew" class="shrink-0 text-ink-gray-5">
           {{ option.type }}
         </span>
       </div>
       <div
-        v-if="!matches.length"
-        class="flex h-8 shrink-0 items-center px-2 text-base text-ink-gray-5"
+        v-if="emptyText"
+        class="flex shrink-0 items-center px-2 text-base text-ink-gray-5"
+        :class="phone ? 'h-11' : 'h-8'"
       >
-        {{
-          query.trim()
-            ? __('No {0} matches “{1}”', [fieldNoun, query.trim()])
-            : __('Every field is on the form')
-        }}
+        {{ emptyText }}
       </div>
     </div>
   </div>
@@ -76,8 +73,10 @@ import { Select } from 'frappe-ui'
 import { computed, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
 
 /*
- * Add field's list: the fields not on the form, searched by label. A query
- * that names no field exactly offers a new field first, its type guessed from the words.
+ * Add field's list: "New field…" first, then the fields not on the form,
+ * searched by label. "New field…" turns the search line into the new field's
+ * label; a query that names no field exactly also offers a new field, its
+ * type guessed from the words.
  */
 const props = defineProps({
   // fields that can go on the form: { key, label, fieldtype, options, isNew, type }
@@ -93,6 +92,7 @@ const uid = useId()
 const query = ref('')
 const newType = ref('text')
 const active = ref(0)
+const isCreating = ref(false)
 const search = useTemplateRef('search')
 
 const typeOptions = NEW_FIELD_TYPES.map((type) => ({
@@ -114,16 +114,34 @@ const matches = computed(() => {
 
 const options = computed(() => {
   const text = query.value.trim()
-  const isExact = matches.value.some(
-    (option) => option.label.toLowerCase() === text.toLowerCase(),
-  )
-  if (!text || isExact) return matches.value
-  const create = {
+  const create = text && {
     key: 'new',
     isNew: true,
     label: __('New field “{0}”', [text]),
   }
-  return [create, ...matches.value]
+  if (isCreating.value) return create ? [create] : []
+  if (!text) {
+    const start = {
+      key: 'new',
+      isNew: true,
+      isStart: true,
+      label: __('New field…'),
+    }
+    return [start, ...matches.value]
+  }
+  const isExact = matches.value.some(
+    (option) => option.label.toLowerCase() === text.toLowerCase(),
+  )
+  return isExact ? matches.value : [create, ...matches.value]
+})
+
+const emptyText = computed(() => {
+  const text = query.value.trim()
+  if (isCreating.value) return text ? '' : __('Type the new field’s label')
+  if (matches.value.length) return ''
+  return text
+    ? __('No {0} matches “{1}”', [props.fieldNoun, text])
+    : __('Every field is on the form')
 })
 
 const activeId = computed(() =>
@@ -154,6 +172,11 @@ function onKeydown(event) {
 }
 
 function pick(option) {
+  if (option.isStart) {
+    isCreating.value = true
+    active.value = 0
+    return search.value?.focus()
+  }
   emit(
     'pick',
     option.isNew

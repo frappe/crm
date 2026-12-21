@@ -23,11 +23,24 @@ const Dialog = {
       props.open ? h('div', { role: 'dialog' }, slots.default?.()) : null,
 }
 Dialog.Title = stub('h2')
+// the right-click menu's options, as the card last set them
+const menu = vi.hoisted(() => ({ options: [] }))
+const ContextMenu = {
+  props: ['options'],
+  setup(props, { slots }) {
+    return () => {
+      menu.options = props.options
+      return slots.default?.()
+    }
+  },
+}
 
 vi.mock('frappe-ui', () => ({
   BottomSheet: passThrough,
   Button: stub('button'),
+  ContextMenu,
   Dialog,
+  Dropdown: passThrough,
   Popover: {
     setup:
       (_, { slots }) =>
@@ -202,5 +215,81 @@ describe('form editor dialog', () => {
     const added = root.querySelector('[data-key^="new-"]')
     expect(added.getAttribute('aria-pressed')).toBe('true')
     expect(added.textContent).toContain('Number')
+  })
+
+  it('makes a new field from “New field…” before anything is typed', async () => {
+    mountEditor()
+    const search = root.querySelector('input[aria-label="Search fields"]')
+    const first = root.querySelector('[role=option]')
+    expect(first.textContent).toContain('New field…')
+    first.click()
+    await nextTick()
+    expect(search.getAttribute('aria-label')).toBe('New field label')
+    expect(root.textContent).toContain('Type the new field’s label')
+    search.value = 'Company size'
+    search.dispatchEvent(new Event('input'))
+    await nextTick()
+    const options = [...root.querySelectorAll('[role=option]')]
+    expect(options).toHaveLength(1)
+    expect(options[0].textContent).toContain('New field “Company size”')
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    )
+    await nextTick()
+    expect(root.querySelector('[data-key^="new-"]').textContent).toContain(
+      'Company size',
+    )
+  })
+
+  it('renames a field in place on double-click; Esc keeps the old label', async () => {
+    const state = mountEditor()
+    field('email').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await nextTick()
+    let input = field('email').querySelector('input')
+    input.value = 'Work email'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    )
+    await nextTick()
+    expect(field('email').querySelector('input')).toBeNull()
+    expect(field('email').textContent).toContain('Work email')
+
+    field('email').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await nextTick()
+    input = field('email').querySelector('input')
+    input.value = 'Mail'
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await nextTick()
+    expect(field('email').textContent).toContain('Work email')
+    expect(state.closed).toBe(0)
+  })
+
+  it('opens the right-clicked part’s menu: a field’s, then a section’s', async () => {
+    const state = mountEditor()
+    const labels = () =>
+      menu.options.flatMap((entry) => entry.options.map((item) => item.label))
+    field('email').dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true }),
+    )
+    await nextTick()
+    expect(labels()).toEqual(['Edit', 'Rename', 'Move up', 'Remove from form'])
+    expect(field('email').getAttribute('aria-pressed')).toBe('true')
+
+    root
+      .querySelector('[aria-label="Untitled section"]')
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }))
+    await nextTick()
+    expect(labels()).toContain('Columns')
+    const columns = menu.options
+      .flatMap((entry) => entry.options)
+      .find((item) => item.label === 'Columns')
+    columns.submenu[1].onClick()
+    button('Done').click()
+    await nextTick()
+    expect(state.draft.sections[0].columns).toHaveLength(2)
   })
 })

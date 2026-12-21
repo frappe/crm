@@ -10,6 +10,7 @@
         :selection
         :pickable
         :field-noun="fieldNoun"
+        :max-columns="maxColumns"
         @select="select"
         @add="add"
         @remove="remove"

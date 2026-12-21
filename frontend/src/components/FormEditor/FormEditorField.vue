@@ -9,6 +9,8 @@
     :aria-label="row.label || __('Untitled field')"
     :data-key="row.key"
     @click.stop="emit('select')"
+    @dblclick.stop="!phone && emit('rename')"
+    @contextmenu="emit('context', $event)"
     @keydown="onKeydown"
   >
     <span
@@ -16,7 +18,7 @@
       class="pointer-events-none absolute -inset-1.5 rounded-[14px] transition-colors duration-100 motion-reduce:transition-none"
       :class="
         selected
-          ? 'bg-surface-gray-1 shadow-[inset_0_0_0_2px_var(--ink-blue-4)] dark:bg-surface-elevation-2'
+          ? 'bg-surface-gray-1 ring-1 ring-inset ring-outline-gray-4 dark:bg-surface-elevation-2'
           : 'group-hover:bg-surface-gray-1 dark:group-hover:bg-surface-elevation-2'
       "
     />
@@ -36,7 +38,19 @@
         </span>
       </span>
       <template v-else>
-        <span class="block truncate text-base leading-5 text-ink-gray-7">
+        <span
+          v-if="renaming"
+          class="-mx-1.5 block rounded-4 bg-surface-base px-1.5 text-base leading-5 text-ink-gray-8 ring-1 ring-outline-gray-4"
+        >
+          <FormEditorInlineName
+            :label="row.label"
+            :fallback="row.label"
+            :aria-label="__('Field label')"
+            @save="(text) => emit('renamed', text)"
+            @cancel="emit('renamed', null)"
+          />
+        </span>
+        <span v-else class="block truncate text-base leading-5 text-ink-gray-7">
           {{ label
           }}<span v-if="isRequired" class="ms-0.5 text-ink-red-4">*</span>
         </span>
@@ -67,6 +81,7 @@
 </template>
 
 <script setup>
+import FormEditorInlineName from './FormEditorInlineName.vue'
 import {
   getFieldKind,
   getFieldtype,
@@ -78,15 +93,26 @@ import { computed } from 'vue'
 /*
  * One field in the editor's card, drawn as visitors see it: label, the input's
  * shape with the type (or the saved placeholder) as its hint, and help text.
- * Keys: Enter or Space selects, Alt+arrows move, Delete removes, Esc clears.
+ * Keys: Enter or Space selects, F2 renames, Alt+arrows move, Delete removes.
+ * A double-click renames, a right-click asks the host for the field's menu.
  */
 const props = defineProps({
   row: { type: Object, required: true },
   selected: { type: Boolean, default: false },
+  // the label is an input (a double-click renames it)
+  renaming: { type: Boolean, default: false },
   // inputs 40px tall, tapped not dragged
   phone: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select', 'move', 'remove', 'clear'])
+// renamed: the new label, or null when Esc cancelled
+const emit = defineEmits([
+  'select',
+  'move',
+  'remove',
+  'rename',
+  'renamed',
+  'context',
+])
 
 const kind = computed(() => getFieldKind(getFieldtype(props.row).fieldtype))
 const label = computed(() => props.row.label.trim() || __('Untitled field'))
@@ -107,6 +133,10 @@ function onKeydown(event) {
   if (event.altKey && MOVES[event.key]) {
     event.preventDefault()
     return emit('move', MOVES[event.key])
+  }
+  if (event.key === 'F2' && !props.phone) {
+    event.preventDefault()
+    return emit('rename')
   }
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
