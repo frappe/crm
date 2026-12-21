@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""Ten reference Automation Flows, installable on any CRM site.
+"""Twelve reference Automation Flows, installable on any CRM site.
 
 	bench --site <site> execute crm.automation.reference_flows.install
 	bench --site <site> execute crm.automation.reference_flows.install --kwargs "{'enable': 1}"
@@ -68,6 +68,8 @@ def builders() -> tuple:
 		qualified_conversion,
 		stalled_deal,
 		high_value_deal_watch,
+		quiet_deal_nudge,
+		closing_soon_reminder,
 	)
 
 
@@ -485,6 +487,61 @@ def high_value_deal_watch() -> dict:
 			nudge_step(12, "confidence_holds", "probability", 5, parent=8, branch="Else"),
 		],
 	}
+
+
+# ---------------------------------------------------------------------------
+# 10. Keep the owner in the loop: the people assigned to a deal hear when it needs them.
+# ---------------------------------------------------------------------------
+ASSIGNEES = "@assignees"
+QUIET_DEAL_DAYS = 7
+CLOSING_SOON_DAYS = 3
+
+
+def quiet_deal_nudge() -> dict:
+	"""A week after a stage change with nothing back from the prospect, nudge the owner."""
+	return {
+		**flow("Nudge the owner when a deal goes quiet", "CRM Deal", "Field Value Changed"),
+		"trigger_field": "status",
+		"condition": _deal_is_open(),
+		"actions": [
+			step(1, "wait_a_week", "Wait", params={"value": QUIET_DEAL_DAYS, "unit": "Days"}),
+			quiet_check_step(2, "still_quiet"),
+			crm_notify_step(
+				3,
+				"nudge_owner",
+				"{{ doc.organization or doc.name }} has been quiet for %s days" % QUIET_DEAL_DAYS,
+				parent=2,
+				branch="If",
+			),
+		],
+	}
+
+
+def closing_soon_reminder() -> dict:
+	return {
+		**flow("Remind the owner before a deal's close date", "CRM Deal", "Date Based"),
+		"date_field": "expected_closure_date",
+		"date_offset": CLOSING_SOON_DAYS,
+		"date_direction": "Before",
+		"condition": _deal_is_open(),
+		"actions": [
+			crm_notify_step(
+				1,
+				"remind_owner",
+				"{{ doc.organization or doc.name }} is expected to close on {{ doc.expected_closure_date }}",
+			)
+		],
+	}
+
+
+def _deal_is_open() -> str:
+	closed = frappe.get_all("CRM Deal Status", filters={"type": ["in", ["Won", "Lost"]]}, pluck="name")
+	return f"doc.status not in {closed}"
+
+
+def crm_notify_step(idx, key, text, recipients=None, **extra) -> dict:
+	params = {"recipients": recipients or [ASSIGNEES], "notification_text": text}
+	return action(idx, key, "SendCRMNotification", params, **extra)
 
 
 def notify_step(idx, key, channel, recipients, subject, message, **extra) -> dict:
