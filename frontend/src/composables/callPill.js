@@ -63,17 +63,18 @@ export function useCallPillPlace(pill, visible) {
     return lift
   })
 
+  const { height } = useElementBounding(pill)
   const writer = useFloatingWriter()
   const right = computed(() => {
-    const { left, top, width } = writer.value
-    const coversCorner =
-      width &&
-      left < windowWidth.value - EDGE &&
-      top < windowHeight.value - bandLift.value
-    return coversCorner ? windowWidth.value - left + GAP * 2 : EDGE
+    const { left, right, bottom, width } = writer.value
+    const pillLeft = windowWidth.value - EDGE - PILL_WIDTH
+    const pillTop = windowHeight.value - bandLift.value - height.value
+    const coversPill = width && right > pillLeft && bottom > pillTop
+    if (!coversPill) return EDGE
+    // a writer too wide to pass leaves the pill at the window's left edge, over it
+    return Math.min(windowWidth.value - left + GAP * 2, pillLeft)
   })
 
-  const { height } = useElementBounding(pill)
   useDeck(visible, fanned, bandLift, height)
 
   // a phone's bar spans the width, as the email pill does (CallPill's classes)
@@ -96,12 +97,22 @@ function useFloatingWriter() {
     },
     { immediate: true },
   )
-  const { left, top, width } = useElementBounding(element)
+  const { left, right, bottom, width } = useElementBounding(element)
   return computed(() => ({
     left: left.value,
-    top: top.value,
+    right: right.value,
+    bottom: bottom.value,
     width: element.value ? width.value : 0,
   }))
+}
+
+const deckOwner = shallowRef(null)
+
+function clearDeck() {
+  deckOwner.value = null
+  delete document.body.dataset.callDeck
+  document.body.style.removeProperty('--call-pill-bottom')
+  document.body.style.removeProperty('--call-pill-height')
 }
 
 // A minimized email pill folds behind the call's pill; the pointer on either fans them
@@ -116,18 +127,14 @@ function useDeck(visible, fanned, bottom, height) {
     else foldTimer = setTimeout(() => (fanned.value = false), FOLD_DELAY)
   })
 
-  // Twilio's and Exotel's pills are both mounted: only the one showing owns the body's marks
-  let owns = false
-  const clear = () => {
-    if (!owns) return
-    owns = false
-    delete document.body.dataset.callDeck
-    document.body.style.removeProperty('--call-pill-bottom')
-    document.body.style.removeProperty('--call-pill-height')
-  }
+  // Twilio's and Exotel's pills are both mounted: one showing owns the body's marks, and
+  // hands them to the other when it hides
+  const token = Symbol('call pill')
   watchEffect(() => {
-    if (!toValue(visible)) return clear()
-    owns = true
+    const shown = toValue(visible)
+    if (shown && !deckOwner.value) deckOwner.value = token
+    if (deckOwner.value != token) return
+    if (!shown) return clearDeck()
     document.body.dataset.callDeck = fanned.value ? 'fanned' : 'folded'
     const body = document.body.style
     body.setProperty('--call-pill-bottom', `${bottom.value}px`)
@@ -135,6 +142,6 @@ function useDeck(visible, fanned, bottom, height) {
   })
   onBeforeUnmount(() => {
     clearTimeout(foldTimer)
-    clear()
+    if (deckOwner.value == token) clearDeck()
   })
 }

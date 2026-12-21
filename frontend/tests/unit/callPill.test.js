@@ -43,7 +43,14 @@ function mount({ band } = {}) {
         if (band) useCallPillBand(lane, bandShown)
         return () =>
           h('div', [
-            h('div', { ref: pill, 'data-call-pill': '' }),
+            h('div', {
+              ref: (element) => {
+                if (element)
+                  rect(element, { top: 736, left: 936, width: 320, height: 40 })
+                pill.value = element
+              },
+              'data-call-pill': '',
+            }),
             band
               ? h('div', {
                   ref: (element) => {
@@ -101,16 +108,30 @@ describe('call pill place', () => {
     expect(place.value.bottom).toBe('24px')
   })
 
-  it('moves left of an open floating email writer that covers the corner', async () => {
+  async function openWriter(box) {
     const writer = document.createElement('div')
     writer.dataset.emailWindow = ''
-    rect(writer, { top: 300, left: 700, width: 556, height: 476 })
+    rect(writer, box)
     document.body.appendChild(writer)
     mount()
     writerState.open = true
     writerState.floating = true
     await settle()
+  }
+
+  it('moves left of an open floating email writer that covers the corner', async () => {
+    await openWriter({ top: 300, left: 700, width: 556, height: 476 })
     expect(place.value.right).toBe('596px')
+  })
+
+  it('stays in the corner when the writer is dragged away from it', async () => {
+    await openWriter({ top: 300, left: 100, width: 556, height: 476 })
+    expect(place.value.right).toBe('24px')
+  })
+
+  it("stops at the window's left edge beside a writer too wide to pass", async () => {
+    await openWriter({ top: 300, left: 200, width: 1056, height: 476 })
+    expect(place.value.right).toBe('936px')
   })
 
   it('folds an email pill behind it, fans out on hover, and clears the marks when it goes', async () => {
@@ -137,5 +158,27 @@ describe('call pill place', () => {
     await nextTick()
     expect(document.body.dataset.callDeck).toBeUndefined()
     expect(document.body.style.getPropertyValue('--call-pill-bottom')).toBe('')
+  })
+
+  it('hands the deck to the other pill when the first one hides', async () => {
+    const other = ref(false)
+    const second = createApp({
+      setup() {
+        useCallPillPlace(ref(null), other)
+        return () => null
+      },
+    })
+    second.mount(document.createElement('div'))
+    mount()
+    await settle()
+    other.value = true
+    visible.value = false
+    await nextTick()
+    expect(document.body.dataset.callDeck).toBe('folded')
+
+    other.value = false
+    await nextTick()
+    expect(document.body.dataset.callDeck).toBeUndefined()
+    second.unmount()
   })
 })

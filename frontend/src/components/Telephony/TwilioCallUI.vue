@@ -105,7 +105,7 @@
     :visible="showSmallCallWindow"
     :contact="contact"
     :status="pillStatus"
-    :tone="callStatus == 'no-answer' ? 'red' : null"
+    :tone="finished == 'no-answer' ? 'red' : null"
     :ringing="isRinging"
     :actions="pillActions"
     :moreActions="recordActions"
@@ -144,10 +144,12 @@ let callPopup = ref(null)
 let counterUp = ref(null)
 let callStatus = ref('')
 let callDuration = ref('')
+// how the last call ended, kept apart from Twilio's own CallStatus: 'ended' or 'no-answer'
+let finished = ref('')
 // the call's id outlives the call, for a note added after it ends
 let callSid = ''
 let cancelled = false
-let isOutgoing = false
+const isOutgoing = ref(false)
 
 const phoneNumber = ref('')
 
@@ -279,12 +281,11 @@ function toggleMute() {
 function handleIncomingCall(call) {
   log.value = `Incoming call from ${call.parameters.From}`
   phoneNumber.value = call.parameters.From
+  startCall(false)
   callSid = call.parameters.CallSid
-  isOutgoing = false
 
   showCallPopup.value = true
   showSmallCallWindow.value = false
-  callStatus.value = ''
   _call = call
 
   // add event listener to call object
@@ -321,7 +322,7 @@ async function makeOutgoingCall(number) {
         params: { To: number },
       })
 
-      isOutgoing = true
+      startCall(true)
       // an outgoing call starts as the pill: the rep knows whom they called
       showCallPopup.value = false
       showSmallCallWindow.value = true
@@ -370,7 +371,7 @@ function endCall() {
   if (!_call) return
   const result = onCall.value
     ? 'ended'
-    : isOutgoing && !cancelled
+    : isOutgoing.value && !cancelled
       ? 'no-answer'
       : ''
   log.value = `Call ended: ${result || 'closed'}`
@@ -381,15 +382,26 @@ function endCall() {
   cancelled = false
   callDuration.value = counterUp.value.stop()
   showCallPopup.value = false
+  callStatus.value = ''
   if (!result) return closeCall()
-  callStatus.value = result
+  finished.value = result
   showSmallCallWindow.value = true
+}
+
+// a new call drops the last one's result and note
+function startCall(outgoing) {
+  isOutgoing.value = outgoing
+  finished.value = ''
+  callStatus.value = ''
+  callDuration.value = ''
+  note.value = { name: '', title: '', content: '' }
 }
 
 function closeCall() {
   showCallPopup.value = false
   showSmallCallWindow.value = false
   callStatus.value = ''
+  finished.value = ''
   note.value = { name: '', title: '', content: '' }
 }
 
@@ -410,24 +422,19 @@ function openFromPill() {
 }
 
 const router = useRouter()
-const isFinished = computed(() =>
-  ['ended', 'no-answer'].includes(callStatus.value),
-)
+const isFinished = computed(() => Boolean(finished.value))
+// an incoming call not yet answered
 const isRinging = computed(
-  () =>
-    !onCall.value &&
-    !calling.value &&
-    !isFinished.value &&
-    callStatus.value != 'initiating',
+  () => !isOutgoing.value && !onCall.value && !isFinished.value,
 )
 
 const pillStatus = computed(() => {
-  if (callStatus.value == 'ended')
+  if (finished.value == 'ended')
     return __('Call ended · {0}', [callDuration.value])
-  if (callStatus.value == 'no-answer') return __('No answer')
+  if (finished.value == 'no-answer') return __('No answer')
   if (onCall.value) return counterUp.value?.updatedTime
   if (callStatus.value == 'ringing') return __('Ringing...')
-  if (calling.value || callStatus.value == 'initiating') return __('Calling...')
+  if (isOutgoing.value) return __('Calling...')
   return __('Incoming call')
 })
 
@@ -444,8 +451,8 @@ const pillActions = computed(() => {
     theme: 'red',
     onClick,
   })
-  if (callStatus.value == 'ended') return [note, close]
-  if (callStatus.value == 'no-answer')
+  if (finished.value == 'ended') return [note, close]
+  if (finished.value == 'no-answer')
     return [
       { label: __('Call again'), icon: 'lucide-phone', onClick: callAgain },
       close,

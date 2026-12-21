@@ -94,6 +94,12 @@ describe('Twilio call pill', () => {
     call.emit('messageReceived', { content: { CallStatus: 'ringing' } })
     await settle()
     expect(pill.value.status).toBe('Ringing...')
+    expect(labels()).toEqual(['End call'])
+
+    // Twilio's own no-answer for the callee's leg, before the call disconnects
+    call.emit('messageReceived', { content: { CallStatus: 'no-answer' } })
+    await settle()
+    expect(pill.value.status).toBe('Calling...')
 
     call.emit('disconnect')
     await settle()
@@ -124,6 +130,17 @@ describe('Twilio call pill', () => {
     pill.value.actions[1].onClick()
     await settle()
     expect(pill.value.visible).toBe(false)
+  })
+
+  it("starts a new call clear of the last one's result", async () => {
+    const first = await callOut()
+    first.emit('disconnect')
+    await settle()
+    expect(pill.value.status).toBe('No answer')
+
+    await callOut()
+    expect(pill.value.status).toBe('Calling...')
+    expect(labels()).toEqual(['End call'])
   })
 
   it('closes when the rep cancels an outgoing call', async () => {

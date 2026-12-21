@@ -22,7 +22,6 @@
           type="button"
           class="flex min-w-0 flex-1 items-center gap-2 text-left text-base"
           :class="isPhone ? 'h-10' : 'h-7'"
-          :aria-label="__('Open call')"
           @click="isPhone ? (menuOpen = true) : emit('open')"
         >
           <span
@@ -57,8 +56,8 @@
           </span>
         </button>
         <Button
-          v-for="action in actions"
-          :key="action.label"
+          v-for="(action, index) in actions"
+          :key="index"
           :icon="action.icon"
           :variant="action.theme || action.active ? 'subtle' : 'ghost'"
           :theme="action.theme || 'gray'"
@@ -67,6 +66,7 @@
           :class="action.theme && 'rounded-full'"
           :label="action.label"
           :tooltip="action.label"
+          :aria-pressed="action.active"
           @click="action.onClick"
         />
       </div>
