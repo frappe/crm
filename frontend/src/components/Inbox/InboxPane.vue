@@ -285,6 +285,10 @@ import { provideRecordPeople } from '@/composables/inboxPeople'
 import { useCallPillBand } from '@/composables/callPill'
 import { isPhone } from '@/composables/phone'
 import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
+import {
+  getReplyRecipient,
+  useRecordMessages,
+} from '@/composables/recordMessages'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
@@ -369,17 +373,12 @@ const { timeline, olderEmails } = useRecordActivities(
 useCallPillBand(useTemplateRef('phoneBar'), isPhone)
 provideRecordPeople(record, doc)
 
-// a deal also has the messages logged on the lead it was converted from
-const references = computed(() => {
-  const list = [[record.doctype, record.name]]
-  if (isDeal && doc.value.lead) list.push(['CRM Lead', doc.value.lead])
-  return list
-})
-const messages = useMessages({
-  references,
-  to: () => doc.value.mobile_no,
-  enabled: whatsappEnabled,
-})
+const messages = useRecordMessages(
+  useMessages,
+  record.doctype,
+  record.name,
+  doc,
+)
 
 // the record's rows per channel; a call's note is among the notes
 const channelRows = computed(() => {
@@ -447,7 +446,7 @@ const isComposerShown = computed(
 const replyByWhatsApp = computed(
   () =>
     tab.value === 'whatsapp' &&
-    Boolean(doc.value.mobile_no) &&
+    Boolean(getReplyRecipient(messages.messages, doc.value.mobile_no)) &&
     messages.messages.length > 0 &&
     !messages.needsAccount,
 )
