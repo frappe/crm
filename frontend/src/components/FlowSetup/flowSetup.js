@@ -12,6 +12,11 @@ import {
 import { getSavedChips } from './pieces/choiceList'
 import { getBoard, getSavedStages } from './pieces/stages'
 import { forgetLinkLater, forgetPublished } from './pieces/form/savedForm'
+import {
+  forgetTranscript,
+  getKeptLines,
+  keepTranscript,
+} from './savedTranscript'
 import { refreshHome } from '@/composables/homeWidget'
 
 /*
@@ -134,16 +139,25 @@ export function createFlowSetup({
     setupPreview.region = getPiece(key).region?.(state.steps) ?? key
   }
 
-  /* After the welcome, or on a reload mid-setup: folded rows for what is done, then the next piece. */
+  /*
+   * After the welcome, or on a reload mid-setup: each step's kept lines, or a
+   * folded row drawn from saved data for a done step with none, then the next piece.
+   */
   function enterChat({ greet }) {
     state.phase = 'chat'
     // a new run: a form an earlier run published is one the site had before
     if (greet) {
       forgetPublished()
       forgetLinkLater()
+      forgetTranscript()
     }
     for (const section of SECTIONS) {
-      if (isSectionDone(section.key, state.steps)) addDoneLines(section.key)
+      if (section.key === 'ready') continue
+      const kept = getKeptLines(section.key, state.steps)
+      for (const line of kept)
+        add(line.kind, line.text, line.section, line.piece ?? null)
+      if (!kept.length && isSectionDone(section.key, state.steps))
+        addDoneLines(section.key)
     }
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
@@ -638,6 +652,10 @@ export function createFlowSetup({
     if (state.phase === 'loading') state.phase = 'welcome'
   }
   watch(() => status.data, load, { immediate: true })
+  watch(
+    () => [state.messages.length, state.steps],
+    () => state.phase === 'chat' && keepTranscript(state.messages, state.steps),
+  )
   // Home reads it after "Finish later" or "Open your CRM", with no request of its own
   watch(
     () => state.left,
