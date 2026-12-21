@@ -44,6 +44,7 @@ class FCRMSettings(Document):
 			"frankfurter.app", "fawazahmed-exchange-api", "exchangerate.host", "exchangerate-api"
 		]
 		setup_completed: DF.Check
+		setup_draft: DF.JSON | None
 		setup_flow_session: DF.Data | None
 		setup_mode: DF.Literal["", "flow", "guided"]
 		setup_started_on: DF.Datetime | None
@@ -75,6 +76,12 @@ class FCRMSettings(Document):
 		self.validate_submenus()
 		self.setup_forecasting()
 		self.make_currency_read_only()
+		self.clear_setup_draft()
+
+	def clear_setup_draft(self):
+		"""A finished setup keeps no draft, also when guided Setup finishes it by saving this document."""
+		if self.setup_completed and self.has_value_changed("setup_completed"):
+			self.setup_draft = None
 
 	def do_not_allow_to_delete_if_standard(self):
 		if not self.has_value_changed("dropdown_items"):

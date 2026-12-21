@@ -43,7 +43,8 @@
   "setup_started_on",
   "setup_mode",
   "setup_steps",
-  "setup_flow_session"
+  "setup_flow_session",
+  "setup_draft"
  ],
  "fields": [
   {
@@ -287,12 +288,19 @@
    "fieldtype": "Data",
    "hidden": 1,
    "label": "Setup Flow Session"
+  },
+  {
+   "fieldname": "setup_draft",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Setup Draft",
+   "permlevel": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-19 12:00:00.000000",
+ "modified": "2026-12-21 13:30:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "FCRM Settings",
@@ -324,6 +332,12 @@
    "read": 1,
    "role": "Sales User",
    "share": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
   }
  ],
  "row_format": "Dynamic",

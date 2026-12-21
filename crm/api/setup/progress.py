@@ -8,6 +8,7 @@ from frappe.utils import cint
 from frappe.utils.telemetry import capture
 
 from crm.api.me import CRM_ALLOWED_ROLES
+from crm.api.setup.setup_draft import clear_draft
 
 SetupMode = Literal["flow", "guided"]
 Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
@@ -108,6 +109,7 @@ class SetupProgress:
 		"""Setup ends once; "Open your CRM" after the steps left were done ends nothing new."""
 		if self.completed:
 			return
+		clear_draft()
 		self.completed = True
 		frappe.db.set_single_value("FCRM Settings", "setup_completed", 1)
 		self.capture("setup_finished")
