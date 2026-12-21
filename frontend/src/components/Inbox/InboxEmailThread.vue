@@ -11,13 +11,16 @@
         v-if="older?.hasMore"
         variant="ghost"
         class="w-full !px-0 !text-ink-gray-5 [&>span]:flex-1"
-        :loading="older.isLoading"
-        @click="loadOlder"
+        :disabled="older.isLoading"
+        @click="loadOlder()"
       >
         <span class="flex w-full items-center gap-2 text-xs">
           <span class="flex-1 border-t border-outline-gray-2" />
-          <span class="lucide-chevrons-up size-3.5" aria-hidden="true" />
-          {{ __('Older emails') }}
+          <LoadingIndicator v-if="older.isLoading" class="size-3.5" />
+          <span v-else class="lucide-chevrons-up size-3.5" aria-hidden="true" />
+          {{
+            older.isLoading ? __('Loading older emails') : __('Older emails')
+          }}
           <span class="flex-1 border-t border-outline-gray-2" />
         </span>
       </Button>
@@ -65,7 +68,7 @@
 import InboxEmail from '@/components/Inbox/InboxEmail.vue'
 import { isPhone } from '@/composables/phone'
 import { foldEmails, groupEmailsBySubject } from '@/utils/inbox'
-import { Button, ScrollArea } from 'frappe-ui'
+import { Button, LoadingIndicator, ScrollArea } from 'frappe-ui'
 import {
   computed,
   nextTick,
@@ -159,15 +162,14 @@ onMounted(showLatest)
 onActivated(showLatest)
 onBeforeUnmount(() => clearTimeout(settle))
 
-// a page of older emails lands above what the user reads: they show in full,
-// and the view keeps its place from the foot
+// a page of older emails shows in full. A click leaves the view at the top,
+// on the oldest; scrolling up keeps the card the user reads where it was
 let loadedKeys = null
-let fromFoot = 0
-function loadOlder() {
+let anchor = null
+function loadOlder({ keepPlace = false } = {}) {
   if (!props.older?.hasMore || props.older.isLoading) return
-  const viewport = scrollArea.value?.viewportElement
   loadedKeys = new Set(props.emails.map((email) => email.key))
-  fromFoot = viewport ? viewport.scrollHeight - viewport.scrollTop : 0
+  anchor = keepPlace ? getTopCard() : null
   props.older.fetch()
 }
 watch(
@@ -179,17 +181,40 @@ watch(
       .forEach((email) => expanded.add(email.key))
     loadedKeys = null
     await nextTick()
-    const viewport = scrollArea.value?.viewportElement
-    if (viewport) viewport.scrollTop = viewport.scrollHeight - fromFoot
+    const card = anchor && findCard(anchor.key)
+    if (card)
+      scrollArea.value.viewportElement.scrollTop += getTop(card) - anchor.top
   },
 )
+
+// the first card in view, and how far it sits from the view's top
+function getTopCard() {
+  const viewport = scrollArea.value?.viewportElement
+  const card = [...(viewport?.querySelectorAll('[data-email]') || [])].find(
+    (one) =>
+      one.getBoundingClientRect().bottom > viewport.getBoundingClientRect().top,
+  )
+  return card ? { key: card.dataset.email, top: getTop(card) } : null
+}
+
+function findCard(key) {
+  return scrollArea.value?.viewportElement?.querySelector(
+    `[data-email="${CSS.escape(key)}"]`,
+  )
+}
+
+function getTop(card) {
+  const viewport = scrollArea.value.viewportElement
+  return card.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+}
 
 // scrolling up to the top loads the next page; opening at the latest scrolls down
 const NEAR_TOP_PX = 80
 let lastScrollTop = 0
 function onScroll(event) {
   const { scrollTop } = event.target
-  if (scrollTop < lastScrollTop && scrollTop <= NEAR_TOP_PX) loadOlder()
+  if (scrollTop < lastScrollTop && scrollTop <= NEAR_TOP_PX)
+    loadOlder({ keepPlace: true })
   lastScrollTop = scrollTop
 }
 onMounted(() =>
