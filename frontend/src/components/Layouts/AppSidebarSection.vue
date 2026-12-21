@@ -75,6 +75,7 @@
             <AppSidebarLink
               :link="link"
               :active="activeItem === link.key"
+              :count="link.count"
               @select="(event, key) => emit('select', event, key)"
             />
           </div>

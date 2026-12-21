@@ -1,14 +1,20 @@
-<!-- The Inbox's app header, over the list: "Inbox / <whose inbox> ▾", the list's view switcher as the Leads header draws it, and Filter, its menu the channels, with the active filter's count. Beside a call pill, Filter drops its label. -->
+<!-- The Inbox's app header, over the list: "Inbox / <view> ▾", the view switcher as the Leads header draws it (scopes, saved views, Create View), and Filter, its menu the channels and Unread only, with the active filters' count. Beside a call pill, Filter drops its label. -->
 <template>
   <LayoutHeader>
     <template #left-header>
-      <ViewBreadcrumbs routeName="Inbox">
-        <DropdownSheet :options="scopeOptions" :title="__('Whose inbox')">
+      <ViewBreadcrumbs
+        v-if="!isPhone"
+        v-model="views.controls"
+        routeName="Inbox"
+      />
+      <!-- a phone's menus are bottom sheets: the views, then the open view's actions -->
+      <ViewBreadcrumbs v-else routeName="Inbox">
+        <DropdownSheet :options="phoneOptions" :title="__('Views')">
           <template #default="{ open }">
             <Button
               variant="ghost"
               class="min-w-0 !shrink !px-1 text-lg-medium text-nowrap [&>span]:truncate"
-              :label="scopeLabel"
+              :label="views.controls.currentView.label"
               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
             />
           </template>
@@ -16,11 +22,7 @@
       </ViewBreadcrumbs>
     </template>
     <template #right-header>
-      <DropdownSheet
-        align="end"
-        :options="channelOptions"
-        :title="__('Channel')"
-      >
+      <DropdownSheet align="end" :options="filterOptions" :title="__('Filter')">
         <Button
           v-if="isTight && !filterCount"
           icon="lucide-list-filter"
@@ -47,18 +49,26 @@
       </DropdownSheet>
     </template>
   </LayoutHeader>
+  <ViewModal
+    v-model="views.viewModal.show"
+    v-model:view="views.viewModal.view"
+    :doctype="INBOX_VIEW_DOCTYPE"
+    :options="views.modalOptions"
+    :namePlaceholder="__('WhatsApp unread')"
+  />
 </template>
 
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
+import ViewModal from '@/components/Modals/ViewModal.vue'
 import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
-import { sessionStore } from '@/stores/session'
-import { usersStore } from '@/stores/users'
-import { CHANNELS, channelIcon } from '@/utils/inbox'
+import { useInboxViews } from '@/composables/inboxViews'
+import { isPhone } from '@/composables/phone'
+import { CHANNELS, INBOX_VIEW_DOCTYPE, channelIcon } from '@/utils/inbox'
 import { useElementSize } from '@vueuse/core'
 import { Button } from 'frappe-ui'
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, onMounted, reactive, shallowRef, toRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -69,8 +79,9 @@ const props = defineProps({
 })
 
 const router = useRouter()
-const users = usersStore()
-const { user: sessionUser } = sessionStore()
+const views = reactive(
+  useInboxViews({ filters: toRef(props, 'filters'), toRoute: props.toRoute }),
+)
 
 // the header is narrower than this beside a call pill
 const ROOMY_HEADER = 340
@@ -79,65 +90,36 @@ onMounted(() => (appHeader.value = document.getElementById('app-header')))
 const { width } = useElementSize(appHeader)
 const isTight = computed(() => width.value > 0 && width.value < ROOMY_HEADER)
 
-const filterCount = computed(() => (props.filters.channel ? 1 : 0))
+const filterCount = computed(
+  () => (props.filters.channel ? 1 : 0) + (props.filters.unread ? 1 : 0),
+)
 
 const go = (query) => router.replace(props.toRoute(query))
 
-const teammates = computed(() =>
-  (users.crmUsers || [])
-    .filter((user) => user.name !== sessionUser && user.enabled !== 0)
-    .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
-)
-
-const scopeLabel = computed(() => {
-  const { scope, user } = props.filters
-  if (scope === 'user') return users.getUser(user).full_name || __('Teammate')
-  return {
-    me: __('Assigned to me'),
-    unassigned: __('Unassigned'),
-    all: __('Everyone I can see'),
-  }[scope]
-})
-
-function scopeOption(label, scope, user = null) {
-  const { scope: current, user: currentUser } = props.filters
-  return {
-    label,
-    selected: scope === current && user === currentUser,
-    onClick: () => go({ scope: scope === 'me' ? '' : scope, user }),
-  }
-}
-
-const scopeOptions = computed(() =>
-  [
+// on a phone the sheet lists the views; the open view's ⋯ is a submenu
+const phoneOptions = computed(() => {
+  const groups = views.controls.viewsDropdownOptions
+  const open = groups
+    .flatMap((group) => group.options)
+    .find((option) => option.selected && option.name)
+  if (!open) return groups
+  const actions = views.controls
+    .viewActions(open, () => {})
+    .flatMap((group) => group.options)
+  return [
+    ...groups,
     {
       group: '',
       hideLabel: true,
       options: [
-        scopeOption(__('Assigned to me'), 'me'),
-        scopeOption(__('Unassigned'), 'unassigned'),
-        scopeOption(__('Everyone I can see'), 'all'),
+        {
+          label: __('View actions'),
+          icon: 'lucide-ellipsis',
+          submenu: actions,
+        },
       ],
     },
-    teammatesGroup.value,
-  ].filter(Boolean),
-)
-
-// a short team is listed in the menu; a longer one in a submenu, so the menu fits
-const MENU_TEAMMATES = 8
-const teammatesGroup = computed(() => {
-  const options = teammates.value.map((t) =>
-    scopeOption(t.full_name, 'user', t.name),
-  )
-  if (!options.length) return null
-  if (options.length <= MENU_TEAMMATES)
-    return { group: __('Teammates'), options }
-  const label = __('Teammates')
-  return {
-    group: label,
-    hideLabel: true,
-    options: [{ label, icon: 'lucide-users', submenu: options }],
-  }
+  ]
 })
 
 const channelLabels = {
@@ -146,12 +128,29 @@ const channelLabels = {
   Call: __('Missed call'),
 }
 
-const channelOptions = computed(() =>
-  [null, ...CHANNELS].map((channel) => ({
-    label: channel ? channelLabels[channel] : __('All channels'),
-    icon: channel ? channelIcon(channel) : 'lucide-layers',
-    selected: props.filters.channel === channel,
-    onClick: () => go({ channel }),
-  })),
-)
+const filterOptions = computed(() => [
+  {
+    group: __('Channel'),
+    hideLabel: true,
+    options: [null, ...CHANNELS].map((channel) => ({
+      label: channel ? channelLabels[channel] : __('All channels'),
+      icon: channel ? channelIcon(channel) : 'lucide-layers',
+      selected: props.filters.channel === channel,
+      onClick: () => go({ channel }),
+    })),
+  },
+  {
+    group: __('Read state'),
+    hideLabel: true,
+    options: [
+      {
+        label: __('Unread only'),
+        icon: 'lucide-mail',
+        switch: true,
+        switchValue: Boolean(props.filters.unread),
+        onClick: () => go({ unread: props.filters.unread ? null : '1' }),
+      },
+    ],
+  },
+])
 </script>

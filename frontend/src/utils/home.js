@@ -22,10 +22,17 @@ export function taskRecordRoute(task) {
   })
 }
 
+// getters: translations load after this module (the router imports it through utils/inbox)
 export const RECORD_LABELS = {
-  Both: __('Leads & Deals'),
-  Deal: __('Deals'),
-  Lead: __('Leads'),
+  get Both() {
+    return __('Leads & Deals')
+  },
+  get Deal() {
+    return __('Deals')
+  },
+  get Lead() {
+    return __('Leads')
+  },
 }
 
 export function recordListRoute(doctype = 'Both') {

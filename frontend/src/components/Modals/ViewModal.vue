@@ -19,7 +19,7 @@
             v-model="view.label"
             size="md"
             type="text"
-            :placeholder="__('My Open Deals')"
+            :placeholder="namePlaceholder || __('My Open Deals')"
           />
         </div>
         <div>
@@ -82,6 +82,8 @@ const props = defineProps({
     type: Object,
     default: () => ({ afterCreate: () => {}, afterUpdate: () => {} }),
   },
+  /** An example view name for this list. */
+  namePlaceholder: { type: String, default: '' },
 })
 
 const show = defineModel({ type: Boolean })

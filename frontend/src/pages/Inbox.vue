@@ -352,8 +352,9 @@ function backToList() {
 
 const folders = computed(() => {
   // counts are the session user's own, on every channel; another list has its own
-  const { scope, channel } = filters.value
-  const counts = scope === 'me' && !channel ? inbox.counts.data || {} : {}
+  const { scope, channel, unread } = filters.value
+  const counts =
+    scope === 'me' && !channel && !unread ? inbox.counts.data || {} : {}
   return [
     {
       value: 'inbox',
@@ -375,7 +376,7 @@ const folders = computed(() => {
 })
 
 const emptyState = computed(() => {
-  const { folder, scope, channel } = filters.value
+  const { folder, scope, channel, unread } = filters.value
   if (folder === 'Snoozed')
     return {
       icon: 'lucide-alarm-clock',
@@ -388,7 +389,7 @@ const emptyState = computed(() => {
       title: __('Nothing done yet'),
       description: __('Items you mark done show up here.'),
     }
-  if (channel || scope !== 'me')
+  if (channel || unread || scope !== 'me')
     return {
       icon: 'lucide-inbox',
       title: __('All caught up'),

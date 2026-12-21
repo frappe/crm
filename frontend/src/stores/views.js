@@ -67,9 +67,12 @@ export const viewsStore = defineStore('crm-views', (doctype) => {
 
   function getDefaultView(routeName = null) {
     if (routeName) return defaultViews[routeName] || null
+    // an Inbox default opens the Inbox only, never the home page
     const candidates = [
       ...homeRoutePriority,
-      ...Object.keys(defaultViews).sort(),
+      ...Object.keys(defaultViews)
+        .filter((r) => r !== 'Inbox')
+        .sort(),
     ]
     const route = candidates.find((r) => defaultViews[r])
     return route ? defaultViews[route] : null

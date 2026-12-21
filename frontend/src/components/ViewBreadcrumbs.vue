@@ -57,8 +57,8 @@
               :label="__(viewControls.currentView?.label)"
               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
             >
-              <template #prefix>
-                <Icon :icon="viewControls.currentView?.icon" class="h-4" />
+              <template v-if="viewControls.currentView?.icon" #prefix>
+                <Icon :icon="viewControls.currentView.icon" class="h-4" />
               </template>
               <!-- a saved view with unsaved changes -->
               <template v-if="viewControls.modified" #suffix>
@@ -103,6 +103,12 @@
               {{ __('Default') }}
             </span>
           </div>
+          <!-- an item that is not a view (an Inbox scope) has no actions -->
+          <span
+            v-else-if="selected"
+            class="lucide-check size-4 text-ink-gray-7"
+            aria-hidden="true"
+          />
         </template>
       </Dropdown>
     </ActionContextMenu>
