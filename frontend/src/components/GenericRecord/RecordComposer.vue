@@ -16,6 +16,7 @@
     <!-- docked, a tall writer scrolls inside the band rather than cover the tabs;
          in the feed's column a pill reaches 10px out so its avatar sits on the feed's icon line -->
     <div
+      ref="lane"
       class="flex min-h-0 w-full flex-col px-5"
       :class="
         !fullWidth &&
@@ -124,6 +125,7 @@
 <script setup>
 import CommentWriter from '@/components/CommentWriter.vue'
 import ComposerPill from '@/components/GenericRecord/ComposerPill.vue'
+import { useCallPillBand } from '@/composables/callPill'
 import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
 import { usersStore } from '@/stores/users'
 import {
@@ -215,6 +217,8 @@ watch(
 )
 
 onRecordEmailSent(props.doctype, doc.value.name, () => emit('sent'))
+// a minimized call's pill rises above the band where it reaches the corner
+useCallPillBand(useTemplateRef('lane'), () => props.shown)
 
 /** Opens the email or comment writer in place of the other's docked one; `to` sets an email's recipient. */
 function open(kind, to) {

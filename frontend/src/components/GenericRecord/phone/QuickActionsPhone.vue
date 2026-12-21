@@ -13,7 +13,12 @@
   >
     <template #default="{ openFileSelector, uploading, progress }">
       <nav
-        :ref="() => (selectFile = openFileSelector)"
+        :ref="
+          (element) => {
+            selectFile = openFileSelector
+            bar = element
+          }
+        "
         class="grid shrink-0 auto-cols-fr grid-flow-col border-t border-outline-gray-2 bg-surface-base pb-[env(safe-area-inset-bottom)]"
         :aria-label="__('Quick actions')"
         data-quick-actions-phone
@@ -78,7 +83,12 @@ import {
   getAttachOptions,
 } from '@/utils/recordPagePhone'
 import { FileUploader, toast, useCall } from 'frappe-ui'
+import { useCallPillBand } from '@/composables/callPill'
 import { computed, ref } from 'vue'
+
+// a minimized call's bar sits above this bar
+const bar = ref(null)
+useCallPillBand(bar, true)
 
 const props = defineProps({
   doctype: { type: String, required: true },

@@ -1,44 +1,15 @@
 <template>
   <div>
-    <div
-      v-show="showSmallCallPopup"
-      class="ml-2 flex min-w-0 cursor-pointer select-none items-center justify-between gap-1 whitespace-nowrap rounded-full bg-surface-gray-10 px-2 py-[7px] text-base text-ink-gray-2"
-      @click="toggleCallPopup"
-    >
-      <div
-        class="flex justify-center items-center size-5 rounded-full bg-surface-gray-9 shrink-0 mr-1"
-      >
-        <Avatar
-          v-if="contact?.image"
-          :image="contact.image"
-          :label="contact.full_name"
-          class="!size-5"
-        />
-        <AvatarIcon v-else class="size-3" />
-      </div>
-      <span class="max-w-[120px] truncate" data-call-name>
-        {{ contact?.full_name ?? contact?.mobile_no }}
-      </span>
-      <span data-call-name>·</span>
-      <div v-if="callStatus == 'In progress'">
-        {{ counterUp?.updatedTime }}
-      </div>
-      <div
-        v-else-if="callStatus == 'Call ended' || callStatus == 'No answer'"
-        class="blink"
-        :class="{
-          'text-red-700':
-            callStatus == 'Call ended' || callStatus == 'No answer',
-        }"
-      >
-        <span>{{ __(callStatus) }}</span>
-        <span v-if="callStatus == 'Call ended'">
-          <span> · </span>
-          <span>{{ callDuration }}</span>
-        </span>
-      </div>
-      <div v-else>{{ __(callStatus) }}</div>
-    </div>
+    <CallPill
+      :visible="showSmallCallPopup"
+      :contact="contact"
+      :status="pillStatus"
+      :tone="isCallOver && callStatus != 'Call ended' ? 'red' : null"
+      :ringing="callStatus == 'Incoming call'"
+      :actions="pillActions"
+      :moreActions="recordActions"
+      @open="toggleCallPopup"
+    />
     <div
       v-show="showCallPopup"
       class="fixed z-20 w-[280px] min-h-44 flex gap-2 flex-col rounded-6 bg-surface-gray-10 p-4 pt-2.5 text-ink-gray-2 shadow-2xl"
@@ -78,16 +49,7 @@
                   <span> · </span>
                   <span>{{ counterUp?.updatedTime }}</span>
                 </div>
-                <div
-                  v-else-if="
-                    callStatus == 'Call ended' || callStatus == 'No answer'
-                  "
-                  class="blink"
-                  :class="{
-                    'text-red-700':
-                      callStatus == 'Call ended' || callStatus == 'No answer',
-                  }"
-                >
+                <div v-else-if="isCallOver" class="blink text-red-700">
                   <span>{{ __(callStatus) }}</span>
                   <span v-if="callStatus == 'Call ended'">
                     <span> · </span>
@@ -102,16 +64,7 @@
             <div v-if="callStatus == 'In progress'">
               {{ counterUp?.updatedTime }}
             </div>
-            <div
-              v-else-if="
-                callStatus == 'Call ended' || callStatus == 'No answer'
-              "
-              class="blink"
-              :class="{
-                'text-red-700':
-                  callStatus == 'Call ended' || callStatus == 'No answer',
-              }"
-            >
+            <div v-else-if="isCallOver" class="blink text-red-700">
               <span>{{ __(callStatus) }}</span>
               <span v-if="callStatus == 'Call ended'">
                 <span> · </span>
@@ -131,7 +84,7 @@
             @click="toggleCallPopup"
           />
           <Button
-            v-if="callStatus == 'Call ended' || callStatus == 'No answer'"
+            v-if="isCallOver"
             class="bg-surface-gray-10 text-ink-base hover:bg-surface-gray-9 shrink-0"
             icon="lucide-x"
             size="md"
@@ -234,12 +187,13 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import TaskPanel from '@/components/Telephony/TaskPanel.vue'
 import CountUpTimer from '@/components/CountUpTimer.vue'
+import CallPill from '@/components/Telephony/CallPill.vue'
 import RichTextField from '@/components/RichTextField.vue'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { useDraggable, useWindowSize } from '@vueuse/core'
 import { Avatar, Button, createResource, toast } from 'frappe-ui'
-import { ref, onBeforeUnmount, watch, nextTick } from 'vue'
+import { computed, ref, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 
 const { $socket } = globalStore()
@@ -396,8 +350,9 @@ function makeOutgoingCall(number) {
       console.log(callDetails)
 
       callStatus.value = 'Calling...'
-      showCallPopup.value = true
-      showSmallCallPopup.value = false
+      // an outgoing call starts as the pill: the rep knows whom they called
+      showCallPopup.value = false
+      showSmallCallPopup.value = true
 
       if (callDetails.call_log_creation_failed) {
         toast.warning(
@@ -499,7 +454,11 @@ function updateStatus(data) {
     data.Status == 'in-progress' &&
     data['Legs[1][Status]'] == 'in-progress'
   ) {
-    counterUp.value.start()
+    // from 0:00 once: Exotel repeats this event, and the last call's count stays
+    if (callStatus.value != 'In progress') {
+      counterUp.value.stop()
+      counterUp.value.start()
+    }
     return 'In progress'
   } else if (
     data.EventType == 'terminal' &&
@@ -518,10 +477,7 @@ function updateStatus(data) {
     data.Status == 'completed'
   ) {
     counterUp.value.stop()
-    callDuration.value = counterUp.value.getTime(
-      parseInt(data['Legs[0][OnCallDuration]']) ||
-        parseInt(data.DialCallDuration),
-    )
+    setCallDuration(data)
     return 'Call ended'
   }
 
@@ -544,12 +500,110 @@ function updateStatus(data) {
     (data.CallType == 'completed' || data.CallType == 'client-hangup') &&
     (data.DialCallStatus == 'completed' || data.DialCallStatus == 'canceled')
   ) {
-    callDuration.value = counterUp.value.getTime(
-      parseInt(data['Legs[0][OnCallDuration]']) ||
-        parseInt(data.DialCallDuration),
-    )
+    setCallDuration(data)
     return 'Call ended'
   }
+  return getFinalStatus(data) ?? callStatus.value
+}
+
+// Exotel's word on how a call ended, for an end the cases above don't name
+const FINAL_STATUSES = {
+  completed: 'Call ended',
+  'no-answer': 'No answer',
+  busy: 'No answer',
+  canceled: 'No answer',
+  cancelled: 'No answer',
+  failed: 'Call failed',
+}
+const INCOMING_ENDS = ['completed', 'client-hangup', 'incomplete']
+
+// a final event ends the call, even with a status Exotel never sent before
+function getFinalStatus(data) {
+  const incoming = data.Direction == 'incoming'
+  const ended = incoming
+    ? INCOMING_ENDS.includes(data.CallType)
+    : data.EventType == 'terminal'
+  if (!ended) return
+  counterUp.value.stop()
+  const status = incoming ? data.DialCallStatus : data.Status
+  // an incoming call that never connected, eg. the caller hung up while it rang
+  const missed = incoming && data.CallType == 'incomplete'
+  const finalStatus =
+    FINAL_STATUSES[status] || (missed ? 'No answer' : 'Call ended')
+  if (finalStatus == 'Call ended') setCallDuration(data)
+  return finalStatus
+}
+
+function setCallDuration(data) {
+  callDuration.value = counterUp.value.getTime(
+    parseInt(data['Legs[0][OnCallDuration]']) ||
+      parseInt(data.DialCallDuration),
+  )
+}
+
+const isCallOver = computed(() =>
+  ['Call ended', 'No answer', 'Call failed'].includes(callStatus.value),
+)
+
+// The call runs on the rep's own phone: the pill has no Mute or End, only notes and tasks.
+const pillStatus = computed(() => {
+  if (callStatus.value == 'In progress')
+    return __('{0} · on phone', [counterUp.value?.updatedTime])
+  if (callStatus.value == 'Call ended')
+    return __('Call ended · {0}', [callDuration.value])
+  return __(callStatus.value)
+})
+
+const pillActions = computed(() => {
+  const note = {
+    label: __('Add a note'),
+    icon: 'lucide-file-text',
+    onClick: () => openPanel(showNote, showNoteWindow),
+  }
+  const close = {
+    label: __('Close'),
+    icon: 'lucide-x',
+    onClick: closeCallPopup,
+  }
+  if (callStatus.value == 'In progress')
+    return [
+      note,
+      {
+        label: __('Add a task'),
+        icon: 'lucide-square-check',
+        onClick: () => openPanel(showTask, showTaskWindow),
+      },
+    ]
+  if (callStatus.value == 'Call ended') return [note, close]
+  if (isCallOver.value)
+    return [
+      { label: __('Call again'), icon: 'lucide-phone', onClick: callAgain },
+      close,
+    ]
+  return []
+})
+
+const recordActions = computed(() => {
+  const { deal, lead } = contact.value
+  if (!deal && !lead) return []
+  return [
+    {
+      label: deal ? __('Open deal') : __('Open lead'),
+      icon: 'lucide-arrow-up-right',
+      onClick: openDealOrLead,
+    },
+  ]
+})
+
+// opens the call window on its note or task panel
+function openPanel(shown, toggle) {
+  if (!showCallPopup.value) toggleCallPopup()
+  if (!shown.value) nextTick(toggle)
+}
+
+function callAgain() {
+  closeCallPopup()
+  makeOutgoingCall(phoneNumber.value)
 }
 
 defineExpose({ makeOutgoingCall, setup })

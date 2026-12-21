@@ -8,13 +8,6 @@ import {
   useTemplateRef,
 } from 'vue'
 
-vi.mock('@/components/Telephony/CallUI.vue', () => ({
-  default: {
-    name: 'CallUI',
-    render: () =>
-      h('i', { 'data-call-ui': '' }, [h('b', { 'data-call-name': '' })]),
-  },
-}))
 vi.mock('@/components/ContextMenu/ActionContextMenu.vue', () => ({
   default: { render: () => null },
 }))
@@ -85,16 +78,12 @@ describe('app header host', () => {
     await nextTick()
     expect(appHeaderHost.value).toBe(root.querySelector('[data-host]'))
     expect(header().closest('[data-host]')).not.toBeNull()
-    const callUI = root.querySelector('[data-call-ui]')
 
     shown.value = false
     await nextTick()
     await nextTick()
     expect(appHeaderHost.value).toBeNull()
     expect(header().closest('[data-layout]')).not.toBeNull()
-    // one call UI, kept across the move, so a call in progress keeps its state
-    expect(root.querySelectorAll('[data-call-ui]')).toHaveLength(1)
-    expect(root.querySelector('[data-call-ui]')).toBe(callUI)
   })
 
   it("puts each page's title in the header as pages come and go", async () => {
@@ -124,16 +113,6 @@ describe('app header host', () => {
       expect(header().closest(place)).not.toBeNull()
       expect(document.querySelectorAll('#app-header')).toHaveLength(1)
     }
-  })
-
-  it("drops the caller's name from the call pill only while hosted", async () => {
-    mount()
-    await nextTick()
-    const bar = () => header().parentElement
-    expect(bar().className).toContain('[&_[data-call-name]]:hidden')
-    shown.value = false
-    await settle()
-    expect(bar().className).not.toContain('[&_[data-call-name]]:hidden')
   })
 
   it('leaves the header in the layout with no page hosting it', async () => {
