@@ -8,6 +8,9 @@ import {
   reactive,
 } from 'vue'
 
+const menu = {}
+const restartPage = reactive({ data: 0 })
+
 vi.mock('frappe-ui', () => ({
   Button: defineComponent({
     props: ['label', 'disabled', 'tooltip'],
@@ -27,11 +30,15 @@ vi.mock('frappe-ui', () => ({
     },
   }),
   Dropdown: defineComponent({
-    setup:
-      (_, { slots }) =>
-      () =>
-        h('div', slots.default?.()),
+    props: ['options'],
+    setup(props, { slots }) {
+      return () => {
+        menu.options = props.options
+        return h('div', slots.default?.())
+      }
+    },
   }),
+  createResource: () => restartPage,
   useColorScheme: () => ({
     resolvedColorScheme: computed(() => 'light'),
     setColorScheme: vi.fn(),
@@ -94,5 +101,15 @@ describe('FlowSetupHeader', () => {
     expect(step('Website').getAttribute('aria-current')).toBe('step')
     step('Leads').click()
     expect(setup.switchToStep).toHaveBeenCalledWith('leads')
+  })
+
+  it('shows Restart setup only when the site keeps a restart page', async () => {
+    const labels = () => menu.options.map((o) => o.label)
+    restartPage.data = 0
+    await mountHeader({}, 'website')
+    expect(labels()).not.toContain('Restart setup')
+    restartPage.data = 1
+    await nextTick()
+    expect(labels()).toContain('Restart setup')
   })
 })
