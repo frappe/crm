@@ -95,6 +95,16 @@ class TestUpdateReferenceModified(IntegrationTestCase):
 		update_reference_modified(self._message(direction="Outgoing"))
 		self.assertNotEqual(self._modified(), "2026-01-01 00:00:00")
 
+	def test_reaction_leaves_the_lead(self):
+		for direction in ("Incoming", "Outgoing"):
+			with self.subTest(direction=direction):
+				update_reference_modified(self._message(direction=direction, reaction="👍"))
+				self.assertEqual(self._modified(), "2026-01-01 00:00:00")
+
+	def test_removed_reaction_leaves_the_lead(self):
+		update_reference_modified(self._message(reaction=""))
+		self.assertEqual(self._modified(), "2026-01-01 00:00:00")
+
 	def test_message_on_another_doctype_is_ignored(self):
 		with patch("frappe.db.set_value") as mock_set:
 			update_reference_modified(self._message(reference_doctype="Contact"))
