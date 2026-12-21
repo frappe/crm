@@ -64,6 +64,8 @@ export const SHORTCUTS = {
   inboxReply: { key: 'r', scope: 'inbox' },
   inboxNext: { key: 'j', scope: 'inbox' },
   inboxPrevious: { key: 'k', scope: 'inbox' },
+  // the details panel, right of the pane, as [ folds the sidebar on the left
+  inboxDetails: { key: ']', shift: 'any', scope: 'inbox' },
   // an open Unmatched sender
   inboxDiscard: { key: 'e', scope: 'inbox' },
   inboxLink: { key: 'l', scope: 'inbox' },

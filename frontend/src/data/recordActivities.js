@@ -165,6 +165,12 @@ export function getRecordTasks(doctype, name) {
     .map((row) => row.data)
 }
 
+/** Whether a record's open timeline has loaded, so its tasks are known. */
+export function isRecordTimelineLoaded(doctype, name) {
+  if (!madeTimelines.has(`${doctype}:${name}`)) return false
+  return Boolean(getCachedResource(getCacheKey(doctype, name))?.data)
+}
+
 // CRM's own forms for what a record's tabs add, by quick action key
 const ACTIVITY_FORMS = {
   note: { doctype: 'FCRM Note', title: 'Note' },

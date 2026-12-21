@@ -13,7 +13,10 @@
       class="flex min-h-0 flex-col"
       :class="
         hasPane && !isPhone
-          ? 'w-[400px] shrink-0 border-r border-outline-gray-1'
+          ? [
+              'shrink-0 border-r border-outline-gray-1',
+              isDetailsShown ? 'w-[360px]' : 'w-[400px]',
+            ]
           : 'flex-1'
       "
     >
@@ -154,6 +157,13 @@
             : __('Pick one from the list to read and reply.')
         "
       />
+      <!-- after the pane's chain: the details panel narrows the list; none
+           for an Unmatched sender -->
+      <InboxDetailsPanel
+        v-if="isDetailsShown"
+        :key="`details-${openRow.name}`"
+        :item="openRow"
+      />
     </template>
     <InboxSnoozePicker v-model:open="showPicker" @snooze="snoozePickedRows" />
     <InboxLinkDialog />
@@ -176,6 +186,7 @@
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { useMenuAim } from '@/components/ContextMenu/recordMenu'
+import InboxDetailsPanel from '@/components/Inbox/InboxDetailsPanel.vue'
 import InboxHeader from '@/components/Inbox/InboxHeader.vue'
 import InboxLinkDialog from '@/components/Inbox/InboxLinkDialog.vue'
 import InboxPane from '@/components/Inbox/InboxPane.vue'
@@ -188,6 +199,7 @@ import PullToRefresh from '@/components/PullToRefresh.vue'
 import { useAppHeaderHost } from '@/composables/appHeaderHost'
 import { toSystemTime } from '@/composables/event'
 import { useInboxActions } from '@/composables/inboxActions'
+import { isInboxDetailsOpen, useSidebarFold } from '@/composables/inboxDetails'
 import { useInboxItems } from '@/composables/inboxItems'
 import { provideUnmatchedActions } from '@/composables/inboxUnmatched'
 import { usePhoneSelection } from '@/composables/inboxSelection'
@@ -291,6 +303,17 @@ const isMissing = computed(
 const hasPane = computed(
   () => rows.value.length > 0 || Boolean(openRow.value) || isMissing.value,
 )
+// a computer shows the open lead's or deal's details beside it while the
+// user keeps the panel open; the app sidebar folds for it on a narrow window
+const isDetailsShown = computed(
+  () =>
+    isInboxDetailsOpen.value &&
+    !isPhone.value &&
+    Boolean(openRow.value) &&
+    !isUnmatched(openRow.value),
+)
+useSidebarFold(isDetailsShown)
+
 // a phone shows the open item in place of the list, with its own action bar
 const isPhoneItem = computed(() => isPhone.value && Boolean(openRow.value))
 useHidePhoneBar(() => isPhoneItem.value)
