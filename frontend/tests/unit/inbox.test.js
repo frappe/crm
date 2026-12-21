@@ -20,6 +20,7 @@ import {
   getSnoozeTimes,
   groupEmailsBySubject,
   inboxTime,
+  isReplyAll,
   itemRoute,
   oneRowPerRecord,
   recordKey,
@@ -386,6 +387,37 @@ describe('email threads', () => {
     const email = { to: 'Me <me@z.com>, Mark <mark@x.com>', cc: 'bo@y.com' }
     expect(getRecipientSummary(email, 'me@z.com')).toBe('to me, Mark, bo@y.com')
     expect(getRecipientSummary({}, 'me@z.com')).toBe('')
+  })
+
+  it('replies to all when a Reply would leave someone out', () => {
+    const user = 'me@z.com'
+    const from = (sender, to, cc) => ({ sender, to, cc, subject: 'Quote' })
+    expect(isReplyAll(from('ana@x.com', 'Me <ME@z.com>'), user)).toBe(false)
+    expect(
+      isReplyAll(from('ana@x.com', 'me@z.com', 'Mark <mark@x.com>'), user),
+    ).toBe(true)
+    expect(isReplyAll(from('ana@x.com', 'me@z.com, mark@x.com'), user)).toBe(
+      true,
+    )
+    // my own email: a Reply already goes to every To
+    expect(isReplyAll(from('me@z.com', 'ana@x.com, bo@y.com'), user)).toBe(
+      false,
+    )
+    expect(isReplyAll(from('me@z.com', 'ana@x.com', 'mark@x.com'), user)).toBe(
+      true,
+    )
+    // a Bcc of my own email; names with no address
+    expect(isReplyAll(from('me@z.com', 'ana@x.com'), user)).toBe(false)
+    expect(
+      isReplyAll({ ...from('me@z.com', 'ana@x.com'), bcc: 'bo@y.com' }, user),
+    ).toBe(true)
+    expect(
+      isReplyAll(
+        from('ana@x.com', 'undisclosed-recipients:;', 'Sales Team'),
+        user,
+      ),
+    ).toBe(false)
+    expect(isReplyAll({}, user)).toBe(false)
   })
 })
 

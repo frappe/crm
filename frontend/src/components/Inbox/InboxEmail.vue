@@ -243,6 +243,7 @@ import {
   getRecipientSummary,
   getSenderName,
   inboxTime,
+  isReplyAll,
 } from '@/utils/inbox'
 import EmailContent from '@framework/ui/components/ActivityTimeline/EmailContent.vue'
 import { Avatar, Badge, BottomSheet, Button, Popover, Tooltip } from 'frappe-ui'
@@ -379,12 +380,8 @@ const recipientSummary = computed(() =>
   getRecipientSummary(data.value, props.user),
 )
 
-// Reply all when the email went to more than one person, else Reply
 const replyAction = computed(() => {
-  const recipients = [data.value.to, data.value.cc]
-    .flatMap((list) => getAddressNames(list, props.user))
-    .filter((recipient) => recipient.name !== __('me'))
-  const replyAll = recipients.length > 1
+  const replyAll = isReplyAll(data.value, props.user)
   return {
     label: replyAll ? __('Reply all') : __('Reply'),
     icon: replyAll ? 'lucide-reply-all' : 'lucide-reply',

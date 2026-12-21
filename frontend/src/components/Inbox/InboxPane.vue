@@ -256,6 +256,7 @@
       :title="replyTo"
       :canEmail="true"
       :canComment="false"
+      :emailShortcut="SHORTCUTS.inboxReply"
       fullWidth
       :shown="isComposerShown"
       @sent="timeline.reload()"
@@ -301,6 +302,7 @@ import {
   getSenderName,
   getShownTab,
   getSnoozeLabel,
+  isReplyAll,
   itemRoute,
 } from '@/utils/inbox'
 import { SHORTCUTS, getShortcutCombo } from '@/utils/shortcuts'
@@ -507,12 +509,26 @@ const replyTo = computed(() => {
   return props.item.title || props.item.reference_name
 })
 
-// R answers on the shown tab: WhatsApp's input, else a reply to the latest email
+// R answers on the shown tab: WhatsApp's input, else the latest email's Reply or Reply all, as its card offers
 const composer = useTemplateRef('composer')
 const canReply = computed(
   () =>
     Boolean(document.doc) &&
     (tab.value === 'email' || !tabs.value.length || replyByWhatsApp.value),
+)
+const latestEmail = computed(() =>
+  channelRows.value.email
+    .filter(
+      (row) =>
+        row.data && !row.pending && row.data.deliveryStatus !== 'Scheduled',
+    )
+    .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
+    .at(-1),
+)
+const isReplyingAll = computed(
+  () =>
+    Boolean(latestEmail.value) &&
+    isReplyAll(latestEmail.value.data, userEmail.value),
 )
 function reply() {
   // the WhatsApp tab focuses its input, as Activity's WhatsApp message does
@@ -520,10 +536,7 @@ function reply() {
     focusWhatsAppMessage.value = true
     return
   }
-  const email = channelRows.value.email
-    .filter((row) => !row.pending && row.data?.deliveryStatus !== 'Scheduled')
-    .sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''))
-    .at(-1)
+  const email = latestEmail.value
   // a phone has no composer band: a new email opens the writer's sheet
   if (!email)
     return isPhone.value
@@ -532,7 +545,7 @@ function reply() {
   openEmail(
     record.doctype,
     record.name,
-    replyDraft(email, userEmail.value, false),
+    replyDraft(email, userEmail.value, isReplyingAll.value),
   )
 }
 
@@ -541,7 +554,9 @@ function reply() {
 const phoneStep = computed(() => {
   if (nextStep.value) return nextStep.value
   if (isLoading.value || !canReply.value || replyByWhatsApp.value) return null
-  return { label: __('Reply'), icon: 'lucide-reply', onClick: reply }
+  return isReplyingAll.value
+    ? { label: __('Reply all'), icon: 'lucide-reply-all', onClick: reply }
+    : { label: __('Reply'), icon: 'lucide-reply', onClick: reply }
 })
 // desktop's composer reloads it on its own `sent`
 onRecordEmailSent(

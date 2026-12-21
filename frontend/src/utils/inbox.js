@@ -400,6 +400,31 @@ export function getRecipientSummary(email, user) {
   return names.length ? __('to {0}', [names.join(', ')]) : ''
 }
 
+/**
+ * Reply all when it writes to someone a Reply leaves out, as the email card's
+ * button and R do. A Reply goes to the sender, or to the To of the user's own
+ * email; Reply all adds the other To and Cc but the user, and the Bcc (the
+ * writer's replyFill).
+ */
+export function isReplyAll(email, user) {
+  const me = (user || '').toLowerCase()
+  const addresses = (list) =>
+    getAddressNames(list)
+      .map((one) => one.address.toLowerCase())
+      .filter((address) => address.includes('@'))
+  const [sender] = addresses(email.sender)
+  const isMine = sender === me
+  const replyTo = isMine ? addresses(email.to) : [sender]
+  const others = [
+    ...(isMine ? [] : addresses(email.to)),
+    ...addresses(email.cc),
+  ]
+  return (
+    others.some((address) => address !== me && !replyTo.includes(address)) ||
+    addresses(email.bcc).length > 0
+  )
+}
+
 /** The Snooze menu's fixed choices, `{ key, label, until }`, from getSnoozeTimes. */
 export function getSnoozeChoices(now = dayjsLocal()) {
   const labels = {

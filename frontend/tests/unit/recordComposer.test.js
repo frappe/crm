@@ -140,6 +140,7 @@ let root, app, composer, sent
 async function mountComposer({
   canEmail = true,
   canComment = true,
+  emailShortcut,
   fullWidth = false,
   shown = true,
 } = {}) {
@@ -156,6 +157,7 @@ async function mountComposer({
         title: 'Call Ada',
         canEmail,
         canComment,
+        emailShortcut,
         fullWidth,
         shown,
         onSent: sent,
@@ -275,6 +277,18 @@ describe('RecordComposer', () => {
     root.remove()
     await mountComposer({ canEmail: false })
     expect(tooltips()).toEqual(['Add a comment M'])
+  })
+
+  it("names the page's own reply key, R in the Inbox", async () => {
+    await mountComposer({
+      canComment: false,
+      emailShortcut: { key: 'r', scope: 'inbox' },
+    })
+    expect(
+      [...root.querySelectorAll('[data-tooltip]')].map(
+        (t) => t.dataset.tooltip,
+      ),
+    ).toEqual(['Reply R'])
   })
 
   it('opens the record email writer from the pill and with a recipient', async () => {
