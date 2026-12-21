@@ -107,6 +107,7 @@ import {
   SHOT_TYPES,
   getPastedImage,
   getShotProblem,
+  discardShot,
   uploadShot,
 } from './formShot'
 import { Button, LoadingIndicator, TextInput, call } from 'frappe-ui'
@@ -166,7 +167,7 @@ function readShot(file) {
   shotName.value = file.name
   read('upload', file.name, async (current) => {
     const fileUrl = await uploadShot(file)
-    if (current !== attempt) return null
+    if (current !== attempt) return discardShot(fileUrl)
     reading.value = 'shot'
     return call('crm.api.setup.read_form_image', { file_url: fileUrl })
   })

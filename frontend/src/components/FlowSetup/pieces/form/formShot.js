@@ -1,4 +1,4 @@
-import { FileUploadHandler } from 'frappe-ui'
+import { FileUploadHandler, call } from 'frappe-ui'
 
 /*
  * A screenshot of the site's own form, for `crm.api.setup.read_form_image`:
@@ -21,6 +21,14 @@ export function getShotProblem(file) {
 export async function uploadShot(file) {
   const uploaded = await new FileUploadHandler().upload(file, { private: true })
   return uploaded.file_url
+}
+
+/* A Stop after the upload: the read that would delete the upload never runs, so delete it. */
+export function discardShot(fileUrl) {
+  call('crm.api.setup.discard_form_image', { file_url: fileUrl }).catch(
+    () => {},
+  )
+  return null
 }
 
 /* An image pasted from the clipboard, such as a fresh screenshot; null for text. */

@@ -203,7 +203,7 @@ class TestFormReader(IntegrationTestCase):
 
 class TestSetupFormsApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = forms
-	methods = frozenset({"read_form", "read_form_image"})
+	methods = frozenset({"discard_form_image", "read_form", "read_form_image"})
 
 
 class TestReadFormAccess(IntegrationTestCase):
@@ -217,6 +217,8 @@ class TestReadFormAccess(IntegrationTestCase):
 				forms.read_form(URL)
 			with self.assertRaises(frappe.PermissionError):
 				forms.read_form_image("/private/files/form.png")
+			with self.assertRaises(frappe.PermissionError):
+				forms.discard_form_image("/private/files/form.png")
 		finally:
 			frappe.set_user("Administrator")
 
@@ -225,6 +227,7 @@ class TestReadFormPath(IntegrationTestCase):
 	def test_answers_at_the_package_path(self):
 		self.assertIn(frappe.get_attr("crm.api.setup.read_form"), frappe.whitelisted)
 		self.assertIn(frappe.get_attr("crm.api.setup.read_form_image"), frappe.whitelisted)
+		self.assertIn(frappe.get_attr("crm.api.setup.discard_form_image"), frappe.whitelisted)
 
 
 SCREENSHOT_ANSWER = {
@@ -419,6 +422,37 @@ class TestReadFormImage(IntegrationTestCase):
 		self.assertFalse(
 			frappe.db.exists("File", {"file_url": file_url, "attached_to_name": ("is", "not set")})
 		)
+
+	def test_discard_deletes_only_the_callers_fresh_upload(self):
+		file_url = self.make_file()
+		lead = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Ana"}).insert(ignore_permissions=True)
+		kept = frappe.get_doc("File", {"file_url": file_url})
+		kept.db_set({"attached_to_doctype": "CRM Lead", "attached_to_name": lead.name})
+		fresh = self.make_file()
+
+		forms.discard_form_image(fresh)
+		self.assertTrue(frappe.db.exists("File", kept.name))
+		self.assertFalse(
+			frappe.db.exists("File", {"file_url": file_url, "attached_to_name": ("is", "not set")})
+		)
+
+	def test_discard_leaves_another_users_upload(self):
+		file_url = self.make_file()
+		other = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": "setup.forms.other@example.com",
+				"first_name": "Other",
+				"send_welcome_email": 0,
+				"roles": [{"role": "System Manager"}],
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(other.name)
+
+		with self.assertRaises(frappe.DoesNotExistError):
+			forms.discard_form_image(file_url)
+		self.assertTrue(frappe.db.exists("File", {"file_url": file_url}))
 
 	def test_shrinks_a_large_screenshot_for_the_model(self):
 		from PIL import Image

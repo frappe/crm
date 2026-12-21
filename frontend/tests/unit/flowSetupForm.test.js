@@ -1222,6 +1222,34 @@ describe('web form piece', () => {
       expect(labels()).toEqual(['Name', 'Message', 'Organization', 'Job Title'])
     })
 
+    it('a Stop during the upload deletes the upload instead of reading it', async () => {
+      await openCopy()
+      let uploaded
+      upload.mockReturnValueOnce(new Promise((resolve) => (uploaded = resolve)))
+      call.mockClear()
+      call.mockResolvedValueOnce(undefined)
+      const input = root.querySelector('input[type="file"]')
+      Object.defineProperty(input, 'files', {
+        value: [new File(['x'], 'form.png', { type: 'image/png' })],
+      })
+      input.dispatchEvent(new Event('change'))
+      await vi.waitFor(() =>
+        expect(root.textContent).toContain('Uploading form.png'),
+      )
+      button('Stop').click()
+      uploaded({ file_url: '/private/files/form.png' })
+      await vi.waitFor(() =>
+        expect(call).toHaveBeenCalledWith('crm.api.setup.discard_form_image', {
+          file_url: '/private/files/form.png',
+        }),
+      )
+      expect(call).not.toHaveBeenCalledWith(
+        'crm.api.setup.read_form_image',
+        expect.anything(),
+      )
+      expect(editor.props.open).not.toBe(true)
+    })
+
     it('a pasted image is read; a wrong file says why without uploading', async () => {
       await openCopy()
       upload.mockClear()
