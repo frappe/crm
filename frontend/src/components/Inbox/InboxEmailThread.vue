@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. -->
+<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. Older emails than the record's first page load at the top, on a click or when the user scrolls up to it, and show folded in full. -->
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <div
@@ -6,6 +6,21 @@
       :class="isPhone ? 'px-3' : 'px-5'"
       :style="{ paddingBottom: `${bottomInset || 24}px` }"
     >
+      <!-- the fold's look: older emails are still on the server -->
+      <Button
+        v-if="older?.hasMore"
+        variant="ghost"
+        class="w-full !px-0 !text-ink-gray-5 [&>span]:flex-1"
+        :loading="older.isLoading"
+        @click="loadOlder"
+      >
+        <span class="flex w-full items-center gap-2 text-xs">
+          <span class="flex-1 border-t border-outline-gray-2" />
+          <span class="lucide-chevrons-up size-3.5" aria-hidden="true" />
+          {{ __('Older emails') }}
+          <span class="flex-1 border-t border-outline-gray-2" />
+        </span>
+      </Button>
       <section v-for="thread in threads" :key="thread.key" class="space-y-2">
         <!-- the record in the pane header is the only title; a subject labels its cards -->
         <h3 class="pb-0.5 text-base-medium text-ink-gray-6">
@@ -59,6 +74,7 @@ import {
   onMounted,
   reactive,
   ref,
+  watch,
 } from 'vue'
 
 const props = defineProps({
@@ -70,6 +86,8 @@ const props = defineProps({
   user: { type: String, required: true },
   /** Room kept clear at the foot for the composer. */
   bottomInset: { type: Number, default: 0 },
+  /** useRecordActivities' `olderEmails`: `{ hasMore, isLoading, fetch }`. */
+  older: { type: Object, default: null },
 })
 
 const emit = defineEmits(['changed'])
@@ -140,4 +158,46 @@ async function showLatest() {
 onMounted(showLatest)
 onActivated(showLatest)
 onBeforeUnmount(() => clearTimeout(settle))
+
+// a page of older emails lands above what the user reads: they show in full,
+// and the view keeps its place from the foot
+let loadedKeys = null
+let fromFoot = 0
+function loadOlder() {
+  if (!props.older?.hasMore || props.older.isLoading) return
+  const viewport = scrollArea.value?.viewportElement
+  loadedKeys = new Set(props.emails.map((email) => email.key))
+  fromFoot = viewport ? viewport.scrollHeight - viewport.scrollTop : 0
+  props.older.fetch()
+}
+watch(
+  () => props.older?.isLoading,
+  async (isLoading) => {
+    if (isLoading || !loadedKeys) return
+    props.emails
+      .filter((email) => !loadedKeys.has(email.key))
+      .forEach((email) => expanded.add(email.key))
+    loadedKeys = null
+    await nextTick()
+    const viewport = scrollArea.value?.viewportElement
+    if (viewport) viewport.scrollTop = viewport.scrollHeight - fromFoot
+  },
+)
+
+// scrolling up to the top loads the next page; opening at the latest scrolls down
+const NEAR_TOP_PX = 80
+let lastScrollTop = 0
+function onScroll(event) {
+  const { scrollTop } = event.target
+  if (scrollTop < lastScrollTop && scrollTop <= NEAR_TOP_PX) loadOlder()
+  lastScrollTop = scrollTop
+}
+onMounted(() =>
+  scrollArea.value?.viewportElement?.addEventListener('scroll', onScroll, {
+    passive: true,
+  }),
+)
+onBeforeUnmount(() =>
+  scrollArea.value?.viewportElement?.removeEventListener('scroll', onScroll),
+)
 </script>

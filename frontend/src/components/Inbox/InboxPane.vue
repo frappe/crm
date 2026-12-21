@@ -141,6 +141,7 @@
         :record="record"
         :user="userEmail"
         :bottomInset="composerInset"
+        :older="olderEmails"
         @changed="timeline.reload()"
       />
       <!-- the record page's WhatsApp tab, on @whatsapp/ui, fed the pane's messages -->
@@ -359,7 +360,11 @@ const statusDot = computed(() => {
   return found?.color ? { class: found.color } : null
 })
 
-const { timeline } = useRecordActivities(record.doctype, record.name, $socket)
+const { timeline, olderEmails } = useRecordActivities(
+  record.doctype,
+  record.name,
+  $socket,
+)
 // on a phone, a minimized call's bar sits above the action bar
 useCallPillBand(useTemplateRef('phoneBar'), isPhone)
 provideRecordPeople(record, doc)

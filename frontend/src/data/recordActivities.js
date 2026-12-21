@@ -16,7 +16,13 @@ import { isDocumentDeleted } from '@/data/document'
 import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { createResource, getCachedResource } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, shallowReactive } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  shallowReactive,
+} from 'vue'
 
 /** The record tabs whose feed pages in older emails and milestones. */
 export const PAGED_TABS = ['activity', 'emails']
@@ -36,7 +42,8 @@ const madeTimelines = shallowReactive(new Set())
  * @framework/ui's ActivityTimeline takes. Older emails and milestones page in
  * through Frappe's get_more_* methods, older emails another record lends too;
  * the feed refetches when the record or its comments, emails and attachments
- * change.
+ * change. `olderEmails` pages the same history for a view that shows only
+ * emails, such as the Inbox pane.
  */
 export function useRecordActivities(doctype, name, socket) {
   const { pagedSources, lentEmails } = getRecordPaging(doctype, name)
@@ -97,13 +104,22 @@ export function useRecordActivities(doctype, name, socket) {
     socket?.off('docinfo_update', onDocinfoUpdate)
   })
 
+  const paginate = withLentEmailPaging(
+    createHistoryPagination(doctype, name, timeline, pagedSources),
+    lentEmails,
+    timeline,
+  )
   return {
     timeline,
-    paginate: withLentEmailPaging(
-      createHistoryPagination(doctype, name, timeline, pagedSources),
-      lentEmails,
-      timeline,
-    ),
+    paginate,
+    // for a view of emails only: whether older ones are left, its own or lent
+    olderEmails: reactive({
+      hasMore: computed(
+        () => pagedSources.hasMoreEmails.value || lentEmails.hasNextPage.value,
+      ),
+      isLoading: computed(() => paginate.isFetchingNextPage),
+      fetch: paginate.fetchNextPage,
+    }),
   }
 }
 
