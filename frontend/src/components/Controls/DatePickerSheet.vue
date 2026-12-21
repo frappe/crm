@@ -1,5 +1,5 @@
 <!-- A month calendar in a bottom sheet, for a Date field on a phone; with `withTime` the
-     calendar and a time input pick a datetime, taken with Done. -->
+     calendar and a time input pick a datetime, taken with Done (or `confirmLabel`). -->
 <template>
   <BottomSheet v-model:open="open" :title="title">
     <div class="flex flex-col gap-3 px-4 pb-8">
@@ -30,7 +30,7 @@
           class="flex-1"
           size="lg"
           variant="solid"
-          :label="__('Done')"
+          :label="confirmLabel || __('Done')"
           :disabled="!date"
           @click="choose(`${date} ${time || '00:00'}:00`)"
         />
@@ -51,6 +51,8 @@ const props = defineProps({
   title: { type: String, default: '' },
   withTime: { type: Boolean, default: false },
   required: { type: Boolean, default: false },
+  /** The button that takes a datetime, when "Done" reads wrong for the action. */
+  confirmLabel: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:modelValue'])

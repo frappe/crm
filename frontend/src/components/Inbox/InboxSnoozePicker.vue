@@ -8,6 +8,7 @@
     :modelValue="typed"
     withTime
     required
+    :confirmLabel="__('Snooze')"
     @update:modelValue="snoozeUntilTyped"
   />
   <Dialog
@@ -26,6 +27,7 @@
   >
     <DateTimePicker
       v-model="picked"
+      :format="displayFormat"
       :placeholder="__('Pick a date and time')"
     />
   </Dialog>
@@ -35,6 +37,8 @@
 import DatePickerSheet from '@/components/Controls/DatePickerSheet.vue'
 import { toSystemTime } from '@/composables/event'
 import { isPhone } from '@/composables/phone'
+import { getFormat } from '@/utils'
+import { timeFormat } from '@/utils/inbox'
 import { DateTimePicker, Dialog, dayjsLocal, toast } from 'frappe-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 
@@ -43,6 +47,8 @@ const open = defineModel('open', { type: Boolean, default: false })
 /** `snooze`: `{ until }` in the system's time zone. */
 const emit = defineEmits(['snooze'])
 
+// the system's date format and time format, without seconds
+const displayFormat = `${getFormat('', '', true, false, false)} ${timeFormat()}`
 // DateTimePicker gives the picked time in the system's time zone
 const picked = ref('')
 const isFuture = computed(
