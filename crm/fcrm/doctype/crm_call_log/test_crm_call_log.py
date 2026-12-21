@@ -434,11 +434,11 @@ class TestCRMCallLog(IntegrationTestCase):
 
 	def test_deal_call_from_a_withheld_number_names_no_contact(self):
 		deal = create_test_deal_with_contacts(("Primary Person", "+919876500022"))
-		call = create_test_call_log(
-			from_number="anonymous", reference_doctype="CRM Deal", reference_docname=deal.name
-		)
+		call = create_test_call_log(reference_doctype="CRM Deal", reference_docname=deal.name).as_dict()
+		# telephony providers send this in place of a hidden caller's number
+		call["from"] = "anonymous"
 
-		self.assertEqual(parse_call_log(call.as_dict())["_caller"]["label"], "Unknown")
+		self.assertEqual(parse_call_log(call)["_caller"]["label"], "Unknown")
 
 	def test_deal_call_from_another_number_names_no_contact(self):
 		deal = create_test_deal_with_contacts(("Primary Person", "+919876500013"))
