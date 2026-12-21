@@ -63,29 +63,48 @@ afterEach(() => {
   host.isTouch.value = false
 })
 
+// a press with `pointerType`, then the click it ends in; no type: a click with no press (a screen reader)
+async function tap(pointerType) {
+  const name = root.querySelector('[data-person]')
+  if (pointerType) {
+    name.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerType, bubbles: true }),
+    )
+  }
+  name.click()
+  await nextTick()
+}
+
 describe('PersonHoverCard', () => {
-  it('opens on hover with a mouse, and a click opens nothing', async () => {
-    render({ user: 'ana' })
+  it('opens on hover with a mouse: a click opens no sheet and reaches the row', async () => {
+    const onRowClick = vi.fn()
+    render({ user: 'ana' }, onRowClick)
     expect(root.querySelector('[data-hover-card]').textContent).toBe(
       'Ana Silva',
     )
-    root.querySelector('[data-person]').click()
-    await nextTick()
+    await tap('mouse')
     expect(root.querySelector('[data-sheet]')).toBeNull()
+    expect(onRowClick).toHaveBeenCalledOnce()
   })
 
-  it('opens the card in a sheet on a tap, and not the row under it', async () => {
-    host.isTouch.value = true
+  it('opens the card in a sheet on a finger tap, and not the row under it', async () => {
     host.load = vi.fn()
     const onRowClick = vi.fn()
     render({ person: { label: 'Ana', phone: '+91 98' } }, onRowClick)
-    expect(root.querySelector('[data-hover-card]')).toBeNull()
-    root.querySelector('[data-person]').click()
-    await nextTick()
+    await tap('touch')
     const sheet = root.querySelector('[data-sheet]')
     expect(sheet.textContent).toContain('Ana')
     expect(sheet.textContent).toContain('+91 98')
     expect(onRowClick).not.toHaveBeenCalled()
     expect(host.load).toHaveBeenCalled()
+  })
+
+  it('goes by the device for a click with no press', async () => {
+    render({ user: 'ana' })
+    await tap()
+    expect(root.querySelector('[data-sheet]')).toBeNull()
+    host.isTouch.value = true
+    await tap()
+    expect(root.querySelector('[data-sheet]')).not.toBeNull()
   })
 })

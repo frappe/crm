@@ -1,30 +1,23 @@
-<!-- A name with its person's card (PersonCard): on hover with a mouse, on a tap in a sheet with a finger. The tap opens only the card, never the row or card the name sits in; a long-press there still opens their menu. A CRM user's card, or a customer's: the pane's record gives the customer's details (useRecordPeople); one it does not know shows what the name came with. -->
+<!-- A name with its person's card (PersonCard): on hover with a mouse, in a sheet on a finger's tap (a hover card never opens on touch). The tap opens only the card, never the row or card the name sits in; a long-press there still opens their menu. A CRM user's card, or a customer's: the pane's record gives the customer's details (useRecordPeople); one it does not know shows what the name came with. -->
 <template>
-  <template v-if="isTouch">
-    <span
-      data-person
-      role="button"
-      class="cursor-pointer"
-      @click.stop="openSheet"
-    >
-      <slot>{{ card.name }}</slot>
-    </span>
-    <BottomSheet v-model:open="sheetOpen" :aria-label="card.name">
-      <PersonCard
-        class="px-4 pb-8"
-        :card="card"
-        :user="user"
-        @navigate="sheetOpen = false"
-      />
-    </BottomSheet>
-  </template>
-  <HoverCard v-else :offset="8" @update:open="onOpen">
+  <HoverCard :offset="8" @update:open="onOpen">
     <template #trigger>
       <span
         data-person
         class="cursor-default decoration-[color:var(--outline-gray-3)] underline-offset-4 hover:underline"
+        @pointerdown="pointerType = $event.pointerType"
+        @click="onClick"
       >
         <slot>{{ card.name }}</slot>
+        <!-- teleported: a tap inside the sheet never reaches the row under the name -->
+        <BottomSheet v-model:open="sheetOpen">
+          <PersonCard
+            class="px-4 pb-8"
+            :card="card"
+            :user="user"
+            @navigate="sheetOpen = false"
+          />
+        </BottomSheet>
       </span>
     </template>
     <PersonCard class="w-80 p-3" :card="card" :user="user" />
@@ -85,7 +78,16 @@ useBackClose(
   () => (sheetOpen.value = false),
 )
 
-function openSheet() {
+// by the pointer that pressed, so a touch laptop's tap opens the sheet too;
+// a screen reader's click comes with no press, and goes by the device
+const pointerType = ref('')
+function onClick(event) {
+  const isTap = pointerType.value
+    ? pointerType.value === 'touch'
+    : isTouch.value
+  pointerType.value = ''
+  if (!isTap) return
+  event.stopPropagation()
   sheetOpen.value = true
   onOpen(true)
 }
