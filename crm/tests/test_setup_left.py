@@ -168,8 +168,8 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 
 	def test_skip_for_now_needs_a_user_who_may_see_the_flow_setup(self):
 		set_steps({}, setup_completed=0, setup_mode=None)
-		# Administrator keeps guided Setup
-		self.assertRaises(frappe.ValidationError, setup.complete_setup, skip=True)
+		with patch.object(entry, "is_flow_available", return_value=False):
+			self.assertRaises(frappe.ValidationError, setup.complete_setup, skip=True)
 		self.assertFalse(SetupProgress().completed)
 
 	def test_status_shape_has_the_list(self):

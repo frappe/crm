@@ -164,12 +164,14 @@ class TestFlowSetupGate(IntegrationTestCase):
 		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
 		self.assertTrue(entry.is_flow_setup_eligible())
 
-	def test_other_roles_and_administrator_get_guided_setup(self):
+	def test_administrator_gets_the_chat_too(self):
+		frappe.set_user("Administrator")
+		self.assertTrue(entry.is_flow_setup_eligible())
+
+	def test_other_roles_get_guided_setup(self):
 		for user in (make_user(SALES_USER, "Sales User"), make_user(SALES_MANAGER, "Sales Manager")):
 			frappe.set_user(user)
 			self.assertFalse(entry.is_flow_setup_eligible(), user)
-		frappe.set_user("Administrator")
-		self.assertFalse(entry.is_flow_setup_eligible())
 
 	def test_a_later_system_manager_continues_the_run_in_a_chat_of_their_own(self):
 		frappe.set_user(self.first_admin)

@@ -25,9 +25,8 @@ def get_flow_setup_left() -> list[str]:
 
 def get_flow_setup_state() -> tuple[bool, list[str]]:
 	"""Whether the user may open the setup chat, and the steps left on the Flow path (guided Setup
-	keeps no steps). Boot reads both, so the cheap checks run first and `left` once.
-	Administrator, a support login rather than one of the site's people, keeps guided Setup."""
-	if frappe.session.user == "Administrator" or "System Manager" not in frappe.get_roles():
+	keeps no steps). Boot reads both, so the cheap checks run first and `left` once."""
+	if "System Manager" not in frappe.get_roles():
 		return False, []
 	progress = SetupProgress()
 	if not progress.started_on or (progress.completed and progress.mode != "flow"):
