@@ -97,33 +97,15 @@
           @click="cancel"
         />
       </div>
-      <div class="flex min-h-0 flex-1">
-        <!-- a click on the empty stage selects the form -->
-        <div
-          class="min-w-0 flex-1 overflow-y-auto bg-surface-gray-1 px-8 py-8 dark:bg-surface-base"
-          @click="select({ kind: 'form' })"
-        >
-          <FormEditorCard
-            :model="work"
-            :selection
-            :pickable
-            :field-noun="fieldNoun"
-            @select="select"
-            @add="add"
-            @remove="remove"
-          />
-        </div>
-        <FormEditorPanel
-          class="w-80 shrink-0 overflow-y-auto border-s border-outline-gray-1"
-          :model="work"
-          :selection
-          :max-columns="maxColumns"
-          :field-noun="fieldNoun"
-          :locked-hint="lockedHint"
-          @select="select"
-          @remove="remove"
-        />
-      </div>
+      <FormEditorStage
+        v-model:selection="selection"
+        class="flex-1"
+        :model="work"
+        :catalog
+        :max-columns="maxColumns"
+        :field-noun="fieldNoun"
+        :locked-hint="lockedHint"
+      />
     </div>
   </Dialog>
 </template>
@@ -131,17 +113,12 @@
 <script setup>
 import FormEditorCard from './FormEditorCard.vue'
 import FormEditorPanel from './FormEditorPanel.vue'
-import {
-  addToForm,
-  cloneModel,
-  getOffRows,
-  newField,
-  removeFromForm,
-  rowFromField,
-} from './formModel'
+import FormEditorStage from './FormEditorStage.vue'
+import { cloneModel } from './formModel'
+import { FORM_SELECTION, useFormEditor } from './useFormEditor'
 import { isMobileView } from '@/composables/settings'
 import { BottomSheet, Button, Dialog } from 'frappe-ui'
-import { computed, nextTick, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 
 /*
  * The form editor: the form as visitors see it in a card, and the settings of
@@ -161,51 +138,23 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:open', 'update:draft'])
 
-const FORM = { kind: 'form', key: '' }
-
 const work = ref(null)
-const selection = ref(FORM)
+const selection = ref(FORM_SELECTION)
 const isSheetOpen = ref(false)
+
+const { pickable, select, add, remove } = useFormEditor(work, selection, {
+  catalog: () => props.catalog,
+})
 
 watch(
   () => props.open,
   (isOpen) => {
     work.value = isOpen && props.draft ? cloneModel(props.draft) : null
-    selection.value = FORM
+    selection.value = FORM_SELECTION
     isSheetOpen.value = false
   },
   { immediate: true },
 )
-
-/* The fields off the form, then the doctype's other fields, by label. */
-const pickable = computed(() => {
-  if (!work.value) return []
-  const rows = getOffRows(work.value)
-  const known = new Set(work.value.rows.map((row) => row.fieldname || row.key))
-  const others = props.catalog
-    .filter((field) => !known.has(field.fieldname))
-    .map(rowFromField)
-  return [...rows, ...others].sort((one, other) =>
-    one.label.localeCompare(other.label),
-  )
-})
-
-function select(next) {
-  selection.value = { key: '', ...next }
-}
-
-/* A field picked or made in Add field goes at the end of its section's first column, selected. */
-function add({ section, field, label, type }) {
-  const row = field ? { ...field } : newField(label, type)
-  addToForm(work.value, row, section)
-  select({ kind: 'field', key: row.key })
-  nextTick(() => document.querySelector(`[data-key="${row.key}"]`)?.focus())
-}
-
-function remove(key) {
-  if (!removeFromForm(work.value, key)) return
-  if (selection.value.key === key) select(FORM)
-}
 
 function openSheet(next) {
   select(next)
@@ -214,13 +163,13 @@ function openSheet(next) {
 
 function closeSheet() {
   isSheetOpen.value = false
-  select(FORM)
+  select(FORM_SELECTION)
 }
 
 /* Esc first clears the selection, then cancels. */
 function onEscape(event) {
   event.preventDefault()
-  if (selection.value.kind !== 'form') return select(FORM)
+  if (selection.value.kind !== 'form') return select(FORM_SELECTION)
   cancel()
 }
 

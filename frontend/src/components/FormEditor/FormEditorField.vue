@@ -67,7 +67,12 @@
 </template>
 
 <script setup>
-import { getFieldKind, getFieldtype, getTypeLabel } from './formModel'
+import {
+  getFieldKind,
+  getFieldtype,
+  getTypeLabel,
+  isAlwaysRequired,
+} from './formModel'
 import { computed } from 'vue'
 
 /*
@@ -85,7 +90,7 @@ const emit = defineEmits(['select', 'move', 'remove', 'clear'])
 
 const kind = computed(() => getFieldKind(getFieldtype(props.row).fieldtype))
 const label = computed(() => props.row.label.trim() || __('Untitled field'))
-const isRequired = computed(() => props.row.reqd || props.row.locked)
+const isRequired = computed(() => props.row.reqd || isAlwaysRequired(props.row))
 const hint = computed(
   () => props.row.saved?.placeholder || getTypeLabel(props.row),
 )

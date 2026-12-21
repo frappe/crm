@@ -118,6 +118,11 @@ export function getFieldKind(fieldtype) {
   return fieldtype === 'Check' ? 'check' : 'text'
 }
 
+/* Locked (never off the form) or mandatory (required, may move to the hidden values). */
+export function isAlwaysRequired(row) {
+  return Boolean(row.locked || row.mandatory)
+}
+
 export function cloneModel(model) {
   return JSON.parse(JSON.stringify(model))
 }

@@ -39,16 +39,17 @@
         :label="__('Help text')"
         :placeholder="__('Shown under the field')"
       />
+      <slot name="field-extra" :row="field" :size="inputSize" />
       <div class="flex flex-col gap-2">
         <div class="flex items-center gap-3" :class="rowHeight">
           <span class="flex-1 text-base text-ink-gray-7">
             {{ __('Required') }}
           </span>
-          <Tooltip :text="lockedHint" :disabled="!field.locked">
+          <Tooltip :text="requiredHint" :disabled="!isAlwaysRequired(field)">
             <span class="flex">
               <Switch
-                :model-value="Boolean(field.reqd || field.locked)"
-                :disabled="field.locked"
+                :model-value="Boolean(field.reqd) || isAlwaysRequired(field)"
+                :disabled="isAlwaysRequired(field)"
                 :aria-label="__('Required')"
                 @update:model-value="field.reqd = $event"
               />
@@ -240,7 +241,12 @@ import {
   removeSection,
   setColumns,
 } from './formLayout'
-import { NEW_FIELD_TYPES, getRow, getTypeLabel } from './formModel'
+import {
+  NEW_FIELD_TYPES,
+  getRow,
+  getTypeLabel,
+  isAlwaysRequired,
+} from './formModel'
 import {
   Button,
   Select,
@@ -264,6 +270,8 @@ const props = defineProps({
   fieldNoun: { type: String, required: true },
   // why a field the doctype requires stays on the form and required
   lockedHint: { type: String, required: true },
+  // why a required field that can leave the form (to the hidden values) stays required
+  mandatoryHint: { type: String, default: '' },
   // a sheet: 44px rows, a close button, Move up / Move down for fields
   phone: { type: Boolean, default: false },
 })
@@ -274,6 +282,9 @@ const typeOptions = NEW_FIELD_TYPES.map((type) => ({
   value: type.value,
 }))
 
+const requiredHint = computed(() =>
+  field.value?.locked ? props.lockedHint : props.mandatoryHint,
+)
 const rowHeight = computed(() => (props.phone ? 'min-h-11' : 'min-h-8'))
 const inputSize = computed(() => (props.phone ? 'lg' : 'md'))
 
