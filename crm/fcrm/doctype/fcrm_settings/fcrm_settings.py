@@ -44,6 +44,7 @@ class FCRMSettings(Document):
 			"frankfurter.app", "fawazahmed-exchange-api", "exchangerate.host", "exchangerate-api"
 		]
 		setup_completed: DF.Check
+		setup_draft: DF.JSON | None
 		setup_flow_session: DF.Data | None
 		setup_mode: DF.Literal["", "flow", "guided"]
 		setup_started_on: DF.Datetime | None
