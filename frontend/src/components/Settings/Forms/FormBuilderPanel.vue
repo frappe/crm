@@ -912,7 +912,8 @@ defineExpose({ save, dirty })
 
 .wf-fill,
 .wf-fill > div,
-.wf-fill [data-slot='tab-panel'] {
+/* the closed tabs' panels keep their hidden attribute */
+.wf-fill [data-slot='tab-panel']:not([hidden]) {
   display: flex;
   flex: 1;
   flex-direction: column;
