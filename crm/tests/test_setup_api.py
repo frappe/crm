@@ -38,7 +38,9 @@ def make_flow_session():
 
 class TestSetupStatusApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = status
-	methods = frozenset({"get_setup_status", "start_setup", "reopen_welcome", "set_step", "complete_setup"})
+	methods = frozenset(
+		{"get_setup_status", "start_setup", "reopen_welcome", "set_step", "complete_setup", "add_sample_data"}
+	)
 	reads = frozenset({"get_setup_status"})
 
 
@@ -55,6 +57,7 @@ class TestSetupPaths(IntegrationTestCase):
 			"reopen_welcome",
 			"set_step",
 			"complete_setup",
+			"add_sample_data",
 			"read_website",
 			"save_brand",
 		):
@@ -67,6 +70,66 @@ class TestSetupPaths(IntegrationTestCase):
 		set_settings(setup_started_on=None)
 		frappe.get_attr("crm.install.mark_setup_started")()
 		self.assertTrue(frappe.db.get_single_value("FCRM Settings", "setup_started_on"))
+
+
+class TestSampleData(IntegrationTestCase):
+	"""The Flow setup's sample data question: the answer and the data's state live on the server."""
+
+	def test_add_queues_sample_data_and_says_creating(self):
+		with (
+			patch.object(status, "get_demo_data_state", return_value="none"),
+			patch.object(status, "add_demo_data") as add,
+		):
+			self.assertEqual(setup.add_sample_data(), {"sample_data": "creating"})
+		add.assert_called_once()
+
+	def test_add_does_nothing_while_sample_data_is_in_or_coming(self):
+		for state in ("ready", "creating"):
+			with (
+				patch.object(status, "get_demo_data_state", return_value=state),
+				patch.object(status, "add_demo_data") as add,
+			):
+				self.assertEqual(setup.add_sample_data(), {"sample_data": state})
+			add.assert_not_called()
+
+	def test_add_needs_a_system_manager(self):
+		make_user(SALES_USER, "Sales User")
+		frappe.set_user(SALES_USER)
+		try:
+			self.assertRaises(frappe.PermissionError, setup.add_sample_data)
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_status_has_the_sample_data_state_and_counts(self):
+		with patch("crm.api.setup.overview.get_demo_data_state", return_value="failed"):
+			state = setup.get_setup_status()
+		self.assertEqual(state["sample_data"], "failed")
+		self.assertEqual(set(state["sample_records"]), {"leads", "deals"})
+
+	def test_the_answer_is_a_step_that_is_never_left(self):
+		state = setup.set_step("sample_data", "done")
+		self.assertEqual(SetupProgress().steps["sample_data"], "done")
+		self.assertNotIn("sample_data", state["setup_left"])
+
+	def test_sample_users_are_not_the_team(self):
+		from crm.api.setup import overview, progress
+
+		frappe.db.delete("CRM Invitation", {"status": "Pending"})
+		User = frappe.qb.DocType("User")
+		frappe.qb.update(User).set(User.enabled, 0).where(User.name.notin(["Administrator", "Guest"])).run()
+		make_user(SELLER, "Sales User")
+		make_user(OTHER_SELLER, "Sales User")
+		sellers = frappe.get_all("User", filters={"email": ["in", [SELLER, OTHER_SELLER]]}, pluck="name")
+		frappe.db.set_value("User", {"name": ["in", sellers]}, "enabled", 1)
+		self.assertTrue(progress.has_team())
+
+		sample_user = frappe.db.get_value("User", {"email": SELLER})
+		with (
+			patch("crm.demo.users.demo_user_ids", return_value={SELLER: sample_user}),
+			patch.object(overview, "demo_user_ids", return_value={SELLER: sample_user}),
+		):
+			self.assertNotIn(sample_user, [user.name for user in overview.get_users()])
+			self.assertFalse(progress.has_team())
 
 
 class TestFlowSetupGate(IntegrationTestCase):
@@ -330,6 +393,8 @@ class TestSetupStatus(IntegrationTestCase):
 			"unowned_leads": int,
 			"deal_stages": list,
 			"currency": (str, type(None)),
+			"sample_data": str,
+			"sample_records": dict,
 		}
 		self.assertEqual(set(state), set(expected))
 		for key, kind in expected.items():

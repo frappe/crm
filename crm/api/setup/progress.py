@@ -10,7 +10,7 @@ from frappe.utils.telemetry import capture
 from crm.api.me import CRM_ALLOWED_ROLES
 
 SetupMode = Literal["flow", "guided"]
-Step = Literal["website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
+Step = Literal["sample_data", "website", "channels", "email", "form", "import", "team", "owners", "pipeline"]
 # off: a lead channel the Channels step did not pick, so it is not a to-do
 StepStatus = Literal["done", "skipped", "off"]
 
@@ -56,8 +56,8 @@ class SetupProgress:
 		"""The steps still to do: those with no status while setup is pending or on the Flow path (setup
 		skipped from the welcome ends with every step unanswered), and the email, web form and team
 		steps the user put off until their records exist. A lead channel counts once Channels
-		is answered. A skipped import or website is an answer, not a to-do. Ready's next steps
-		(OPTIONAL_STEPS) are never left."""
+		is answered. A skipped import or website is an answer, not a to-do. Sample data and Ready's
+		next steps (OPTIONAL_STEPS) are never left."""
 		left = []
 		keeps_unanswered = not self.completed or self.mode == "flow"
 		for step in get_args(Step):
@@ -136,7 +136,9 @@ def has_web_form() -> bool:
 
 
 def has_team() -> bool:
-	"""Someone is invited, or a second enabled user has a CRM role."""
+	"""Someone is invited, or a second enabled user has a CRM role. Sample data's users are no team."""
+	from crm.demo.users import demo_user_ids
+
 	if frappe.db.exists("CRM Invitation", {"status": "Pending"}):
 		return True
 	user = frappe.qb.DocType("User")
@@ -149,7 +151,7 @@ def has_team() -> bool:
 		.distinct()
 		.where(has_role.role.isin(CRM_ALLOWED_ROLES))
 		.where(user.enabled == 1)
-		.where(user.name.notin(["Administrator", "Guest"]))
+		.where(user.name.notin(["Administrator", "Guest", *demo_user_ids().values()]))
 		.limit(2)
 		.run(pluck=True)
 	)
@@ -159,5 +161,5 @@ def has_team() -> bool:
 # a put-off step that is done another way (in Settings, say) is no longer left
 DONE_ELSEWHERE = {"email": has_inbox, "form": has_web_form, "team": has_team}
 BRANCHES = ("email", "form", "import")
-# offered from Ready as a next step (an `extra` piece in steps.js), not a setup to-do
-OPTIONAL_STEPS = ("pipeline",)
+# never a setup to-do: the sample data answer, and Ready's next steps (an `extra` piece in steps.js)
+OPTIONAL_STEPS = ("sample_data", "pipeline")

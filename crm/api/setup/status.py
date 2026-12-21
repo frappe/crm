@@ -5,6 +5,7 @@ from crm.api.setup.entry import is_flow_setup_eligible
 from crm.api.setup.overview import get_overview
 from crm.api.setup.progress import SetupMode, SetupProgress, Step, StepStatus
 from crm.api.setup.website import get_suggested_website
+from crm.demo.data import add_demo_data, get_demo_data_state
 
 
 @frappe.whitelist(methods=["GET"])
@@ -18,8 +19,10 @@ def get_setup_status() -> dict:
 	email_accounts, forms (name, title, route, doc_type, published), users (name, full_name, role), invitations (pending: name, email, role,
 	lead_owner_rule: the rule the invitee joins on accepting),
 	lead_owner_rules (name, rule, disabled, users), unowned_leads (open leads with no owner),
-	deal_stages (name, type, color, deals: every deal status in order, Won and Lost last) and
-	currency (null until set). Lists hold at most 50 rows; deal_stages 52. Needs System Manager.
+	deal_stages (name, type, color, deals: every deal status in order, Won and Lost last),
+	currency (null until set), sample_data (none, creating, ready or failed) and sample_records
+	(leads, deals: the sample ones still in the CRM). Lists hold at most 50 rows; deal_stages 52.
+	Sample data's users are not in users. Needs System Manager.
 	"""
 	frappe.only_for("System Manager")
 	return {
@@ -66,7 +69,7 @@ def reopen_welcome() -> dict:
 def set_step(step: Step, status: StepStatus) -> dict:
 	"""Mark a setup step done or skipped; returns the setup state.
 
-	step: website, channels, email, form, import, team, owners or pipeline.
+	step: sample_data, website, channels, email, form, import, team, owners or pipeline.
 	status: done, skipped (put off), or off (a lead channel not picked).
 	"""
 	frappe.only_for("System Manager")
@@ -91,3 +94,20 @@ def complete_setup(skip: bool = False) -> dict:
 		progress.start("flow", None)
 	progress.complete(skipped=skip)
 	return progress.as_dict()
+
+
+@frappe.whitelist(methods=["POST"])
+def add_sample_data() -> dict:
+	"""Add sample leads and deals in the background; returns {"sample_data": state}.
+
+	state is "creating" while the job runs, then crm_demo_data_ready or crm_demo_data_failed is
+	published to the user; "ready" when sample data is in already. Works again after a removal
+	(crm.api.settings.discard_demo_data) or a failed run. It makes 3 sample users, 12 leads,
+	7 deals and their notes, tasks and calls, in about 10 seconds. Needs System Manager.
+	"""
+	frappe.only_for("System Manager")
+	state = get_demo_data_state()
+	if state in ("ready", "creating"):
+		return {"sample_data": state}
+	add_demo_data()
+	return {"sample_data": "creating"}
