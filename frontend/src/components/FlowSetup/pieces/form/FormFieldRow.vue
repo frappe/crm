@@ -35,7 +35,7 @@
       :aria-label="__('Label')"
       @update:model-value="emit('change', { label: $event })"
     />
-    <div class="w-28 shrink-0 sm:w-36">
+    <div class="w-24 shrink-0 sm:w-36">
       <!-- a field made by a failed publish keeps its type for the retry -->
       <Select
         v-if="row.isNew"
