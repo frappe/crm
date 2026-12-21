@@ -64,3 +64,30 @@ const HTML_ESCAPES = {
 function escapeHtml(text) {
   return text.replace(/[&"'<>]/g, (character) => HTML_ESCAPES[character])
 }
+
+const LINK_LATER_KEY = 'crm-flow-setup-form-link-later'
+
+/* "Keep my form, link it later": Ready's Still to do names the step "Link your website form". */
+export function isLinkLater() {
+  try {
+    return localStorage.getItem(LINK_LATER_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function rememberLinkLater() {
+  try {
+    localStorage.setItem(LINK_LATER_KEY, '1')
+  } catch (error) {
+    console.warn('Could not keep the link-later choice', error)
+  }
+}
+
+export function forgetLinkLater() {
+  try {
+    localStorage.removeItem(LINK_LATER_KEY)
+  } catch {
+    // nothing kept
+  }
+}

@@ -103,4 +103,53 @@ describe('spreadsheet piece', () => {
       { name: 'Nina Patel', source: 'form' },
     ])
   })
+
+  describe("offered for a form's past entries", () => {
+    function mount(steps) {
+      const setup = {
+        state: reactive({
+          busy: false,
+          open: { key: 'import', change: false, offer: 'past_entries' },
+          steps,
+        }),
+        setupPreview: reactive({ leads: [] }),
+        say: vi.fn(),
+        finishPiece: vi.fn(),
+        skipPiece: vi.fn(),
+        cancelChange: vi.fn(),
+      }
+      const root = document.createElement('div')
+      app = createApp(ImportPiece)
+      app.config.globalProperties.__ = (text) => text
+      app.provide('flowSetup', setup)
+      app.mount(root)
+      return { setup, root }
+    }
+    const notNow = (root) => root.querySelector('button[label="Not now"]')
+
+    it("asks for the form's export, with Not now", () => {
+      const { root } = mount({ import: 'off' })
+      expect(root.textContent).toContain("Drop your form's export here")
+      expect(notNow(root)).not.toBeNull()
+      expect(root.querySelector('button[label="No sheet now"]')).toBeNull()
+    })
+
+    it('Not now leaves a sheet not picked as a channel off', () => {
+      const { setup, root } = mount({ import: 'off' })
+      notNow(root).click()
+      expect(setup.say).toHaveBeenCalledWith('me', 'Not now')
+      expect(setup.finishPiece).toHaveBeenCalledWith('import', {
+        status: 'off',
+      })
+    })
+
+    it('Not now puts off a sheet picked as a channel', () => {
+      const { setup, root } = mount({})
+      notNow(root).click()
+      expect(setup.skipPiece).toHaveBeenCalledWith(
+        'import',
+        'No spreadsheet for now',
+      )
+    })
+  })
 })

@@ -9,7 +9,7 @@ import {
   isSubStep,
 } from './steps'
 import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
-import { forgetPublished } from './pieces/form/savedForm'
+import { forgetLinkLater, forgetPublished } from './pieces/form/savedForm'
 
 /*
  * Flow plays a save in the live preview before its result line comes in (ms
@@ -113,11 +113,15 @@ export function createFlowSetup({
     state.messages.push({ id: ++lastId, kind, text, section, piece })
   }
 
-  function openPiece(key, { lines, change = false, resume = null } = {}) {
+  /* `offer` opens the piece for one reason another piece gave, such as a form's past entries for the sheet. */
+  function openPiece(
+    key,
+    { lines, change = false, resume = null, offer = null } = {},
+  ) {
     const section = getPiece(key).section
     for (const text of lines ?? getPiece(key).ask())
       add('flow', text, section, key)
-    state.open = { key, change, resume, prefill: null, path: null }
+    state.open = { key, change, resume, prefill: null, path: null, offer }
     setupPreview.region = getPiece(key).region?.(state.steps) ?? key
   }
 
@@ -125,7 +129,10 @@ export function createFlowSetup({
   function enterChat({ greet }) {
     state.phase = 'chat'
     // a new run: a form an earlier run published is one the site had before
-    if (greet) forgetPublished()
+    if (greet) {
+      forgetPublished()
+      forgetLinkLater()
+    }
     for (const section of SECTIONS) {
       const asked = state.steps[section.piece] !== NOT_ASKED
       if (asked && isSectionDone(section.key, state.steps))
@@ -196,11 +203,20 @@ export function createFlowSetup({
    * A piece is saved or skipped. `steps` marks other steps too, such as the
    * branches Channels did not pick; `queue` opens these pieces next. With
    * `applying` (what Flow is doing, such as "Setting your brand"), the save
-   * plays in the live preview before the line comes in.
+   * plays in the live preview before the line comes in. `next` is what Flow
+   * says after the line ({ lines }), and the piece it opens with an `offer`
+   * ({ key, offer }) in place of the next one.
    */
   async function finishPiece(
     key,
-    { line, status: pieceStatus = 'done', steps = {}, queue, applying } = {},
+    {
+      line,
+      status: pieceStatus = 'done',
+      steps = {},
+      queue,
+      applying,
+      next,
+    } = {},
   ) {
     if (state.busy || state.open?.key !== key) return false
     state.busy = true
@@ -218,8 +234,14 @@ export function createFlowSetup({
     status.reload()
     if (line) await sayDone(line, { applying })
     if (queue)
-      state.queue = queue.filter((next) => state.steps[next] !== 'done')
-    else state.queue = state.queue.filter((next) => next !== key)
+      state.queue = queue.filter((queued) => state.steps[queued] !== 'done')
+    else state.queue = state.queue.filter((queued) => queued !== key)
+    if (next?.key) {
+      const { lines, offer } = next
+      openPiece(next.key, { lines, offer, change, resume })
+      return true
+    }
+    for (const text of next?.lines ?? []) say('flow', text)
     openAfter(change ? resume : null)
     return true
   }

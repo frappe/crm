@@ -26,8 +26,11 @@ vi.mock('frappe-ui', () => ({
 
 const { APPLY_TIMES, createFlowSetup, getGuidedStep, reopenWelcome } =
   await import('@/components/FlowSetup/flowSetup')
-const { getNextPieceKey, getSection } = await import(
+const { getNextPieceKey, getPiece, getSection } = await import(
   '@/components/FlowSetup/steps'
+)
+const { rememberLinkLater } = await import(
+  '@/components/FlowSetup/pieces/form/savedForm'
 )
 
 // each test's watchers live in its own scope, stopped after it
@@ -134,6 +137,43 @@ describe('Flow setup steps', () => {
     await setup.finishPiece('import')
     expect(setup.state.open.key).toBe('team')
     expect(setup.isDone('leads')).toBe(true)
+  })
+
+  it("opens a piece with an offer after a piece's line, then carries on", async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'off' },
+    })
+    setup.state.queue = ['form']
+    await setup.finishPiece('form', {
+      status: 'skipped',
+      line: 'Using your own form · link it later',
+      next: { key: 'import', offer: 'past_entries', lines: ['Past entries?'] },
+    })
+    expect(setup.state.open).toMatchObject({
+      key: 'import',
+      offer: 'past_entries',
+      change: false,
+    })
+    expect(flowLines(setup).at(-1)).toBe('Past entries?')
+    expect(setup.state.queue).toEqual([])
+
+    await setup.finishPiece('import', { status: 'off' })
+    expect(setup.state.open.key).toBe('team')
+    expect(setup.state.open.offer).toBeNull()
+  })
+
+  it("says a piece's next lines, then opens the next piece", async () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'off' },
+    })
+    await setup.finishPiece('form', {
+      status: 'skipped',
+      next: { lines: ['It waits in Still to do.'] },
+    })
+    expect(flowLines(setup)).toContain('It waits in Still to do.')
+    expect(setup.state.open.key).toBe('import')
   })
 
   it('reopens a done piece on Change and comes back after', async () => {
@@ -570,6 +610,15 @@ describe('Ready', () => {
       (key) => [key, 'done'],
     ),
   )
+
+  it('names a form kept for later as linking it, and a new run forgets it', async () => {
+    expect(getPiece('form').todo()).toBe('Put a form on your website')
+    rememberLinkLater()
+    expect(getPiece('form').todo()).toBe('Link your website form')
+    const { setup } = start()
+    await setup.startWithFlow()
+    expect(getPiece('form').todo()).toBe('Put a form on your website')
+  })
 
   it('goes back to Ready, set aside by a Change made from it', () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })

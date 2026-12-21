@@ -45,7 +45,14 @@
           @click="chooseFile"
         />
         <Button
-          v-if="state.open?.change"
+          v-if="isOffer"
+          variant="ghost"
+          :label="__('Not now')"
+          :disabled="isWorking"
+          @click="notNow"
+        />
+        <Button
+          v-else-if="state.open?.change"
           variant="ghost"
           :label="__('Keep it as it was')"
           :disabled="isWorking"
@@ -152,6 +159,8 @@ const UNOFFERED_FIELDS = ['naming_series', 'lead_name']
 
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
+// opened by the form step for the past entries of the site's own form
+const isOffer = state.open?.offer === 'past_entries'
 const { getFields, meta } = getMeta('CRM Lead')
 const upload = useSheetUpload()
 const sheet = useSheetImport()
@@ -187,7 +196,9 @@ const pickLine = computed(() => {
   const name = upload.fileName.value
   if (stage.value === 'uploading') return __('Uploading {0}', [name])
   if (stage.value === 'reading') return __('Reading {0}', [name])
-  return __('Drop a CSV or Excel file anywhere here')
+  return isOffer
+    ? __("Drop your form's export here (.csv, .xlsx)")
+    : __('Drop a CSV or Excel file anywhere here')
 })
 const importLabel = computed(() =>
   plural(rows.value, __('Import 1 lead'), __('Import {0} leads', [rows.value])),
@@ -299,6 +310,14 @@ function anotherFile() {
 function skip() {
   reset()
   setup.skipPiece('import', __('No spreadsheet for now'))
+}
+
+/* A sheet not picked as a channel stays off; one picked is put off. */
+function notNow() {
+  if (state.steps.import !== 'off') return skip()
+  reset()
+  setup.say('me', __('Not now'))
+  setup.finishPiece('import', { status: 'off' })
 }
 
 function reset() {

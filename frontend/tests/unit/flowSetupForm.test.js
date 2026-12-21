@@ -28,6 +28,14 @@ vi.mock('frappe-ui', () => ({
   },
   toast: { error: vi.fn() },
   Button: stub('button'),
+  ItemListRow: {
+    inheritAttrs: false,
+    setup:
+      (_, { attrs, slots }) =>
+      () =>
+        h('button', attrs, slots.default?.()),
+  },
+  Skeleton: stub('div'),
   Checkbox: stub('div'),
   LoadingIndicator: stub('div'),
   Select: stub('div'),
@@ -85,8 +93,14 @@ const { setColumns } = await import('@/components/FormEditor/formLayout')
 const { FormPublisher } = await import(
   '@/components/FlowSetup/pieces/form/formPublisher'
 )
-const { getFormLinks, getFormToOpen, rememberPublished, forgetPublished } =
-  await import('@/components/FlowSetup/pieces/form/savedForm')
+const {
+  forgetLinkLater,
+  forgetPublished,
+  getFormLinks,
+  getFormToOpen,
+  isLinkLater,
+  rememberPublished,
+} = await import('@/components/FlowSetup/pieces/form/savedForm')
 const { default: FormPiece } = await import(
   '@/components/FlowSetup/pieces/FormPiece.vue'
 )
@@ -597,11 +611,13 @@ describe('web form piece', () => {
   let root
   let setup
 
-  function mountPiece({ status, change = false }) {
+  function mountPiece({ status, change = false, steps = {} }) {
     setup = {
       status,
-      state: reactive({ busy: false, open: { key: 'form', change } }),
+      state: reactive({ busy: false, open: { key: 'form', change }, steps }),
       setupPreview: reactive({ brand: {}, form: {} }),
+      say: vi.fn(),
+      finishPiece: vi.fn(() => Promise.resolve(true)),
       skipPiece: vi.fn(),
       cancelChange: vi.fn(),
     }
@@ -628,7 +644,7 @@ describe('web form piece', () => {
     const status = reactive({ data: { forms: [] }, fetched: false })
     await mountPiece({ status })
     expect(labels()).toEqual([])
-    expect(root.textContent).toContain('Loading fields')
+    expect(root.querySelector('[role="status"]')).not.toBeNull()
     expect(button('Undo edits')).toBeNull()
 
     status.data = {
@@ -731,6 +747,130 @@ describe('web form piece', () => {
       'Job Title',
     ])
     expect(setup.setupPreview.form.sections[0].columns).toHaveLength(2)
+  })
+
+  describe('asking whether the site has a form', () => {
+    const NO_FORMS = () => reactive({ data: { forms: [] }, fetched: true })
+    const rows = () =>
+      [...root.querySelectorAll('button[type="button"]')].map((row) =>
+        row.textContent.trim(),
+      )
+    const row = (label) =>
+      [...root.querySelectorAll('button[type="button"]')].find(
+        (entry) => entry.textContent.trim() === label,
+      )
+    const said = () => setup.say.mock.calls
+
+    afterEach(() => forgetLinkLater())
+
+    it('asks first when setup has made no form, with Skip and no solid button', async () => {
+      await mountPiece({ status: NO_FORMS() })
+      expect(said()).toEqual([
+        ['flow', 'Do you already have a contact form on your website?'],
+      ])
+      expect(rows()).toEqual(['No, make one here', 'Yes, my site has one'])
+      expect(button('Skip the form')).not.toBeNull()
+      expect(root.querySelector('button[variant="solid"]')).toBeNull()
+      expect(labels()).toEqual([])
+    })
+
+    it('No opens the fields of a fresh form', async () => {
+      await mountPiece({ status: NO_FORMS() })
+      row('No, make one here').click()
+      await nextTick()
+      expect(said().at(-1)).toEqual(['me', 'No, make one here'])
+      expect(labels()[0]).toBe('First Name')
+      expect(button('Publish form')).not.toBeNull()
+    })
+
+    it('Yes offers a fresh form or keeping the own one, with no Skip', async () => {
+      await mountPiece({ status: NO_FORMS() })
+      row('Yes, my site has one').click()
+      await nextTick()
+      expect(said().at(-2)).toEqual(['me', 'Yes, my site has one'])
+      expect(said().at(-1)[1]).toContain("don't reach the CRM")
+      expect(rows()).toEqual([
+        'Make a fresh form',
+        'Keep my form, link it later',
+      ])
+      expect(button('Skip the form')).toBeNull()
+
+      row('Make a fresh form').click()
+      await nextTick()
+      expect(labels()[0]).toBe('First Name')
+    })
+
+    it('link it later puts the step off and offers the sheet for past entries', async () => {
+      await mountPiece({ status: NO_FORMS(), steps: { import: 'off' } })
+      row('Yes, my site has one').click()
+      await nextTick()
+      row('Keep my form, link it later').click()
+      await nextTick()
+      const [key, options] = setup.finishPiece.mock.calls[0]
+      expect(key).toBe('form')
+      expect(options).toMatchObject({
+        status: 'skipped',
+        line: 'Using your own form · link it later',
+        next: { key: 'import', offer: 'past_entries' },
+      })
+      expect(options.next.lines[0]).toContain('past entries')
+      expect(isLinkLater()).toBe(true)
+    })
+
+    it('link it later with a sheet already imported only says where the step waits', async () => {
+      await mountPiece({ status: NO_FORMS(), steps: { import: 'done' } })
+      row('Yes, my site has one').click()
+      await nextTick()
+      row('Keep my form, link it later').click()
+      await nextTick()
+      const { next } = setup.finishPiece.mock.calls[0][1]
+      expect(next.key).toBeUndefined()
+      expect(next.lines[0]).toContain('Still to do')
+    })
+
+    it('a failed save forgets the link-later choice', async () => {
+      await mountPiece({ status: NO_FORMS() })
+      setup.finishPiece.mockResolvedValueOnce(false)
+      row('Yes, my site has one').click()
+      await nextTick()
+      row('Keep my form, link it later').click()
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(isLinkLater()).toBe(false)
+    })
+
+    it('a Change with no saved form asks again, with Keep it as it was', async () => {
+      await mountPiece({ status: NO_FORMS(), change: true })
+      expect(rows()).toEqual(['No, make one here', 'Yes, my site has one'])
+      expect(button('Keep it as it was')).not.toBeNull()
+      row('Yes, my site has one').click()
+      await nextTick()
+      expect(button('Keep it as it was')).not.toBeNull()
+    })
+
+    it("Flow's fill goes straight to the fields", async () => {
+      await mountPiece({ status: NO_FORMS() })
+      setup.state.open = {
+        ...setup.state.open,
+        prefill: { title: 'Talk to us' },
+      }
+      await nextTick()
+      expect(rows()).toEqual([])
+      expect(labels()[0]).toBe('First Name')
+    })
+
+    it('a saved form opens its fields, not the question', async () => {
+      const status = reactive({
+        data: {
+          forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 0 }],
+        },
+        fetched: true,
+      })
+      await mountPiece({ status })
+      config().data = SAVED
+      await nextTick()
+      expect(said()).toEqual([])
+      expect(labels()[0]).toBe('Work email')
+    })
   })
 
   describe('with a live form already on the site', () => {

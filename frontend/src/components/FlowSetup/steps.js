@@ -1,4 +1,5 @@
 import { definePiece } from './pieceLoader'
+import { isLinkLater } from './pieces/form/savedForm'
 
 /*
  * The Flow-led setup's pieces, in the order CRM opens them. `key` is the step key
@@ -69,13 +70,18 @@ export const PIECES = [
     branch: true,
     label: () => __('Website form'),
     short: () => __('Form'),
-    todo: () => __('Put a form on your website'),
+    // kept a form of the site's own: linking it is what is left
+    todo: () =>
+      isLinkLater()
+        ? __('Link your website form')
+        : __('Put a form on your website'),
+    // the first frame is the question: does the site have a form already?
     component: definePiece(() => import('./pieces/FormPiece.vue'), {
-      height: 490,
+      height: 140,
     }),
     ask: () => [
       __(
-        'Website form: a contact form whose entries land as leads. Pick its fields.',
+        'Website form: a contact form on your site whose entries land in the CRM as leads.',
       ),
     ],
     back: () => __('Back to your web form.'),

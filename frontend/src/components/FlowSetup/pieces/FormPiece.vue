@@ -14,6 +14,8 @@
     @update="publish"
     @undo="reset"
   />
+  <PieceLoading v-else-if="!stage" :height="140" />
+  <FormAskStage v-else-if="stage === 'ask'" @fresh="stage = 'fields'" />
   <div v-else class="pt-2.5">
     <div class="flex min-h-10 items-center gap-3">
       <TextInput
@@ -83,7 +85,7 @@
         variant="ghost"
         :label="__('Skip the form')"
         :disabled="isWorking"
-        @click="setup.skipPiece('form', __('Web form skipped for now'))"
+        @click="skip"
       />
       <Button
         variant="ghost"
@@ -109,11 +111,14 @@
 
 <script setup>
 import PieceActions from './PieceActions.vue'
+import PieceLoading from './PieceLoading.vue'
+import FormAskStage from './form/FormAskStage.vue'
 import FormEmbedStage from './form/FormEmbedStage.vue'
 import FormOutline from './form/FormOutline.vue'
 import FormEditorDialog from '../../FormEditor/FormEditorDialog.vue'
 import { FormPublisher } from './form/formPublisher'
 import {
+  forgetLinkLater,
   forgetPublished,
   getFormLinks,
   getFormToOpen,
@@ -167,6 +172,8 @@ const isLive = ref(false)
 const isEditorOpen = ref(false)
 const previewSite = ref('')
 const addedKey = ref('')
+// '' until the saved form is known; ask: does the site have a form? fields: the form's fields
+const stage = ref('')
 let publisher = null
 let pendingPrefill = null
 
@@ -214,6 +221,8 @@ watch(
   (isFresh) => {
     if (!isFresh || savedForm.value !== undefined) return
     savedForm.value = getFormToOpen(setup.status.data?.forms)
+    // a saved form, or a fill from Flow, goes straight to the fields
+    stage.value = savedForm.value || pendingPrefill ? 'fields' : 'ask'
     if (savedForm.value) loadConfig()
   },
   { immediate: true },
@@ -285,6 +294,7 @@ watch(
   (prefill) => {
     if (!prefill) return
     pendingPrefill = prefill
+    if (stage.value) stage.value = 'fields'
     applyPending()
   },
   { immediate: true },
@@ -328,6 +338,7 @@ async function publish() {
     if (isChange && isUpdate && !published.value)
       return setup.finishPiece('form', { line, applying })
     if (!isChange) rememberPublished(publisher.name)
+    forgetLinkLater()
     await setup.sayDone(line, { applying })
     published.value = result
   } catch (error) {
@@ -378,6 +389,11 @@ async function place({ kind, domains }) {
       : __('Embed code ready · no sites allowed yet')
   }
   if (await setup.finishPiece('form', { line })) forgetPublished()
+}
+
+function skip() {
+  forgetLinkLater()
+  setup.skipPiece('form', __('Web form skipped for now'))
 }
 
 function showError(error) {
