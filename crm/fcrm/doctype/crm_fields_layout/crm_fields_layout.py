@@ -8,6 +8,8 @@ from frappe.model.document import Document
 
 from crm.api.deprecation import moved_to
 from crm.api.record import ui
+from crm.form_layout.app_layout import check_part
+from crm.form_layout.site_layout import PARTS
 
 
 class CRMFieldsLayout(Document):
@@ -21,10 +23,13 @@ class CRMFieldsLayout(Document):
 
 		dt: DF.Link | None
 		layout: DF.Code | None
-		type: DF.Literal["Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields"]
+		type: DF.Literal[
+			"Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields", "Inbox Panel"
+		]
 	# end: auto-generated types
 
-	pass
+	def validate(self):
+		check_part(self.dt, PARTS[self.type])
 
 
 # released frontends read these layouts with POST

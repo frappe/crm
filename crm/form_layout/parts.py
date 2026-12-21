@@ -4,6 +4,7 @@ import json
 
 import frappe
 
+from crm.form_layout.app_layout import has_part
 from crm.form_layout.design import get_layout_store, get_shipped
 from crm.form_layout.fields import get_docfields
 from crm.form_layout.store import STORED_TYPES, FormLayoutStore
@@ -21,7 +22,7 @@ def get_parts(doctype: str, mode: str = "Customize") -> dict:
 		changed = get_changed_layouts(doctype, [table["doctype"] for table in tables])
 	for table in tables:
 		table["changed"] = (table["doctype"], "Grid Row") in changed
-	own = [part for part in STORED_TYPES if part != "Grid Row" and (doctype, part) in changed]
+	own = [part for part in get_own_parts(doctype) if (doctype, part) in changed]
 	parts = {"doctype": doctype, "tables": tables, "changed": own}
 	if mode == "Design":
 		add_shipped(doctype, parts)
@@ -30,9 +31,14 @@ def get_parts(doctype: str, mode: str = "Customize") -> dict:
 
 def add_shipped(doctype: str, parts: dict):
 	"""Design: which app's layouts.json ships each part (its title), or None."""
-	parts["shipped"] = {part: get_shipped(doctype, part) for part in STORED_TYPES if part != "Grid Row"}
+	parts["shipped"] = {part: get_shipped(doctype, part) for part in get_own_parts(doctype)}
 	for table in parts["tables"]:
 		table["shipped"] = get_shipped(table["doctype"], "Grid Row")
+
+
+def get_own_parts(doctype: str) -> list[str]:
+	"""The doctype's own parts: every part but Grid Row (a child doctype's), and Inbox Panel only on a lead or a deal."""
+	return [part for part in STORED_TYPES if part != "Grid Row" and has_part(doctype, part)]
 
 
 def get_tables(doctype: str, mode: str = "Customize") -> list[dict]:

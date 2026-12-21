@@ -6,6 +6,7 @@ from frappe.utils import escape_html
 
 from crm.form_layout import fields as form_fields
 from crm.form_layout import rename
+from crm.form_layout.app_layout import check_part
 from crm.form_layout.design import (
 	AppLayoutStore,
 	check_no_site_custom_fields,
@@ -20,7 +21,7 @@ from crm.page_scripts import save as script_save
 from crm.page_scripts.check import ScriptCheck
 from crm.page_scripts.rows import ScriptRows
 
-Part = Literal["Details", "Side Panel", "Quick Entry", "Required Fields", "Grid Row"]
+Part = Literal["Details", "Side Panel", "Quick Entry", "Required Fields", "Grid Row", "Inbox Panel"]
 
 
 @frappe.whitelist(methods=["GET"])
@@ -35,7 +36,8 @@ def get_form_layout(
 	"""Return a doctype's layout of one part and the fields it can place.
 
 	Returns doctype, part, is_submittable (the record, a row's parent record, can be submitted),
-	is_default, can_change_fields (false on a core doctype such as User: only the layout saves), tabs ([{name, label}], none for Side Panel),
+	is_default, can_change_fields (false on a core doctype such as User: only the layout saves), tabs ([{name, label}], none for
+	Side Panel and Inbox Panel),
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
 	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
@@ -52,7 +54,9 @@ def get_form_layout(
 	site Custom Field or Property Setter), plus site_layout: true when this site keeps its own layout of
 	the part, so its records do not show the app's. A custom doctype's layout is this site's in both modes.
 	doctype: the DocType whose layout to return; for "Grid Row", the table's child DocType.
-	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
+	part: "Details" (the record page's Details tab), "Side Panel", "Quick Entry", "Required Fields", "Grid Row"
+		or "Inbox Panel" (the Inbox's details panel of a CRM Lead or CRM Deal; until saved, its Side Panel's
+		field sections).
 	default: whether to return the layout Reset puts back (the one CRM ships, else the page's fallback) instead of the saved one.
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype; its read permission is checked.
 	mode: "Customize" (this site's layout and fields) or "Design" (the DocType's own, as its app ships them).
@@ -72,7 +76,8 @@ def get_layout_parts(doctype: str, mode: Mode = "Customize") -> dict:
 	Returns doctype, changed and tables ([{fieldname, label, doctype, placed_in, used_by, changed}]): each
 	Table field, with its child doctype, the parts that place it ("Details", "Quick Entry") and the other
 	DocTypes whose tables use the same child doctype, so share its "Grid Row" layout.
-	changed: the doctype's own parts ("Details", "Side Panel", "Quick Entry", "Required Fields") whose
+	changed: the doctype's own parts ("Details", "Side Panel", "Quick Entry", "Required Fields", and "Inbox Panel"
+	on CRM Lead and CRM Deal) whose
 	layout this site changed, so Reset puts back another one; a table's changed says the same of its
 	"Grid Row" layout. In Design changed is always empty: the app's file is the layout.
 	In Design also shipped: {part: app title or null} for the doctype's own parts, the app whose
@@ -105,7 +110,8 @@ def save_form_layout(
 	"crm/crm_pages/doctypes/crm_deal/layouts.json"] (none on a custom doctype). New fields are made first, as Custom Fields (on a custom
 	doctype and in Design, as rows of the DocType); sections name them by their `key`. A core doctype takes no fields.
 	doctype: the DocType whose layout to save; for "Grid Row", the table's child DocType.
-	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
+	part: "Details", "Side Panel", "Quick Entry", "Required Fields", "Grid Row" or "Inbox Panel" (CRM Lead and
+		CRM Deal only).
 	sections: the part's sections, as get_form_layout returns them; leave out to keep the layout.
 		Each section's tab names the tab it is on.
 	tabs: the part's tabs in order, [{name, label}], as get_form_layout returns them; a tab with no
@@ -159,7 +165,8 @@ def reset_form_layout(
 	Design mode has no reset on a standard doctype (the app's file is the layout); a custom doctype's
 	layout is this site's, so it resets in both modes.
 	doctype: the DocType whose layout to reset; for "Grid Row", the table's child DocType.
-	part: "Details", "Side Panel", "Quick Entry", "Required Fields" or "Grid Row".
+	part: "Details", "Side Panel", "Quick Entry", "Required Fields", "Grid Row" or "Inbox Panel" (CRM Lead and
+		CRM Deal only).
 	parent_doctype: for "Grid Row", a DocType whose table uses doctype.
 	mode: "Customize" or "Design".
 	"""
@@ -356,9 +363,11 @@ def delete_script(name: str) -> dict:
 
 
 def check_layout_doctype(doctype: str, part: str, parent_doctype: str | None):
-	"""A "Grid Row" part names the page doctype whose table holds `doctype`; no other part does."""
+	"""A "Grid Row" part names the page doctype whose table holds `doctype`; no other part does. Only a
+	lead and a deal have an "Inbox Panel"."""
 	if (part == "Grid Row") != bool(parent_doctype):
 		frappe.throw(_('Give parent_doctype for a "Grid Row" part, and only for it.'), frappe.ValidationError)
+	check_part(doctype, part)
 	context.check_page_doctype(doctype, parent_doctype)
 
 

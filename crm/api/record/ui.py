@@ -3,9 +3,10 @@ from frappe import _
 from frappe.core.api.file import get_max_file_size
 
 from crm.api.record import connections, fields_layout
-from crm.api.record.fields_layout import LayoutType
+from crm.api.record.fields_layout import LayoutType, PanelPart
 from crm.api.record.link_titles import get_record_link_titles
 from crm.api.record.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
+from crm.form_layout.app_layout import check_part
 from crm.page_scripts import user_layout
 
 
@@ -124,7 +125,8 @@ def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None
 	mask) comes with masked and read_only, and its value arrives as a placeholder such as
 	XXXXXXXX. With no saved layout the doctype's default one is used.
 	doctype: the DocType whose layout to return.
-	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row" or "Required Fields".
+	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields" or "Inbox Panel" (CRM Lead
+		and CRM Deal; until saved, the Side Panel's field sections).
 	parent_doctype: the parent DocType when doctype is a child table, for its permissions.
 	"""
 	return fields_layout.get_fields_layout(doctype, type, parent_doctype)
@@ -132,15 +134,18 @@ def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None
 
 @frappe.whitelist(methods=["GET"])
 @frappe.read_only()
-def get_sidepanel_sections(doctype: str) -> list[dict]:
+def get_sidepanel_sections(doctype: str, part: PanelPart = "Side Panel") -> list[dict]:
 	"""Return the sections of a doctype's Side Panel layout, with their fields.
 
 	Each section has name, label and columns; each column has fields with the DocField's own
 	keys, read_only or hidden set by the user's permission levels, and masked with read_only on
 	a field whose value the server masks for the user.
 	doctype: the DocType whose side panel to return.
+	part: "Side Panel" (the record page's) or "Inbox Panel" (the Inbox's details panel of a CRM Lead or
+		CRM Deal: its own layout once saved, else the Side Panel's field sections).
 	"""
-	return fields_layout.get_sidepanel_sections(doctype)
+	check_part(doctype, part)
+	return fields_layout.get_sidepanel_sections(doctype, part)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -149,9 +154,10 @@ def save_fields_layout(doctype: str, type: LayoutType, layout: list[dict]) -> li
 
 	Needs write on CRM Fields Layout.
 	doctype: the DocType whose layout to save.
-	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row" or "Required Fields".
+	type: "Quick Entry", "Side Panel", "Data Fields", "Grid Row", "Required Fields" or "Inbox Panel" (CRM Lead
+		and CRM Deal).
 	layout: the tabs, each with name and sections, as get_fields_layout returns them, with
-	fieldnames in place of fields; a Side Panel layout is its list of sections.
+	fieldnames in place of fields; a Side Panel or Inbox Panel layout is its list of sections.
 	"""
 	return fields_layout.save_fields_layout(doctype, type, layout)
 
