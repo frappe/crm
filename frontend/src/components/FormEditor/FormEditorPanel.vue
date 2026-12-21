@@ -28,13 +28,15 @@
         />
       </div>
       <TextInput
-        v-model="field.label"
+        :model-value="field.label"
+        v-on="{ 'update:modelValue': setOn(field, 'label') }"
         :size="inputSize"
         :label="__('Label')"
         :placeholder="__('Field name')"
       />
       <TextInput
-        v-model="field.description"
+        :model-value="field.description"
+        v-on="{ 'update:modelValue': setOn(field, 'description') }"
         :size="inputSize"
         :label="__('Help text')"
         :placeholder="__('Shown under the field')"
@@ -147,7 +149,8 @@
         />
       </div>
       <TextInput
-        v-model="section.label"
+        :model-value="section.label"
+        v-on="{ 'update:modelValue': setOn(section, 'label') }"
         :size="inputSize"
         :label="__('Title')"
         :placeholder="__('Untitled section')"
@@ -312,6 +315,16 @@ function columnOptions(count) {
     label: String(index + 1),
     value: index + 1,
   }))
+}
+
+/*
+ * A text input sends its last value on blur, after the panel may have moved on
+ * to another selection: write to the row or section shown when it was drawn.
+ */
+function setOn(target, key) {
+  return (value) => {
+    target[key] = value
+  }
 }
 
 function setFieldColumn(number) {
