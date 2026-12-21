@@ -230,12 +230,12 @@ class TestReadFormPath(IntegrationTestCase):
 SCREENSHOT_ANSWER = {
 	"is_form": True,
 	"title": "Contact us",
-	"sections": [{"label": "", "columns": 2}],
+	"sections": [{"label": ""}],
 	"fields": [
-		{"label": "First Name", "type": "text", "required": True, "section": 0, "column": 1},
-		{"label": "Email", "type": "email", "required": True, "section": 0, "column": 2},
-		{"label": "Industry", "type": "select", "options": ["Retail", "Services"], "section": 0, "column": 1},
-		{"label": "Tell us more", "type": "long", "section": 0, "column": 1},
+		{"label": "First Name", "type": "text", "required": True, "section": 0, "half": True, "column": 1},
+		{"label": "Email", "type": "email", "required": True, "section": 0, "half": True, "column": 2},
+		{"label": "Industry", "type": "select", "options": ["Retail", "Services"], "half": True},
+		{"label": "Tell us more", "type": "long", "section": 0, "half": False},
 		{"label": "I agree to the privacy policy", "type": "checkbox", "section": 0},
 	],
 }
@@ -245,8 +245,9 @@ class TestFormImageAnswer(IntegrationTestCase):
 	def test_maps_the_models_json_to_read_forms_copy(self):
 		result = form_image.parse_answer(json.dumps(SCREENSHOT_ANSWER))
 		self.assertEqual((result["url"], result["title"], result["reason"]), ("", "Contact us", ""))
-		self.assertEqual(result["sections"], [{"label": "", "columns": 2}])
+		self.assertEqual(result["sections"], [{"label": "", "columns": 2}, {"label": "", "columns": 1}])
 		fields = {field["label"]: field for field in result["fields"]}
+		self.assertEqual((fields["Tell us more"]["section"], fields["Tell us more"]["column"]), (1, 1))
 		self.assertEqual(list(fields), ["First Name", "Email", "Industry", "Tell us more"])
 		self.assertEqual(fields["First Name"]["lead_field"], "first_name")
 		self.assertEqual(fields["Email"]["lead_field"], "email")
@@ -254,6 +255,62 @@ class TestFormImageAnswer(IntegrationTestCase):
 		self.assertEqual(fields["Industry"]["options"], ["Retail", "Services"])
 		self.assertEqual(fields["Tell us more"]["type"], "long")
 		self.assertEqual(set(fields["Email"]), set(read(WORDPRESS_PAGE)["fields"][0]))
+
+	def test_a_full_width_field_between_two_column_runs_gets_its_own_section(self):
+		half = {"type": "text", "half": True}
+		answer = {
+			"is_form": True,
+			"sections": [{"label": "About you"}, {"label": "Your project"}],
+			"fields": [
+				{**half, "label": "First Name", "column": 1},
+				{**half, "label": "Last Name", "column": 2},
+				{**half, "label": "Country", "column": 1},
+				{"label": "Message", "type": "long", "half": False},
+				{**half, "label": "Budget", "column": 1},
+				{**half, "label": "Deadline", "column": 2},
+				{**half, "label": "Team size", "section": 1, "column": 1},
+			],
+		}
+		result = form_image.parse_answer(json.dumps(answer))
+		self.assertEqual(
+			result["sections"],
+			[
+				{"label": "About you", "columns": 2},
+				{"label": "", "columns": 1},
+				{"label": "", "columns": 2},
+				{"label": "Your project", "columns": 2},
+			],
+		)
+		layout = [(field["label"], field["section"], field["column"]) for field in result["fields"]]
+		self.assertEqual(
+			layout,
+			[
+				("First Name", 0, 1),
+				("Last Name", 0, 2),
+				("Country", 0, 1),
+				("Message", 1, 1),
+				("Budget", 2, 1),
+				("Deadline", 2, 2),
+				("Team size", 3, 1),
+			],
+		)
+
+	def test_untitled_sections_split_by_width_keep_their_own_fields(self):
+		half = {"type": "text", "half": True}
+		answer = {
+			"is_form": True,
+			"fields": [
+				{**half, "label": "First Name", "column": 1},
+				{**half, "label": "Last Name", "column": 2},
+				{"label": "Message", "type": "long", "half": False},
+				{**half, "label": "Start date", "column": 1},
+				{**half, "label": "City", "column": 2},
+			],
+		}
+		result = form_image.parse_answer(json.dumps(answer))
+		self.assertEqual([section["columns"] for section in result["sections"]], [2, 1, 2])
+		layout = [(field["label"], field["section"], field["column"]) for field in result["fields"]]
+		self.assertEqual(layout[3:], [("Start date", 2, 1), ("City", 2, 2)])
 
 	def test_reads_json_inside_a_fenced_reply(self):
 		reply = "Here is the form:\n```json\n" + json.dumps(SCREENSHOT_ANSWER) + "\n```"
@@ -271,15 +328,16 @@ class TestFormImageAnswer(IntegrationTestCase):
 	def test_bounds_what_the_model_sends(self):
 		answer = {
 			"is_form": True,
-			"sections": [{"label": "One", "columns": 3}] * 12,
+			"sections": [{"label": f"Part {index}"} for index in range(12)],
 			"fields": [
 				{"label": "Size", "type": "slider", "section": 40, "column": 2, "options": list(range(30))},
-				*({"label": f"Extra {index}", "type": "text"} for index in range(45)),
+				*({"label": f"Extra {index}", "type": "text", "section": index % 12} for index in range(45)),
 			],
 		}
 		result = form_image.parse_answer(json.dumps(answer))
 		self.assertEqual(len(result["sections"]), 10)
 		self.assertEqual({section["columns"] for section in result["sections"]}, {1})
+		self.assertEqual(result["fields"][-1]["section"], 9)
 		size = result["fields"][0]
 		self.assertEqual((size["type"], size["section"], size["column"]), ("text", 0, 1))
 		self.assertEqual(len(size["options"]), 20)

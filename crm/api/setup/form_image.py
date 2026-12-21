@@ -15,6 +15,8 @@ from crm.api.setup.form_reader import (
 	clean_text,
 	get_failure,
 	get_public_field,
+	get_public_sections,
+	get_section,
 )
 
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
@@ -30,15 +32,18 @@ TYPES = {"text", "long", "email", "phone", "number", "date", "select", "checkbox
 INPUT_TYPES = {"email": "email", "phone": "tel", "number": "number", "date": "date"}
 PROMPT = """You read a screenshot of a contact form on a website and describe the form as JSON.
 Reply with one JSON object and nothing else, in this shape:
-{"is_form": true, "title": "", "sections": [{"label": "", "columns": 1}],
- "fields": [{"label": "", "type": "text", "required": false, "options": [], "section": 0, "column": 1}]}
+{"is_form": true, "title": "", "sections": [{"label": ""}],
+ "fields": [{"label": "", "type": "text", "required": false, "options": [], "section": 0, "half": false, "column": 1}]}
 - fields: in reading order, top to bottom; in a row of two, left (column 1) then right (column 2).
 - label: the field's visible label, word for word; its placeholder when it has no label.
 - type: text, long (a box of several lines), email, phone, number, date, select (a dropdown or a
   group of radio buttons, with its visible choices in options) or checkbox (one tick box).
 - required: true when the field is marked with * or "required".
-- sections: a new section starts at a heading inside the form; columns is 2 when its fields sit
-  side by side. A form with no headings is one section. section is the field's section index.
+- half: true when the field is half the form's width (in a row of two, or alone in one half of
+  a two-column grid); false when it spans the form's full width. column: 2 when a half-width
+  field sits on the right, else 1.
+- sections: a new section starts at a heading inside the form. A form with no headings is one
+  section. section is the field's section index.
 - title: the form's own heading, if one shows.
 - Leave out buttons, captchas and consent or newsletter tick boxes.
 If the image does not show a form, reply {"is_form": false}."""
@@ -155,15 +160,14 @@ def parse_answer(answer: str) -> dict:
 	data = load_json(answer)
 	if data is None:
 		return get_failure("", "unreadable")
-	sections = get_sections(data.get("sections"))
-	fields = [field for entry in as_list(data.get("fields")) if (field := get_field(entry, sections))]
+	sections, fields = get_layout(data)
 	if not data.get("is_form") or not fields:
 		return get_failure("", "not_a_form")
 	form_matcher.match_lead_fields(fields)
 	return {
 		"url": "",
 		"title": clean_text(str(data.get("title") or "")),
-		"sections": sections,
+		"sections": get_public_sections(sections),
 		"fields": [get_public_field(field) for field in fields[:FIELDS_LIMIT]],
 		"more_fields": max(len(fields) - FIELDS_LIMIT, 0),
 		"reason": "",
@@ -180,24 +184,39 @@ def load_json(answer: str) -> dict | None:
 	return data if isinstance(data, dict) else None
 
 
-def get_sections(entries) -> list[dict]:
-	sections = [
-		{"label": clean_text(str(entry.get("label") or "")), "columns": 2 if entry.get("columns") == 2 else 1}
-		for entry in as_list(entries)[:SECTIONS_LIMIT]
+def get_layout(data: dict) -> tuple[list[dict], list[dict]]:
+	"""Sections from the model's headings, split where fields go from half to full width or back, as read_form does."""
+	headings = [
+		clean_text(str(entry.get("label") or ""))
+		for entry in as_list(data.get("sections"))
 		if isinstance(entry, dict)
-	]
-	return sections or [{"label": "", "columns": 1}]
+	] or [""]
+	sections, fields = [], []
+	for entry in as_list(data.get("fields")):
+		field = get_field(entry)
+		if field is None:
+			continue
+		half = entry.get("half") is True
+		heading = headings[to_index(entry.get("section"), len(headings))]
+		# past the limit, a field stays in the last section
+		section = (
+			sections[-1]
+			if len(sections) == SECTIONS_LIMIT
+			else get_section(sections, heading, 2 if half else 1)
+		)
+		field["section"] = len(sections) - 1
+		field["column"] = 2 if half and entry.get("column") == 2 and section["columns"] == 2 else 1
+		fields.append(field)
+	return sections or [{"label": "", "columns": 1}], fields
 
 
-def get_field(entry, sections: list[dict]) -> dict | None:
+def get_field(entry) -> dict | None:
 	if not isinstance(entry, dict):
 		return None
 	label = clean_text(str(entry.get("label") or ""))
 	kind = entry.get("type") if entry.get("type") in TYPES else "text"
 	if not label or (kind == "checkbox" and CONSENT.search(label)):
 		return None
-	section = to_index(entry.get("section"), len(sections))
-	column = 2 if entry.get("column") == 2 and sections[section]["columns"] == 2 else 1
 	options = [clean_text(str(option)) for option in as_list(entry.get("options"))]
 	return {
 		"label": label,
@@ -208,8 +227,6 @@ def get_field(entry, sections: list[dict]) -> dict | None:
 		"autocomplete": "",
 		"input_type": INPUT_TYPES.get(kind, "text"),
 		"lead_field": "",
-		"section": section,
-		"column": column,
 	}
 
 
