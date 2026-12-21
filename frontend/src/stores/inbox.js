@@ -49,8 +49,7 @@ export const inboxStore = defineStore('crm-inbox', () => {
     { maxWait: 10_000 },
   )
 
-  // the event reaches only the user's own items: a view of others' items (Everyone,
-  // Unassigned, a teammate) catches up when the tab is shown again
+  // events sent while the tab slept may be missed; catch up when it is shown again
   watch(useDocumentVisibility(), (visibility) => {
     if (visibility === 'visible') reloadViewCounts()
   })
@@ -59,7 +58,8 @@ export const inboxStore = defineStore('crm-inbox', () => {
   // `reconnected` after updates may have been missed
   const lastUpdate = ref(null)
 
-  // the event carries the new counts; it only reaches the user it is for
+  // the event carries the user's own new counts; a change of others' items that a
+  // pinned view shows comes with no items and no counts
   function onUpdate(data) {
     if (data?.counts) counts.setData(data.counts)
     lastUpdate.value = { items: data?.items || [] }

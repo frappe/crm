@@ -200,7 +200,12 @@ class TestInboxWriters(InboxTestCase):
 		assign_to("CRM Lead", self.lead, AGENT, MANAGER)
 		with patch("frappe.publish_realtime") as publish:
 			make_communication("CRM Lead", self.lead, "Received", at(0))
-		events = [call for call in publish.call_args_list if call.args[0] == "crm_inbox_update"]
+		# pinned Everyone views on the site get theirs with no counts
+		events = [
+			call
+			for call in publish.call_args_list
+			if call.args[0] == "crm_inbox_update" and "counts" in call.args[1]
+		]
 		self.assertEqual({call.kwargs["user"] for call in events}, {AGENT, MANAGER})
 		message = events[0].args[1]
 		self.assertEqual(len(message["items"]), 1)

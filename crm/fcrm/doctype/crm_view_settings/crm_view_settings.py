@@ -7,6 +7,8 @@ from frappe.model.document import Document
 from frappe.utils import parse_json
 
 from crm.api.deprecation import moved_to
+from crm.api.inbox.realtime import ITEM as INBOX_ITEM
+from crm.api.inbox.realtime import clear_shared_views
 from crm.api.lists import delete_view, save_view, set_default_view, ui
 from crm.api.lists.views import ViewSaver, get_default_view_key
 
@@ -44,8 +46,14 @@ class CRMViewSettings(Document):
 		user: DF.Link | None
 	# end: auto-generated types
 
+	def on_update(self):
+		if self.dt == INBOX_ITEM:
+			clear_shared_views()
+
 	def on_trash(self):
 		"""A deleted view stops being anyone's default, so the next default in line applies."""
+		if self.dt == INBOX_ITEM:
+			clear_shared_views()
 		if not self.dt:
 			return
 		key = get_default_view_key(self.dt)

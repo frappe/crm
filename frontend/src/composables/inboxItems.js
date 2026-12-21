@@ -159,10 +159,11 @@ export function useInboxItems(filters) {
       const names = update?.items || []
       const isOwn = names.length && names.every(isOwnWrite)
       names.forEach((name) => ownWrites.delete(name))
-      // the realtime event reaches only the user's own items; after a
-      // reconnect any list may have missed changes
-      const holdsOwn = ['me', 'all'].includes(filters.value.scope)
-      if ((holdsOwn || update?.reconnected) && !isOwn) refresh()
+      // a change of others' items (a pinned Everyone, Unassigned or teammate
+      // view's) names no items; the user's own list does not show it
+      const isOthers = !names.length && !update?.reconnected
+      if (isOwn || (isOthers && filters.value.scope === 'me')) return
+      refresh()
     },
   )
 

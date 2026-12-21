@@ -125,12 +125,36 @@ describe('useInboxItems paging during a refresh', () => {
     expect(toast.error).toHaveBeenCalledOnce()
   })
 
-  it('a reconnect reloads any list; an update only the own ones', async () => {
-    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'user', user: 'b' }))
-    inbox.lastUpdate = { items: ['item-1'] }
+  it('a reconnect reloads any list', async () => {
+    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'me' }))
+    inbox.lastUpdate = { items: [], reconnected: true }
+    await flush()
+    expect(requests).toHaveLength(1)
+  })
+
+  it.each(['unassigned', 'user', 'all'])(
+    "a change of others' items reloads a %s list",
+    async (listScope) => {
+      setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: listScope, user: 'b' }))
+      inbox.lastUpdate = { items: [] }
+      await flush()
+      expect(requests).toHaveLength(1)
+    },
+  )
+
+  it("an Assigned to me list skips a change of others' items, and reloads for its own", async () => {
+    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'me' }))
+    inbox.lastUpdate = { items: [] }
     await flush()
     expect(requests).toHaveLength(0)
-    inbox.lastUpdate = { items: [], reconnected: true }
+    inbox.lastUpdate = { items: ['item-1'] }
+    await flush()
+    expect(requests).toHaveLength(1)
+  })
+
+  it('an Unassigned list reloads when the user takes one of its items', async () => {
+    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'unassigned' }))
+    inbox.lastUpdate = { items: ['item-1'] }
     await flush()
     expect(requests).toHaveLength(1)
   })
