@@ -1,4 +1,4 @@
-<!-- An email's attachment in the Inbox pane, as Suite Mail draws it: a file tile, the name, a download button. A click opens the file; right-click offers Open, Download and Copy link. -->
+<!-- An email's attachment in the Inbox pane, as Suite Mail draws it: a file tile, the name and size on one line, a download button. The size shows when the email row carries it. A click opens the file; right-click offers Open, Download and Copy link. -->
 <template>
   <ActionContextMenu :groups="menu" :title="name">
     <div
@@ -19,6 +19,9 @@
           {{ name }}
         </span>
       </Tooltip>
+      <span v-if="size" class="-ml-1 shrink-0 text-sm text-ink-gray-5">
+        {{ size }}
+      </span>
       <Button
         variant="ghost"
         icon="lucide-download"
@@ -33,17 +36,21 @@
 
 <script setup>
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
-import { copyToClipboard } from '@/utils'
+import { convertSize, copyToClipboard } from '@/utils'
 import { Button, Tooltip } from 'frappe-ui'
 import { computed } from 'vue'
 
 const props = defineProps({
-  /** `{ file_url, file_name }`, as an email row carries it. */
+  /** `{ file_url, file_name, file_size }`, as an email row carries it. */
   file: { type: Object, required: true },
 })
 
 const name = computed(
   () => props.file.file_name || props.file.file_url.split('/').pop(),
+)
+
+const size = computed(() =>
+  props.file.file_size ? convertSize(props.file.file_size) : '',
 )
 
 const ICONS = {

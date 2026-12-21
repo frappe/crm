@@ -54,7 +54,7 @@ def get_email_rows(messages: UnlinkedMessages) -> list[dict]:
 			"attached_to_doctype": "Communication",
 			"attached_to_name": ("in", [e.name for e in emails] or [""]),
 		},
-		fields=["attached_to_name", "file_url", "file_name", "is_private"],
+		fields=["attached_to_name", "file_url", "file_name", "file_size", "is_private"],
 	)
 	for email in emails:
 		email.attachments = [file for file in files if file.attached_to_name == email.name]
