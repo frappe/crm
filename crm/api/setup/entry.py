@@ -9,8 +9,9 @@ SETUP_AGENT = "crm/setup"
 
 
 def is_flow_setup_eligible() -> bool:
-	"""The user is a new site's first System Manager, Flow can chat, and setup is pending, or
+	"""The user is a System Manager of a new site, Flow can chat, and setup is pending, or
 	complete with steps left on the Flow path (Home's "Continue" opens the setup chat again).
+	Every System Manager shares the site's setup state; each chats in a Flow session of their own.
 
 	Old sites have no `setup_started_on`, so they keep guided Setup.
 	"""
@@ -24,13 +25,14 @@ def get_flow_setup_left() -> list[str]:
 
 def get_flow_setup_state() -> tuple[bool, list[str]]:
 	"""Whether the user may open the setup chat, and the steps left on the Flow path (guided Setup
-	keeps no steps). Boot reads both, so the cheap checks run first and `left` once."""
-	if "System Manager" not in frappe.get_roles():
+	keeps no steps). Boot reads both, so the cheap checks run first and `left` once.
+	Administrator, a support login rather than one of the site's people, keeps guided Setup."""
+	if frappe.session.user == "Administrator" or "System Manager" not in frappe.get_roles():
 		return False, []
 	progress = SetupProgress()
 	if not progress.started_on or (progress.completed and progress.mode != "flow"):
 		return False, []
-	if frappe.session.user != get_first_system_manager() or not is_flow_available():
+	if not is_flow_available():
 		return False, []
 	left = progress.left if progress.mode == "flow" else []
 	if progress.completed and not left:
@@ -41,7 +43,7 @@ def get_flow_setup_state() -> tuple[bool, list[str]]:
 def should_queue_demo_data() -> bool:
 	"""Demo data fills the whole site, so a new site's own state decides, not the user.
 
-	A new site whose first System Manager can pick Flow waits for `start_setup("guided")`.
+	A new site whose System Managers can pick Flow waits for `start_setup("guided")`.
 	"""
 	if not will_see_guided_setup():
 		return False
@@ -53,32 +55,13 @@ def should_queue_demo_data() -> bool:
 
 def fall_back_to_guided_setup() -> None:
 	"""A site that began the Flow path and lost Flow (key removed, model gone) goes on in guided
-	Setup, as `start_setup("guided")` does. The site's agent decides, not the user, so another
-	admin opening the page cannot end the first admin's Flow setup."""
+	Setup, as `start_setup("guided")` does. The site's agent decides, not the user, so an admin
+	whose page cannot reach Flow does not end the Flow setup for the others."""
 	if not will_see_guided_setup():
 		return
 	progress = SetupProgress(for_update=True)
 	if progress.mode == "flow" and not is_setup_agent_ready():
 		progress.start("guided", None)
-
-
-def get_first_system_manager() -> str | None:
-	"""The enabled System Manager made first, Administrator left out."""
-	user = frappe.qb.DocType("User")
-	has_role = frappe.qb.DocType("Has Role")
-	rows = (
-		frappe.qb.from_(user)
-		.join(has_role)
-		.on((has_role.parent == user.name) & (has_role.parenttype == "User"))
-		.select(user.name)
-		.where(has_role.role == "System Manager")
-		.where(user.enabled == 1)
-		.where(user.name.notin(["Administrator", "Guest"]))
-		.orderby(user.creation)
-		.limit(1)
-		.run(pluck=True)
-	)
-	return rows[0] if rows else None
 
 
 def is_flow_available() -> bool:

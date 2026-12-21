@@ -12,7 +12,8 @@ from crm.demo.data import add_demo_data, get_demo_data_state
 def get_setup_status() -> dict:
 	"""Return the first-run setup state and what it has made so far.
 
-	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session,
+	Keys: setup_completed, setup_mode (flow, guided or null), setup_flow_session (the setup
+	chat's Flow session when it is the user's own, else null),
 	setup_steps ({step: done, skipped or off: a lead channel not picked}), setup_left (steps still
 	to do: unanswered, or put off and not done elsewhere), flow_setup_eligible, suggested_website (the domain
 	of the user's email, empty for free mail), brand (brand_name, brand_logo, favicon),
@@ -86,7 +87,7 @@ def set_step(step: Step, status: StepStatus) -> dict:
 def complete_setup(skip: bool = False) -> dict:
 	"""Finish setup for the site; returns the setup state.
 
-	The first admin can still reopen the setup chat from Home for steps left (setup_left).
+	System Managers can still reopen the setup chat from Home for steps left (setup_left).
 	skip: "Skip for now" on the Flow welcome: setup ends on the Flow path with every step left.
 	Needs a user who may see the Flow-led setup.
 	"""

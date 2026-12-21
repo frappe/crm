@@ -12,8 +12,8 @@
 import { defineAsyncComponent, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-// The first System Manager of a new site, with Flow ready, gets the Flow-led
-// setup (boot `flow_setup_eligible`); everyone else gets guided Setup.
+// A System Manager of a new site, with Flow ready, gets the Flow-led setup
+// (boot `flow_setup_eligible`); everyone else gets guided Setup.
 const FlowSetup = defineAsyncComponent(
   () => import('@/components/FlowSetup/FlowSetup.vue'),
 )

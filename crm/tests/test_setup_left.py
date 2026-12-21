@@ -93,7 +93,7 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 	def setUp(self):
 		set_steps({**ANSWERED, "team": "skipped", "owners": "done"}, setup_completed=1, setup_mode="flow")
 		set_settings(setup_started_on=now_datetime())
-		self.first_admin = entry.get_first_system_manager()
+		self.first_admin = make_user("setup-left.first-admin@example.com", "System Manager")
 		self.enterContext(patch.object(entry, "is_flow_available", return_value=True))
 		self.enterContext(patch.dict(progress.DONE_ELSEWHERE, {"team": lambda: False}))
 		self.capture = self.enterContext(patch("crm.api.setup.progress.capture"))
@@ -101,7 +101,7 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
-	def test_first_admin_can_reopen_the_chat_while_steps_are_left(self):
+	def test_an_admin_can_reopen_the_chat_while_steps_are_left(self):
 		frappe.set_user(self.first_admin)
 		self.assertTrue(entry.is_flow_setup_eligible())
 		self.assertEqual(entry.get_flow_setup_left(), ["team"])
@@ -112,9 +112,9 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 		self.assertFalse(entry.is_flow_setup_eligible())
 		self.assertEqual(entry.get_flow_setup_left(), [])
 
-	def test_guided_path_and_other_admins_get_no_line(self):
+	def test_every_admin_gets_the_line_but_not_on_the_guided_path(self):
 		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
-		self.assertEqual(entry.get_flow_setup_left(), [])
+		self.assertEqual(entry.get_flow_setup_left(), ["team"])
 		frappe.set_user(self.first_admin)
 		set_settings(setup_mode="guided")
 		self.assertFalse(entry.is_flow_setup_eligible())
@@ -168,9 +168,8 @@ class TestSetupChatAfterCompletion(IntegrationTestCase):
 
 	def test_skip_for_now_needs_a_user_who_may_see_the_flow_setup(self):
 		set_steps({}, setup_completed=0, setup_mode=None)
-		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
+		# Administrator keeps guided Setup
 		self.assertRaises(frappe.ValidationError, setup.complete_setup, skip=True)
-		frappe.set_user("Administrator")
 		self.assertFalse(SetupProgress().completed)
 
 	def test_status_shape_has_the_list(self):

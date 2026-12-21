@@ -15,7 +15,7 @@ import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import { Button } from 'frappe-ui'
 import { useRouter } from 'vue-router'
 
-// The first admin's Flow setup steps left (boot `flow_setup_left`; the setup chat
+// The site's Flow setup steps left (boot `flow_setup_left`; the setup chat
 // keeps it current). Continue opens the setup chat: the next step, or Ready's list.
 const router = useRouter()
 const left = (window.flow_setup_left ?? []).length

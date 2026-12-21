@@ -3,7 +3,7 @@ from unittest.mock import patch
 import frappe
 from frappe.core.doctype.data_import.data_import import start_import
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, now_datetime
+from frappe.utils import now_datetime
 
 from crm.api import settings, setup
 from crm.api.setup import brand, channels, entry, owners, status, website
@@ -16,6 +16,7 @@ from crm.tests.test_record_api import AgentApiRules
 
 SALES_USER = "setup.sales@example.com"
 LATE_ADMIN = "setup.admin@example.com"
+FIRST_ADMIN = "setup.first-admin@example.com"
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 SELLER = "setup.seller@example.com"
 OTHER_SELLER = "setup.other@example.com"
@@ -135,13 +136,13 @@ class TestSampleData(IntegrationTestCase):
 class TestFlowSetupGate(IntegrationTestCase):
 	def setUp(self):
 		set_settings(setup_completed=0, setup_started_on=now_datetime())
-		self.first_admin = entry.get_first_system_manager()
+		self.first_admin = make_user(FIRST_ADMIN, "System Manager")
 		self.enterContext(patch.object(entry, "is_flow_available", return_value=True))
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
-	def test_first_system_manager_on_a_new_site_is_eligible(self):
+	def test_system_manager_on_a_new_site_is_eligible(self):
 		frappe.set_user(self.first_admin)
 		self.assertTrue(entry.is_flow_setup_eligible())
 
@@ -159,18 +160,36 @@ class TestFlowSetupGate(IntegrationTestCase):
 		frappe.set_user(self.first_admin)
 		self.assertFalse(entry.is_flow_setup_eligible())
 
-	def test_later_system_managers_and_administrator_get_guided_setup(self):
+	def test_a_later_system_manager_gets_the_chat_too(self):
 		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
-		self.assertFalse(entry.is_flow_setup_eligible())
+		self.assertTrue(entry.is_flow_setup_eligible())
+
+	def test_other_roles_and_administrator_get_guided_setup(self):
+		for user in (make_user(SALES_USER, "Sales User"), make_user(SALES_MANAGER, "Sales Manager")):
+			frappe.set_user(user)
+			self.assertFalse(entry.is_flow_setup_eligible(), user)
 		frappe.set_user("Administrator")
 		self.assertFalse(entry.is_flow_setup_eligible())
 
-	def test_first_system_manager_is_the_oldest_enabled_one(self):
-		make_user(LATE_ADMIN, "System Manager")
-		frappe.db.set_value("User", LATE_ADMIN, "creation", add_days(now_datetime(), -100000))
-		self.assertEqual(entry.get_first_system_manager(), LATE_ADMIN)
-		frappe.db.set_value("User", LATE_ADMIN, "enabled", 0)
-		self.assertNotEqual(entry.get_first_system_manager(), LATE_ADMIN)
+	def test_a_later_system_manager_continues_the_run_in_a_chat_of_their_own(self):
+		frappe.set_user(self.first_admin)
+		first_session = make_flow_session()
+		setup.start_setup("flow", first_session)
+		setup.set_step("website", "done")
+		self.assertEqual(setup.get_setup_status()["setup_flow_session"], first_session)
+
+		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
+		state = setup.get_setup_status()
+		# the first admin's chat cannot be read here, but the steps are the site's
+		self.assertEqual((state["setup_mode"], state["setup_flow_session"]), ("flow", None))
+		self.assertEqual(state["setup_steps"]["website"], "done")
+		late_session = make_flow_session()
+		self.assertEqual(setup.start_setup("flow", late_session)["setup_flow_session"], late_session)
+		with self.assertRaises(frappe.PermissionError):
+			setup.start_setup("flow", first_session)
+
+		frappe.set_user(self.first_admin)
+		self.assertIsNone(setup.get_setup_status()["setup_flow_session"])
 
 	def test_boot_carries_the_flag(self):
 		from crm.www.crm import get_boot
@@ -230,7 +249,7 @@ class TestFallBackToGuidedSetup(IntegrationTestCase):
 		self.assertTrue(entry.should_queue_demo_data())
 
 	def test_flow_path_stays_while_the_agent_can_answer(self):
-		# a later admin is not eligible, but must not end the first admin's Flow setup
+		# an admin whose page opens while the agent can answer leaves the Flow setup as it is
 		frappe.set_user(make_user(LATE_ADMIN, "System Manager"))
 		with patch.object(entry, "is_setup_agent_ready", return_value=True):
 			entry.fall_back_to_guided_setup()

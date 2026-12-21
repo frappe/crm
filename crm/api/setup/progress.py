@@ -60,10 +60,21 @@ class SetupProgress:
 		return {
 			"setup_completed": self.completed,
 			"setup_mode": self.mode,
-			"setup_flow_session": self.flow_session,
+			"setup_flow_session": self.own_flow_session,
 			"setup_steps": self.steps,
 			"setup_left": self.left,
 		}
+
+	@property
+	def own_flow_session(self) -> str | None:
+		"""The stored Flow session when the user owns it. Another admin cannot read that chat, so
+		their own starts on their first message, and start() stores it for the site."""
+		if (
+			self.flow_session
+			and frappe.db.get_value("Flow Session", self.flow_session, "owner") == frappe.session.user
+		):
+			return self.flow_session
+		return None
 
 	@property
 	def left(self) -> list[str]:

@@ -21,7 +21,7 @@ def get_agents() -> list:
 	return [
 		Agent(
 			name="setup",
-			description="Sets up Frappe CRM with the first admin on the /crm/setup page. It never writes a record.",
+			description="Sets up Frappe CRM with an admin on the /crm/setup page. It never writes a record.",
 			instructions=get_instructions(),
 			tools=[get_setup_status, fill_piece, ask_follow_up, draft_setup],
 			max_iterations=MAX_ITERATIONS,
