@@ -157,10 +157,7 @@ class CRMLead(Document):
 
 	def validate_status(self):
 		if self.is_new() and not self.status:
-			if frappe.db.exists("CRM Lead Status", "New"):
-				self.status = "New"
-			else:
-				self.status = frappe.get_all("CRM Lead Status", {"type": "Open"}, pluck="name")[0]
+			self.status = get_default_lead_status()
 
 	def set_full_name(self):
 		if self.first_name:
@@ -563,3 +560,11 @@ def is_custom_field(field):
 		or (field.fieldname or "").startswith("custom_")
 		or field.name == f"{field.parent}-{field.fieldname}"
 	)
+
+
+def get_default_lead_status() -> str:
+	"""The status a new lead starts in: the first Open status by position, else "New"."""
+	first_open = frappe.get_all(
+		"CRM Lead Status", {"type": "Open"}, pluck="name", order_by="position asc, creation asc", limit=1
+	)
+	return first_open[0] if first_open else "New"

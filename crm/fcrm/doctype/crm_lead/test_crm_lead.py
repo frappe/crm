@@ -49,6 +49,20 @@ class TestCRMLead(IntegrationTestCase):
 		self.assertEqual(lead.email, "john.doe@example.com")
 		self.assertEqual(lead.lead_name, "John Doe")
 
+	def test_new_lead_starts_in_first_open_status(self):
+		frappe.db.set_value("CRM Lead Status", {"type": "Open"}, "position", 10)
+		frappe.get_doc(doctype="CRM Lead Status", lead_status="Inbox", type="Open", position=1).insert()
+		# a tie on position goes to the older status
+		frappe.get_doc(doctype="CRM Lead Status", lead_status="Walk-in", type="Open", position=1).insert()
+
+		self.assertEqual(create_lead(first_name="Ada").status, "Inbox")
+		self.assertEqual(create_lead(first_name="Bea", status="New").status, "New")
+
+	def test_new_lead_falls_back_to_new_without_open_status(self):
+		frappe.db.set_value("CRM Lead Status", {"type": "Open"}, "type", "Ongoing")
+
+		self.assertEqual(create_lead(first_name="Ada").status, "New")
+
 	def test_lead_name_with_salutation(self):
 		"""Test lead name generation with salutation"""
 		lead = create_lead(

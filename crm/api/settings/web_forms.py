@@ -18,6 +18,8 @@ from frappe import _
 from frappe.utils import escape_html, get_url
 from frappe.utils.telemetry import capture
 
+from crm.fcrm.doctype.crm_lead.crm_lead import get_default_lead_status
+
 ALLOWED_DOCTYPES = ("CRM Lead", "CRM Deal")
 FORM_SOURCE = "Web Form"
 FORM_MODULE = "FCRM"
@@ -157,11 +159,11 @@ def _mappable_fields(document_type: str) -> list[dict]:
 def _default_status(document_type: str) -> str | None:
 	"""The status a new Lead/Deal defaults to — mirrors the doctype controllers so
 	the hidden 'Status' field is pre-filled with the value the CRM would use."""
-	status_dt = "CRM Lead Status" if document_type == "CRM Lead" else "CRM Deal Status"
-	preferred = "New" if document_type == "CRM Lead" else {"name": "Qualification", "type": "Open"}
-	if name := frappe.db.exists(status_dt, preferred):
+	if document_type == "CRM Lead":
+		return get_default_lead_status()
+	if name := frappe.db.exists("CRM Deal Status", {"name": "Qualification", "type": "Open"}):
 		return name
-	rows = frappe.get_all(status_dt, {"type": "Open"}, pluck="name", order_by="position asc")
+	rows = frappe.get_all("CRM Deal Status", {"type": "Open"}, pluck="name", order_by="position asc")
 	return rows[0] if rows else None
 
 
