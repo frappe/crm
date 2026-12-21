@@ -1,6 +1,6 @@
 import { getDoctypeLabel, getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { viewRoute } from '@/utils/landingPage'
-import { DOCTYPE_ICON, VIEW_ICON } from '@/utils/navigation'
+import { DOCTYPE_ICON, VIEW_ICON, viewPageLabel } from '@/utils/navigation'
 
 const SIDEBAR_WEIGHT = 0.7
 // Below the sidebar's own rows: a doctype the person put in the sidebar is the one they mean.
@@ -99,7 +99,9 @@ function viewHref(view, resolve) {
 function savedViewCommand(view, resolve) {
   const to = viewRoute(view)
   const href = resolve(to)
-  const list = view.dt ? getDoctypeLabel(view.dt) : __(view.route_name)
+  const list =
+    viewPageLabel(view) ||
+    (view.dt ? getDoctypeLabel(view.dt) : __(view.route_name))
   return {
     id: `navigate-${href}`,
     title: view.label,

@@ -105,6 +105,12 @@ export function viewIcon(view) {
   return view?.icon || page?.icon || VIEW_ICON
 }
 
+/** The name of the sidebar page a view opens, such as Inbox for a CRM Inbox Item view, or null. */
+export function viewPageLabel(view) {
+  const page = navigationItems.find((entry) => entry.route === view?.route_name)
+  return page ? __(page.label) : null
+}
+
 /** The icon a section row draws: its own, else Public and Pinned Views' by key, else a folder. */
 export function sectionIcon(item) {
   return item.icon || VIEW_SECTION_ICONS[item.key] || SECTION_ICON

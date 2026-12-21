@@ -69,6 +69,21 @@ describe('saved views as Navigate rows', () => {
     expect(views[0].href).toBe('/leads?view=v1')
   })
 
+  it('names an Inbox view after the Inbox page, not its doctype', () => {
+    const inbox = view('i1', 'WhatsApp unread', {
+      dt: 'CRM Inbox Item',
+      route_name: 'Inbox',
+      filters: '{"channel": "whatsapp", "unread": 1}',
+    })
+    const [row] = navigateCommands([], [], resolve, () => null, [inbox])
+    expect([row.title, row.value, row.subtitle]).toEqual([
+      'WhatsApp unread',
+      'Inbox',
+      'View',
+    ])
+    expect(row.keywords).toContain('Inbox')
+  })
+
   it('finds a view from anywhere by its name, typed only', () => {
     expect(titles(groupCommands(rows, ''))).toEqual([['Navigate', ['Leads']]])
     expect(titles(groupCommands(rows, 'my open'))).toEqual([
