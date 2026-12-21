@@ -1,13 +1,69 @@
-<!-- Link Unmatched senders to a lead or deal: one field that searches leads and deals together, each option with its status and a Lead or Deal badge, and whether to add the address or number to the record. A Dialog on a computer, a BottomSheet on a phone. -->
+<!-- Link Unmatched senders to a lead or deal: one field that searches leads and deals together, each option with its status and a Lead or Deal badge, and whether to add the address or number to the record. A Dialog with a combobox on a computer; on a phone a full-height BottomSheet, its search field over the results, which scroll in the sheet. -->
 <template>
   <SheetDialog
     v-model:open="open"
     :title="__('Link to a lead or deal')"
     size="md"
+    :fullHeight="isPhone"
   >
     <div class="flex flex-col gap-4">
       <p class="text-p-base text-ink-gray-6">{{ description }}</p>
+      <template v-if="isPhone">
+        <TextInput
+          ref="field"
+          v-model="query"
+          type="search"
+          :placeholder="__('Search leads and deals')"
+          :aria-label="__('Lead or deal')"
+        >
+          <template #prefix>
+            <span
+              class="lucide-search size-4 text-ink-gray-5"
+              aria-hidden="true"
+            />
+          </template>
+        </TextInput>
+        <div
+          class="-mx-2 -mt-2 flex flex-col"
+          role="listbox"
+          :aria-label="__('Lead or deal')"
+        >
+          <!-- a native button: `as="button"` would resolve to frappe-ui's Button, registered app-wide -->
+          <button
+            v-for="option in found"
+            :key="option.value"
+            type="button"
+            class="group rounded-4 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+            role="option"
+            :aria-selected="picked?.value === option.value"
+            @click="pick(option.value)"
+          >
+            <ItemListRow
+              size="lg"
+              :selected="picked?.value === option.value"
+              class="group-hover:bg-surface-gray-2"
+            >
+              <span class="block truncate">{{ option.label }}</span>
+              <template #suffix>
+                <span class="flex items-center gap-2">
+                  <span v-if="option.status" class="text-sm text-ink-gray-5">
+                    {{ option.status }}
+                  </span>
+                  <Badge variant="subtle" :label="option.kind" />
+                </span>
+              </template>
+            </ItemListRow>
+          </button>
+          <p
+            v-if="!found.length && !searching"
+            class="px-3 py-6 text-center text-sm text-ink-gray-5"
+          >
+            {{ emptyText }}
+          </p>
+        </div>
+      </template>
       <Combobox
+        v-else
         ref="field"
         v-model:open="searchOpen"
         :modelValue="picked?.value || null"
@@ -35,9 +91,16 @@
           </span>
         </template>
       </Combobox>
-      <Checkbox v-model="addToRecord" :label="addLabel" />
+      <Checkbox v-if="!isPhone" v-model="addToRecord" :label="addLabel" />
     </div>
     <template #actions>
+      <!-- on a phone the results scroll; the choice stays by the button -->
+      <Checkbox
+        v-if="isPhone"
+        class="mb-4"
+        v-model="addToRecord"
+        :label="addLabel"
+      />
       <Button
         class="w-full"
         variant="solid"
@@ -53,10 +116,18 @@
 <script setup>
 import SheetDialog from '@/components/SheetDialog.vue'
 import { useUnmatchedActions } from '@/composables/inboxUnmatched'
+import { isPhone } from '@/composables/phone'
 import { getRowTitle, getSenderAddress } from '@/utils/inbox'
 import { findLinkOptions } from '@/utils/inboxUnmatched'
 import { watchDebounced } from '@vueuse/core'
-import { Badge, Button, Checkbox, Combobox } from 'frappe-ui'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Combobox,
+  ItemListRow,
+  TextInput,
+} from 'frappe-ui'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 
 const unmatched = useUnmatchedActions()

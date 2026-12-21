@@ -29,8 +29,16 @@ const phoneRow = {
 describe('Unmatched route', () => {
   it('lists my own senders on every channel, whatever the query says', () => {
     expect(
-      filtersAt('/inbox/unmatched?scope=all&user=x&channel=WhatsApp'),
-    ).toEqual({ folder: 'Unmatched', scope: 'me', user: null, channel: null })
+      filtersAt(
+        '/inbox/unmatched?scope=all&user=x&channel=WhatsApp&unread=1&view=v1',
+      ),
+    ).toEqual({
+      folder: 'Unmatched',
+      scope: 'me',
+      user: null,
+      channel: null,
+      unread: null,
+    })
   })
 
   it('reads the open sender from the path', () => {

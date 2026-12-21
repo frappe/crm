@@ -148,7 +148,11 @@
         class="flex-1"
         icon="lucide-mail-open"
         :title="__('No conversation open')"
-        :description="__('Pick one from the list to read and reply.')"
+        :description="
+          filters.folder === 'Unmatched'
+            ? __('Pick one to link it, create a lead or discard it.')
+            : __('Pick one from the list to read and reply.')
+        "
       />
     </template>
     <InboxSnoozePicker v-model:open="showPicker" @snooze="snoozePickedRows" />
@@ -206,7 +210,7 @@ import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
 import { List, ListRows } from 'frappe-ui/list'
-import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -343,10 +347,27 @@ async function openSibling(step) {
       : rows.value[openIndex < 0 ? 0 : openIndex - (step < 0 ? 1 : 0)]
   if (!next) return
   await router.replace(inboxRoute({ item: next.name }))
+  scrollToRow(next.name)
+}
+
+function scrollToRow(name) {
   scrollArea.value?.viewportElement
-    ?.querySelector(`[data-item="${CSS.escape(next.name)}"]`)
+    ?.querySelector(`[data-item="${CSS.escape(name)}"]`)
     ?.scrollIntoView({ block: 'nearest' })
 }
+
+// an item opened from its link: its row, once the list has it, comes into view
+let hasScrolledToOpen = false
+watch(
+  rows,
+  async (list) => {
+    if (hasScrolledToOpen || !list.length) return
+    hasScrolledToOpen = true
+    await nextTick()
+    if (openName.value) scrollToRow(openName.value)
+  },
+  { immediate: true },
+)
 useShortcut({
   shortcut: SHORTCUTS.inboxNext,
   enabled: () => rows.value.length > 0,
@@ -379,8 +400,12 @@ function backToList() {
 }
 
 const folders = computed(() => {
-  // counts are the session user's own, on every channel; another list has its own
-  const { scope, channel, unread } = filters.value
+  // counts are the session user's own, on every channel; another list has its
+  // own. Read from the query: Unmatched ignores it, the other tabs keep it
+  const { scope, channel, unread } = getInboxFilters({
+    params: {},
+    query: route.query,
+  })
   const counts =
     scope === 'me' && !channel && !unread ? inbox.counts.data || {} : {}
   return [
