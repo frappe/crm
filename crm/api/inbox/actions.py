@@ -51,16 +51,22 @@ def snooze(names: list[str], until: str | None, until_reply: bool):
 	snoozed_until = get_datetime(until) if until else None
 	if snoozed_until and snoozed_until <= now_datetime():
 		frappe.throw(_("Snooze until a time in the future"))
-	ItemAction(names).set(
-		{"status": "Snoozed", "snoozed_until": snoozed_until, "until_reply": int(bool(until_reply))}
-	)
+	action = ItemAction(names)
+	refuse_done(action.items, _("Done Inbox items cannot be snoozed: {0}"))
+	values = {"status": "Snoozed", "snoozed_until": snoozed_until, "until_reply": int(bool(until_reply))}
+	# an item marked Done in the meantime stays Done
+	set_items(action.items, values, status=("in", ("Open", "Snoozed")))
+
+
+def refuse_done(items: list, message: str):
+	done = [item.name for item in items if item.status == "Done"]
+	if done:
+		frappe.throw(message.format(", ".join(done)))
 
 
 def unsnooze(names: list[str]):
 	action = ItemAction(names)
-	done = [item.name for item in action.items if item.status == "Done"]
-	if done:
-		frappe.throw(_("Inbox items are not snoozed: {0}").format(", ".join(done)))
+	refuse_done(action.items, _("Inbox items are not snoozed: {0}"))
 	# an item a reply already reopened, or a Done in the meantime, stays as it is
 	snoozed = [item for item in action.items if item.status == "Snoozed"]
 	set_items(snoozed, {"status": "Open", "snoozed_until": None, "until_reply": 0}, status="Snoozed")
