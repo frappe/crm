@@ -97,8 +97,12 @@ export function useInboxItems(filters) {
     return enqueue(async () => {
       if (resource !== items.value || !hasMore.value) return
       try {
-        // the dropped rows left the server's list too, so the next page starts at the shown length
-        const more = await fetchPage(resource.data.length, PAGE_LENGTH)
+        // the dropped rows left the server's list too, so the next page starts at the shown length;
+        // in an Unread only list, so did the rows read here
+        const shown = filters.value.unread
+          ? resource.data.filter((row) => !row.is_read).length
+          : resource.data.length
+        const more = await fetchPage(shown, PAGE_LENGTH)
         if (resource !== items.value) return
         ended.value = more.length < PAGE_LENGTH
         resource.setData([...resource.data, ...more])

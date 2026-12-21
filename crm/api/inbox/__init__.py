@@ -9,6 +9,7 @@ from crm.api.inbox.unmatched import link as unmatched
 from crm.api.inbox.unmatched.pane import get_sender_messages as get_unmatched_messages
 from crm.api.inbox.unmatched.rows import get_row as get_unmatched_row
 from crm.api.inbox.unmatched.rows import get_rows as get_unmatched_rows
+from crm.api.inbox.views import get_view_counts as get_pinned_view_counts
 
 Folder = Literal["Inbox", "Snoozed", "Done", "Unmatched"]
 Scope = Literal["me", "unassigned", "all", "user"]
@@ -21,6 +22,7 @@ def get_items(
 	scope: Scope = "me",
 	user: str | None = None,
 	channel: Channel | None = None,
+	unread: bool = False,
 	start: int = 0,
 	page_length: int = 20,
 ) -> list[dict]:
@@ -34,18 +36,19 @@ def get_items(
 	person's name (empty when unknown).
 	The "Unmatched" folder lists the user's own rows for senders that match no lead or deal, from
 	the last 30 days: no reference and no `title`, but `sender` (an email address or an E.164
-	phone number) and `sender_name`; `scope`, `user` and `channel` do not apply.
+	phone number) and `sender_name`; `scope`, `user`, `channel` and `unread` do not apply.
 	folder: "Inbox" (open), "Snoozed", "Done" or "Unmatched".
 	scope: "me" (the default), "unassigned", "all" (every item the user can see) or "user".
 	user: the teammate whose items to list, with scope "user".
 	channel: only items whose latest message is "Email", "WhatsApp" or "Call".
+	unread: true for unread items only.
 	start: rows to skip, for paging.
 	page_length: rows to return, 1 to 100.
 	"""
 	if folder == "Unmatched":
 		check_page_length(page_length)
 		return get_unmatched_rows(frappe.session.user, start, page_length)
-	return InboxQuery(folder, scope, user, channel).get_rows(start, page_length)
+	return InboxQuery(folder, scope, user, channel, unread).get_rows(start, page_length)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -67,6 +70,18 @@ def get_counts() -> dict:
 	The Inbox count is open items, read or unread. Returns {"inbox": int, "snoozed": int, "unmatched": int}.
 	"""
 	return get_user_counts(frappe.session.user)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_view_counts() -> dict[str, int]:
+	"""Unread open Inbox items in each of the user's pinned saved Inbox views.
+
+	A saved Inbox view is a CRM View Settings row with dt "CRM Inbox Item" and route_name "Inbox";
+	its filters hold the Inbox's own keys: scope, user, channel and unread. A view's count is the
+	leads and deals it lists in the Inbox folder that are unread, with the get_items read check.
+	Returns {<view name>: int}, at most 50 views.
+	"""
+	return get_pinned_view_counts()
 
 
 @frappe.whitelist(methods=["POST"])

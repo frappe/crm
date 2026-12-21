@@ -14,6 +14,8 @@ JSON_FIELDS = ("filters", "columns", "rows", "kanban_columns", "kanban_fields", 
 # a new view stores these as empty JSON, never as no value
 NEW_VIEW_EMPTY_VALUES = {"filters": dict, "columns": list, "kanban_columns": list, "kanban_fields": list}
 SAVED_VIEW_KEYS = ("name", "label", "dt", "type", "public", "pinned", "is_standard")
+# pages that are not a doctype's list but keep saved views of one
+PAGE_ROUTE_NAMES = {"CRM Inbox Item": "Inbox"}
 
 
 def get_views(doctype: str | None) -> list[dict]:
@@ -247,6 +249,8 @@ def get_saved_view_row(doc) -> dict:
 
 def get_view_route_name(doctype: str, route_name: str | None = None) -> str:
 	"""A generic doctype's views have no route name; they are found by their dt."""
+	if doctype in PAGE_ROUTE_NAMES:
+		return PAGE_ROUTE_NAMES[doctype]
 	if doctype not in BUILT_IN_PAGE_DOCTYPES:
 		return ""
 	return route_name or get_route_name(doctype)

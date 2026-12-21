@@ -1,4 +1,5 @@
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
+import LucideInbox from '~icons/lucide/inbox'
 import { dayjsLocal } from 'frappe-ui'
 import { recordRoute } from '@/utils/home'
 import { markRaw } from 'vue'
@@ -19,16 +20,82 @@ export function getInboxFilters(route) {
   const folder = FOLDERS.includes(route.params.folder)
     ? route.params.folder
     : 'inbox'
-  const { scope, user, channel } = route.query
+  return {
+    folder: folder[0].toUpperCase() + folder.slice(1),
+    ...getListFilters(route.query),
+  }
+}
+
+// scope, user, channel and unread, from the query or a saved view's filters;
+// unknown values fall back, as get_view_counts drops them
+function getListFilters({ scope, user, channel, unread } = {}) {
   const knownScope = SCOPES.includes(scope) ? scope : 'me'
   // a teammate's list needs the teammate
   const shownScope = knownScope === 'user' && !user ? 'me' : knownScope
   return {
-    folder: folder[0].toUpperCase() + folder.slice(1),
     scope: shownScope,
     user: shownScope === 'user' ? user : null,
     channel: CHANNELS.includes(channel) ? channel : null,
+    // only true is sent: get_items reads any value it is given as a flag
+    unread: unread == 1 || unread === true ? true : null,
   }
+}
+
+/** The doctype whose CRM View Settings rows are the Inbox's saved views. */
+export const INBOX_VIEW_DOCTYPE = 'CRM Inbox Item'
+
+/** A saved Inbox view's list filters (its stored `filters`, JSON text or an object). */
+export function getViewFilters(view) {
+  const stored =
+    typeof view?.filters === 'string'
+      ? JSON.parse(view.filters || '{}')
+      : view?.filters
+  return getListFilters(stored || {})
+}
+
+/** The filters a new view stores: the Inbox's own query keys, not database filters. */
+export function getStoredViewFilters({ scope, user, channel, unread }) {
+  return Object.fromEntries(
+    Object.entries({ scope, user, channel, unread: unread ? 1 : null }).filter(
+      ([, value]) => value,
+    ),
+  )
+}
+
+/** The query that opens a saved view, or the plain Inbox for none; every key, so a switch clears the last view's. */
+export function getInboxViewQuery(view) {
+  const { scope, user, channel, unread } = getViewFilters(view)
+  return {
+    view: view?.name ? String(view.name) : null,
+    scope: scope === 'me' ? null : scope,
+    user,
+    channel,
+    unread: unread ? '1' : null,
+  }
+}
+
+/** The Inbox open on a saved view, query keys without a value left out. */
+export function getInboxViewRoute(view) {
+  const query = Object.fromEntries(
+    Object.entries(getInboxViewQuery(view)).filter(([, value]) => value),
+  )
+  return { name: 'Inbox', query }
+}
+
+/** A saved Inbox view's icon: its own, else its channel's, else the Inbox's. */
+export function getViewIcon(view) {
+  if (view.icon) return view.icon
+  const { channel } = getViewFilters(view)
+  return channel ? channelIcon(channel) : markRaw(LucideInbox)
+}
+
+/** Whether the list's filters differ from the open saved view's. */
+export function isViewModified(filters, view) {
+  if (!view) return false
+  const saved = getViewFilters(view)
+  return ['scope', 'user', 'channel', 'unread'].some(
+    (key) => (filters[key] || null) !== (saved[key] || null),
+  )
 }
 
 /**

@@ -134,4 +134,14 @@ describe('useInboxItems paging during a refresh', () => {
     await flush()
     expect(requests).toHaveLength(1)
   })
+
+  it('an Unread only list pages past the rows read here', async () => {
+    const filters = ref({ folder: 'Inbox', scope: 'me', unread: true })
+    const { items, loadMore } = setup(makeRows(0, 50), filters)
+    items.value.data[0].is_read = 1
+    items.value.data[1].is_read = 1
+    loadMore()
+    await flush()
+    expect(requests[0].params).toMatchObject({ unread: true, start: 48 })
+  })
 })

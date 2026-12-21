@@ -41,6 +41,7 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 			"get_items",
 			"get_item",
 			"get_counts",
+			"get_view_counts",
 			"mark_done",
 			"snooze",
 			"unsnooze",
@@ -51,7 +52,7 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 			"discard",
 		}
 	)
-	reads = frozenset({"get_items", "get_item", "get_counts", "get_sender_messages"})
+	reads = frozenset({"get_items", "get_item", "get_counts", "get_view_counts", "get_sender_messages"})
 
 
 class InboxApiTestCase(IntegrationTestCase):

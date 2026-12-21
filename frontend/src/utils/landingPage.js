@@ -1,4 +1,5 @@
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { getInboxViewRoute } from '@/utils/inbox'
 
 export const LANDING_PAGE_KEY = 'crm_landing_page'
 
@@ -19,7 +20,16 @@ export function landingRoute(page, views, hasRoute) {
   return hasRoute(page) ? { name: page } : null
 }
 
-export function viewRoute({ route_name, dt, type, name, is_standard }) {
+export function viewRoute({
+  route_name,
+  dt,
+  type,
+  name,
+  is_standard,
+  filters,
+}) {
+  if (route_name === 'Inbox')
+    return getInboxViewRoute(is_standard ? null : { name, filters })
   // a generic doctype's views have no route_name; null when the doctype has no URL
   if (!route_name && dt) {
     const view = name && !is_standard ? name : undefined

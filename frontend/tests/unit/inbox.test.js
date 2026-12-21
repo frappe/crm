@@ -41,6 +41,7 @@ describe('Inbox route', () => {
       scope: 'me',
       user: null,
       channel: null,
+      unread: null,
     })
   })
 
@@ -52,6 +53,7 @@ describe('Inbox route', () => {
       scope: 'user',
       user: 'jbkdafap81',
       channel: 'WhatsApp',
+      unread: null,
     })
     expect(filtersAt('/inbox/done?scope=all').folder).toBe('Done')
   })

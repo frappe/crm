@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 from frappe.query_builder import Order
+from frappe.query_builder.functions import Concat, Count
 
 from crm.api.inbox.writers import ITEM, RECORD_DOCTYPES
 
@@ -34,12 +35,17 @@ class InboxQuery:
 		scope: str = "all",
 		user: str | None = None,
 		channel: str | None = None,
+		unread: bool = False,
+		readable=None,
 	):
 		self.folder = folder
 		self.scope = scope
 		self.user = user
 		self.channel = channel
+		self.unread = unread
 		self.table = frappe.qb.DocType(ITEM)
+		# several queries of one request can share the permission check
+		self.readable = readable or self.get_readable_condition()
 
 	def get_rows(self, start: int, page_length: int) -> list[dict]:
 		check_page_length(page_length)
@@ -63,11 +69,16 @@ class InboxQuery:
 		add_titles(rows)
 		return rows[0]
 
-	def get_query(self):
+	def get_count(self) -> int:
+		"""Records, not items: in "all" a record held by two users is one row of the list."""
+		record = Concat(self.table.reference_doctype, "/", self.table.reference_name)
+		return self.get_query(Count(record).distinct()).run()[0][0]
+
+	def get_query(self, *fields):
 		query = (
 			frappe.qb.from_(self.table)
-			.select(*(self.table[field] for field in ITEM_FIELDS))
-			.where(self.get_readable_condition())
+			.select(*(fields or (self.table[field] for field in ITEM_FIELDS)))
+			.where(self.readable)
 		)
 		if self.folder:
 			query = query.where(self.table.status == FOLDER_STATUS[self.folder])
@@ -75,6 +86,8 @@ class InboxQuery:
 			query = query.where(scope)
 		if self.channel:
 			query = query.where(self.table.last_channel == self.channel)
+		if self.unread:
+			query = query.where(self.table.is_read == 0)
 		return query
 
 	def get_scope_condition(self):

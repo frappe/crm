@@ -13,6 +13,7 @@ import { usersStore } from '@/stores/users'
 import { viewsStore } from '@/stores/views'
 import { isEmoji } from '@/utils'
 import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { INBOX_VIEW_DOCTYPE, getInboxViewRoute } from '@/utils/inbox'
 import { call } from 'frappe-ui'
 import { computed, h, markRaw, reactive, toValue } from 'vue'
 import { useRouter } from 'vue-router'
@@ -126,6 +127,9 @@ export function useGenericViewMenu({
   }
 
   function open(type, name) {
+    // the Inbox's views open the Inbox page, not a list of its items
+    if (doctype === INBOX_VIEW_DOCTYPE)
+      return router.push(getInboxViewRoute(name && store.getView(name)))
     router.push(getDoctypeRoute(doctype, null, { viewType: type, view: name }))
   }
 

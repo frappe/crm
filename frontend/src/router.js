@@ -3,6 +3,7 @@ import { usersStore } from '@/stores/users'
 import { sessionStore } from '@/stores/session'
 import { viewsStore } from '@/stores/views'
 import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
+import { getInboxViewRoute } from '@/utils/inbox'
 import {
   BUILT_IN_PAGES,
   STANDARD_VIEW_TYPES,
@@ -72,13 +73,14 @@ const routes = [
     component: () => import('@/pages/MobileNotification.vue'),
   },
   // the folder and the open item are in the path (/inbox/snoozed/<item>), scope,
-  // user and channel in the query (?scope=user&user=<id>&channel=WhatsApp); one
-  // key keeps the page mounted while they change
+  // user, channel, unread and a saved view in the query (?scope=user&user=<id>&channel=WhatsApp);
+  // one key keeps the page mounted while they change
   {
     path: '/inbox/:folder(snoozed|done)?/:item?',
     name: 'Inbox',
     component: () => import('@/pages/Inbox.vue'),
     meta: { viewKey: 'inbox' },
+    beforeEnter: getInboxDefaultViewRedirect,
   },
   {
     path: '/dashboard',
@@ -270,6 +272,18 @@ async function mobileHomeRoute() {
 
   const defaultView = getDefaultView()
   return (defaultView && viewRoute(defaultView)) || { name: 'Leads' }
+}
+
+// the bare Inbox, entered from another page, opens the user's default saved view
+// (inside the Inbox, picking Assigned to me must not bring it back)
+export async function getInboxDefaultViewRedirect(to) {
+  if (Object.keys(to.query).length || to.params.item) return
+  const { views, getDefaultView } = viewsStore()
+  await views.promise
+  const view = getDefaultView('Inbox')
+  if (!view || view.is_standard) return
+  const { query } = getInboxViewRoute(view)
+  return { name: to.name, params: to.params, query, replace: true }
 }
 
 async function landingPageRoute() {

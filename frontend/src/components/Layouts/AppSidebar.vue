@@ -268,6 +268,7 @@ if (showChats) loadRecentChats()
 const allViews = computed(() =>
   getSidebarSections(sidebarItems.value, views, {
     fills: showChats ? { chats: chatsSection } : {},
+    getViewCount: inbox.getViewCount,
   }),
 )
 
