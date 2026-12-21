@@ -108,13 +108,12 @@
               align="end"
               @update:open="(open) => setActions(section.key, open)"
             >
-              <Tooltip :text="__('Columns')" :hover-delay="0.4">
-                <Button
-                  variant="ghost"
-                  icon="lucide-columns-2"
-                  :aria-label="__('Columns')"
-                />
-              </Tooltip>
+              <Button
+                variant="ghost"
+                icon="lucide-columns-2"
+                :label="__('Columns')"
+                :tooltip="__('Columns')"
+              />
             </Dropdown>
             <Dropdown
               :options="menus.sectionMenu(sectionIndex)"
@@ -124,7 +123,7 @@
               <Button
                 variant="ghost"
                 icon="lucide-ellipsis"
-                :aria-label="__('Section menu')"
+                :label="__('Section menu')"
               />
             </Dropdown>
           </div>
@@ -234,7 +233,7 @@ import FormFieldPicker from './FormFieldPicker.vue'
 import { createFormMenus } from './formMenus'
 import { addSection, findField, moveField, setColumns } from './formLayout'
 import { getRow } from './formModel'
-import { Button, ContextMenu, Dropdown, Tooltip } from 'frappe-ui'
+import { Button, ContextMenu, Dropdown } from 'frappe-ui'
 import { nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import Draggable from 'vuedraggable'
 
