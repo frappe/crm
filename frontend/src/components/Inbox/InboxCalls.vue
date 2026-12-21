@@ -194,11 +194,16 @@ const { makeCall } = globalStore()
 // calls the user opened, until the item closes, and those with the note editor open
 const opened = reactive(new Set())
 const editing = reactive(new Set())
-// a note just saved, shown until the reloaded rows bring it
+// a note just saved, shown until the reloaded rows bring it (a reload that started earlier does not)
 const savedNotes = reactive(new Map())
 watch(
   () => props.notes,
-  () => savedNotes.clear(),
+  (notes) => {
+    for (const [call, saved] of savedNotes) {
+      const row = notes.find((row) => row.data?.name === saved.name)
+      if (row?.data.content === saved.content) savedNotes.delete(call)
+    }
+  },
 )
 
 function onSaved(name, note) {

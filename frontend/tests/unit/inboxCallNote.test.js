@@ -202,6 +202,33 @@ describe('InboxCalls call note', () => {
     })
   })
 
+  it('a reload with the old text keeps the saved note until it brings the new one', async () => {
+    const state = mount({
+      calls: [callRow('CALL-1', { note: NOTE })],
+      notes: [{ data: NOTE }],
+    })
+    await settle()
+    await pick('Edit note')
+    call.mockResolvedValue(NOTE)
+    await type('<p>Wants a demo on Monday</p>')
+    button('Save').click()
+    await settle()
+
+    state.notes = [{ data: { ...NOTE } }]
+    await settle()
+    expect(root.textContent).toContain('Wants a demo on Monday')
+
+    state.notes = [{ data: { ...NOTE, content: '<p>Edited elsewhere</p>' } }]
+    await settle()
+    expect(root.textContent).toContain('Wants a demo on Monday')
+
+    state.notes = [{ data: { ...NOTE, content: '<p>Wants a demo on Monday</p>' } }]
+    await settle()
+    state.notes = [{ data: { ...NOTE, content: '<p>Edited elsewhere</p>' } }]
+    await settle()
+    expect(root.textContent).toContain('Edited elsewhere')
+  })
+
   it('Cancel leaves the note as it was', async () => {
     const state = mount({
       calls: [callRow('CALL-1', { note: NOTE })],
