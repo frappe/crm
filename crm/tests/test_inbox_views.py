@@ -4,7 +4,7 @@ import frappe
 from frappe.desk.form.assign_to import remove as unassign
 
 from crm.api.inbox import get_items, get_view_counts, mark_done
-from crm.api.inbox.realtime import clear_shared_views, get_shared_views
+from crm.api.inbox.realtime import clear_shared_views, get_shared_views, notify
 from crm.api.lists import delete_view, save_view, set_default_view
 from crm.api.lists.views import get_views
 from crm.tests.test_home import AGENT, MANAGER
@@ -140,6 +140,31 @@ class TestInboxViewWatchers(InboxViewsTestCase):
 		frappe.set_user("Administrator")
 		events = self.events(lambda: self.inbound(AGENT))
 		self.assertEqual(set(events), {AGENT})
+
+	def test_a_teammate_view_of_oneself_gets_one_event(self):
+		self.pin(AGENT, {"scope": "user", "user": AGENT})
+		self.assertEqual(len(self.events(lambda: self.inbound(AGENT))[AGENT]), 1)
+
+	def test_unmatched_rows_reach_no_watchers(self):
+		self.pin(MANAGER, {"scope": "all"})
+		events = self.events(lambda: notify({AGENT: ["row"]}, watchers=False))
+		self.assertEqual(set(events), {AGENT})
+
+	def test_a_bad_view_is_skipped_and_writes_go_on(self):
+		self.pin(MANAGER, {"scope": "all"})
+		for filters in ('{"scope": "user", "user": ["x"]}', "[1]", "not json"):
+			frappe.get_doc(
+				{
+					"doctype": "CRM View Settings",
+					"dt": ITEM,
+					"label": filters,
+					"user": OUTSIDER,
+					"pinned": 1,
+					"filters": filters,
+				}
+			).insert(ignore_permissions=True)
+		self.assertEqual(get_shared_views(), [(MANAGER, "all", None)])
+		self.assertIn(MANAGER, self.events(lambda: self.inbound(AGENT)))
 
 	def test_saving_or_deleting_a_view_updates_the_cached_watchers(self):
 		self.assertEqual(get_shared_views(), [])

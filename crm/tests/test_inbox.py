@@ -198,14 +198,13 @@ class TestInboxWriters(InboxTestCase):
 
 	def test_realtime_event_goes_to_each_holder_with_counts(self):
 		assign_to("CRM Lead", self.lead, AGENT, MANAGER)
-		with patch("frappe.publish_realtime") as publish:
+		# no pinned views of others' items: those get theirs too (test_inbox_views)
+		with (
+			patch("crm.api.inbox.realtime.get_shared_views", return_value=[]),
+			patch("frappe.publish_realtime") as publish,
+		):
 			make_communication("CRM Lead", self.lead, "Received", at(0))
-		# pinned Everyone views on the site get theirs with no counts
-		events = [
-			call
-			for call in publish.call_args_list
-			if call.args[0] == "crm_inbox_update" and "counts" in call.args[1]
-		]
+		events = [call for call in publish.call_args_list if call.args[0] == "crm_inbox_update"]
 		self.assertEqual({call.kwargs["user"] for call in events}, {AGENT, MANAGER})
 		message = events[0].args[1]
 		self.assertEqual(len(message["items"]), 1)

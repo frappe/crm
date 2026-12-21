@@ -8,16 +8,19 @@ SHARED_VIEWS_KEY = "crm_inbox_shared_views"
 UNMATCHED_DAYS = 30
 
 
-def notify(changed: dict[str | None, list[str]]):
+def notify(changed: dict[str | None, list[str]], watchers: bool = True):
 	"""Send each affected user their changed item names and new counts; Unassigned has no one.
 
-	Users with a pinned view of these holders' items get the event with no items and no counts.
+	With `watchers`, users with a pinned view of these holders' items get the event with no
+	items and no counts. Unmatched rows are in no such view.
 	"""
 	for user, names in changed.items():
 		if user:
 			frappe.publish_realtime(
 				EVENT, {"items": names, "counts": get_counts(user)}, user=user, after_commit=True
 			)
+	if not watchers:
+		return
 	holders = {user or None for user in changed}
 	for user in get_watchers(holders) - holders:
 		frappe.publish_realtime(EVENT, {"items": []}, user=user, after_commit=True)
@@ -49,15 +52,39 @@ def load_shared_views() -> list[tuple[str, str, str | None]]:
 	)
 	views = []
 	for row in rows:
-		filters = parse_json(row.filters or "{}") or {}
-		scope = filters.get("scope")
-		teammate = filters.get("user") if scope == "user" else None
-		if scope in ("all", "unassigned") or teammate:
+		scope, teammate = get_shared_scope(row.filters)
+		if scope:
 			views.append((row.user, scope, teammate))
 	return views
 
 
+def get_shared_scope(filters: str | None) -> tuple[str | None, str | None]:
+	"""A stored view's shared scope and teammate; (None, None) for an own or unreadable one.
+
+	A bad row is skipped, not raised: every Inbox write reads these views.
+	"""
+	try:
+		filters = parse_json(filters or "{}")
+	except ValueError:
+		return None, None
+	if not isinstance(filters, dict):
+		return None, None
+	scope = filters.get("scope")
+	teammate = filters.get("user")
+	if scope == "user" and isinstance(teammate, str) and teammate:
+		return scope, teammate
+	if scope in ("all", "unassigned"):
+		return scope, None
+	return None, None
+
+
 def clear_shared_views():
+	"""Drop the cached watchers now and again after the commit, so no writer caches the old rows."""
+	drop_shared_views()
+	frappe.db.after_commit.add(drop_shared_views)
+
+
+def drop_shared_views():
 	frappe.cache.delete_value(SHARED_VIEWS_KEY)
 
 

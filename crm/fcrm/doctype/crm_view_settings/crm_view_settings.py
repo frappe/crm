@@ -47,7 +47,8 @@ class CRMViewSettings(Document):
 	# end: auto-generated types
 
 	def on_update(self):
-		if self.dt == INBOX_ITEM:
+		before = self.get_doc_before_save()
+		if INBOX_ITEM in (self.dt, before and before.dt):
 			clear_shared_views()
 
 	def on_trash(self):
