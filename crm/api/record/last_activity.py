@@ -111,9 +111,13 @@ def get_version_times(doctype: str, names: list[str]):
 
 def get_reference_times(reference_doctype: str, row_type: str, doctype: str, names: list[str]):
 	"""The newest readable `reference_doctype` row that points at each record."""
+	filters = {"reference_doctype": doctype, "reference_docname": ["in", names]}
+	if reference_doctype == "WA Message" and frappe.get_meta(reference_doctype).has_field("reaction"):
+		# the timeline folds a reaction onto its message; only a message stores NULL, a removed reaction ""
+		filters["reaction"] = None
 	rows = frappe.get_list(
 		reference_doctype,
-		filters={"reference_doctype": doctype, "reference_docname": ["in", names]},
+		filters=filters,
 		fields=["reference_docname", {"MAX": "creation", "as": "timestamp"}],
 		group_by="reference_docname",
 		limit_page_length=len(names),

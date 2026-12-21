@@ -381,6 +381,18 @@ class TestRecentActivity(HomeWidgetTestCase):
 
 		self.assertEqual(self.activity(), [(lead.name, f"Set status to {self.ongoing_lead}")])
 
+	def test_an_outgoing_whatsapp_reaction_is_not_a_message(self):
+		if not frappe.db.table_exists("WA Message") or not frappe.get_meta("WA Message").has_field(
+			"reaction"
+		):
+			self.skipTest("WhatsApp app without reactions")
+		messaged, reacted, unreacted = self.lead(), self.lead(), self.lead()
+		sent_whatsapp(messaged)
+		sent_whatsapp(reacted, reaction="👍", context_message_id="wamid.reacted")
+		sent_whatsapp(unreacted, reaction="", context_message_id="wamid.unreacted")  # a removed reaction
+
+		self.assertEqual(self.activity(), [(messaged, "Sent a WhatsApp message")])
+
 	def test_leaves_out_others_and_old_activity(self):
 		lead = self.lead()
 		self.view(lead, user=MANAGER)
@@ -426,5 +438,21 @@ def received_whatsapp(doctype, name, at):
 			"reference_doctype": doctype,
 			"reference_docname": name,
 			"creation": at,
+		}
+	).db_insert()
+
+
+def sent_whatsapp(lead, **values):
+	frappe.get_doc(
+		{
+			"doctype": "WA Message",
+			"name": frappe.generate_hash(),
+			"direction": "Outgoing",
+			"docstatus": 1,
+			"owner": AGENT,
+			"reference_doctype": "CRM Lead",
+			"reference_docname": lead,
+			"creation": now_datetime(),
+			**values,
 		}
 	).db_insert()

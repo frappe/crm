@@ -26,6 +26,8 @@ class Source:
 	name_field: str
 	activity: str
 	filters: tuple = ()
+	# fields that must be NULL where the doctype has them
+	null_fields: tuple = ()
 
 
 SOURCES = (
@@ -56,6 +58,8 @@ SOURCES = (
 		"reference_docname",
 		"messaged",
 		(("direction", "Outgoing"),),
+		# a reaction stores its emoji and a removed one "": only a message stores NULL
+		("reaction",),
 	),
 	Source("ToDo", "assigned_by", "reference_type", "reference_name", "assigned"),
 	Source("Version", "owner", "ref_doctype", "docname", "updated"),
@@ -96,6 +100,11 @@ class RecentActivity(Widget):
 				source.doctype,
 				filters={
 					**dict(source.filters),
+					**{
+						field: None
+						for field in source.null_fields
+						if frappe.get_meta(source.doctype).has_field(field)
+					},
 					source.user_field: self.scope.user,
 					source.doctype_field: ["in", self.doctypes],
 					"creation": [">=", since],
