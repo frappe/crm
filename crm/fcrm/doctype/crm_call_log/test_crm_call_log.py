@@ -392,6 +392,77 @@ class TestCRMCallLog(IntegrationTestCase):
 
 		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Typed Org")
 
+	def test_deal_call_names_the_contact_with_the_number(self):
+		deal = create_test_deal_with_contacts(
+			("Primary Person", "+919876500011"), ("Second Person", "+919876500012")
+		)
+		call = create_test_call_log(
+			from_number="+91 98765 00012", reference_doctype="CRM Deal", reference_docname=deal.name
+		)
+
+		caller = parse_call_log(call.as_dict())["_caller"]
+		self.assertEqual(caller["label"], "Second Person")
+		self.assertEqual(caller["contact"], deal.contacts[1].contact)
+		self.assertEqual(get_call_log(call.name)["contact"]["full_name"], "Second Person")
+
+	def test_missed_deal_call_inbox_row_names_the_contact_with_the_number(self):
+		deal = create_test_deal_with_contacts(
+			("Primary Person", "+919876500017"), ("Second Person", "+919876500018")
+		)
+		call = create_test_call_log(
+			from_number="+919876500018",
+			status="No Answer",
+			reference_doctype="CRM Deal",
+			reference_docname=deal.name,
+		)
+
+		message = call.get_inbox_message("CRM Deal", deal.name, call.creation)
+		self.assertEqual((message.sender, message.sender_name), ("+919876500018", "Second Person"))
+
+	def test_deal_call_matches_a_contacts_other_listed_phone(self):
+		deal = create_test_deal_with_contacts(
+			("Primary Person", "+919876500019"), ("Second Person", "+919876500020")
+		)
+		second = frappe.get_doc("Contact", deal.contacts[1].contact)
+		second.append("phone_nos", {"phone": "+919876500021"})
+		second.save()
+		call = create_test_call_log(
+			from_number="+919876500021", reference_doctype="CRM Deal", reference_docname=deal.name
+		)
+
+		self.assertEqual(parse_call_log(call.as_dict())["_caller"]["label"], "Second Person")
+
+	def test_deal_call_from_a_withheld_number_names_no_contact(self):
+		deal = create_test_deal_with_contacts(("Primary Person", "+919876500022"))
+		call = create_test_call_log(reference_doctype="CRM Deal", reference_docname=deal.name).as_dict()
+		# telephony providers send this in place of a hidden caller's number
+		call["from"] = "anonymous"
+
+		self.assertEqual(parse_call_log(call)["_caller"]["label"], "Unknown")
+
+	def test_deal_call_from_another_number_names_no_contact(self):
+		deal = create_test_deal_with_contacts(("Primary Person", "+919876500013"))
+		call = create_test_call_log(
+			type="Outgoing",
+			caller="Administrator",
+			to="+919876500014",
+			reference_doctype="CRM Deal",
+			reference_docname=deal.name,
+		)
+
+		self.assertEqual(
+			parse_call_log(call.as_dict())["_receiver"], {"label": "Unknown", "image": None, "contact": None}
+		)
+		self.assertIsNone(get_call_log(call.name)["contact"])
+
+	def test_deal_call_without_a_number_names_the_primary_contact(self):
+		deal = create_test_deal_with_contacts(
+			("Second Person", "+919876500016"), ("Primary Person", "+919876500015"), primary=1
+		)
+		call = create_test_call_log(from_number="", reference_doctype="CRM Deal", reference_docname=deal.name)
+
+		self.assertEqual(parse_call_log(call.as_dict())["_caller"]["label"], "Primary Person")
+
 	def test_get_call_log_prefers_reference_over_linked_lead(self):
 		referenced = create_test_lead("Referenced Lead", "+919876500003")
 		other = create_test_lead("Other Lead", "+919876500003")
@@ -714,6 +785,25 @@ def create_test_lead(first_name, mobile_no):
 			"mobile_no": mobile_no,
 			"lead_owner": "Administrator",
 		}
+	).insert()
+
+
+def create_test_deal_with_contacts(*people, primary=0):
+	"""A deal with a Contact per (full name, mobile number); the one at index `primary` is its primary contact."""
+	contacts = []
+	for full_name, mobile_no in people:
+		first_name, last_name = full_name.split(" ")
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": first_name,
+				"last_name": last_name,
+				"phone_nos": [{"phone": mobile_no, "is_primary_mobile_no": 1}],
+			}
+		).insert()
+		contacts.append({"contact": contact.name, "is_primary": int(len(contacts) == primary)})
+	return frappe.get_doc(
+		{"doctype": "CRM Deal", "deal_owner": "Administrator", "contacts": contacts}
 	).insert()
 
 

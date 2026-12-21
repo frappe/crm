@@ -8,7 +8,7 @@
           size="md"
         />
         <span class="font-medium text-ink-gray-8 ml-1">
-          {{ call._caller.label }}
+          {{ callerName }}
         </span>
         <span>{{
           call.type == 'Incoming'
@@ -38,12 +38,12 @@
               {
                 image: call._caller.image,
                 label: call._caller.label,
-                name: call._caller.label,
+                name: callerName,
               },
               {
                 image: call._receiver.image,
                 label: call._receiver.label,
-                name: call._receiver.label,
+                name: receiverName,
               },
             ]"
             size="sm"
@@ -93,11 +93,15 @@ import DurationIcon from '@/components/Icons/DurationIcon.vue'
 import MultipleAvatar from '@/components/MultipleAvatar.vue'
 import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
-import { getCallStatusLabel, statusColorMap } from '@/utils/callLog.js'
+import {
+  getCallPartyName,
+  getCallStatusLabel,
+  statusColorMap,
+} from '@/utils/callLog.js'
 import { formatDate } from '@/utils'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { Avatar, Badge } from 'frappe-ui'
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -106,4 +110,7 @@ const props = defineProps({
 
 const call = reactive(props.activity)
 const router = useRouter()
+
+const callerName = computed(() => getCallPartyName(call._caller, call.from))
+const receiverName = computed(() => getCallPartyName(call._receiver, call.to))
 </script>
