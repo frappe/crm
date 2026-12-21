@@ -10,6 +10,7 @@ import {
 } from './steps'
 import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
 import { forgetLinkLater, forgetPublished } from './pieces/form/savedForm'
+import { refreshHome } from '@/composables/homeWidget'
 
 /*
  * Flow plays a save in the live preview before its result line comes in (ms
@@ -29,12 +30,14 @@ export const APPLY_TIMES = {
  * statuses. CRM drives the steps; the server keeps the statuses. Pieces save
  * through CRM APIs, then call `finishPiece`. FlowSetup.vue makes one with
  * `createFlowSetup` and provides it as 'flowSetup'. `onWelcome` shows the
- * welcome again; `hasSampleData` is true while guided Setup's demo data is in the CRM.
+ * welcome again; `hasSampleData` drives the CRM sidebar's sample data notice. The
+ * sample data job reports through `socket` (crm_demo_data_ready, crm_demo_data_failed).
  */
 export function createFlowSetup({
   onGuided,
   onWelcome = () => {},
   hasSampleData = ref(false),
+  socket = null,
 }) {
   const status = createResource({
     url: 'crm.api.setup.get_setup_status',
@@ -65,8 +68,10 @@ export function createFlowSetup({
     retryFirst: false,
     // guided Setup took over; it happens once
     handedOver: false,
-    // how many leads the CRM holds, for the Leads row; Ready loads it
+    // how many leads the CRM holds, sample leads left out, for the Leads row; Ready loads it
     leadCount: null,
+    // Remove runs on the sample data (the piece or Ready)
+    removingSamples: false,
     // setup is complete and FlowSetup.vue is opening the CRM
     opening: false,
     // { piece, label, done }: Flow plays a save in the live preview (`sayDone`)
@@ -119,7 +124,7 @@ export function createFlowSetup({
     { lines, change = false, resume = null, offer = null } = {},
   ) {
     const section = getPiece(key).section
-    for (const text of lines ?? getPiece(key).ask())
+    for (const text of lines ?? getPiece(key).ask(status.data ?? {}))
       add('flow', text, section, key)
     state.open = { key, change, resume, prefill: null, path: null, offer }
     setupPreview.region = getPiece(key).region?.(state.steps) ?? key
@@ -134,8 +139,7 @@ export function createFlowSetup({
       forgetLinkLater()
     }
     for (const section of SECTIONS) {
-      const asked = state.steps[section.piece] !== NOT_ASKED
-      if (asked && isSectionDone(section.key, state.steps))
+      if (isSectionDone(section.key, state.steps))
         add('ok', '', section.key, null)
     }
     // back from a mailbox sign-in started from Change: the email piece takes the result
@@ -152,7 +156,9 @@ export function createFlowSetup({
           "I'll set up your CRM with you. For each part I'll explain it in a line, then set it up.",
         )
       : __("Welcome back. Let's carry on where you left off.")
-    openPiece(next, { lines: [first, ...getPiece(next).ask()] })
+    openPiece(next, {
+      lines: [first, ...getPiece(next).ask(status.data ?? {})],
+    })
   }
 
   async function startWithFlow() {
@@ -168,7 +174,7 @@ export function createFlowSetup({
       state.busy = false
     }
     // back from the welcome with steps done: carry on, as on a reload
-    enterChat({ greet: !hasServerSteps(state.steps) })
+    enterChat({ greet: !Object.keys(state.steps).length })
   }
 
   /* "Set up myself" and the AI-failure fallback. start_setup("guided") queues the demo data. */
@@ -280,19 +286,12 @@ export function createFlowSetup({
     const statuses = [...Object.entries(extra), [key, pieceStatus]]
     for (const [step, value] of statuses) {
       if (step === 'ready') continue
-      if (getPiece(step)?.local) {
-        saveLocalStep(step, value)
-        saved[step] = value
-        state.steps = { ...state.steps, [step]: value }
-        continue
-      }
       const result = await call('crm.api.setup.set_step', {
         step,
         status: value,
       })
       saved[step] = value
-      // the server keeps no local statuses: those stay as they are
-      state.steps = { ...getLocal(state.steps), ...result.setup_steps }
+      state.steps = result.setup_steps
       state.left = result?.setup_left ?? []
     }
   }
@@ -479,12 +478,85 @@ export function createFlowSetup({
 
   async function loadLeadCount() {
     try {
-      state.leadCount = await call('frappe.client.get_count', {
+      const count = await call('frappe.client.get_count', {
         doctype: 'CRM Lead',
       })
+      const samples = status.data?.sample_records?.leads ?? 0
+      state.leadCount = Math.max(count - samples, 0)
     } catch (error) {
       console.error('Could not count leads', error)
     }
+  }
+
+  /* The sample data's state lives in the status: the job's events and Remove update it. */
+  function setSampleData(sampleData, records) {
+    status.setData((data) => ({
+      ...data,
+      sample_data: sampleData,
+      ...(records && { sample_records: records }),
+    }))
+  }
+
+  /*
+   * "Add sample data", and Try again after a failed run. The job runs in the
+   * background (about 10 s): the row shows a spinner until its event comes in.
+   */
+  async function addSampleData() {
+    if (state.busy) return false
+    state.busy = true
+    try {
+      const result = await call('crm.api.setup.add_sample_data')
+      setSampleData(result.sample_data)
+      return true
+    } catch (error) {
+      showError(error)
+      return false
+    } finally {
+      state.busy = false
+    }
+  }
+
+  /* Removing takes a few seconds; busy keeps Back to start and Set up myself off meanwhile. */
+  async function removeSampleData() {
+    if (state.busy) return false
+    state.busy = state.removingSamples = true
+    try {
+      await call('crm.api.settings.discard_demo_data')
+    } catch (error) {
+      toast.error(error?.messages?.[0] || __('Could not remove sample data'))
+      return false
+    } finally {
+      state.busy = state.removingSamples = false
+    }
+    setSampleData('none', { leads: 0, deals: 0 })
+    onSampleDataChanged(false)
+    if (state.leadCount !== null) loadLeadCount()
+    return true
+  }
+
+  // the sample leads came or went: the sidebar notice, Home and the preview's rows follow
+  function onSampleDataChanged(has) {
+    hasSampleData.value = has
+    refreshHome()
+    if (!has) setupPreview.leads = []
+    leadsAsked = false
+    loadPreviewLeads()
+  }
+
+  function onSampleDataReady() {
+    status.reload()
+    onSampleDataChanged(true)
+  }
+
+  function onSampleDataFailed() {
+    setSampleData('failed')
+  }
+  socket?.on('crm_demo_data_ready', onSampleDataReady)
+  socket?.on('crm_demo_data_failed', onSampleDataFailed)
+
+  function dispose() {
+    socket?.off('crm_demo_data_ready', onSampleDataReady)
+    socket?.off('crm_demo_data_failed', onSampleDataFailed)
   }
 
   /*
@@ -532,11 +604,7 @@ export function createFlowSetup({
   // The cached status draws the first frame; the fresh one can still move it on.
   function load(data) {
     if (!data) return
-    state.steps = {
-      ...data.setup_steps,
-      ...getLocalSteps(hasSampleData.value),
-      ...saved,
-    }
+    state.steps = { ...data.setup_steps, ...saved }
     state.left = data.setup_left ?? []
     seedPreview(setupPreview, data)
     if (data.setup_mode === 'guided') return handOver()
@@ -555,17 +623,6 @@ export function createFlowSetup({
     () => state.left,
     (left) => (window.flow_setup_left = left),
   )
-  // demo data that lands after the chat opened (guided Setup queues it): ask after all
-  watch(hasSampleData, (has) => {
-    if (has && state.steps.sample_data === NOT_ASKED) {
-      const { sample_data, ...steps } = state.steps
-      state.steps = steps
-    }
-    // the sample leads came or went: the preview's rows follow
-    if (!has) setupPreview.leads = []
-    leadsAsked = false
-    loadPreviewLeads()
-  })
 
   function handOver() {
     if (state.handedOver) return
@@ -600,6 +657,9 @@ export function createFlowSetup({
     draftPiece,
     fillPiece,
     loadLeadCount,
+    addSampleData,
+    removeSampleData,
+    dispose,
     openCrm,
     skipSetup: () => openCrm({ skip: true }),
     tryAgain,
@@ -612,11 +672,8 @@ export function createFlowSetup({
   return setup
 }
 
-// sample data the user was never asked about: there was none
-const NOT_ASKED = 'none'
 // pieces that make leads, and how many of them the preview shows after a reload
 const PREVIEW_LEADS = 5
-const LOCAL_STEPS_KEY = 'crm-flow-setup-local-steps'
 
 const STATUS_CACHE = 'crm-flow-setup-status'
 
@@ -630,41 +687,6 @@ export async function reopenWelcome() {
   getCachedResource(STATUS_CACHE)?.setData(
     (data) => data && { ...data, ...progress },
   )
-}
-
-/* Statuses kept in this browser (local pieces); sample data is asked only while it is there. */
-function getLocalSteps(hasSampleData) {
-  const steps = readLocalSteps()
-  if (!steps.sample_data && !hasSampleData) steps.sample_data = NOT_ASKED
-  return steps
-}
-
-function saveLocalStep(step, value) {
-  try {
-    const steps = { ...readLocalSteps(), [step]: value }
-    localStorage.setItem(LOCAL_STEPS_KEY, JSON.stringify(steps))
-  } catch (error) {
-    console.warn('Could not keep the setup answer', error)
-  }
-}
-
-function readLocalSteps() {
-  try {
-    return JSON.parse(localStorage.getItem(LOCAL_STEPS_KEY)) || {}
-  } catch {
-    return {}
-  }
-}
-
-function getLocal(steps) {
-  return Object.fromEntries(
-    Object.entries(steps).filter(([step]) => getPiece(step)?.local),
-  )
-}
-
-/* Steps the server stored: the chat after the welcome carries on from them. */
-function hasServerSteps(steps) {
-  return Object.keys(steps).some((step) => !getPiece(step)?.local)
 }
 
 function hasEmailSignIn() {

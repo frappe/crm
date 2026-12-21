@@ -24,9 +24,8 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { NEXT, getNextPieceKey, getSection } = await import(
-  '@/components/FlowSetup/steps'
-)
+const { NEXT, getNextPieceKey, getSection } =
+  await import('@/components/FlowSetup/steps')
 const {
   getBoard,
   getChipColors,
@@ -42,9 +41,16 @@ const {
 const { getPieceState } = await import('@/components/FlowSetup/setupAgent')
 
 const ALL_DONE = Object.fromEntries(
-  ['website', 'channels', 'email', 'form', 'import', 'team', 'owners'].map(
-    (key) => [key, 'done'],
-  ),
+  [
+    'sample_data',
+    'website',
+    'channels',
+    'email',
+    'form',
+    'import',
+    'team',
+    'owners',
+  ].map((key) => [key, 'done']),
 )
 const DEAL_STAGES = [
   { name: 'Qualification', type: 'Open', color: 'gray', deals: 2 },
@@ -80,7 +86,7 @@ afterEach(() => scope?.stop())
 
 describe('Deal stages from Ready', () => {
   it('is not a setup step: Ready comes once the steps are done', () => {
-    expect(getNextPieceKey({ sample_data: 'none', ...ALL_DONE })).toBe('ready')
+    expect(getNextPieceKey(ALL_DONE)).toBe('ready')
   })
 
   it('opens from its pill, and Not now goes back to Ready', () => {
@@ -117,7 +123,7 @@ describe('Deal stages from Ready', () => {
 
   it('reopens on Change once applied, and folds again after a reload', () => {
     const setup = start({ ...ALL_DONE, pipeline: 'done' })
-    expect(lines(setup, 'ok')).toHaveLength(5)
+    expect(lines(setup, 'ok')).toHaveLength(6)
     expect(setup.setupPreview.region).toBe('deal_status')
     setup.startChange('pipeline')
     expect(setup.state.open).toMatchObject({ key: 'pipeline', change: true })

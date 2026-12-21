@@ -1,55 +1,67 @@
 <template>
-  <PieceActions class="pt-4">
-    <Button
-      variant="solid"
-      :label="__('Remove sample data')"
-      :loading="removing"
-      @click="remove"
-    />
-    <Button
-      variant="ghost"
-      :label="__('Keep')"
-      :disabled="state.busy"
-      @click="keep"
-    />
-  </PieceActions>
+  <!-- nothing under the rows: the last one sits 8px above the outline too -->
+  <PieceChoices
+    class="-mb-2"
+    :choices="choices"
+    :disabled="state.busy"
+    :loading="state.removingSamples ? 'remove' : null"
+    @pick="pick"
+  />
 </template>
 
 <script setup>
-import PieceActions from './PieceActions.vue'
-import { useDemoData } from '@/composables/demoData'
-import { refreshHome } from '@/composables/homeWidget'
-import { Button, call, toast } from 'frappe-ui'
-import { inject, ref } from 'vue'
+import PieceChoices from './PieceChoices.vue'
+import { hasSampleData } from '../steps'
+import { computed, inject } from 'vue'
 
-// guided Setup's demo data: removed for good, or kept (step status "done" or "skipped")
+// answered once per run: "done" keeps or adds sample data, "skipped" goes without it
 const setup = inject('flowSetup')
 const { state } = setup
-const { isDemoDataCreated } = useDemoData()
-const removing = ref(false)
 
-/* Removing takes a few seconds; busy keeps Back to start and Set up myself off meanwhile. */
-async function remove() {
-  if (state.busy) return
-  removing.value = state.busy = true
-  try {
-    await call('crm.api.settings.discard_demo_data')
-  } catch (error) {
-    return toast.error(
-      error?.messages?.[0] || __('Could not remove sample data'),
-    )
-  } finally {
-    removing.value = state.busy = false
-  }
-  isDemoDataCreated.value = false
-  refreshHome()
-  setup.finishPiece('sample_data', { line: __('Sample data removed') })
+// guided Setup's sample data (in, or still being made) is kept or removed; otherwise it is offered
+const isKeepOrRemove = computed(() => hasSampleData(setup.status.data))
+
+const choices = computed(() =>
+  isKeepOrRemove.value
+    ? [
+        {
+          key: 'keep',
+          icon: 'lucide-flask-conical',
+          label: __('Keep sample data'),
+        },
+        { key: 'remove', icon: 'lucide-trash-2', label: __('Remove it') },
+      ]
+    : [
+        {
+          key: 'add',
+          icon: 'lucide-flask-conical',
+          label: __('Add sample data'),
+        },
+        {
+          key: 'empty',
+          icon: 'lucide-square-dashed',
+          label: __('Start with an empty CRM'),
+        },
+      ],
+)
+
+const ANSWERS = {
+  // the job runs in the background: the Samples row shows its progress, the next step opens at once
+  add: async () =>
+    (await setup.addSampleData()) && finish(__('Adding sample data')),
+  empty: () => finish(__('Start with an empty CRM'), 'skipped'),
+  keep: () => finish(__('Sample data kept')),
+  remove: async () =>
+    (await setup.removeSampleData()) &&
+    finish(__('Sample data removed'), 'skipped'),
 }
 
-function keep() {
-  setup.finishPiece('sample_data', {
-    line: __('Sample data kept'),
-    status: 'skipped',
-  })
+function pick(choice) {
+  if (state.busy) return
+  ANSWERS[choice.key]()
+}
+
+function finish(line, status = 'done') {
+  return setup.finishPiece('sample_data', { line, status })
 }
 </script>

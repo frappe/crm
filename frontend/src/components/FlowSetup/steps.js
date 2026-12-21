@@ -6,26 +6,32 @@ import { isLinkLater } from './pieces/form/savedForm'
  * the server stores (`setup_steps`), `section` the header step it belongs to.
  * `ask` is what Flow says when the piece opens, `back` when it opens again after a
  * Change elsewhere, `change` when Change reopens it. A branch opens only when the
- * Channels piece picks it; one it leaves out is `off`. A `local` piece's status stays
- * in the browser. `todo` names the piece in Ready's "Still to do" list when it was put off.
+ * Channels piece picks it; one it leaves out is `off`. `ask` gets the setup status.
+ * `todo` names the piece in Ready's "Still to do" list when it was put off.
  * An `extra` piece is not a setup step: Ready offers it as a pill, and Ready opens
  * again once it is done. `region` names what the live preview frames for the
  * piece, when that is not the piece's own key.
  */
 export const PIECES = [
   {
-    // demo data left by guided Setup: asked once, before the first step
+    // asked once in every run, before the first step: add sample data, or keep guided Setup's
     key: 'sample_data',
     section: 'sample_data',
-    local: true,
     component: definePiece(() => import('./pieces/SampleDataPiece.vue'), {
-      height: 44,
+      height: 80,
     }),
-    ask: () => [
-      __(
-        'Your CRM has sample leads, deals and tasks from guided Setup. Keep them or remove them?',
-      ),
-    ],
+    ask: (status) =>
+      hasSampleData(status)
+        ? [
+            __(
+              'Your CRM already has sample data from guided Setup: leads, deals and their tasks. Keep it to look around with?',
+            ),
+          ]
+        : [
+            __(
+              'Want sample data to look around with? I add 12 leads and 7 deals with their notes, tasks and calls. Remove it any time.',
+            ),
+          ],
     back: () => __('Back to the sample data.'),
   },
   {
@@ -156,7 +162,8 @@ export const PIECES = [
  * The header steps. Change on a done step reopens `piece`. `summary` is the
  * step's folded line, read back from get_setup_status, so it holds after a reload;
  * it stays short, so it fits the row at 1280. `leadCount` is null until Ready loads it.
- * A section with `header: false` has a folded row but no header step.
+ * A section with `header: false` has a folded row but no header step. `isBusy` puts a
+ * spinner after the summary; `retry` puts Try again on the row when its `when` holds.
  */
 export const SECTIONS = [
   {
@@ -164,8 +171,13 @@ export const SECTIONS = [
     label: () => __('Samples'),
     piece: 'sample_data',
     header: false,
-    summary: (status, steps) =>
-      steps.sample_data === 'done' ? __('Removed') : __('Kept'),
+    // drawn from the live state: the job adds it in the background, Ready can remove it
+    summary: (status) => getSampleDataLabel(status),
+    isBusy: (status) => status.sample_data === 'creating',
+    retry: {
+      when: (status) => status.sample_data === 'failed',
+      run: (setup) => setup.addSampleData(),
+    },
   },
   {
     key: 'website',
@@ -249,6 +261,22 @@ export const NEXT = [
     open: (setup) => setup.openExtra('pipeline'),
   },
 ]
+
+/* Sample data is in, or on its way (guided Setup queues it). */
+export function hasSampleData(status) {
+  return ['ready', 'creating'].includes(status?.sample_data)
+}
+
+/* "12 leads, 7 deals" while sample data is in; what is happening to it otherwise. */
+export function getSampleDataLabel(status) {
+  if (status.sample_data === 'creating') return __('Adding sample data')
+  if (status.sample_data === 'failed') return __('Could not add sample data')
+  if (status.sample_data !== 'ready') return __('No sample data')
+  const { leads = 0, deals = 0 } = status.sample_records ?? {}
+  const leadsLabel = leads === 1 ? __('1 lead') : __('{0} leads', [leads])
+  const dealsLabel = deals === 1 ? __('1 deal') : __('{0} deals', [deals])
+  return `${leadsLabel}, ${dealsLabel}`
+}
 
 function getLeadCountLabel(count) {
   return count === 1 ? __('1 lead') : __('{0} leads', [count.toLocaleString()])

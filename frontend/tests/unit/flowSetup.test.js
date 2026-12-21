@@ -24,18 +24,25 @@ vi.mock('frappe-ui', () => ({
   toast,
 }))
 
+vi.mock('@/composables/homeWidget', () => ({ refreshHome: vi.fn() }))
+
 const { APPLY_TIMES, createFlowSetup, getGuidedStep, reopenWelcome } =
   await import('@/components/FlowSetup/flowSetup')
-const { getNextPieceKey, getPiece, getSection } = await import(
-  '@/components/FlowSetup/steps'
-)
-const { rememberLinkLater } = await import(
-  '@/components/FlowSetup/pieces/form/savedForm'
-)
+const { getNextPieceKey, getPiece, getSection } =
+  await import('@/components/FlowSetup/steps')
+const { rememberLinkLater } =
+  await import('@/components/FlowSetup/pieces/form/savedForm')
 
 // each test's watchers live in its own scope, stopped after it
 let scope
+// the sample data question is answered, unless a test gives its own answer or asks for none
 function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
+  const { askSamples, ...setupOptions } = options
+  if (!askSamples && !('sample_data' in data.setup_steps))
+    data = {
+      ...data,
+      setup_steps: { sample_data: 'skipped', ...data.setup_steps },
+    }
   // a test that starts twice (a reload) stops the first, so it cannot answer the shared status
   scope?.stop()
   stored = { ...data.setup_steps }
@@ -44,13 +51,16 @@ function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
   const onWelcome = vi.fn()
   scope = effectScope()
   const setup = scope.run(() =>
-    createFlowSetup({ onGuided, onWelcome, ...options }),
+    createFlowSetup({ onGuided, onWelcome, ...setupOptions }),
   )
   return { setup, onGuided, onWelcome }
 }
 
+// a folded step's row has no text
 const okLines = (setup) =>
-  setup.state.messages.filter((m) => m.kind === 'ok').map((m) => m.text)
+  setup.state.messages
+    .filter((m) => m.kind === 'ok' && m.text)
+    .map((m) => m.text)
 const flowLines = (setup) =>
   setup.state.messages.filter((m) => m.kind === 'flow').map((m) => m.text)
 
@@ -615,7 +625,7 @@ describe('Ready', () => {
     expect(getPiece('form').todo()).toBe('Put a form on your website')
     rememberLinkLater()
     expect(getPiece('form').todo()).toBe('Link your website form')
-    const { setup } = start()
+    const { setup } = start(undefined, { askSamples: true })
     await setup.startWithFlow()
     expect(getPiece('form').todo()).toBe('Put a form on your website')
   })
@@ -809,7 +819,7 @@ describe('Back to the welcome', () => {
       'contact-us',
     )
 
-    await start().setup.startWithFlow()
+    await start(undefined, { askSamples: true }).setup.startWithFlow()
     expect(localStorage.getItem('crm-flow-setup-published-form')).toBe(null)
   })
 
@@ -825,7 +835,7 @@ describe('Back to the welcome', () => {
       "Welcome back. Let's carry on where you left off.",
     )
     const folded = setup.state.messages.filter((m) => m.kind === 'ok')
-    expect(folded.map((m) => m.section)).toEqual(['website'])
+    expect(folded.map((m) => m.section)).toEqual(['sample_data', 'website'])
   })
 
   it('leaves the cache alone when it has none', async () => {
@@ -836,33 +846,39 @@ describe('Back to the welcome', () => {
   })
 })
 
-describe('Sample data from guided Setup', () => {
-  const withSample = { hasSampleData: ref(true) }
+describe('Sample data', () => {
+  const ask = { askSamples: true }
 
-  it('asks first, then goes on to the first step', async () => {
-    const { setup } = start(undefined, withSample)
+  it('is asked first in every run, then goes on to the first step', async () => {
+    const { setup } = start(undefined, ask)
     await setup.startWithFlow()
     expect(setup.state.open.key).toBe('sample_data')
-    await setup.finishPiece('sample_data', {
-      line: 'Sample data kept',
-      status: 'skipped',
-    })
+    expect(flowLines(setup)[1]).toMatch(/^Want sample data/)
+    await setup.finishPiece('sample_data', { line: 'Adding sample data' })
     expect(setup.state.open.key).toBe('website')
     expect(setup.isDone('sample_data')).toBe(true)
-    // kept in the browser, never sent as a server step
-    expect(call).not.toHaveBeenCalledWith(
-      'crm.api.setup.set_step',
-      expect.objectContaining({ step: 'sample_data' }),
-    )
+    // the answer is a server step, so a reload or another browser never asks again
+    expect(call).toHaveBeenCalledWith('crm.api.setup.set_step', {
+      step: 'sample_data',
+      status: 'done',
+    })
   })
 
-  it('is asked once: a reload remembers the answer', async () => {
-    const first = start(undefined, withSample)
-    await first.setup.startWithFlow()
-    await first.setup.finishPiece('sample_data', { status: 'skipped' })
-    scope.stop()
+  it('asks to keep or remove sample data guided Setup left', async () => {
+    const { setup } = start(
+      { setup_mode: null, setup_steps: {}, sample_data: 'ready' },
+      ask,
+    )
+    await setup.startWithFlow()
+    expect(setup.state.open.key).toBe('sample_data')
+    expect(flowLines(setup)[1]).toMatch(/^Your CRM already has sample data/)
+  })
 
-    const { setup } = start({ setup_mode: 'flow', setup_steps: {} }, withSample)
+  it('is asked once: a reload remembers the answer', () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { sample_data: 'skipped' },
+    })
     expect(setup.state.open.key).toBe('website')
     expect(setup.state.messages[0]).toMatchObject({
       kind: 'ok',
@@ -870,28 +886,81 @@ describe('Sample data from guided Setup', () => {
     })
   })
 
-  it('asks after all when the sample data lands after the chat opened', async () => {
-    const hasSampleData = ref(false)
-    const { setup } = start(
-      { setup_mode: 'flow', setup_steps: {} },
-      { hasSampleData },
+  it('adds sample data in the background and marks it creating', async () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: {} }, ask)
+    call.mockImplementationOnce(() =>
+      Promise.resolve({ sample_data: 'creating' }),
     )
-    expect(setup.state.open.key).toBe('website')
-    hasSampleData.value = true
-    await nextTick()
-    expect(setup.state.open.key).toBe('website')
-    await setup.finishPiece('website', { status: 'skipped' })
-    expect(setup.state.open.key).toBe('sample_data')
+    expect(await setup.addSampleData()).toBe(true)
+    expect(call).toHaveBeenCalledWith('crm.api.setup.add_sample_data')
+    expect(status.data.sample_data).toBe('creating')
+    expect(setup.state.busy).toBe(false)
   })
 
-  it('is not asked, and has no row, when there is no sample data', () => {
+  it('follows the job: ready reloads the status and the preview, failed shows Try again', () => {
+    const handlers = {}
+    const socket = { on: (event, fn) => (handlers[event] = fn), off: vi.fn() }
+    const hasSampleData = ref(false)
     const { setup } = start(
-      { setup_mode: 'flow', setup_steps: { website: 'done' } },
-      { hasSampleData: ref(false) },
+      {
+        setup_mode: 'flow',
+        setup_steps: { sample_data: 'done' },
+        sample_data: 'creating',
+      },
+      { socket, hasSampleData },
     )
-    expect(setup.state.open.key).toBe('channels')
+    handlers.crm_demo_data_failed()
+    expect(status.data.sample_data).toBe('failed')
+    expect(getSection('sample_data').retry.when(status.data)).toBe(true)
+
+    handlers.crm_demo_data_ready()
+    expect(status.reload).toHaveBeenCalled()
+    expect(hasSampleData.value).toBe(true)
+
+    setup.dispose()
+    expect(socket.off).toHaveBeenCalledWith(
+      'crm_demo_data_ready',
+      expect.any(Function),
+    )
+  })
+
+  it('removes sample data and leaves the sample leads out of the lead count', async () => {
+    const hasSampleData = ref(true)
+    const { setup } = start(
+      {
+        setup_mode: 'flow',
+        setup_steps: { sample_data: 'done' },
+        sample_data: 'ready',
+        sample_records: { leads: 12, deals: 7 },
+      },
+      { hasSampleData },
+    )
+    call.mockImplementationOnce(() => Promise.resolve(40))
+    await setup.loadLeadCount()
+    expect(setup.state.leadCount).toBe(28)
+
+    expect(await setup.removeSampleData()).toBe(true)
+    expect(call).toHaveBeenCalledWith('crm.api.settings.discard_demo_data')
+    expect(status.data).toMatchObject({
+      sample_data: 'none',
+      sample_records: { leads: 0, deals: 0 },
+    })
+    expect(hasSampleData.value).toBe(false)
+  })
+
+  it('draws the Samples row from the live state', () => {
+    const summary = (status) => getSection('sample_data').summary(status)
+    expect(summary({ sample_data: 'creating' })).toBe('Adding sample data')
+    expect(getSection('sample_data').isBusy({ sample_data: 'creating' })).toBe(
+      true,
+    )
     expect(
-      setup.state.messages.filter((m) => m.section === 'sample_data'),
-    ).toEqual([])
+      summary({
+        sample_data: 'ready',
+        sample_records: { leads: 12, deals: 7 },
+      }),
+    ).toBe('12 leads, 7 deals')
+    expect(summary({ sample_data: 'failed' })).toBe('Could not add sample data')
+    expect(summary({ sample_data: 'none' })).toBe('No sample data')
   })
 })

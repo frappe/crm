@@ -33,6 +33,10 @@
               >
                 {{ row.summary }}
               </span>
+              <LoadingIndicator
+                v-if="row.isBusy"
+                class="ms-1 size-4 shrink-0 text-ink-gray-5"
+              />
               <Button
                 v-if="row.messages.length"
                 variant="ghost"
@@ -50,6 +54,14 @@
                 class="ms-auto"
                 theme="amber"
                 :label="__('Changing')"
+              />
+              <Button
+                v-else-if="row.canRetry"
+                variant="subtle"
+                class="ms-auto"
+                :label="__('Try again')"
+                :disabled="state.busy"
+                @click.stop="getSection(row.section).retry.run(setup)"
               />
               <Button
                 v-else-if="row.canChange"
@@ -209,7 +221,7 @@ import {
   slide,
 } from './transcriptMotion'
 import { usePreferredReducedMotion, useResizeObserver } from '@vueuse/core'
-import { Badge, Button } from 'frappe-ui'
+import { Badge, Button, LoadingIndicator } from 'frappe-ui'
 import {
   computed,
   inject,
@@ -280,6 +292,8 @@ function describe(row) {
     row.messages.findLast((message) => message.kind === 'ok' && message.text)
       ?.text ?? ''
   const messages = row.messages.filter((message) => message.text)
+  const done = setup.isDone(row.section)
+  const status = setup.status.data ?? {}
   return {
     key: row.id,
     ...row,
@@ -291,6 +305,8 @@ function describe(row) {
       Boolean(getPiece(section.piece)?.change) && setup.isDone(row.section),
     detail,
     summary: getSummary(section, detail),
+    isBusy: Boolean(done && section.isBusy?.(status)),
+    canRetry: Boolean(done && section.retry?.when(status)),
   }
 }
 

@@ -60,6 +60,7 @@ import {
   returnToConnector,
 } from '@/components/Setup/handOver'
 import { useDemoData } from '@/composables/demoData'
+import { globalStore } from '@/stores/global'
 import { usePreferredReducedMotion, useWindowSize } from '@vueuse/core'
 import { LoadingIndicator, usePageMeta } from 'frappe-ui'
 import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
@@ -68,11 +69,14 @@ import { useRouter } from 'vue-router'
 const emit = defineEmits(['guided', 'welcome'])
 
 const { isDemoDataCreated } = useDemoData()
+const { $socket } = globalStore()
 const setup = createFlowSetup({
   onGuided: (step) => emit('guided', step),
   onWelcome: () => emit('welcome'),
   hasSampleData: isDemoDataCreated,
+  socket: $socket,
 })
+onBeforeUnmount(setup.dispose)
 const { state } = setup
 provide('flowSetup', setup)
 provide('setupPreview', setup.setupPreview)
