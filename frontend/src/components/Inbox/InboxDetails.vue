@@ -1,4 +1,4 @@
-<!-- The Inbox details panel's sections, as the record side panel draws them (RecordPanelSections), top to bottom: the SLA rows, the deal's Contacts or the lead's person, the Inbox Panel layout's field sections (which save on change), the record's open Tasks, and a deal's other open deals at its organization. The desktop panel and the phone's Details sheet both draw it. -->
+<!-- The Inbox details panel's sections, as the record side panel draws them (RecordPanelSections), in the Inbox Panel layout's order: its field sections (which save on change) and its built-in blocks, the SLA rows, the deal's Contacts or the lead's person, the record's open Tasks, and a deal's other open deals at its organization. The desktop panel and the phone's Details sheet both draw it. -->
 <template>
   <div
     v-if="!sections.data || !areScriptsReady"
@@ -100,8 +100,22 @@ function saveField(fieldname, value) {
   document.save.submit()
 }
 
+// the Inbox Panel layout's sections in their stored order: field sections and
+// built-in blocks; a hidden block is left out, a hidden field section is drawn
+// hidden by RecordPanelSections
 const panelSections = computed(() =>
-  [
+  (sections.data || [])
+    .map((section) =>
+      section.block
+        ? !section.hidden && blocks[section.name]?.()
+        : shownFieldSections.value.get(section.name),
+    )
+    .filter(Boolean),
+)
+
+// each built-in block's section, or nothing while it has nothing to show
+const blocks = {
+  sla: () =>
     doc.value.sla_status && {
       name: 'sla',
       label: '',
@@ -109,34 +123,31 @@ const panelSections = computed(() =>
       component: markRaw(SLASection),
       props: { modelValue: doc.value, onUpdateField: saveField },
     },
-    isDeal
-      ? {
-          name: 'contacts_section',
-          label: '',
-          component: markRaw(DealContactsSection),
-        }
-      : {
-          name: 'person',
-          label: '',
-          rows: true,
-          component: markRaw(InboxLeadPerson),
-        },
-    ...fieldSections.value,
-    tasksSection.value,
-    isDeal &&
-      doc.value.organization && {
-        name: 'other_deals',
-        label: '',
-        component: markRaw(InboxOtherDeals),
-        props: {
-          organization: doc.value.organization,
-          organizationTitle:
-            linkTitles.data?.[`CRM Organization::${doc.value.organization}`] ||
-            doc.value.organization,
-        },
+  contacts_section: () => ({
+    name: 'contacts_section',
+    label: '',
+    component: markRaw(DealContactsSection),
+  }),
+  person: () => ({
+    name: 'person',
+    label: '',
+    rows: true,
+    component: markRaw(InboxLeadPerson),
+  }),
+  tasks: () => tasksSection.value,
+  other_deals: () =>
+    doc.value.organization && {
+      name: 'other_deals',
+      label: '',
+      component: markRaw(InboxOtherDeals),
+      props: {
+        organization: doc.value.organization,
+        organizationTitle:
+          linkTitles.data?.[`CRM Organization::${doc.value.organization}`] ||
+          doc.value.organization,
       },
-  ].filter(Boolean),
-)
+    },
+}
 
 // the layout's field sections with the record's scripts' panel sections
 // applied, as the record page's side panel applies them: record.js shows
@@ -146,6 +157,9 @@ const fieldSections = computed(() =>
     (sections.data || []).filter(isFieldSection),
     document.panelSections,
   ),
+)
+const shownFieldSections = computed(
+  () => new Map(fieldSections.value.map((section) => [section.name, section])),
 )
 
 // the record's open tasks, the soonest due first, from the pane's timeline
