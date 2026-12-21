@@ -47,8 +47,8 @@ class TestEnrichmentApiRules(AgentApiRules, IntegrationTestCase):
 
 class TestWhatsAppApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = whatsapp
-	methods = frozenset({"get_conversation_elsewhere", "move_conversation_here"})
-	reads = frozenset({"get_conversation_elsewhere"})
+	methods = frozenset({"get_conversation_elsewhere", "get_held_chats", "move_conversation_here"})
+	reads = frozenset({"get_conversation_elsewhere", "get_held_chats"})
 
 
 class TestIntegrationsUiRules(AgentApiRules, IntegrationTestCase):

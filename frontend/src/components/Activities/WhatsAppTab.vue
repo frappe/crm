@@ -180,7 +180,7 @@
       </EmptyState>
     </div>
     <div
-      v-if="!recipient && messages.messages.length"
+      v-if="isRecipientKnown && !recipient && messages.messages.length"
       class="mx-3 mb-2.5 flex items-center gap-2 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-7 sm:mx-0"
     >
       <span
@@ -227,7 +227,7 @@
       v-bind="messages"
       class="mx-3 mb-2.5 sm:mx-0"
       :sender-name="replyWriterName"
-      :placeholder="__('Type your message here...')"
+      :placeholder="__('Message {0}…', [recipientName])"
       :you-label="__('You')"
       :upload-document-label="__('Upload Document')"
       :upload-image-label="__('Upload Image')"
@@ -292,7 +292,7 @@ import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
 import { provideRecordPeople, useRecordPeople } from '@/composables/inboxPeople'
 import { isPhone } from '@/composables/phone'
 import {
-  getReplyRecipient,
+  getRecipientName,
   getWriterAvatar,
   getWriterName,
   getWriterPerson,
@@ -317,8 +317,8 @@ const props = defineProps({
   doc: { type: Object, default: null },
   /** The tab it fills, as a page gives a script tab's component. */
   tab: { type: Object, default: null },
-  /** The record's `useMessages` controller, when the page already loads it (the Inbox counts the messages for its tab). */
-  messages: { type: Object, default: null },
+  /** The record's `useRecordMessages`, when the page already loads it (the Inbox counts the messages for its tab). */
+  recordMessages: { type: Object, default: null },
 })
 
 // The tinted look (green, bubbles from one side 2px apart) has no room for avatars. It is
@@ -374,12 +374,16 @@ const writerProps = namesWriters
   ? { getSenderName: (message) => getWriterName(message, people) }
   : {}
 
-const messages =
-  props.messages ||
+const { messages, recipient, isRecipientKnown } =
+  props.recordMessages ||
   useRecordMessages(useMessages, props.doctype, props.docname, () => props.doc)
-// the record's mobile number, else whoever wrote last
-const recipient = computed(() =>
-  getReplyRecipient(messages.messages, props.doc?.mobile_no),
+const recipientName = computed(() =>
+  getRecipientName(
+    messages.messages,
+    recipient.value,
+    people,
+    senderName.value,
+  ),
 )
 // the reply preview names whoever wrote the message being answered
 const replyWriterName = computed(
@@ -411,7 +415,7 @@ const {
 })
 const accountChooserProps = computed(() => ({
   accounts: messages.accounts,
-  recipientName: senderName.value,
+  recipientName: recipientName.value,
   titleLabel: __('Message {0} on WhatsApp', ['{0}']),
   descriptionLabel: __(
     'Choose the number to send from. Replies come back to the same number.',

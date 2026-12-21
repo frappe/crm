@@ -2,14 +2,21 @@ import frappe
 from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 from frappe.query_builder.functions import Count
-from frappe.utils import now
+from frappe.utils import escape_html, now
 from pypika import Criterion
 
 from crm.api.activity.interactions import record
 from crm.api.activity.reply_alerts import Reply
 from crm.api.deprecation import moved_to
 from crm.api.integrations import ui as integrations_ui
-from crm.api.whatsapp_conversation import HOLDER_DOCTYPES, holder, is_crm_account, move
+from crm.api.whatsapp_conversation import (
+	HOLDER_DOCTYPES,
+	ConversationHeldError,
+	describe,
+	holder,
+	is_crm_account,
+	move,
+)
 from crm.integrations.phone_lookup import find_by_phone, find_lead_or_deal_from_number
 from crm.utils import normalize_phone
 
@@ -19,6 +26,14 @@ INTERACTION_DIRECTIONS = {"Incoming": "Inbound", "Outgoing": "Outbound"}
 # declared as the whatsapp app's `whatsapp_managed_doctypes`: CRM creates these itself
 QUICK_CREATE_DOCTYPES = ("CRM Lead", "CRM Deal")
 CONFIRM_PARAM = "confirm_whatsapp_recipient_change"
+# whatsapp's composer endpoints: given a WA Profile name, a send joins that chat without linking it
+COMPOSER_SENDS = frozenset(
+	{
+		"whatsapp.whatsapp.api.messages.send_message",
+		"whatsapp.whatsapp.api.messages.send_template",
+		"whatsapp.whatsapp.api.messages.send_flow",
+	}
+)
 
 
 class WhatsAppRecipientChangeError(frappe.ValidationError):
@@ -47,6 +62,7 @@ def validate(doc, method):
 		return
 
 	held = holder(doc.to)
+	refuse_split_send(doc, held)
 	# A set reference is the sender's choice, or for a Flow response the record that sent the form.
 	if not (doc.reference_doctype and doc.reference_docname):
 		if record := held or _record_for_sender(doc, phone_number):
@@ -55,6 +71,28 @@ def validate(doc, method):
 	if not held and doc.reference_doctype in HOLDER_DOCTYPES and doc.reference_docname:
 		move(doc.to, doc.reference_doctype, doc.reference_docname)
 	_link_contacts(doc.to, phone_number)
+
+
+def refuse_split_send(doc, held: tuple[str, str] | None) -> None:
+	"""A composer send filed under a lead or deal that does not hold its chat would split the chat:
+	the answer arrives on the holder. Background sends, such as Notifications, file as before."""
+	record = (doc.reference_doctype, doc.reference_docname)
+	if not held or held == record or record[0] not in HOLDER_DOCTYPES or not record[1]:
+		return
+	if doc.direction != "Outgoing" or not doc.is_new() or not is_composer_send():
+		return
+	frappe.throw(
+		_("This WhatsApp chat is on {0}, so its replies arrive there. Send from that record.").format(
+			escape_html(describe(*held))
+		),
+		ConversationHeldError,
+	)
+
+
+def is_composer_send() -> bool:
+	"""The request is one of whatsapp's send endpoints, through /api/method or /api/v2/method."""
+	request = getattr(frappe.local, "request", None)
+	return bool(request) and request.path.rstrip("/").rsplit("/", 1)[-1] in COMPOSER_SENDS
 
 
 def _record_for_sender(doc, phone_number: str) -> tuple[str, str] | None:
