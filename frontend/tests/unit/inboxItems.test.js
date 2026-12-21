@@ -125,12 +125,49 @@ describe('useInboxItems paging during a refresh', () => {
     expect(toast.error).toHaveBeenCalledOnce()
   })
 
-  it('a reconnect reloads any list; an update only the own ones', async () => {
-    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'user', user: 'b' }))
+  it('a reconnect reloads any list', async () => {
+    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'me' }))
+    inbox.lastUpdate = { items: [], reconnected: true }
+    await flush()
+    expect(requests).toHaveLength(1)
+  })
+
+  it.each(['unassigned', 'user', 'all'])(
+    "changes of others' items reload a %s list once per 2 s",
+    async (listScope) => {
+      vi.useFakeTimers()
+      setup(
+        makeRows(0, 10),
+        ref({ folder: 'Inbox', scope: listScope, user: 'b' }),
+      )
+      for (let i = 0; i < 3; i++) {
+        inbox.lastUpdate = { items: [] }
+        await nextTick()
+        await vi.advanceTimersByTimeAsync(500)
+      }
+      expect(requests).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(requests).toHaveLength(1)
+      vi.useRealTimers()
+    },
+  )
+
+  it("an Assigned to me list skips a change of others' items, and reloads for its own", async () => {
+    vi.useFakeTimers()
+    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'me' }))
+    inbox.lastUpdate = { items: [] }
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(3000)
+    vi.useRealTimers()
+    expect(requests).toHaveLength(0)
     inbox.lastUpdate = { items: ['item-1'] }
     await flush()
-    expect(requests).toHaveLength(0)
-    inbox.lastUpdate = { items: [], reconnected: true }
+    expect(requests).toHaveLength(1)
+  })
+
+  it('an Unassigned list reloads when the user takes one of its items', async () => {
+    setup(makeRows(0, 10), ref({ folder: 'Inbox', scope: 'unassigned' }))
+    inbox.lastUpdate = { items: ['item-1'] }
     await flush()
     expect(requests).toHaveLength(1)
   })

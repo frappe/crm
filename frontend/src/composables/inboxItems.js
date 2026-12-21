@@ -2,18 +2,23 @@ import { inboxStore } from '@/stores/inbox'
 import { sessionStore } from '@/stores/session'
 import { getRecordHolders, oneRowPerRecord, recordKey } from '@/utils/inbox'
 import { call, createResource, frappeRequest, toast } from 'frappe-ui'
+import { useDebounceFn } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 const PAGE_LENGTH = 50
 const MAX_PAGE_LENGTH = 100
 // how long an own write's realtime update is taken as already on screen
 const OWN_WRITE_MS = 10_000
+// a busy site's stream of others' changes costs one reload per 2 s, at least one per 10 s
+const OTHERS_RELOAD_MS = 2000
+const OTHERS_RELOAD_MAX_MS = 10_000
 
 /**
  * The Inbox rows for `filters` (`get_items`' folder, scope, user and channel).
  * Each list is cached, so reopening it draws at once and then refreshes. The
- * realtime event reaches only the user whose item changed, so it reloads the
- * lists that hold the user's own items: Assigned to me and Everyone I can see.
+ * realtime event names the user's own changed items; a change of others' items
+ * that a pinned view shows comes with none, and reloads every list but Assigned
+ * to me, at most once per 2 s.
  */
 export function useInboxItems(filters) {
   const { user } = sessionStore()
@@ -152,6 +157,13 @@ export function useInboxItems(filters) {
     dropped.value = 0
     resource.setData(fresh)
   }
+  const refreshForOthers = useDebounceFn(
+    () => {
+      if (filters.value.scope !== 'me') refresh()
+    },
+    OTHERS_RELOAD_MS,
+    { maxWait: OTHERS_RELOAD_MAX_MS },
+  )
   // an update of only the items this page just changed is already on screen
   watch(
     () => inbox.lastUpdate,
@@ -159,10 +171,11 @@ export function useInboxItems(filters) {
       const names = update?.items || []
       const isOwn = names.length && names.every(isOwnWrite)
       names.forEach((name) => ownWrites.delete(name))
-      // the realtime event reaches only the user's own items; after a
-      // reconnect any list may have missed changes
-      const holdsOwn = ['me', 'all'].includes(filters.value.scope)
-      if ((holdsOwn || update?.reconnected) && !isOwn) refresh()
+      if (isOwn) return
+      // a change of others' items (a pinned Everyone, Unassigned or teammate
+      // view's) names no items; the user's own list does not show it
+      if (!names.length && !update?.reconnected) refreshForOthers()
+      else refresh()
     },
   )
 

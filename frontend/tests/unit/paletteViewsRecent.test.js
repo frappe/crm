@@ -9,6 +9,7 @@ vi.mock('frappe-ui', async (importOriginal) => ({
 }))
 
 const { groupCommands } = await import('@/utils/commandPalette')
+const { getViewIcon } = await import('@/utils/inbox')
 const { navigateCommands, pageViewCommands } = await import(
   '@/components/CommandPalette/navigateCommands'
 )
@@ -67,6 +68,23 @@ describe('saved views as Navigate rows', () => {
     ])
     expect(views.find((row) => row.title === 'Hot leads').icon).toBe('flame')
     expect(views[0].href).toBe('/leads?view=v1')
+  })
+
+  it('names an Inbox view after the Inbox page, not its doctype', () => {
+    const inbox = view('i1', 'WhatsApp unread', {
+      dt: 'CRM Inbox Item',
+      route_name: 'Inbox',
+      filters: '{"channel": "whatsapp", "unread": 1}',
+    })
+    const [row] = navigateCommands([], [], resolve, () => null, [inbox])
+    expect([row.title, row.value, row.subtitle]).toEqual([
+      'WhatsApp unread',
+      'Inbox',
+      'View',
+    ])
+    expect(row.keywords).toContain('Inbox')
+    // the sidebar's icon: the view's channel
+    expect(row.icon).toBe(getViewIcon(inbox))
   })
 
   it('finds a view from anywhere by its name, typed only', () => {
