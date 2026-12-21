@@ -1,4 +1,4 @@
-<!-- A record's WhatsApp tab: the thread with its contact, the message input and the template picker. On a computer the page gives it its side margins. -->
+<!-- A record's WhatsApp tab: the thread with its contact, the message input and the template picker. A bubble's menu (react, reply, copy) opens on right-click, and on a phone as a sheet after a long press. On a computer the page gives it its side margins. -->
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
     <div ref="threadEl" class="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -15,6 +15,13 @@
         :reply-label="__('Reply')"
         :replying-to-label="__('Replying to')"
         :react-label="__('React')"
+        :copy-label="__('Copy')"
+        :copied-label="__('Copied')"
+        :copy-failed-label="
+          __('Could not copy. Select the text and copy it instead.')
+        "
+        :message-actions-label="__('Message actions')"
+        :phone="isPhone"
         :failed-message-label="__('Failed to send message')"
         :today-label="__('Today')"
         :yesterday-label="__('Yesterday')"
@@ -258,6 +265,7 @@ import AddMobileNumberModal from '@/components/Modals/AddMobileNumberModal.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
 import { useDealContacts } from '@/composables/dealContacts'
 import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
+import { isPhone } from '@/composables/phone'
 import {
   getReplyRecipient,
   useRecordMessages,
