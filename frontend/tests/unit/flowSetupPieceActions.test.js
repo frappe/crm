@@ -46,7 +46,9 @@ describe('flow setup piece actions', () => {
     const pulled = []
     for (const file of getPieceFiles()) {
       const template = fs.readFileSync(file, 'utf8').split('<script')[0]
-      for (const tag of template.matchAll(/<(Button|PieceActions|div)\b[^>]*>/g)) {
+      for (const tag of template.matchAll(
+        /<(Button|PieceActions|div)\b[^>]*>/g,
+      )) {
         const pullsLeft = /class="(?:[^"]*\s)?-m[sx]-\d/.test(tag[0])
         const holdsButtons = tag[1] !== 'div' || isRowOfButtons(template, tag)
         if (pullsLeft && holdsButtons) pulled.push(path.relative(PIECES, file))
