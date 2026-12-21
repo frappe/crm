@@ -10,7 +10,7 @@
       >
         <slot>{{ card.name }}</slot>
         <!-- teleported: a tap inside the sheet never reaches the row under the name -->
-        <BottomSheet v-model:open="sheetOpen">
+        <BottomSheet v-model:open="sheetOpen" :aria-label="card.name">
           <PersonCard
             class="px-4 pb-8"
             :card="card"
