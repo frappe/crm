@@ -62,9 +62,8 @@ const {
 const { FormPublisher } = await import(
   '@/components/FlowSetup/pieces/form/formPublisher'
 )
-const { getFormLinks, getFormToOpen } = await import(
-  '@/components/FlowSetup/pieces/form/savedForm'
-)
+const { getFormLinks, getFormToOpen, rememberPublished, forgetPublished } =
+  await import('@/components/FlowSetup/pieces/form/savedForm')
 const { default: FormPiece } = await import(
   '@/components/FlowSetup/pieces/FormPiece.vue'
 )
@@ -592,6 +591,51 @@ describe('web form piece', () => {
     expect(setup.setupPreview.form.fields.map((field) => field.label)).toEqual([
       'Work email',
     ])
+  })
+
+  describe('with a live form already on the site', () => {
+    const LIVE = { ...SAVED, published: 1 }
+    const status = () =>
+      reactive({
+        data: {
+          forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 1 }],
+        },
+        fetched: true,
+      })
+
+    afterEach(() => forgetPublished())
+
+    it('opens the editor on a form made before setup, to update it', async () => {
+      await mountPiece({ status: status() })
+      config().data = LIVE
+      await nextTick()
+      expect(labels()[0]).toBe('Work email')
+      expect(button('Update form')).not.toBeNull()
+      expect(button('Get embed code')).toBeNull()
+    })
+
+    it('goes back to the embed stage when this run published it', async () => {
+      rememberPublished('contact-us')
+      await mountPiece({ status: status() })
+      config().data = LIVE
+      await nextTick()
+      expect(button('Get embed code')).not.toBeNull()
+      expect(labels()).toEqual([])
+    })
+
+    it('says Publish form for a saved form that is not live', async () => {
+      await mountPiece({
+        status: reactive({
+          data: {
+            forms: [{ name: 'contact-us', doc_type: 'CRM Lead', published: 0 }],
+          },
+          fetched: true,
+        }),
+      })
+      config().data = SAVED
+      await nextTick()
+      expect(button('Publish form')).not.toBeNull()
+    })
   })
 
   it("locks a new field's type once the field is made", () => {

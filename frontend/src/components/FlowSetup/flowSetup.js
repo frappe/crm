@@ -8,6 +8,7 @@ import {
   isSectionDone,
 } from './steps'
 import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
+import { forgetPublished } from './pieces/form/savedForm'
 
 /*
  * Flow plays a save in the live preview before its result line comes in (ms
@@ -120,6 +121,8 @@ export function createFlowSetup({
   /* After the welcome, or on a reload mid-setup: folded rows for what is done, then the next piece. */
   function enterChat({ greet }) {
     state.phase = 'chat'
+    // a new run: a form an earlier run published is one the site had before
+    if (greet) forgetPublished()
     for (const section of SECTIONS) {
       const asked = state.steps[section.piece] !== NOT_ASKED
       if (asked && isSectionDone(section.key, state.steps))

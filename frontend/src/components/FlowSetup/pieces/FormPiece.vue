@@ -68,7 +68,7 @@
     <PieceActions class="mt-5">
       <Button
         variant="solid"
-        :label="isChange ? __('Update form') : __('Publish form')"
+        :label="isLive ? __('Update form') : __('Publish form')"
         :loading="publishing"
         :disabled="!canPublish || setup.state.busy"
         @click="publish"
@@ -106,7 +106,13 @@ import PieceActions from './PieceActions.vue'
 import FormEmbedStage from './form/FormEmbedStage.vue'
 import FormFieldRow from './form/FormFieldRow.vue'
 import { FormPublisher } from './form/formPublisher'
-import { getFormLinks, getFormToOpen } from './form/savedForm'
+import {
+  forgetPublished,
+  getFormLinks,
+  getFormToOpen,
+  isPublishedThisRun,
+  rememberPublished,
+} from './form/savedForm'
 import {
   applyPrefill,
   createDraft,
@@ -134,8 +140,8 @@ const DOCTYPE = 'CRM Lead'
 const setup = inject('flowSetup')
 const { state, setupPreview } = setup
 const isChange = Boolean(state.open?.change)
-// Change, or a reload before Continue, opens the form setup made: the newest
-// CRM form. Undefined until the fresh status is in: a cached one can predate a Publish.
+// Change, a reload before Continue, or a site with a form already opens the
+// newest CRM lead form. Undefined until the fresh status is in: a cached one can predate a Publish.
 const savedForm = ref(undefined)
 
 const catalog = getResource('crm.api.settings.ui.get_form_fields')
@@ -150,6 +156,8 @@ const rows = ref(null)
 const base = ref('')
 const publishing = ref(false)
 const published = ref(null)
+// the form is live: publishing updates it
+const isLive = ref(false)
 const previewSite = ref('')
 const addedKey = ref('')
 let publisher = null
@@ -237,8 +245,10 @@ function build() {
     : createDraft(catalog.data)
   title.value = saved?.title || __('Contact us')
   base.value = snapshot()
-  // published before a reload, Continue not pressed yet: back to the embed stage
-  if (saved?.published && !isChange) {
+  isLive.value = Boolean(saved?.published)
+  // this run published it before a reload, Continue not pressed yet: back to the embed stage.
+  // A form the site had before opens in the editor.
+  if (saved?.published && !isChange && isPublishedThisRun(saved.name)) {
     published.value = getFormLinks(saved.route, saved.title)
   }
   applyPending()
@@ -305,9 +315,11 @@ async function publish() {
   try {
     const result = await publisher.publish(rows.value, getChanges())
     hasPublished = true
-    const line = getResultLine(result)
+    const line = getResultLine(result, isLive.value)
+    isLive.value = true
     const applying = __('Publishing your form')
     if (isChange) return setup.finishPiece('form', { line, applying })
+    rememberPublished(publisher.name)
     await setup.sayDone(line, { applying })
     published.value = result
   } catch (error) {
@@ -329,13 +341,13 @@ function getChanges() {
   }
 }
 
-function getResultLine({ route, created }) {
+function getResultLine({ route, created }, isUpdate) {
   const fields = getFieldsCount(shownCount.value)
   const made =
     created === 1
       ? __('1 new field created')
       : __('{0} new fields created', [created])
-  if (isChange) {
+  if (isUpdate) {
     return created
       ? __('Form updated · {0} · {1}', [fields, made])
       : __('Form updated · {0}', [fields])
@@ -362,7 +374,7 @@ async function place({ kind, domains }) {
       ? __('Embeds allowed on {0}', [allowed.join(', ')])
       : __('Embed code ready · no sites allowed yet')
   }
-  setup.finishPiece('form', { line })
+  if (await setup.finishPiece('form', { line })) forgetPublished()
 }
 
 function showError(error) {

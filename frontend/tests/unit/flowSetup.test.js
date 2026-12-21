@@ -699,6 +699,21 @@ describe('Back to the welcome', () => {
     expect(toast.error).toHaveBeenCalled()
   })
 
+  it('forgets the form an earlier run published when a new run starts', async () => {
+    localStorage.setItem('crm-flow-setup-published-form', 'contact-us')
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done', channels: 'done', email: 'skipped' },
+    })
+    expect(setup.state.open.key).toBe('form')
+    expect(localStorage.getItem('crm-flow-setup-published-form')).toBe(
+      'contact-us',
+    )
+
+    await start().setup.startWithFlow()
+    expect(localStorage.getItem('crm-flow-setup-published-form')).toBe(null)
+  })
+
   it('carries on with done steps folded when Flow is picked again', async () => {
     const { setup } = start({
       setup_mode: null,
