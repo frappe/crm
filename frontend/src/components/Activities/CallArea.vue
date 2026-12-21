@@ -2,7 +2,11 @@
   <div>
     <div class="mb-1 flex items-center justify-stretch gap-2 py-1 text-base">
       <div class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5">
-        <Avatar :image="call._caller.image" :label="callerName" size="md" />
+        <Avatar
+          :image="call._caller.image"
+          :label="call._caller.label"
+          size="md"
+        />
         <span class="font-medium text-ink-gray-8 ml-1">
           {{ callerName }}
         </span>
@@ -33,12 +37,12 @@
             :avatars="[
               {
                 image: call._caller.image,
-                label: callerName,
+                label: call._caller.label,
                 name: callerName,
               },
               {
                 image: call._receiver.image,
-                label: receiverName,
+                label: call._receiver.label,
                 name: receiverName,
               },
             ]"
