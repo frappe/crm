@@ -11,6 +11,7 @@ import {
   getShownRows,
   guessType,
   newField,
+  rowFromField,
 } from '../../../FormEditor/formModel'
 
 export {
@@ -62,7 +63,7 @@ export function draftFromConfig(config, catalog) {
   const rows = config.fields
     .filter((field) => !BREAK_TYPES.includes(field.fieldtype))
     .map((field) => ({
-      ...fromCatalog(byName[field.fieldname] ?? field),
+      ...rowFromField(byName[field.fieldname] ?? field),
       label: field.label || field.fieldname,
       reqd: Boolean(field.reqd),
       description: field.field_description || '',
@@ -91,7 +92,7 @@ export function applyPrefill(draft, catalog, labels = []) {
       next.rows.find((entry) => isSameLabel(entry.label, label)) ??
       catalog.find((entry) => isSameLabel(entry.label, label))
     const row = match
-      ? getRow(next, match.key ?? match.fieldname) ?? fromCatalog(match)
+      ? getRow(next, match.key ?? match.fieldname) ?? rowFromField(match)
       : newField(label, guessType(label))
     addToForm(next, row)
   }
@@ -199,22 +200,7 @@ function pickFields(catalog, fieldnames) {
   return fieldnames
     .map((fieldname) => catalog.find((field) => field.fieldname === fieldname))
     .filter(Boolean)
-    .map(fromCatalog)
-}
-
-/* Fields the doctype requires stay on the form (Settings keeps them required too). */
-function fromCatalog(field) {
-  return {
-    key: field.fieldname,
-    fieldname: field.fieldname,
-    label: field.label || field.fieldname,
-    fieldtype: field.fieldtype,
-    options: field.options ?? '',
-    reqd: Boolean(field.reqd),
-    locked: Boolean(field.reqd),
-    isNew: false,
-    description: '',
-  }
+    .map(rowFromField)
 }
 
 function toHidden(field) {

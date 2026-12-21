@@ -58,6 +58,21 @@ export function newField(label = '', type = 'text') {
   }
 }
 
+/* A row for a field of the doctype, not on the form yet; one it requires is locked on. */
+export function rowFromField(field) {
+  return {
+    key: field.fieldname,
+    fieldname: field.fieldname,
+    label: field.label || field.fieldname,
+    fieldtype: field.fieldtype,
+    options: field.options ?? '',
+    reqd: Boolean(field.reqd),
+    locked: Boolean(field.reqd),
+    isNew: false,
+    description: '',
+  }
+}
+
 export function guessType(label) {
   const text = label.toLowerCase()
   if (/e-?mail/.test(text)) return 'email'

@@ -39,6 +39,19 @@ vi.mock('frappe-ui', () => ({
         slots.default?.(),
   },
 }))
+// the editor dialog, as the piece drives it: its props and its emit
+const editor = vi.hoisted(() => ({ props: null, emit: null }))
+vi.mock('@/components/FormEditor/FormEditorDialog.vue', () => ({
+  default: {
+    props: ['open', 'draft', 'catalog', 'maxColumns', 'fieldNoun', 'lockedHint'],
+    emits: ['update:open', 'update:draft'],
+    setup(props, { emit }) {
+      editor.props = props
+      editor.emit = emit
+      return () => null
+    },
+  },
+}))
 vi.mock('@/components/FlowSetup/leadFields', () => ({
   createLeadFields: (...args) => createLeadFields(...args),
 }))
@@ -743,21 +756,48 @@ describe('web form piece', () => {
       expect(labels()).toEqual([])
     })
 
-    it('goes from the embed stage back to the fields, and back again', async () => {
+    it('opens the editor from the embed stage, and offers Update form only after edits', async () => {
       rememberPublished('contact-us')
       await mountPiece({ status: status() })
       config().data = LIVE
       await nextTick()
-      button('Edit fields').click()
+      expect(button('Edit fields')).toBeNull()
+      button('Edit form').click()
       await nextTick()
-      expect(labels()[0]).toBe('Work email')
-      expect(button('Update form')).not.toBeNull()
-      expect(button('Skip the form')).toBeNull()
+      expect(editor.props.open).toBe(true)
+      expect(editor.props.draft.title).toBe('Contact us')
+      expect(button('Update form')).toBeNull()
 
-      button('Keep it as it was').click()
+      // Done with no change: the usual row stays
+      editor.emit('update:draft', JSON.parse(JSON.stringify(editor.props.draft)))
+      editor.emit('update:open', false)
       await nextTick()
+      expect(button('Update form')).toBeNull()
       expect(button('Get embed code')).not.toBeNull()
-      expect(setup.cancelChange).not.toHaveBeenCalled()
+
+      const edited = JSON.parse(JSON.stringify(editor.props.draft))
+      edited.submitLabel = 'Send'
+      editor.emit('update:draft', edited)
+      await nextTick()
+      expect(button('Update form')).not.toBeNull()
+      expect(button('Get embed code')).toBeNull()
+      expect(setup.setupPreview.form.submitLabel).toBe('Send')
+
+      button('Undo edits').click()
+      await nextTick()
+      expect(button('Update form')).toBeNull()
+      expect(button('Get embed code')).not.toBeNull()
+      expect(setup.setupPreview.form.submitLabel).toBe('Submit')
+    })
+
+    it('opens the editor from the fields stage', async () => {
+      await mountPiece({ status: status() })
+      config().data = LIVE
+      await nextTick()
+      button('Open editor').click()
+      await nextTick()
+      expect(editor.props).toMatchObject({ open: true, maxColumns: 2 })
+      expect(editor.props.catalog).toEqual(CATALOG)
     })
 
     it('says Publish form for a saved form that is not live', async () => {

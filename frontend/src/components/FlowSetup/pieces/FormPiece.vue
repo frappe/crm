@@ -1,13 +1,18 @@
 <template>
   <FormEmbedStage
-    v-if="published && !editing"
+    v-if="published"
     v-model:site="previewSite"
     :public-url="published.public_url"
     :embed-code="published.embed_code"
     :initial-domains="publisher.domains"
     :disabled="isWorking"
+    :is-edited="isEdited"
+    :publishing="publishing"
+    :can-update="Boolean(canPublish)"
     @continue="place"
-    @edit="editFields"
+    @edit="openEditor"
+    @update="publish"
+    @undo="reset"
   />
   <div v-else class="pt-2.5">
     <div class="flex min-h-10 items-center gap-3">
@@ -67,14 +72,7 @@
         @click="reset"
       />
       <Button
-        v-if="editing"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        :disabled="isWorking"
-        @click="backToEmbed"
-      />
-      <Button
-        v-else-if="isChange"
+        v-if="isChange"
         variant="ghost"
         :label="__('Keep it as it was')"
         :disabled="isWorking"
@@ -87,17 +85,33 @@
         :disabled="isWorking"
         @click="setup.skipPiece('form', __('Web form skipped for now'))"
       />
+      <Button
+        variant="ghost"
+        :label="__('Open editor')"
+        :disabled="isWorking || !draft"
+        @click="openEditor"
+      />
       <span v-if="newCount" class="ms-auto text-base text-ink-gray-5">
         {{ createsHint }}
       </span>
     </PieceActions>
   </div>
+  <FormEditorDialog
+    v-model:open="isEditorOpen"
+    :draft="draft"
+    :catalog="catalog.data ?? []"
+    :max-columns="2"
+    :field-noun="__('Lead field')"
+    :locked-hint="__('Every lead needs this field')"
+    @update:draft="draft = $event"
+  />
 </template>
 
 <script setup>
 import PieceActions from './PieceActions.vue'
 import FormEmbedStage from './form/FormEmbedStage.vue'
 import FormOutline from './form/FormOutline.vue'
+import FormEditorDialog from '../../FormEditor/FormEditorDialog.vue'
 import { FormPublisher } from './form/formPublisher'
 import {
   forgetPublished,
@@ -150,8 +164,7 @@ const publishing = ref(false)
 const published = ref(null)
 // the form is live: publishing updates it
 const isLive = ref(false)
-// back in the fields from the embed stage (Edit fields)
-const editing = ref(false)
+const isEditorOpen = ref(false)
 const previewSite = ref('')
 const addedKey = ref('')
 let publisher = null
@@ -245,15 +258,10 @@ function build() {
   applyPending()
 }
 
-/* Edit fields: the published form's fields again; Update form or Keep it as it was comes back here. */
-function editFields() {
-  editing.value = true
-  applyPending()
-}
-
-function backToEmbed() {
-  reset()
-  editing.value = false
+/* The editor dialog, from the fields stage or the embed stage; Flow's fill waiting for the draft goes in first. */
+function openEditor() {
+  applyPending(true)
+  isEditorOpen.value = true
 }
 
 function addField() {
@@ -282,9 +290,9 @@ watch(
   { immediate: true },
 )
 
-function applyPending() {
-  if (!pendingPrefill || !draft.value || (published.value && !editing.value))
-    return
+/* On the embed stage the fill waits for the editor. */
+function applyPending(isEditing = false) {
+  if (!pendingPrefill || !draft.value || (published.value && !isEditing)) return
   const next = applyPrefill(draft.value, catalog.data, pendingPrefill.fields)
   if (pendingPrefill.title) next.title = pendingPrefill.title
   draft.value = next
@@ -322,7 +330,6 @@ async function publish() {
     if (!isChange) rememberPublished(publisher.name)
     await setup.sayDone(line, { applying })
     published.value = result
-    editing.value = false
   } catch (error) {
     showError(error)
   } finally {
