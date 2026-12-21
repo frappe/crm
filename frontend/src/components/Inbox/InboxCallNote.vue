@@ -26,7 +26,7 @@
 import RichTextField from '@/components/RichTextField.vue'
 import { htmlToText } from '@/utils'
 import { Button, call, toast } from 'frappe-ui'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 
 const props = defineProps({
   /** The call log's name. */
@@ -43,7 +43,10 @@ const saving = ref(false)
 const isEmpty = computed(() => !htmlToText(content.value).trim())
 
 const field = useTemplateRef('field')
-onMounted(() => field.value?.$el.querySelector('[contenteditable]')?.focus())
+onMounted(async () => {
+  await nextTick()
+  field.value?.$el.querySelector('[contenteditable]')?.focus()
+})
 
 async function save() {
   if (isEmpty.value || saving.value) return

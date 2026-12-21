@@ -161,6 +161,7 @@ import InboxCallNote from '@/components/Inbox/InboxCallNote.vue'
 import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
+import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import DropdownSheet from '@/components/DropdownSheet.vue'
 import { isPhone } from '@/composables/phone'
 import { callEnabled } from '@/composables/telephony'
@@ -278,10 +279,12 @@ function callMenu(call, note) {
         props.record && {
           label: note ? __('Edit note') : __('Add a note'),
           icon: note ? 'lucide-notebook-pen' : 'lucide-notebook',
-          onClick: () => {
-            opened.add(call.name)
-            editing.add(call.name)
-          },
+          // the editor takes the focus once the menu has given it back
+          onClick: () =>
+            afterMenuCloses(() => {
+              opened.add(call.name)
+              editing.add(call.name)
+            }),
         },
         props.record && {
           label: __('Create a task'),

@@ -131,6 +131,13 @@ function menuItem(label) {
   return menu[0].items.find((item) => item.label === label)
 }
 
+// a menu item runs once the menu has given the focus back (afterMenuCloses)
+async function pick(label) {
+  menuItem(label).onClick()
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  await settle()
+}
+
 function button(label) {
   return [...root.querySelectorAll('button')].find(
     (element) => element.textContent.trim() === label,
@@ -157,9 +164,8 @@ describe('InboxCalls call note', () => {
     await settle()
     expect(menuItem('Edit note')).toBeUndefined()
 
-    menuItem('Add a note').onClick()
-    await settle()
-    expect(root.querySelector('[data-editor]')).not.toBeNull()
+    await pick('Add a note')
+    expect(document.activeElement).toBe(root.querySelector('[data-editor]'))
     expect(button('Save').disabled).toBe(true)
 
     call.mockResolvedValue({ name: 'NOTE-9' })
@@ -184,8 +190,7 @@ describe('InboxCalls call note', () => {
     })
     await settle()
 
-    menuItem('Edit note').onClick()
-    await settle()
+    await pick('Edit note')
     call.mockResolvedValue(NOTE)
     await type('<p>Wants a demo on Monday</p>')
     button('Save').click()
@@ -203,8 +208,7 @@ describe('InboxCalls call note', () => {
       notes: [{ data: NOTE }],
     })
     await settle()
-    menuItem('Edit note').onClick()
-    await settle()
+    await pick('Edit note')
     await type('<p>Something else</p>')
     button('Cancel').click()
     await settle()
@@ -217,8 +221,7 @@ describe('InboxCalls call note', () => {
   it('keeps the editor open with a toast when the save fails', async () => {
     mount({ calls: [callRow('CALL-1')] })
     await settle()
-    menuItem('Add a note').onClick()
-    await settle()
+    await pick('Add a note')
     call.mockRejectedValue({ messages: ['Not permitted'] })
     await type('<p>Note</p>')
     button('Save').click()
