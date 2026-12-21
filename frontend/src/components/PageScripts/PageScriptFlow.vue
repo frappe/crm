@@ -1,121 +1,27 @@
 <!-- The editor's Ask Flow row: the request, Flow's steps while it works, and its answer. -->
 <template>
-  <div class="flex flex-col gap-1.5">
-    <span class="text-p-sm text-ink-gray-5">{{ __('Ask Flow') }}</span>
-    <!-- the Flow card of Home and the chat card: the turn, then the request row under a hairline -->
-    <div
-      class="flex flex-col rounded-4 border border-outline-gray-2 bg-surface-elevation-2"
-    >
-      <div v-if="state.question" class="flex flex-col px-4 pt-3 pb-3">
-        <div class="text-base font-medium text-ink-gray-9">
-          {{ state.question }}
-        </div>
-        <template v-if="status === 'working'">
-          <div
-            v-for="step in shownSteps"
-            :key="step.id"
-            class="flex items-center gap-2 pt-2 text-base text-ink-gray-5"
-          >
-            <LoadingIndicator v-if="!step.done" class="size-4 shrink-0" />
-            <span v-else class="lucide-check size-4 shrink-0" />
-            <span class="truncate">{{ getStepLabel(step) }}</span>
-          </div>
-        </template>
-        <FlowAnswer
-          v-else-if="status === 'answered' && state.answer"
-          class="pt-2"
-          :text="state.answer"
-        />
-        <ApprovalCards
-          v-else-if="status === 'needs_you' && state.approval"
-          class="!pt-3"
-          :approval="state.approval"
-          :answer="chat.answerApproval"
-          :approveAll="chat.approveAll"
-          @ask-changes="askForChanges"
-          @review="emit('open-in-flow')"
-        />
-        <div v-else class="flex items-center gap-2 pt-2">
-          <span
-            class="flex-1 text-base"
-            :class="status === 'error' ? 'text-ink-red-6' : 'text-ink-gray-5'"
-          >
-            {{ endNote }}
-          </span>
-          <Button
-            v-if="status === 'error'"
-            :label="__('Try again')"
-            @click="emit('ask', state.question)"
-          />
-          <Button
-            v-else-if="status === 'needs_you'"
-            :label="__('Open in Flow')"
-            @click="emit('open-in-flow')"
-          />
-        </div>
-        <AnswerActions
-          v-if="status === 'answered' && state.answer"
-          :chat="chat"
-          @send="(reply) => emit('ask', reply)"
-        />
-      </div>
-      <div v-else-if="isNew" class="flex flex-wrap gap-2 px-3 pt-3">
-        <Button
-          v-for="idea in ideas"
-          :key="idea"
-          :label="idea"
-          iconLeft="lucide-sparkles"
-          @click="useIdea(idea)"
-        />
-      </div>
-      <div
-        class="flex items-center gap-2 py-2 pe-2 ps-4"
-        :class="{ 'border-t border-outline-gray-1': state.question }"
-      >
-        <span
-          class="size-4 shrink-0 text-ink-gray-4"
-          :class="
-            state.question ? 'lucide-corner-down-right' : 'lucide-sparkles'
-          "
-        />
-        <input
-          ref="input"
-          v-model="request"
-          class="min-w-0 flex-1 border-none bg-transparent px-1 py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 focus:ring-0 focus:outline-none focus-visible:ring-0 focus-visible:outline-none"
-          autocomplete="off"
-          :placeholder="placeholder"
-          :aria-label="__('Ask Flow')"
-          @keydown.enter.prevent="send"
-        />
-        <Button
-          v-if="status === 'working'"
-          :label="__('Stop')"
-          @click="emit('stop')"
-        />
-        <Button
-          v-else
-          variant="solid"
-          icon="lucide-arrow-up"
-          :aria-label="__('Send to Flow')"
-          :disabled="!request.trim()"
-          @click="send"
-        />
-      </div>
-    </div>
-    <span v-if="!state.question" class="text-p-sm text-ink-gray-5">
-      {{ __('Flow changes nothing until you keep its draft or approve.') }}
-    </span>
-  </div>
+  <FlowPromptBox
+    :chat="chat"
+    :status="status"
+    :steps="shownSteps"
+    :stepLabel="getStepLabel"
+    :endNotes="endNotes"
+    :ideas="isNew ? ideas : []"
+    :placeholder="placeholder"
+    :label="__('Ask Flow')"
+    :hint="__('Flow changes nothing until you keep its draft or approve.')"
+    :autofocus="autofocus"
+    @ask="(text) => emit('ask', text)"
+    @stop="emit('stop')"
+    @open-in-flow="emit('open-in-flow')"
+  />
 </template>
 
 <script setup>
-import AnswerActions from '@/components/FlowChat/AnswerActions.vue'
-import ApprovalCards from '@/components/FlowChat/ApprovalCards.vue'
-import FlowAnswer from '@/components/FlowChat/FlowAnswer.vue'
+import FlowPromptBox from '@/components/FlowChat/FlowPromptBox.vue'
 import { toolLabel } from '@/components/FlowChat/flowEvents'
 import { getShownSteps } from '@/components/PageScripts/flowDraft'
-import { Button, LoadingIndicator, toast } from 'frappe-ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
   noun: { type: String, required: true },
@@ -131,41 +37,31 @@ const props = defineProps({
 })
 const emit = defineEmits(['ask', 'stop', 'open-in-flow'])
 
-const state = computed(() => props.chat.state)
-const request = ref('')
-const input = ref(null)
-// "Ask for changes" on an approval: the next line is the answer to that call
-const changeFor = ref(null)
-
 const ideas = [
   __('Make a field required for a status'),
   __('Hide a tab'),
   __('Add a button to the header'),
 ]
 
+const endNotes = {
+  answered: __('Done.'),
+  stopped: __('Stopped. Your script is unchanged.'),
+  needs_you: __(
+    'Flow wants to change the site. Here it can only write a draft.',
+  ),
+  error: __('Flow did not answer. Your script is unchanged.'),
+}
+
 const placeholder = computed(() => {
-  if (changeFor.value) return __('What should Flow do instead?')
-  if (!state.value.question)
+  if (!props.chat.state.question)
     return props.isNew
       ? __('Describe what the {0} page should do', [props.noun])
       : __('Ask Flow to change this script')
   if (props.draftHasErrors) return __('Tell Flow how to fix it')
-  return state.value.replies.length || props.status !== 'answered'
+  return props.chat.state.replies.length || props.status !== 'answered'
     ? __('Reply to Flow')
     : __('Ask for another change')
 })
-
-const endNote = computed(
-  () =>
-    ({
-      answered: __('Done.'),
-      stopped: __('Stopped. Your script is unchanged.'),
-      needs_you: __(
-        'Flow wants to change the site. Here it can only write a draft.',
-      ),
-      error: __('Flow did not answer. Your script is unchanged.'),
-    })[props.status] || '',
-)
 
 const shownSteps = computed(() => getShownSteps(props.steps))
 
@@ -180,35 +76,4 @@ function getStepLabel(step) {
     ? __('Checked a draft: {0} problems', [step.problems])
     : __('Checked a draft: no problems')
 }
-
-function useIdea(idea) {
-  request.value = idea
-  input.value?.focus()
-}
-
-async function send() {
-  const text = request.value.trim()
-  if (!text || props.status === 'working') return
-  request.value = ''
-  if (!changeFor.value || !state.value.approval) return emit('ask', text)
-  const callId = changeFor.value
-  changeFor.value = null
-  try {
-    await props.chat.answerApproval(callId, text)
-  } catch (error) {
-    request.value = text
-    toast.error(
-      error?.messages?.[0] || __('Could not send your answer to Flow'),
-    )
-  }
-}
-
-function askForChanges(callId) {
-  changeFor.value = callId
-  input.value?.focus()
-}
-
-onMounted(() => {
-  if (props.autofocus) input.value?.focus()
-})
 </script>
