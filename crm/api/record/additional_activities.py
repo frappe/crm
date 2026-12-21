@@ -6,7 +6,12 @@ from frappe.desk.form.activity import get_author_info
 from frappe.utils import format_datetime, format_duration, get_datetime, get_user_date_format, now_datetime
 
 from crm.api.record import get_activities
-from crm.fcrm.doctype.crm_call_log.crm_call_log import get_list_links, get_summary_shape, parse_call_log
+from crm.fcrm.doctype.crm_call_log.crm_call_log import (
+	get_linked_names,
+	get_list_links,
+	get_summary_shape,
+	parse_call_log,
+)
 
 NOTE_FIELDS = ["title", "content", "pinned", "pinned_by", "pinned_on"]
 TASK_FIELDS = [
@@ -64,7 +69,10 @@ def get_call_note_and_task_rows(doc) -> list[dict]:
 	calls = get_calls(doc)
 	links = get_list_links([call.name for call in calls])
 	for call in calls:
-		call.update(get_summary_shape(call, links.get(call.name, [])))
+		call_links = links.get(call.name, [])
+		call.update(get_summary_shape(call, call_links))
+		# the call's note: its note field, else the first note linked to it (add_note_to_call_log links one)
+		call.note = next(iter(get_linked_names(call.note, call_links)[0]), None)
 	call_links = get_call_links(calls, links)
 	note_rows = get_note_rows(doc, call_links["FCRM Note"])
 	return [

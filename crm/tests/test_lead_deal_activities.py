@@ -63,6 +63,20 @@ class TestLeadDealActivities(IntegrationTestCase):
 		self.assertIn(f"note:{linked_note.name}", rows)
 		self.assertEqual(rows[f"task:{task.name}"]["data"]["title"], "Send the quote")
 
+	def test_a_calls_note_is_its_note_field_else_the_first_note_linked(self):
+		lead = create_lead()
+		call_note = create_note()
+		linked_note = create_note()
+		with_field = create_call(reference=lead, note=call_note.name, links=[linked_note])
+		linked_only = create_call(reference=lead, links=[linked_note])
+		no_note = create_call(reference=lead)
+
+		rows = get_rows("CRM Lead", lead.name)
+
+		self.assertEqual(rows[f"call:{with_field.name}"]["data"]["note"], call_note.name)
+		self.assertEqual(rows[f"call:{linked_only.name}"]["data"]["note"], linked_note.name)
+		self.assertIsNone(rows[f"call:{no_note.name}"]["data"]["note"])
+
 	def test_a_task_on_the_deal_and_on_its_call_shows_once(self):
 		deal = create_deal(create_lead())
 		task = add_reference("CRM Task", deal)
