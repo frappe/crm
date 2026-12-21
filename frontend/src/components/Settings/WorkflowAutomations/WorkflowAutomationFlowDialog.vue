@@ -3,9 +3,9 @@
     <template #title>
       <div class="flex items-center gap-2">
         <span class="lucide-sparkles size-5 text-ink-gray-5" />
-        <span>
+        <h3 class="text-2xl-semibold leading-6 text-ink-gray-8">
           {{ automationName ? __('Edit with Flow') : __('Create with Flow') }}
-        </span>
+        </h3>
       </div>
     </template>
     <template #default>
