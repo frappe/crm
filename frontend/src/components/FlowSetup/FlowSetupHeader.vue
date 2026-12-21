@@ -26,11 +26,11 @@
           variant="ghost"
           size="sm"
           :label="step.label"
-          :disabled="!step.canChange"
-          :tooltip="step.canChange ? __('Change') : undefined"
+          :disabled="!step.action"
+          :tooltip="step.tooltip"
           :aria-current="step.current ? 'step' : undefined"
           :class="step.current ? '!font-medium !text-ink-gray-9' : ''"
-          @click="setup.startChange(step.piece)"
+          @click="setup.switchToStep(step.key)"
         >
           <template #prefix>
             <span
@@ -74,19 +74,23 @@ const { resolvedColorScheme, setColorScheme } = useColorScheme()
 const brandName = computed(() => setupPreview.brand.name || __('Frappe CRM'))
 const brandLogo = computed(() => ({ logo: setupPreview.brand.logo }))
 
-/* Done steps light up; a done step reopens its piece, except the one being changed. */
+/*
+ * Done steps light up. A step switches as its line in the chat does: a done step
+ * opens its Change, the step a Change set aside goes back to it; the open step
+ * and steps not reached yet do nothing.
+ */
+const TOOLTIPS = { change: () => __('Change'), back: () => __('Go back') }
 const steps = computed(() =>
   SECTIONS.filter((section) => section.header !== false).map((section) => {
     const current = setup.openSection.value === section.key
-    const done = section.key === 'ready' ? current : setup.isDone(section.key)
+    const action = setup.getStepSwitch(section.key)
     return {
       key: section.key,
       label: section.label(),
-      piece: section.piece,
       current,
-      done,
-      canChange:
-        done && Boolean(section.piece) && !(current && state.open?.change),
+      done: section.key === 'ready' ? current : setup.isDone(section.key),
+      action,
+      tooltip: TOOLTIPS[action]?.(),
     }
   }),
 )

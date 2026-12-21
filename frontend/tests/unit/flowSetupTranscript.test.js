@@ -61,6 +61,8 @@ function mountTranscript({ open, done }) {
     status: { data: {} },
     startChange: vi.fn(),
     cancelChange: vi.fn(),
+    isSetAside: (section) =>
+      Boolean(state.open?.change) && state.open.resume === section,
   }
   root = document.createElement('div')
   document.body.append(root)

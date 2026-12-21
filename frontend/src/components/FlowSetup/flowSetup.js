@@ -1,6 +1,12 @@
 import { call, createResource, getCachedResource, toast } from 'frappe-ui'
 import { computed, reactive, ref, watch } from 'vue'
-import { SECTIONS, getNextPieceKey, getPiece, isSectionDone } from './steps'
+import {
+  SECTIONS,
+  getNextPieceKey,
+  getPiece,
+  getSection,
+  isSectionDone,
+} from './steps'
 import { getBoard, getSavedChips, getSavedStages } from './pieces/stages'
 
 /*
@@ -286,6 +292,30 @@ export function createFlowSetup({
     openPiece(pieceKey, { lines: [entry.change()], change: true, resume })
   }
 
+  /* The step left open when a Change began: its line and its header step go back to it. */
+  function isSetAside(section) {
+    const resume = state.open?.change && state.open.resume
+    return Boolean(resume) && getPiece(resume)?.section === section
+  }
+
+  /*
+   * What choosing a step does, from its line in the chat or the header: back to
+   * the step a Change set aside, Change on another done step, or nothing.
+   */
+  function getStepSwitch(section) {
+    if (isSetAside(section)) return 'back'
+    const piece = getSection(section)?.piece
+    const isOpen = openSection.value === section
+    if (!isOpen && getPiece(piece)?.change && isDone(section)) return 'change'
+    return null
+  }
+
+  function switchToStep(section) {
+    const action = getStepSwitch(section)
+    if (action === 'back') cancelChange()
+    if (action === 'change') startChange(getSection(section).piece)
+  }
+
   /* An extra piece from Ready's pills: it opens like a Change, so Cancel goes back to Ready. */
   function openExtra(pieceKey) {
     const entry = getPiece(pieceKey)
@@ -295,7 +325,7 @@ export function createFlowSetup({
 
   /* `line` is what the user said: Keep it as it was, or Not now for an extra piece. */
   function cancelChange(line = __('Keep it as it was')) {
-    if (!state.open?.change) return
+    if (!state.open?.change || state.busy) return
     setup.settle(state.open.key)
     add('me', line, openSection.value)
     openAfter(state.open.resume)
@@ -507,6 +537,9 @@ export function createFlowSetup({
     openLeft,
     openExtra,
     cancelChange,
+    isSetAside,
+    getStepSwitch,
+    switchToStep,
     send,
     draftPiece,
     fillPiece,

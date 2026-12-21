@@ -173,6 +173,44 @@ describe('Flow setup steps', () => {
     window.history.replaceState(null, '', '/crm/setup')
   })
 
+  it('maps a step click to Change, back to the set-aside step, or nothing', () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    const switches = () =>
+      ['website', 'leads', 'team', 'ready'].map(setup.getStepSwitch)
+    // on Leads: the done Website opens its Change; the open step and later ones do nothing
+    expect(switches()).toEqual(['change', null, null, null])
+
+    setup.switchToStep('website')
+    expect(setup.state.open).toMatchObject({ key: 'website', change: true })
+    // Changing Website: Leads, set aside, goes back
+    expect(switches()).toEqual([null, 'back', null, null])
+
+    setup.switchToStep('leads')
+    expect(setup.state.open).toMatchObject({ key: 'channels', change: false })
+    expect(flowLines(setup).at(-1)).toBe('Back to how leads reach you.')
+    expect(setup.state.messages.at(-2)).toMatchObject({
+      kind: 'me',
+      text: 'Keep it as it was',
+    })
+  })
+
+  it('ignores a step click while a save runs', () => {
+    const { setup } = start({
+      setup_mode: 'flow',
+      setup_steps: { website: 'done' },
+    })
+    setup.switchToStep('website')
+    setup.state.busy = true
+    setup.switchToStep('leads')
+    expect(setup.state.open.key).toBe('website')
+    setup.state.busy = false
+    setup.switchToStep('leads')
+    expect(setup.state.open.key).toBe('channels')
+  })
+
   it('keeps a piece as it was on cancel', () => {
     const { setup } = start({
       setup_mode: 'flow',
@@ -482,6 +520,17 @@ describe('Ready', () => {
       (key) => [key, 'done'],
     ),
   )
+
+  it('goes back to Ready, set aside by a Change made from it', () => {
+    const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })
+    expect(setup.state.open.key).toBe('ready')
+    expect(setup.getStepSwitch('ready')).toBeNull()
+    setup.switchToStep('team')
+    expect(setup.state.open).toMatchObject({ key: 'team', resume: 'ready' })
+    expect(setup.getStepSwitch('ready')).toBe('back')
+    setup.switchToStep('ready')
+    expect(setup.state.open.key).toBe('ready')
+  })
 
   it('opens Ready with no line of its own: the folded rows are the summary', () => {
     const { setup } = start({ setup_mode: 'flow', setup_steps: ALL_DONE })

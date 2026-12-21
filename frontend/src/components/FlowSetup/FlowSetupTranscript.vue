@@ -257,17 +257,12 @@ function toggle(row) {
   if (row.messages.length) expanded[row.id] = !expanded[row.id]
 }
 
+/* The step a Change set aside switches back to it, as its header step does. */
 function openRow(row) {
   if (row.changing) return
-  if (isSetAside(row)) return setup.cancelChange()
+  if (setup.isSetAside(row.section)) return setup.cancelChange()
   if (row.messages.length) return toggle(row)
   if (row.canChange) setup.startChange(row.piece)
-}
-
-/* The step left open when a Change began: its line goes back to it, dropping the change. */
-function isSetAside(row) {
-  const resume = state.open?.change && !state.busy && state.open.resume
-  return Boolean(resume) && getPiece(resume)?.section === row.section
 }
 
 /*
