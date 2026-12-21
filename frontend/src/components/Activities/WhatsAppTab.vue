@@ -37,10 +37,10 @@
         @reply="messages.setReplyTo"
         @react="({ messageName, emoji }) => messages.react(messageName, emoji)"
       >
-        <!-- a writer the record knows opens their card; an unknown number has none -->
+        <!-- a writer the record knows opens their card on a computer; an unknown number has none -->
         <template #sender="{ message, label }">
           <PersonHoverCard
-            v-if="getWriterPerson(message, people)"
+            v-if="!isPhone && getWriterPerson(message, people)"
             :person="{ label, phone: message.sender_phone }"
           >
             {{ label }}
