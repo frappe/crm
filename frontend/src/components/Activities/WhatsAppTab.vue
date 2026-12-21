@@ -34,7 +34,7 @@
           carries no owner, so an outgoing avatar could only be a guess at which agent
           sent it.
         -->
-        <template #avatar="{ message }">
+        <template v-if="!isTinted" #avatar="{ message }">
           <Avatar
             v-if="message.direction === 'Incoming'"
             size="lg"
@@ -280,6 +280,11 @@ const props = defineProps({
   /** The record's `useMessages` controller, when the page already loads it (the Inbox counts the messages for its tab). */
   messages: { type: Object, default: null },
 })
+
+// The tinted look (green, bubbles from one side 2px apart) has no room for avatars. It is
+// the default from the whatsapp release that has `variant`; `@whatsapp/ui` is built from
+// the sibling whatsapp checkout or WHATSAPP_TAG, and an older one keeps the avatars.
+const isTinted = 'variant' in (MessageList.props || {})
 
 const { capture } = useTelemetry()
 const threadEl = ref(null)
