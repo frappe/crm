@@ -1,4 +1,4 @@
-import { defineAsyncComponent } from 'vue'
+import { definePiece } from './pieceLoader'
 
 /*
  * The Flow-led setup's pieces, in the order CRM opens them. `key` is the step key
@@ -17,9 +17,9 @@ export const PIECES = [
     key: 'sample_data',
     section: 'sample_data',
     local: true,
-    component: defineAsyncComponent(
-      () => import('./pieces/SampleDataPiece.vue'),
-    ),
+    component: definePiece(() => import('./pieces/SampleDataPiece.vue'), {
+      height: 44,
+    }),
     ask: () => [
       __(
         'Your CRM has sample leads, deals and tasks from guided Setup. Keep them or remove them?',
@@ -30,7 +30,7 @@ export const PIECES = [
   {
     key: 'website',
     section: 'website',
-    component: defineAsyncComponent(() => import('./pieces/WebsitePiece.vue')),
+    component: definePiece(() => import('./pieces/WebsitePiece.vue')),
     ask: () => [],
     back: () => __('Back to your website.'),
     change: () => __('Changing your company details.'),
@@ -38,7 +38,7 @@ export const PIECES = [
   {
     key: 'channels',
     section: 'leads',
-    component: defineAsyncComponent(() => import('./pieces/ChannelsPiece.vue')),
+    component: definePiece(() => import('./pieces/ChannelsPiece.vue')),
     ask: () => [
       __(
         'Now, leads. A lead is anyone who might buy from you. The CRM keeps each one with its emails, calls and notes.',
@@ -54,7 +54,7 @@ export const PIECES = [
     branch: true,
     label: () => __('Email'),
     todo: () => __('Connect your inbox'),
-    component: defineAsyncComponent(() => import('./pieces/EmailPiece.vue')),
+    component: definePiece(() => import('./pieces/EmailPiece.vue')),
     ask: () => [
       __(
         'Email: I file sales mail under the right lead, so nobody digs through inboxes. Connect your inbox below; passwords never go into this chat.',
@@ -70,7 +70,9 @@ export const PIECES = [
     label: () => __('Website form'),
     short: () => __('Form'),
     todo: () => __('Put a form on your website'),
-    component: defineAsyncComponent(() => import('./pieces/FormPiece.vue')),
+    component: definePiece(() => import('./pieces/FormPiece.vue'), {
+      height: 490,
+    }),
     ask: () => [
       __(
         'Website form: a contact form whose entries land as leads. Pick its fields.',
@@ -85,7 +87,9 @@ export const PIECES = [
     branch: true,
     label: () => __('Spreadsheet'),
     short: () => __('Sheet'),
-    component: defineAsyncComponent(() => import('./pieces/ImportPiece.vue')),
+    component: definePiece(() => import('./pieces/ImportPiece.vue'), {
+      height: 94,
+    }),
     ask: () => [
       __(
         'Spreadsheet: I read the file and match its columns to CRM fields. Drop it here.',
@@ -97,7 +101,9 @@ export const PIECES = [
   {
     key: 'team',
     section: 'team',
-    component: defineAsyncComponent(() => import('./pieces/TeamPiece.vue')),
+    component: definePiece(() => import('./pieces/TeamPiece.vue'), {
+      height: 134,
+    }),
     todo: () => __('Invite your team'),
     ask: () => [__("Next, your team. Who sells with you? I'll invite them.")],
     back: () => __('Back to your team.'),
@@ -106,7 +112,7 @@ export const PIECES = [
   {
     key: 'owners',
     section: 'owners',
-    component: defineAsyncComponent(() => import('./pieces/OwnersPiece.vue')),
+    component: definePiece(() => import('./pieces/OwnersPiece.vue')),
     ask: () => [__('Last, owners. Who should get new leads?')],
     back: () => __('Back to who gets new leads.'),
     change: () => __('Changing who gets new leads.'),
@@ -115,7 +121,9 @@ export const PIECES = [
     key: 'pipeline',
     section: 'pipeline',
     extra: true,
-    component: defineAsyncComponent(() => import('./pieces/PipelinePiece.vue')),
+    component: definePiece(() => import('./pieces/PipelinePiece.vue'), {
+      height: 206,
+    }),
     ask: () => [
       __(
         'Deal stages are the steps a deal moves through until you win or lose it. Here is a pipeline to start from. Change anything right here.',
@@ -127,7 +135,9 @@ export const PIECES = [
   {
     key: 'ready',
     section: 'ready',
-    component: defineAsyncComponent(() => import('./pieces/ReadyPiece.vue')),
+    component: definePiece(() => import('./pieces/ReadyPiece.vue'), {
+      height: 112,
+    }),
     // the piece says it: the folded step rows above it are the summary
     ask: () => [],
     back: () => __('Back to the end of setup.'),
@@ -190,7 +200,7 @@ export const SECTIONS = [
       if (steps.owners === 'skipped') return ''
       // people invited count too: they join the rule when they accept
       const picked = (rule) =>
-        (rule.disabled ? 0 : rule.users?.length ?? 0) +
+        (rule.disabled ? 0 : (rule.users?.length ?? 0)) +
         (status.invitations ?? []).filter(
           (invite) => invite.lead_owner_rule === rule.name,
         ).length
