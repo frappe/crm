@@ -105,7 +105,7 @@ watch(
   () =>
     emit(
       'update:site',
-      kind.value === 'code' ? (parsed.value.domains[0] ?? '') : '',
+      kind.value === 'code' ? parsed.value.domains[0] ?? '' : '',
     ),
   { immediate: true },
 )

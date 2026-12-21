@@ -28,7 +28,10 @@ function isInsidePieceActions(template, index) {
 
 describe('flow setup piece actions', () => {
   it('pulls the row of every solid button 8px in from the left and bottom', () => {
-    const source = fs.readFileSync(path.join(PIECES, 'PieceActions.vue'), 'utf8')
+    const source = fs.readFileSync(
+      path.join(PIECES, 'PieceActions.vue'),
+      'utf8',
+    )
     expect(source).toMatch(/class="-mb-2 -ms-2 flex/)
   })
 
