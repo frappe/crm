@@ -1,5 +1,5 @@
 from crm.api.setup.brand import read_website, save_brand
-from crm.api.setup.forms import read_form
+from crm.api.setup.forms import read_form, read_form_image
 from crm.api.setup.stages import save_deal_stages
 from crm.api.setup.status import (
 	add_sample_data,

@@ -1,10 +1,12 @@
+import io
+import json
 from unittest.mock import patch
 
 import frappe
 from bs4 import BeautifulSoup
 from frappe.tests import IntegrationTestCase
 
-from crm.api.setup import form_reader, forms
+from crm.api.setup import form_image, form_reader, forms
 from crm.domain_enrichment.result import CrawledPage
 from crm.tests.test_record_api import AgentApiRules
 
@@ -156,6 +158,18 @@ class TestFormReader(IntegrationTestCase):
 		html = '<html><body><iframe src="https://docs.google.com/forms/d/e/1/viewform?embedded=true"></iframe></body></html>'
 		self.assertEqual(read(html)["provider"], "Google Forms")
 
+	def test_names_a_frappe_web_form(self):
+		html = '<html><body><div class="web-form-container"></div><script>frappe.web_form = {}</script></body></html>'
+		result = read(html)
+		self.assertEqual((result["reason"], result["provider"]), ("script_form", "a Frappe Web Form"))
+
+	def test_reports_a_form_framed_from_another_page(self):
+		html = '<html><body><iframe src="/contact-us-form/new"></iframe></body></html>'
+		self.assertEqual(read(html)["reason"], "framed_form")
+		self.assertEqual(
+			read('<html><body><iframe src="/video"></iframe></body></html>')["reason"], "no_form"
+		)
+
 	def test_keeps_at_most_40_fields(self):
 		inputs = "".join(f'<input name="extra_{index}" placeholder="Extra {index}">' for index in range(45))
 		result = read(f"<form>{inputs}</form>")
@@ -189,7 +203,7 @@ class TestFormReader(IntegrationTestCase):
 
 class TestSetupFormsApiRules(AgentApiRules, IntegrationTestCase):
 	api_module = forms
-	methods = frozenset({"read_form"})
+	methods = frozenset({"read_form", "read_form_image"})
 
 
 class TestReadFormAccess(IntegrationTestCase):
@@ -201,6 +215,8 @@ class TestReadFormAccess(IntegrationTestCase):
 		try:
 			with self.assertRaises(frappe.PermissionError):
 				forms.read_form(URL)
+			with self.assertRaises(frappe.PermissionError):
+				forms.read_form_image("/private/files/form.png")
 		finally:
 			frappe.set_user("Administrator")
 
@@ -208,3 +224,130 @@ class TestReadFormAccess(IntegrationTestCase):
 class TestReadFormPath(IntegrationTestCase):
 	def test_answers_at_the_package_path(self):
 		self.assertIn(frappe.get_attr("crm.api.setup.read_form"), frappe.whitelisted)
+		self.assertIn(frappe.get_attr("crm.api.setup.read_form_image"), frappe.whitelisted)
+
+
+SCREENSHOT_ANSWER = {
+	"is_form": True,
+	"title": "Contact us",
+	"sections": [{"label": "", "columns": 2}],
+	"fields": [
+		{"label": "First Name", "type": "text", "required": True, "section": 0, "column": 1},
+		{"label": "Email", "type": "email", "required": True, "section": 0, "column": 2},
+		{"label": "Industry", "type": "select", "options": ["Retail", "Services"], "section": 0, "column": 1},
+		{"label": "Tell us more", "type": "long", "section": 0, "column": 1},
+		{"label": "I agree to the privacy policy", "type": "checkbox", "section": 0},
+	],
+}
+
+
+class TestFormImageAnswer(IntegrationTestCase):
+	def test_maps_the_models_json_to_read_forms_copy(self):
+		result = form_image.parse_answer(json.dumps(SCREENSHOT_ANSWER))
+		self.assertEqual((result["url"], result["title"], result["reason"]), ("", "Contact us", ""))
+		self.assertEqual(result["sections"], [{"label": "", "columns": 2}])
+		fields = {field["label"]: field for field in result["fields"]}
+		self.assertEqual(list(fields), ["First Name", "Email", "Industry", "Tell us more"])
+		self.assertEqual(fields["First Name"]["lead_field"], "first_name")
+		self.assertEqual(fields["Email"]["lead_field"], "email")
+		self.assertEqual((fields["Email"]["column"], fields["Email"]["required"]), (2, True))
+		self.assertEqual(fields["Industry"]["options"], ["Retail", "Services"])
+		self.assertEqual(fields["Tell us more"]["type"], "long")
+		self.assertEqual(set(fields["Email"]), set(read(WORDPRESS_PAGE)["fields"][0]))
+
+	def test_reads_json_inside_a_fenced_reply(self):
+		reply = "Here is the form:\n```json\n" + json.dumps(SCREENSHOT_ANSWER) + "\n```"
+		self.assertEqual(len(form_image.parse_answer(reply)["fields"]), 4)
+
+	def test_reports_a_screenshot_that_is_not_a_form(self):
+		self.assertEqual(form_image.parse_answer('{"is_form": false}')["reason"], "not_a_form")
+		empty = json.dumps({**SCREENSHOT_ANSWER, "fields": [{"label": ""}]})
+		self.assertEqual(form_image.parse_answer(empty)["reason"], "not_a_form")
+
+	def test_reports_a_reply_that_is_not_json(self):
+		for reply in ("", "I see a form with a name box.", "{not json}", "[1, 2]"):
+			self.assertEqual(form_image.parse_answer(reply)["reason"], "unreadable", msg=reply)
+
+	def test_bounds_what_the_model_sends(self):
+		answer = {
+			"is_form": True,
+			"sections": [{"label": "One", "columns": 3}] * 12,
+			"fields": [
+				{"label": "Size", "type": "slider", "section": 40, "column": 2, "options": list(range(30))},
+				*({"label": f"Extra {index}", "type": "text"} for index in range(45)),
+			],
+		}
+		result = form_image.parse_answer(json.dumps(answer))
+		self.assertEqual(len(result["sections"]), 10)
+		self.assertEqual({section["columns"] for section in result["sections"]}, {1})
+		size = result["fields"][0]
+		self.assertEqual((size["type"], size["section"], size["column"]), ("text", 0, 1))
+		self.assertEqual(len(size["options"]), 20)
+		self.assertEqual((len(result["fields"]), result["more_fields"]), (40, 6))
+
+
+class TestReadFormImage(IntegrationTestCase):
+	def make_file(self, name="form.png", content=None):
+		if content is None:
+			from PIL import Image
+
+			output = io.BytesIO()
+			Image.new("RGB", (40, 20), "white").save(output, "PNG")
+			content = output.getvalue()
+		file = frappe.get_doc(
+			{"doctype": "File", "file_name": name, "content": content, "is_private": 1}
+		).insert(ignore_permissions=True)
+		return file.file_url
+
+	def read(self, file_url, answer=SCREENSHOT_ANSWER, ready=True):
+		with (
+			patch.object(form_image, "is_setup_agent_ready", return_value=ready),
+			patch.object(form_image, "ask_model", return_value=json.dumps(answer)) as ask,
+		):
+			return form_image.read_form_image(file_url), ask
+
+	def test_reads_the_image_once_and_deletes_its_file(self):
+		file_url = self.make_file()
+		result, ask = self.read(file_url)
+		self.assertEqual(len(result["fields"]), 4)
+		self.assertEqual(ask.call_count, 1)
+		self.assertEqual(ask.call_args.args[1], "image/png")
+		self.assertFalse(frappe.db.exists("File", {"file_url": file_url}))
+
+	def test_reports_a_file_that_is_not_an_image(self):
+		file_url = self.make_file("form.png", b"not an image")
+		result, ask = self.read(file_url)
+		self.assertEqual(result["reason"], "unreadable")
+		ask.assert_not_called()
+		self.assertFalse(frappe.db.exists("File", {"file_url": file_url}))
+
+	def test_reports_a_missing_model_without_calling_one(self):
+		result, ask = self.read(self.make_file(), ready=False)
+		self.assertEqual(result["reason"], "no_model")
+		ask.assert_not_called()
+
+	def test_reports_a_failed_model_call(self):
+		with (
+			patch.object(form_image, "is_setup_agent_ready", return_value=True),
+			patch.object(form_image, "ask_model", side_effect=TimeoutError),
+			patch.object(frappe, "log_error"),
+		):
+			self.assertEqual(form_image.read_form_image(self.make_file())["reason"], "model_failed")
+
+	def test_refuses_other_files_and_large_images(self):
+		with self.assertRaises(frappe.ValidationError):
+			form_image.read_form_image(self.make_file("form.txt", b"a form"))
+		with patch.object(form_image, "IMAGE_MAX_BYTES", 10), self.assertRaises(frappe.ValidationError):
+			form_image.read_form_image(self.make_file())
+		with self.assertRaises(frappe.DoesNotExistError):
+			form_image.read_form_image("/private/files/no-such-form.png")
+
+	def test_shrinks_a_large_screenshot_for_the_model(self):
+		from PIL import Image
+
+		output = io.BytesIO()
+		Image.new("RGB", (3000, 1500), "white").save(output, "PNG")
+		file = frappe.get_doc("File", {"file_url": self.make_file(content=output.getvalue())})
+		image, mime_type = form_image.get_image(file)
+		self.assertEqual(mime_type, "image/jpeg")
+		self.assertEqual(Image.open(io.BytesIO(image)).size, (2000, 1000))

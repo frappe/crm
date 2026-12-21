@@ -32,6 +32,7 @@ FORM_TOOLS = {
 	"Jotform": ("jotform.com/jsform", "form.jotform.com", "jotfor.ms"),
 	"Wix": ("wix.com website builder", "static.parastorage.com", "wixstatic.com"),
 	"Squarespace": ("squarespace.com", "squarespace-cdn.com"),
+	"a Frappe Web Form": ("frappe.web_form", "web-form-container"),
 }
 
 
@@ -51,7 +52,9 @@ def read_page(soup: BeautifulSoup, url: str, html: str = "") -> dict:
 	form = pick_form(soup)
 	if form is None:
 		provider = get_form_tool(html or str(soup))
-		return get_failure(url, "script_form" if provider else "no_form", provider)
+		if provider:
+			return get_failure(url, "script_form", provider)
+		return get_failure(url, "framed_form" if has_form_frame(soup) else "no_form")
 	sections, fields = read_layout(form)
 	form_matcher.match_lead_fields(fields)
 	title = get_title(form)
@@ -99,6 +102,11 @@ def get_failure(url: str, reason: str, provider: str = "") -> dict:
 def get_form_tool(html: str) -> str:
 	text = html.lower()
 	return next((name for name, marks in FORM_TOOLS.items() if any(mark in text for mark in marks)), "")
+
+
+def has_form_frame(soup: BeautifulSoup) -> bool:
+	"""A frame whose address names a form, such as /contact-us-form/new: its fields are another page's."""
+	return any("form" in (frame.get("src") or "").lower() for frame in soup.find_all("iframe"))
 
 
 def pick_form(soup: BeautifulSoup) -> Tag | None:
