@@ -4,11 +4,13 @@ import frappe
 
 from crm.automation import reference_flows
 
-# internal only: none of them emails a lead or names a user
+# internal only: none of them emails anyone or names a user
 SAMPLE_FLOWS = (
 	reference_flows.profile_scoring,
 	reference_flows.engagement_scoring,
 	reference_flows.qualified_conversion,
+	reference_flows.quiet_deal_nudge,
+	reference_flows.closing_soon_reminder,
 )
 
 
