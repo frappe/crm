@@ -60,8 +60,11 @@ def on_communication(doc, method=None):
 
 
 def on_whatsapp_message(doc, method=None):
-	"""Emit the prospect message event for a WhatsApp message against a Lead or Deal."""
-	if not _enabled() or doc.reference_doctype not in CRM_REFERENCE_DOCTYPES:
+	"""Emit the prospect message event for a WhatsApp message against a Lead or Deal.
+
+	A reaction is not a message. Removing one stores an empty `reaction`, and only a message
+	stores none, so the test is for None and not for truth."""
+	if not _enabled() or doc.reference_doctype not in CRM_REFERENCE_DOCTYPES or doc.reaction is not None:
 		return
 	outgoing = doc.direction == "Outgoing"
 	event = "crm.prospect_message_sent" if outgoing else "crm.prospect_message_received"
