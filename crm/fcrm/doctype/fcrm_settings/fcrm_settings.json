@@ -293,7 +293,8 @@
    "fieldname": "setup_draft",
    "fieldtype": "JSON",
    "hidden": 1,
-   "label": "Setup Draft"
+   "label": "Setup Draft",
+   "permlevel": 1
   }
  ],
  "index_web_pages_for_search": 1,
@@ -331,6 +332,12 @@
    "read": 1,
    "role": "Sales User",
    "share": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
   }
  ],
  "row_format": "Dynamic",

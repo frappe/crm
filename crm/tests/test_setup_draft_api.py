@@ -1,4 +1,5 @@
 import frappe
+import frappe.client
 from frappe.tests import IntegrationTestCase
 
 from crm.api.setup import draft, status
@@ -7,6 +8,7 @@ from crm.tests.test_home import make_user
 from crm.tests.test_record_api import AgentApiRules
 
 SALES_MANAGER = "setup.draft.manager@example.com"
+SALES_USER = "setup.draft.user@example.com"
 EMPTY = {"version": 1, "description": "", "files": [], "follow_ups": [], "parts": {}}
 PARTS = {
 	"brand": {"values": {"brand_name": "Meridian Pumps", "brand_logo": ""}, "guesses": [], "edited": False},
@@ -90,6 +92,13 @@ class TestSetupDraft(IntegrationTestCase):
 		self.assertEqual(save_setup_draft(files=[file.file_url])["files"], [file.file_url])
 		self.assertRaises(frappe.ValidationError, save_setup_draft, files=["/files/missing.pdf"])
 
+	def test_a_stored_value_whose_record_is_gone_does_not_block_saving(self):
+		file = frappe.get_doc(doctype="File", file_name="price-list.txt", content="Pumps", is_private=1)
+		file.insert()
+		save_setup_draft(files=[file.file_url])
+		file.delete()
+		self.assertEqual(save_setup_draft("We sell pumps.")["files"], [file.file_url])
+
 	def test_bad_input_fails_loudly_and_saves_nothing(self):
 		save_setup_draft("We sell pumps.")
 		before = stored_draft()
@@ -101,6 +110,8 @@ class TestSetupDraft(IntegrationTestCase):
 			{"parts": {"brand": {"values": {"brand_name": "Acme"}, "guesses": [], "edited": "yes"}}},
 			{"parts": {"currency": {"values": {"currency": "XYZ"}, **values}}},
 			{"parts": {"team_invites": {"values": {"invites": [{"email": "arjun"}]}, **values}}},
+			{"parts": {"team_invites": {"values": {"invites": [{"email": "x, a@example.com"}]}, **values}}},
+			{"parts": {"brand": {"values": {"brand_logo": "javascript:alert(1)"}, **values}}},
 			{"parts": {"lead_owners": {"values": {"rule": "Turns"}, **values}}},
 			{"parts": {"lead_sources": {"values": {"sources": ["Email"] * 51}, **values}}},
 			{"follow_ups": [FOLLOW_UP] * 4},
@@ -111,9 +122,10 @@ class TestSetupDraft(IntegrationTestCase):
 				self.assertRaises(frappe.ValidationError, save_setup_draft, **changes)
 				self.assertEqual(stored_draft(), before)
 
-	def test_a_stored_draft_of_another_version_fails_loudly(self):
+	def test_a_stored_draft_that_no_longer_fits_starts_again_empty(self):
 		frappe.db.set_single_value("FCRM Settings", "setup_draft", frappe.as_json({"version": 2}))
-		self.assertRaises(frappe.ValidationError, get_setup_draft)
+		self.assertEqual(get_setup_draft(), EMPTY)
+		self.assertEqual(save_setup_draft("We sell pumps.")["description"], "We sell pumps.")
 
 	def test_saving_writes_no_other_record(self):
 		brand_name = frappe.db.get_single_value("FCRM Settings", "brand_name")
@@ -130,9 +142,28 @@ class TestSetupDraft(IntegrationTestCase):
 		self.assertRaises(frappe.PermissionError, get_setup_draft)
 		self.assertRaises(frappe.PermissionError, save_setup_draft, "We sell pumps.")
 
+	def test_the_settings_document_hides_the_draft_from_crm_roles(self):
+		save_setup_draft("We sell pumps.")
+		sales_user, sales_manager = (
+			make_user(SALES_USER, "Sales User"),
+			make_user(SALES_MANAGER, "Sales Manager"),
+		)
+		frappe.set_user(sales_user)
+		self.assertNotIn("setup_draft", frappe.client.get("FCRM Settings", "FCRM Settings"))
+		frappe.set_user(sales_manager)
+		frappe.client.set_value("FCRM Settings", "FCRM Settings", "setup_draft", "{}")
+		frappe.set_user("Administrator")
+		self.assertEqual(get_setup_draft()["description"], "We sell pumps.")
+
 	def test_completing_setup_clears_the_draft_and_ends_saving(self):
 		save_setup_draft("We sell pumps.", parts=PARTS)
 		status.complete_setup()
 		self.assertIsNone(stored_draft())
 		self.assertEqual(get_setup_draft(), EMPTY)
 		self.assertRaises(frappe.ValidationError, save_setup_draft, "We sell pumps.")
+
+	def test_guided_setup_finishing_clears_the_draft(self):
+		# guided Setup (pages/Setup.vue) finishes by saving the settings document
+		save_setup_draft("We sell pumps.")
+		frappe.client.set_value("FCRM Settings", "FCRM Settings", "setup_completed", 1)
+		self.assertIsNone(stored_draft())

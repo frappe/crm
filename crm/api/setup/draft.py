@@ -1,5 +1,4 @@
 import frappe
-from frappe import _
 
 from crm.api.setup.setup_draft import SetupDraft
 
@@ -33,14 +32,10 @@ def save_setup_draft(
 	description: how the person sells, in their words; at most 10,000 characters.
 	files: File URLs added to the description, at most 5; replaces the stored list.
 	follow_ups: Flow's questions as {question, choices, answer, skipped}, at most 3; replaces the stored list.
-	parts: {part: {values, guesses, edited}}; each part given replaces that part, null removes it.
+	parts: {part: {values, guesses, edited}}; each part given replaces that part whole, null removes it.
 	"""
 	frappe.only_for("System Manager")
-	if frappe.db.get_single_value("FCRM Settings", "setup_completed"):
-		frappe.throw(_("Setup is already complete"))
 	changes = {"description": description, "files": files, "follow_ups": follow_ups, "parts": parts}
-	draft = SetupDraft.load(for_update=True).merge(
+	return SetupDraft.save_changes(
 		{key: value for key, value in changes.items() if value is not None}
-	)
-	draft.save()
-	return draft.as_dict()
+	).as_dict()
