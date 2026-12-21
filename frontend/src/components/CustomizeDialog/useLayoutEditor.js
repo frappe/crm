@@ -162,9 +162,11 @@ export function useLayoutEditor(part) {
 
   const placed = computed(() => new Set(moves.placedFieldnames(state.sections)))
   const fieldtypes = editorFieldTypes(
-    { 'Side Panel': 'sidePanel', 'Inbox Panel': 'sidePanel', 'Grid Row': 'gridRow' }[
-      part.type
-    ] || 'details',
+    {
+      'Side Panel': 'sidePanel',
+      'Inbox Panel': 'sidePanel',
+      'Grid Row': 'gridRow',
+    }[part.type] || 'details',
   )
   /** Fields this part does not place yet, by label: the right panel's "Fields to add". */
   const fieldsToAdd = computed(() =>

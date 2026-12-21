@@ -65,7 +65,8 @@ defineOptions({ inheritAttrs: false })
 
 defineProps({
   title: { type: String, required: true },
-  count: { type: Number, default: 0 },
+  /** A number, or such as "5+" when the list shows only some. */
+  count: { type: [Number, String], default: 0 },
   /** `[{ name, label, detail, detailClass, to, onClick, icon, iconProps }]`. */
   items: { type: Array, required: true },
   loading: { type: Boolean, default: false },

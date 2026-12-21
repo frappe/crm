@@ -102,6 +102,9 @@ class FormLayoutStore:
 			given = stored_tabs if tabs is None else tabs
 			tabs = [from_tab(tab, kept_tabs.get(tab.get("name"))) for tab in given]
 			layout = to_tabs([section.get("tab") for section in sections], merged, tabs)
+		if self.part == "Inbox Panel" and not self.saved and not self.is_changed(layout):
+			# a row that only copies the Side Panel would stop it following the Side Panel's changes
+			return None
 		return self.write(json.dumps(layout))
 
 	def is_changed(self, stored: list) -> bool:

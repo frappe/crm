@@ -62,7 +62,9 @@
           <Button
             variant="ghost"
             icon="lucide-panel-right"
-            :label="isInboxDetailsOpen ? __('Hide details') : __('Show details')"
+            :label="
+              isInboxDetailsOpen ? __('Hide details') : __('Show details')
+            "
             :aria-pressed="isInboxDetailsOpen"
             @click="toggleInboxDetails"
           />

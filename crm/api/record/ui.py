@@ -129,6 +129,7 @@ def get_fields_layout(doctype: str, type: LayoutType, parent_doctype: str | None
 		and CRM Deal; until saved, the Side Panel's field sections).
 	parent_doctype: the parent DocType when doctype is a child table, for its permissions.
 	"""
+	check_part(doctype, type)
 	return fields_layout.get_fields_layout(doctype, type, parent_doctype)
 
 

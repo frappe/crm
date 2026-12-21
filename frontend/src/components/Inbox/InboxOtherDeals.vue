@@ -2,7 +2,7 @@
 <template>
   <InboxPanelList
     :title="__('Other deals at {0}', [organizationTitle])"
-    :count="rows.length"
+    :count="hasMore ? `${SHOWN}+` : rows.length"
     :items="items"
     :loading="!deals.data && deals.loading"
     :emptyLabel="__('No other open deals')"
@@ -51,7 +51,14 @@ const closedStatuses = computed(() =>
 // one more than shown, to know there are more
 const deals = createListResource({
   doctype: 'CRM Deal',
-  fields: ['name', 'status', 'lead_name', 'first_name', 'last_name', 'creation'],
+  fields: [
+    'name',
+    'status',
+    'lead_name',
+    'first_name',
+    'last_name',
+    'creation',
+  ],
   filters: getFilters(),
   orderBy: 'modified desc',
   pageLength: SHOWN + 1,

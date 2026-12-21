@@ -8,10 +8,7 @@
   />
   <!-- width 0 keeps a long label out of the section's min-content width -->
   <span class="w-0 grow truncate text-ink-gray-8">{{ item.label }}</span>
-  <span
-    class="shrink-0 text-sm"
-    :class="item.detailClass || 'text-ink-gray-5'"
-  >
+  <span class="shrink-0 text-sm" :class="item.detailClass || 'text-ink-gray-5'">
     {{ item.detail }}
   </span>
 </template>

@@ -7,6 +7,7 @@ from frappe.custom.doctype.property_setter.property_setter import delete_propert
 from frappe.model.document import Document
 
 from crm.demo.data import DEMO_DISCARDED_KEY, create_demo_data
+from crm.form_layout.app_layout import PANEL_PARTS
 from crm.form_layout.site_layout import delete_shipped_site_layouts, get_layout, set_site_layout
 from crm.install import after_install
 
@@ -119,6 +120,7 @@ class FCRMSettings(Document):
 		if self.has_value_changed("enable_forecasting"):
 			if not self.enable_forecasting:
 				self.remove_forecasting_section("Side Panel")
+				self.remove_forecasting_section("Inbox Panel")
 				self.remove_forecasting_section("Quick Entry")
 				delete_property_setter(
 					"CRM Deal",
@@ -132,6 +134,7 @@ class FCRMSettings(Document):
 				)
 			else:
 				self.add_forecasting_section("Side Panel")
+				self.add_forecasting_section("Inbox Panel")
 				self.add_forecasting_section("Quick Entry")
 				make_property_setter(
 					"CRM Deal",
@@ -186,7 +189,7 @@ class FCRMSettings(Document):
 		if not fields:
 			return
 
-		if layout_type == "Side Panel":
+		if layout_type in PANEL_PARTS:
 			new_section = {
 				"name": "forecasted_sales_section",
 				"label": "Forecasted Sales",

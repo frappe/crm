@@ -60,6 +60,31 @@ class TestInboxPanelLayout(IntegrationTestCase):
 		self.assertEqual([s["name"] for s in side], ["contacts_section", "deal_section"])
 		self.assertIn("Inbox Panel", get_layout_parts("CRM Deal")["changed"])
 
+	def test_saving_it_unchanged_stores_nothing(self):
+		# a Save that changed only field properties sends the sections as they were
+		sections = get_form_layout("CRM Deal", "Inbox Panel")["sections"]
+		saved = save_form_layout("CRM Deal", "Inbox Panel", sections=sections)
+		self.assertTrue(saved["is_default"])
+		self.assertIsNone(get_site_layout("CRM Deal", "Inbox Panel"))
+		set_site_layout("CRM Deal", "Side Panel", [{**DEAL_SIDE_PANEL[1], "label": "Deal facts"}])
+		self.assertEqual(get_form_layout("CRM Deal", "Inbox Panel")["sections"][0]["label"], "Deal facts")
+
+	def test_forecasting_adds_and_removes_its_section(self):
+		[section] = get_form_layout("CRM Deal", "Inbox Panel")["sections"]
+		save_form_layout("CRM Deal", "Inbox Panel", sections=[{**section, "label": "Inbox"}])
+		settings = frappe.get_single("FCRM Settings")
+		if settings.enable_forecasting:
+			settings.enable_forecasting = 0
+			settings.save()
+		settings.enable_forecasting = 1
+		settings.save()
+		names = [s.get("name") for s in get_site_layout("CRM Deal", "Inbox Panel")]
+		self.assertIn("forecasted_sales_section", names)
+		settings.enable_forecasting = 0
+		settings.save()
+		names = [s.get("name") for s in get_site_layout("CRM Deal", "Inbox Panel")]
+		self.assertNotIn("forecasted_sales_section", names)
+
 	def test_saving_the_side_panel_leaves_a_saved_inbox_panel_alone(self):
 		[section] = get_form_layout("CRM Deal", "Inbox Panel")["sections"]
 		save_form_layout("CRM Deal", "Inbox Panel", sections=[{**section, "label": "Inbox"}])
@@ -85,6 +110,7 @@ class TestInboxPanelLayout(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, save_form_layout, "CRM Task", "Inbox Panel", sections=[])
 		self.assertRaises(frappe.ValidationError, reset_form_layout, "Contact", "Inbox Panel")
 		self.assertRaises(frappe.ValidationError, get_sidepanel_sections, "CRM Task", "Inbox Panel")
+		self.assertRaises(frappe.ValidationError, get_fields_layout, "CRM Task", "Inbox Panel")
 		row = frappe.get_doc(
 			{"doctype": "CRM Fields Layout", "dt": "Contact", "type": "Inbox Panel", "layout": "[]"}
 		)
