@@ -61,7 +61,7 @@
 <script setup>
 import BrandLogo from '@/components/BrandLogo.vue'
 import { SECTIONS } from './steps'
-import { Button, Dropdown, useColorScheme } from 'frappe-ui'
+import { Button, Dropdown, createResource, useColorScheme } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -95,6 +95,22 @@ const steps = computed(() =>
   }),
 )
 
+// a site that keeps a restart page (a published Web Page at this route) gets a row that opens it
+const RESTART_PAGE = 'restart-setup-testing'
+const restartPage = createResource({
+  url: 'frappe.client.get_count',
+  params: {
+    doctype: 'Web Page',
+    filters: { route: RESTART_PAGE, published: 1 },
+  },
+  auto: true,
+})
+const restartRow = {
+  label: __('Restart setup'),
+  icon: 'lucide-rotate-ccw',
+  onClick: () => window.location.assign(`/${RESTART_PAGE}`),
+}
+
 const menu = computed(() => {
   const dark = resolvedColorScheme.value === 'dark'
   const backToStart = {
@@ -115,6 +131,7 @@ const menu = computed(() => {
       icon: dark ? 'lucide-sun' : 'lucide-moon',
       onClick: () => setColorScheme(dark ? 'light' : 'dark'),
     },
+    ...(restartPage.data ? [restartRow] : []),
   ]
 })
 </script>
