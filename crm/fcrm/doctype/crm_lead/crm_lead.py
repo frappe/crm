@@ -5,6 +5,7 @@ import json
 
 import frappe
 from frappe import _
+from frappe.desk.doctype.tag.tag import DocTags
 from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
 from frappe.utils import validate_email_address
@@ -428,6 +429,9 @@ class CRMLead(Document):
 			new_deal.update(deal)
 
 		new_deal.insert(ignore_permissions=True)
+
+		if tags := DocTags(self.doctype).get_tags(self.name):
+			DocTags(new_deal.doctype).update(new_deal.name, tags.split(","))
 
 		for user in self.get_assigned_users():
 			if user and user != new_deal.deal_owner:
