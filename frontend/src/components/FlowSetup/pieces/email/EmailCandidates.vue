@@ -61,25 +61,18 @@
         @click="showAll = true"
       />
     </div>
-    <div v-else :class="ROW" class="text-ink-gray-6">
-      {{ getEmptyLine(piece.autoLead) }}
-    </div>
-    <PieceActions class="mt-5">
+    <PieceStatus v-else state="empty" :text="getEmptyLine(piece.autoLead)" />
+    <PieceActions
+      class="mt-5"
+      :primary="{
+        label: primaryLabel,
+        disabled: !isChange && candidates.length > 0 && !count,
+        loading: isBusy,
+        onClick: () => email.save(picks),
+      }"
+    >
       <Button
-        variant="solid"
-        :label="primaryLabel"
-        :disabled="!isChange && candidates.length > 0 && !count"
-        :loading="isBusy"
-        @click="email.save(picks)"
-      />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        @click="email.keepAsItWas()"
-      />
-      <Button
-        v-else-if="candidates.length"
+        v-if="!isChange && candidates.length"
         variant="ghost"
         :label="__('Skip for now')"
         :disabled="isBusy"
@@ -98,6 +91,7 @@
 
 <script setup>
 import PieceActions from '../PieceActions.vue'
+import PieceStatus from '../PieceStatus.vue'
 import {
   SHORT_LIST,
   getAddLabel,

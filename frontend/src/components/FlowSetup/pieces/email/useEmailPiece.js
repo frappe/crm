@@ -11,7 +11,8 @@ import {
 } from '@framework/ui/components/EmailAccounts/services'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { call, frappeRequest, toast } from 'frappe-ui'
-import { computed, inject, onBeforeUnmount, reactive, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, watch } from 'vue'
+import { useStep } from '../../useStep'
 import {
   CANDIDATE_LIMIT,
   POLL_EVERY,
@@ -47,8 +48,9 @@ const GMAIL = { service: 'GMail', formService: 'GMail', provider: 'Gmail' }
  * loading, connect, gmail, form, reading, pick.
  */
 export function useEmailPiece() {
-  const setup = inject('flowSetup')
-  const { state, setupPreview } = setup
+  // closed without a save: the senders it drew leave the preview
+  const step = useStep({ restore: () => showInPreview([]) })
+  const { setup, state, preview: setupPreview } = step
   // reads a sign-in's result off the URL as it is made, so it is made once, at mount
   const controller = useEmailAccounts('')
   const oneClick = useOneClick()
@@ -336,7 +338,7 @@ export function useEmailPiece() {
       )
       if (!senders.length) showInPreview([])
       const count = result.leads.length
-      await setup.finishPiece('email', {
+      await step.finish({
         line: getLine(count),
         applying: count ? __('Adding your leads') : undefined,
       })
@@ -353,21 +355,12 @@ export function useEmailPiece() {
       : getDoneLine(count, piece.autoLead)
   }
 
-  function skip() {
-    showInPreview([])
-    setup.skipPiece('email', __('Email skipped for now'))
-  }
-
-  function keepAsItWas() {
-    showInPreview([])
-    setup.cancelChange()
-  }
-
   function showInPreview(mine) {
     setupPreview.leads = mergePreviewLeads(setupPreview.leads, mine)
   }
 
   return {
+    step,
     stopWaiting,
     piece,
     picks,
@@ -381,7 +374,5 @@ export function useEmailPiece() {
     continueWithGmail,
     formCreated,
     save,
-    skip,
-    keepAsItWas,
   }
 }

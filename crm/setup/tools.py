@@ -4,20 +4,9 @@ from typing import Annotated, Literal
 import frappe
 from frappe.flow import ToolContext, tool
 
-# The open piece of /crm/setup, in the order CRM shows them
-Step = Literal[
-	"website",
-	"channels",
-	"email",
-	"form",
-	"import",
-	"team",
-	"owners",
-	"pipeline",
-	"lead_statuses",
-	"lead_sources",
-	"lost_reasons",
-]
+# the open piece of /crm/setup, in the order CRM shows them
+from crm.api.setup.steps import PieceStep as Step
+
 # An alternative of a piece: no_website (website), file (import), upload (team)
 PiecePath = Literal["no_website", "file", "upload"]
 

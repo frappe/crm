@@ -1,0 +1,417 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, effectScope, h, nextTick, reactive } from 'vue'
+
+/*
+ * The step contract (FlowSetup/README.md): every file in FlowSetup/steps runs
+ * through the same checks, so a new step is tested the moment it exists.
+ */
+
+// set_step echoes the stored statuses back, as the server does
+let stored = {}
+const call = vi.fn((method, args) => {
+  if (method === 'crm.api.setup.set_step')
+    stored = { ...stored, [args.step]: args.status }
+  return Promise.resolve({ setup_steps: stored })
+})
+const status = reactive({
+  data: null,
+  reload: vi.fn(),
+  setData: (update) => (status.data = update(status.data)),
+})
+// renders its attributes, so the test reads a button's variant off the DOM
+const stub = (tag) => ({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs, slots }) =>
+    () =>
+      h(tag, attrs, slots.default?.()),
+})
+
+vi.mock('frappe-ui', () => ({
+  call: (...args) => call(...args),
+  createResource: () => status,
+  getCachedResource: () => status,
+  toast: { error: vi.fn() },
+  Button: stub('button'),
+}))
+vi.mock('@/composables/homeWidget', () => ({ refreshHome: vi.fn() }))
+
+const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
+const { PIECES, SECTIONS, getResultLine, getScene, isSubStep } = await import(
+  '@/components/FlowSetup/steps'
+)
+const { REGIONS } = await import('@/components/FlowSetup/preview/previewCamera')
+const { useStep } = await import('@/components/FlowSetup/useStep')
+const { default: PieceActions } = await import(
+  '@/components/FlowSetup/pieces/PieceActions.vue'
+)
+
+const ROOT = path.resolve(import.meta.dirname, '../..')
+const FLOW_SETUP = path.join(ROOT, 'src/components/FlowSetup')
+const SERVER_STEPS = path.resolve(ROOT, '../crm/api/setup/steps.py')
+
+// what get_setup_status holds once every step is set up
+const SAVED = {
+  setup_mode: 'flow',
+  sample_data: 'ready',
+  sample_records: { leads: 12, deals: 7 },
+  brand: { brand_name: 'Greenfield' },
+  email_accounts: [{ email_id: 'sales@greenfield.in', enable_incoming: 1 }],
+  forms: [{ name: 'contact-us', route: 'contact-us', doc_type: 'CRM Lead' }],
+  invitations: [
+    { name: 'inv-1', email: 'ravi@greenfield.in', role: 'Sales User' },
+  ],
+  lead_owner_rules: [{ name: 'New leads', users: ['ravi@greenfield.in'] }],
+  deal_stages: [{ name: 'Qualification' }, { name: 'Won' }, { name: 'Lost' }],
+  currency: 'INR',
+  lead_statuses: [{ name: 'New' }, { name: 'Qualified' }],
+  lead_sources: [{ name: 'Email' }],
+  lost_reasons: [{ name: 'Price' }],
+}
+
+// the preview's drafts before any piece writes them (flowSetup's setupPreview)
+const EMPTY_PREVIEW = {
+  brand: { name: '' },
+  channels: [],
+  form: { title: '', fields: [] },
+  invites: [],
+  owners: { mode: '', users: [] },
+  stages: [],
+  lists: {},
+}
+
+const STEPS = PIECES.filter((step) => step.kind !== 'end')
+
+function readServerSteps() {
+  const source = fs.readFileSync(SERVER_STEPS, 'utf8')
+  return [...source.matchAll(/SetupStep\("(\w+)", "(\w+)"/g)].map(
+    ([, key, kind]) => ({ key, kind }),
+  )
+}
+
+/* The piece's .vue file, from the step file's import (or the list helper's). */
+function getPieceFile(step) {
+  const name = step.kind === 'extra' && step.section === 'lists'
+  const file = name ? 'defineListStep' : step.key
+  const source = fs.readFileSync(
+    path.join(FLOW_SETUP, `steps/${file}.js`),
+    'utf8',
+  )
+  const piece = source.match(/import\('\.\.\/pieces\/(\w+)\.vue'\)/)?.[1]
+  return piece && path.join(FLOW_SETUP, `pieces/${piece}.vue`)
+}
+
+/* The piece file and its parts' files (pieces/email for EmailPiece.vue). */
+function getPieceSources(file) {
+  const folder = path.join(
+    path.dirname(file),
+    path
+      .basename(file, '.vue')
+      .replace(/Piece$/, '')
+      .toLowerCase(),
+  )
+  const parts = fs.existsSync(folder)
+    ? fs.readdirSync(folder).filter((entry) => /\.(vue|js)$/.test(entry))
+    : []
+  return [file, ...parts.map((entry) => path.join(folder, entry))].map((part) =>
+    fs.readFileSync(part, 'utf8'),
+  )
+}
+
+/* Every step before `step` answered: it is the one that opens (an extra opens from Ready). */
+function getStepsBefore(step) {
+  const before = PIECES.slice(0, PIECES.indexOf(step))
+  const steps = Object.fromEntries(
+    before
+      .filter((entry) => entry.kind !== 'extra')
+      .map((entry) => [entry.key, 'done']),
+  )
+  if (step.kind !== 'extra') return steps
+  return Object.fromEntries(
+    PIECES.filter((entry) => !['extra', 'end'].includes(entry.kind)).map(
+      (entry) => [entry.key, 'done'],
+    ),
+  )
+}
+
+let scope
+function start(steps) {
+  scope?.stop()
+  stored = { ...steps }
+  status.data = { ...SAVED, setup_steps: { ...steps } }
+  scope = effectScope()
+  return scope.run(() => createFlowSetup({ onGuided: vi.fn() }))
+}
+
+function open(step) {
+  const setup = start(getStepsBefore(step))
+  if (step.kind === 'extra') setup.openExtra(step.key)
+  return setup
+}
+
+const linesOf = (setup, key) =>
+  setup.state.messages.filter((message) => message.piece === key)
+
+beforeEach(() => localStorage.clear())
+afterEach(() => scope?.stop())
+
+describe('the server and the steps', () => {
+  it('lists the same steps, in the same order and kind', () => {
+    expect(STEPS.map(({ key, kind }) => ({ key, kind }))).toEqual(
+      readServerSteps(),
+    )
+  })
+})
+
+describe.each(PIECES.map((step) => [step.key, step]))(
+  'step %s',
+  (key, step) => {
+    it('declares its copy, its piece and a scene the preview has', () => {
+      expect(SECTIONS.map((section) => section.key)).toContain(step.section)
+      expect(['step', 'branch', 'extra', 'end']).toContain(step.kind)
+      expect(step.piece, 'piece').toBeTypeOf('object')
+      expect(step.say.ask, 'say.ask').toBeTypeOf('function')
+      expect(step.say.back, 'say.back').toBeTypeOf('function')
+      expect(step.preview?.scene, 'preview.scene').toBeDefined()
+      for (const steps of [{}, { pipeline: 'done' }])
+        expect(Object.keys(REGIONS)).toContain(getScene(step, steps))
+      expect(step.toFlow(EMPTY_PREVIEW)).toBeTypeOf('object')
+      // the history's question reads the same whatever the status is now
+      expect(step.say.asked({}), 'say.asked').toEqual(step.say.asked(SAVED))
+      if (step.kind === 'end') return
+      expect(step.result, 'result(status)').toBeTypeOf('function')
+      // a result line from a status that holds nothing of this step yet
+      for (const saved of [SAVED, {}])
+        expect(step.result(saved, {})).toBeTypeOf('string')
+    })
+
+    it('builds its piece on useStep, with its buttons from PieceActions', () => {
+      const sources = getPieceSources(getPieceFile(step))
+      const all = sources.join('\n')
+      expect(all, 'useStep').toMatch(/useStep\(/)
+      expect(all, 'PieceActions or PieceChoices').toMatch(
+        /<Piece(Actions|Choices)\b/,
+      )
+      // the row's one solid button is PieceActions' primary
+      expect(all, 'a solid button of its own').not.toMatch(/variant="solid"/)
+    })
+
+    if (step.kind === 'end') return
+
+    it('opens with its question and frames its scene', () => {
+      const setup = open(step)
+      expect(setup.state.open.key).toBe(key)
+      expect(setup.setupPreview.region).toBe(getScene(step, setup.state.steps))
+      const asked = step.say.ask(SAVED)
+      if (asked.length)
+        expect(linesOf(setup, key).map((line) => line.text)).toEqual(
+          expect.arrayContaining(asked),
+        )
+    })
+
+    it('keeps its result line after a reload, in this browser and in another', async () => {
+      const setup = open(step)
+      const steps = { ...setup.state.steps, [key]: 'done' }
+      const line = step.result(SAVED, steps)
+      await setup.finishPiece(key, { line })
+      await nextTick()
+
+      const kept = start({ ...stored })
+      expect(linesOf(kept, key).at(-1)).toMatchObject({
+        kind: 'ok',
+        text: line,
+      })
+
+      // another browser: Flow's question, then the line drawn from saved data
+      localStorage.clear()
+      const other = start({ ...stored })
+      const lines = linesOf(other, key)
+      expect(lines.map((entry) => entry.text)).toEqual([
+        ...step.say.asked(SAVED),
+        getResultLine(step, other.status.data, other.state.steps),
+      ])
+      expect(lines.at(-1).kind).toBe('ok')
+    })
+
+    it('reopens on Change from its line, and again after Keep it as it was', async () => {
+      if (!step.say.change) return
+      const setup = open(step)
+      await setup.finishPiece(key, { line: step.result(SAVED, {}) })
+      if (isSubStep(key)) expect(setup.getSubStepAction(key)).toBe('change')
+      else if (setup.state.open.key !== key)
+        expect(setup.getStepSwitch(step.section)).toBe('change')
+      for (let round = 0; round < 2; round++) {
+        setup.startChange(key)
+        expect(setup.state.open).toMatchObject({ key, change: true })
+        expect(setup.state.messages.at(-1).text).toBe(step.say.change())
+        setup.cancelChange()
+        expect(setup.state.open.key).not.toBe(key)
+      }
+    })
+
+    it('shows its put-off line after a reload when skipped', async () => {
+      if (!step.say.skipped) return
+      const setup = open(step)
+      await setup.skipPiece(key, step.say.skipped())
+      localStorage.clear()
+      const other = start({ ...stored })
+      expect(linesOf(other, key).at(-1)).toMatchObject({
+        kind: 'ok',
+        text: step.say.skipped(),
+      })
+    })
+  },
+)
+
+describe('PieceActions', () => {
+  let app
+  afterEach(() => app?.unmount())
+
+  function mountRow({ open = {}, steps = {}, props = {}, draft } = {}) {
+    const setup = {
+      state: reactive({ busy: false, steps, open: { key: 'team', ...open } }),
+      setupPreview: reactive({}),
+      status: reactive({ data: {} }),
+      cancelChange: vi.fn(),
+      skipPiece: vi.fn(),
+      finishPiece: vi.fn(() => Promise.resolve(true)),
+    }
+    let step
+    const root = document.createElement('div')
+    app = createApp({
+      setup() {
+        step = useStep({ draft })
+        return () => h(PieceActions, props)
+      },
+    })
+    app.config.globalProperties.__ = __
+    app.provide('flowSetup', setup)
+    app.mount(root)
+    const buttons = () =>
+      [...root.querySelectorAll('button')].map((button) => [
+        button.getAttribute('label'),
+        button.getAttribute('variant'),
+      ])
+    return { setup, step, buttons, root }
+  }
+
+  const PRIMARY = { label: 'Send 1 invite', onClick: vi.fn() }
+
+  it('draws the one solid button, then the way out', () => {
+    const { buttons } = mountRow({
+      props: { primary: PRIMARY, skip: 'Just me for now' },
+    })
+    expect(buttons()).toEqual([
+      ['Send 1 invite', 'solid'],
+      ['Just me for now', 'ghost'],
+    ])
+  })
+
+  it('offers Keep it as it was on a Change, in place of the skip', () => {
+    const { buttons, root, setup } = mountRow({
+      open: { change: true },
+      props: { primary: PRIMARY, skip: 'Just me for now' },
+    })
+    expect(buttons().map(([label]) => label)).toEqual([
+      'Send 1 invite',
+      'Keep it as it was',
+    ])
+    root.querySelectorAll('button')[1].click()
+    expect(setup.cancelChange).toHaveBeenCalledWith(undefined)
+  })
+
+  it('offers Not now on an extra not applied yet', () => {
+    const { buttons, root, setup } = mountRow({
+      open: { key: 'lost_reasons', change: true },
+      props: { primary: PRIMARY },
+    })
+    expect(buttons().at(-1)).toEqual(['Not now', 'ghost'])
+    root.querySelectorAll('button')[1].click()
+    expect(setup.cancelChange).toHaveBeenCalledWith('Not now')
+  })
+
+  it('adds Undo while the draft is edited, and takes it away after', async () => {
+    const { buttons, step } = mountRow({
+      open: { key: 'pipeline', change: true },
+      steps: { pipeline: 'done' },
+      draft: () => [{ id: 1, label: 'Demo' }],
+      props: { primary: PRIMARY },
+    })
+    expect(buttons().map(([label]) => label)).not.toContain('Undo my changes')
+    step.draft.value = [{ id: 1, label: 'Demo given' }]
+    await nextTick()
+    expect(buttons().map(([label]) => label)).toEqual([
+      'Send 1 invite',
+      'Undo my changes',
+      'Keep it as it was',
+    ])
+    step.undo()
+    await nextTick()
+    expect(buttons().map(([label]) => label)).not.toContain('Undo my changes')
+  })
+
+  it('skips with the step’s put-off line', () => {
+    const { root, setup } = mountRow({ props: { skip: 'Just me for now' } })
+    root.querySelector('button').click()
+    expect(setup.skipPiece).toHaveBeenCalledWith('team', 'Just me for now')
+  })
+})
+
+describe('useStep', () => {
+  let app
+  afterEach(() => app?.unmount())
+
+  function mountStep(options, { finished = true, prefill = null } = {}) {
+    const setup = {
+      state: reactive({
+        busy: false,
+        steps: {},
+        open: { key: 'team', prefill },
+      }),
+      setupPreview: reactive({}),
+      status: reactive({ data: {} }),
+      finishPiece: vi.fn(() => Promise.resolve(finished)),
+      skipPiece: vi.fn(),
+      cancelChange: vi.fn(),
+    }
+    let step
+    app = createApp({
+      setup() {
+        step = useStep(options)
+        return () => null
+      },
+    })
+    app.provide('flowSetup', setup)
+    app.mount(document.createElement('div'))
+    return { setup, step }
+  }
+
+  it('puts the preview back on close, unless a save went through', async () => {
+    const restore = vi.fn()
+    const { step } = mountStep({ restore })
+    await step.finish({ line: '1 invite sent' })
+    app.unmount()
+    app = null
+    expect(restore).not.toHaveBeenCalled()
+  })
+
+  it('puts the preview back when the step could not be saved', async () => {
+    const restore = vi.fn()
+    const { step } = mountStep({ restore }, { finished: false })
+    expect(await step.finish({ line: '1 invite sent' })).toBe(false)
+    app.unmount()
+    app = null
+    expect(restore).toHaveBeenCalledOnce()
+  })
+
+  it("takes Flow's fill waiting when the piece opens, and the next one", async () => {
+    const fill = vi.fn()
+    const { setup } = mountStep({ fill }, { prefill: { invites: [] } })
+    expect(fill).toHaveBeenCalledWith({ invites: [] })
+    setup.state.open.prefill = { invites: [{ email: 'ravi@greenfield.in' }] }
+    await nextTick()
+    expect(fill).toHaveBeenCalledTimes(2)
+  })
+})

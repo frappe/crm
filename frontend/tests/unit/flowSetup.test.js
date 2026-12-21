@@ -58,10 +58,10 @@ function start(data = { setup_mode: null, setup_steps: {} }, options = {}) {
   return { setup, onGuided, onWelcome }
 }
 
-// a folded step's row has no text
+// the result lines said in this run: the sample data answer the tests start with is left out
 const okLines = (setup) =>
   setup.state.messages
-    .filter((m) => m.kind === 'ok' && m.text)
+    .filter((m) => m.kind === 'ok' && m.text && m.section !== 'sample_data')
     .map((m) => m.text)
 const flowLines = (setup) =>
   setup.state.messages.filter((m) => m.kind === 'flow').map((m) => m.text)
@@ -530,9 +530,12 @@ describe("a done step's lines after a reload", () => {
     await setup.skipPiece('team', 'Just me for now')
     await nextTick()
 
-    // another browser sent the invites since
+    // another browser sent the invites since: Flow's question and the step's result line
     stored = { ...stored, team: 'done' }
-    expect(linesOf(reload(), 'team')).toEqual([])
+    expect(linesOf(reload(), 'team')).toEqual([
+      "Next, your team. Who sells with you? I'll invite them.",
+      'Just you for now',
+    ])
   })
 
   it('forgets the lines on a new run', async () => {
@@ -906,11 +909,17 @@ describe('Back to the welcome', () => {
     expect(setup.state.phase).toBe('welcome')
     await setup.startWithFlow()
     expect(setup.state.open.key).toBe('form')
-    expect(flowLines(setup)[0]).toBe(
+    expect(flowLines(setup)).toContain(
       "Welcome back. Let's carry on where you left off.",
     )
+    // each answered step keeps its result line, the open Leads step's sub-steps too
     const folded = setup.state.messages.filter((m) => m.kind === 'ok')
-    expect(folded.map((m) => m.section)).toEqual(['sample_data', 'website'])
+    expect(folded.map((m) => [m.section, m.piece])).toEqual([
+      ['sample_data', 'sample_data'],
+      ['website', 'website'],
+      ['leads', 'channels'],
+      ['leads', 'email'],
+    ])
   })
 
   it('leaves the cache alone when it has none', async () => {
@@ -955,10 +964,10 @@ describe('Sample data', () => {
       setup_steps: { sample_data: 'skipped' },
     })
     expect(setup.state.open.key).toBe('website')
-    expect(setup.state.messages[0]).toMatchObject({
-      kind: 'ok',
-      section: 'sample_data',
-    })
+    expect(setup.state.messages.slice(0, 2)).toMatchObject([
+      { kind: 'flow', section: 'sample_data' },
+      { kind: 'ok', section: 'sample_data', text: 'No sample data' },
+    ])
   })
 
   it('adds sample data in the background and marks it creating', async () => {

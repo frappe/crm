@@ -64,9 +64,7 @@
         :aria-label="__('About roles')"
       />
     </div>
-    <p v-if="error" class="mt-1.5 text-p-sm text-ink-red-4" role="alert">
-      {{ error }}
-    </p>
+    <PieceStatus v-if="error" state="failed" :text="error" />
 
     <TeamUpload
       v-if="uploading"
@@ -75,14 +73,17 @@
       @close="uploading = false"
     />
 
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="saveLabel"
-        :loading="saving"
-        :disabled="!canSave"
-        @click="save"
-      />
+    <PieceActions
+      :class="error ? 'mt-1' : 'mt-5'"
+      :primary="{
+        label: saveLabel,
+        loading: saving,
+        disabled: !canSave,
+        onClick: save,
+      }"
+      :skip="__('Just me for now')"
+      :disabled="saving"
+    >
       <Button
         v-if="!uploading"
         variant="ghost"
@@ -90,26 +91,14 @@
         :disabled="saving"
         @click="uploading = true"
       />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        :disabled="saving"
-        @click="setup.cancelChange()"
-      />
-      <Button
-        v-else
-        variant="ghost"
-        :label="__('Just me for now')"
-        :disabled="saving"
-        @click="setup.skipPiece('team', __('Just me for now'))"
-      />
     </PieceActions>
   </div>
 </template>
 
 <script setup>
 import PieceActions from './PieceActions.vue'
+import PieceStatus from './PieceStatus.vue'
+import { useStep } from '../useStep'
 import TeamUpload from './TeamUpload.vue'
 import { getInviteChanges, nameOf, parseEmails, ROLES, toRole } from './team'
 import {
@@ -121,15 +110,20 @@ import {
   call,
   toast,
 } from 'frappe-ui'
-import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 
 const RISE_IN =
   'transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none'
 const RISE_FROM = 'translate-y-2 opacity-0'
 
-const setup = inject('flowSetup')
-const { state, setupPreview } = setup
-const isChange = Boolean(state.open?.change)
+// left without saving: the preview shows the team as it is
+const step = useStep({
+  fill: takeFill,
+  path: (path) => path === 'upload' && (uploading.value = true),
+  restore: () =>
+    (setupPreview.invites = sent.map(({ email, role }) => ({ email, role }))),
+})
+const { setup, state, preview: setupPreview, isChange, saving } = step
 const roleOptions = ROLES.map((role) => ({ label: __(role), value: role }))
 
 // the pending invites, as the server has them
@@ -143,8 +137,6 @@ const draft = reactive(sent.map((invite) => ({ ...invite })))
 const text = ref('')
 const error = ref('')
 const uploading = ref(state.open?.path === 'upload')
-const saving = ref(false)
-let saved = false
 
 const members = new Set(
   (setup.status.data?.users ?? []).map((user) => user.name.toLowerCase()),
@@ -174,23 +166,15 @@ watch(
 )
 
 /* Flow filled the piece from what the user typed: {invites: [{email, role}]}. */
-watch(
-  () => state.open?.prefill,
-  (prefill) => {
-    if (!prefill?.invites) return
-    addPeople(
-      prefill.invites.map((invite) => ({
-        email: String(invite.email || '').toLowerCase(),
-        role: toRole(invite.role),
-      })),
-    )
-  },
-  { immediate: true },
-)
-watch(
-  () => state.open?.path,
-  (path) => path === 'upload' && (uploading.value = true),
-)
+function takeFill({ invites }) {
+  if (!invites) return
+  addPeople(
+    invites.map((invite) => ({
+      email: String(invite.email || '').toLowerCase(),
+      role: toRole(invite.role),
+    })),
+  )
+}
 
 function onKey(event) {
   if (!['Enter', ',', ' '].includes(event.key)) return
@@ -252,10 +236,10 @@ async function save() {
     }
     if (already.length) dropMembers(already)
     if (already.length && !invited.length && !toCancel.length) return
-    saved = true
+    step.keep()
     // Owners opens next and lists the people invited now
     await setup.status.reload()
-    await setup.finishPiece('team', {
+    await step.finish({
       line: getLine(invited, toCancel, already),
       applying:
         invited.length || toCancel.length
@@ -314,10 +298,4 @@ function showError(failure) {
   }
   toast.error(failure?.messages?.[0] || __('Could not send the invites'))
 }
-
-// left without saving: the preview shows the team as it is
-onBeforeUnmount(() => {
-  if (!saved)
-    setupPreview.invites = sent.map(({ email, role }) => ({ email, role }))
-})
 </script>

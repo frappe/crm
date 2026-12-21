@@ -89,8 +89,6 @@ export function getClearWidth({ rootWidth, boxLeft, scale }) {
 
 // the chat and the preview share the screen 55/45
 export const CHAT_SHARE = 0.55
-// the pieces whose preview needs more width (owner's list): their window grows into the chat column's empty end
-const WIDE_PIECES = ['form', 'import', 'team', 'pipeline']
 // the chat's text column (FlowSetupTranscript: max-w-[672px] px-4)
 const TEXT_WIDTH = 672
 const TEXT_PADDING = 16
@@ -98,13 +96,13 @@ const TEXT_PADDING = 16
 const TEXT_SPACE = 48
 
 /**
- * How far the pane reaches back into the chat column (`chatWidth` px) for
- * this piece: up to TEXT_SPACE from the chat's text, which keeps its place.
- * With no empty space beside the text, it stays put.
+ * How far the pane reaches back into the chat column (`chatWidth` px) for a
+ * step whose preview is `wide` (steps/*.js): up to TEXT_SPACE from the chat's
+ * text, which keeps its place. With no empty space beside the text, it stays put.
  */
-export function getReach(piece, chatWidth) {
+export function getReach(isWide, chatWidth) {
   const gap = (chatWidth - TEXT_WIDTH) / 2
-  if (!WIDE_PIECES.includes(piece) || gap <= 0) return 0
+  if (!isWide || gap <= 0) return 0
   return Math.round(gap + TEXT_PADDING + INSET - TEXT_SPACE)
 }
 
@@ -175,24 +173,6 @@ export const REGIONS = {
     sidebar: 'open',
     least: 0.85,
   },
-}
-
-// the open piece's key (setupPreview.region) → the region the camera frames
-const PIECE_REGIONS = {
-  website: 'brand',
-  channels: 'rows',
-  email: 'rows',
-  import: 'rows',
-  form: 'form',
-  team: 'team',
-  owners: 'owners',
-  ready: 'ready',
-  pipeline: 'deals',
-  deal_status: 'status',
-}
-
-export function getRegionKey(piece) {
-  return PIECE_REGIONS[piece] || 'rows'
 }
 
 /*

@@ -12,7 +12,6 @@
     @continue="place"
     @edit="openEditor"
     @update="publish"
-    @undo="reset"
   />
   <PieceLoading v-else-if="!stage" :height="140" />
   <FormAskStage
@@ -42,72 +41,48 @@
         {{ summary }}
       </span>
     </div>
-    <div
+    <PieceStatus
       v-if="!draft && isConfigFailed"
-      class="flex min-h-10 items-center gap-3 text-base"
-    >
-      <span class="text-ink-red-4">{{ __("Couldn't load the form") }}</span>
-      <Button variant="ghost" :label="__('Try again')" @click="loadConfig" />
-    </div>
-    <div
+      state="failed"
+      :text="__('Couldn\'t load the form')"
+      :on-retry="loadConfig"
+    />
+    <PieceStatus
       v-else-if="!draft"
-      class="flex min-h-10 items-center gap-3 text-base text-ink-gray-5"
-    >
-      <LoadingIndicator class="size-4" />{{ __('Loading fields') }}
-    </div>
+      state="loading"
+      :text="__('Loading fields')"
+    />
     <FormOutline
       v-else
       :draft="draft"
       :disabled="isWorking"
       :added-key="addedKey"
     />
-    <Button
+    <PieceAddRow
       v-if="draft"
-      class="mt-1"
-      variant="ghost"
-      icon-left="lucide-plus"
       :label="__('New field')"
       :disabled="isWorking"
-      @click="addField"
+      @add="addField"
     />
-    <PieceActions class="mt-5">
-      <Button
-        variant="solid"
-        :label="isLive ? __('Update form') : __('Publish form')"
-        :loading="publishing"
-        :disabled="!canPublish || setup.state.busy"
-        @click="publish"
-      />
-      <Button
-        v-if="isEdited"
-        variant="ghost"
-        :label="__('Undo edits')"
-        :disabled="isWorking"
-        @click="reset"
-      />
-      <Button
-        v-if="isChange"
-        variant="ghost"
-        :label="__('Keep it as it was')"
-        :disabled="isWorking"
-        @click="setup.cancelChange()"
-      />
-      <Button
-        v-else
-        variant="ghost"
-        :label="__('Skip the form')"
-        :disabled="isWorking"
-        @click="skip"
-      />
+    <PieceActions
+      class="mt-5"
+      :primary="{
+        label: isLive ? __('Update form') : __('Publish form'),
+        loading: publishing,
+        disabled: !canPublish || state.busy,
+        onClick: publish,
+      }"
+      :skip="__('Skip the form')"
+      :on-skip="skip"
+      :disabled="isWorking"
+    >
       <Button
         variant="ghost"
         :label="__('Open editor')"
         :disabled="isWorking || !draft"
         @click="openEditor"
       />
-      <span v-if="newCount" class="ms-auto text-base text-ink-gray-5">
-        {{ createsHint }}
-      </span>
+      <template v-if="newCount" #hint>{{ createsHint }}</template>
     </PieceActions>
   </div>
   <FormEditorDialog
@@ -123,7 +98,10 @@
 
 <script setup>
 import PieceActions from './PieceActions.vue'
+import PieceAddRow from './PieceAddRow.vue'
 import PieceLoading from './PieceLoading.vue'
+import PieceStatus from './PieceStatus.vue'
+import { useStep } from '../useStep'
 import FormAskStage from './form/FormAskStage.vue'
 import FormCopyStage from './form/FormCopyStage.vue'
 import { getCopiedLine } from './form/formCopy'
@@ -153,20 +131,15 @@ import {
   toPreviewForm,
 } from './form/formDraft'
 import { addToForm } from '../../FormEditor/formModel'
-import {
-  Button,
-  LoadingIndicator,
-  TextInput,
-  createResource,
-  toast,
-} from 'frappe-ui'
-import { computed, inject, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
+import { Button, TextInput, createResource, toast } from 'frappe-ui'
+import { computed, ref, watch, watchEffect } from 'vue'
 
 const DOCTYPE = 'CRM Lead'
 
-const setup = inject('flowSetup')
-const { state, setupPreview } = setup
-const isChange = Boolean(state.open?.change)
+// the draft starts once the fields are in (build); closed with edits not published
+// (Keep it as it was, or another step's line), the preview shows the saved form again
+const step = useStep({ fill: takeFill, restore: showSavedForm })
+const { setup, state, preview: setupPreview, isChange, draft, isEdited } = step
 // Change, a reload before Continue, or a site with a form already opens the
 // newest CRM lead form. Undefined until the fresh status is in: a cached one can predate a Publish.
 const savedForm = ref(undefined)
@@ -178,8 +151,6 @@ const config = createResource({
   method: 'GET',
 })
 
-const draft = ref(null)
-const base = ref('')
 const publishing = ref(false)
 const published = ref(null)
 // the form is live: publishing updates it
@@ -199,9 +170,6 @@ const shownCount = computed(() =>
 )
 const newCount = computed(() =>
   draft.value ? getNewFields(draft.value).length : 0,
-)
-const isEdited = computed(
-  () => Boolean(draft.value) && snapshot() !== base.value,
 )
 // a Change edits the saved form, so it never falls back to a new one
 const isConfigFailed = computed(() => isChange && Boolean(config.error))
@@ -270,10 +238,11 @@ function build() {
   publisher = saved
     ? new FormPublisher({ name: saved.name, form: saved })
     : new FormPublisher({ form: getNewForm() })
-  draft.value = saved
-    ? draftFromConfig(saved, catalog.data)
-    : createDraft(catalog.data, hiddenSeed.data ?? [])
-  base.value = snapshot()
+  step.rebase(
+    saved
+      ? draftFromConfig(saved, catalog.data)
+      : createDraft(catalog.data, hiddenSeed.data ?? []),
+  )
   isLive.value = Boolean(saved?.published)
   // this run published it before a reload, Continue not pressed yet: back to the embed stage.
   // A form the site had before opens in the editor.
@@ -291,8 +260,7 @@ function openEditor() {
 
 /* A page's form copied: it takes the fresh draft's place, and the editor opens on it. Nothing is published. */
 function useCopy(copy) {
-  draft.value = draftFromCopy(copy, catalog.data, hiddenSeed.data ?? [])
-  base.value = snapshot()
+  step.rebase(draftFromCopy(copy, catalog.data, hiddenSeed.data ?? []))
   setup.say('flow', getCopiedLine(copy, draft.value))
   stage.value = 'fields'
   isEditorOpen.value = true
@@ -314,16 +282,11 @@ function getNewForm() {
 }
 
 /* Flow's fill from typed text: the title, and fields by label. */
-watch(
-  () => state.open?.prefill,
-  (prefill) => {
-    if (!prefill) return
-    pendingPrefill = prefill
-    if (stage.value) stage.value = 'fields'
-    applyPending()
-  },
-  { immediate: true },
-)
+function takeFill(prefill) {
+  pendingPrefill = prefill
+  if (stage.value) stage.value = 'fields'
+  applyPending()
+}
 
 /* On the embed stage the fill waits for the editor. */
 function applyPending(isEditing = false) {
@@ -342,14 +305,6 @@ watchEffect(() => {
   )
 })
 
-function snapshot() {
-  return JSON.stringify(draft.value)
-}
-
-function reset() {
-  draft.value = JSON.parse(base.value)
-}
-
 async function publish() {
   publishing.value = true
   try {
@@ -357,11 +312,11 @@ async function publish() {
     const isUpdate = isLive.value
     const line = getResultLine(result, isUpdate)
     isLive.value = true
-    base.value = snapshot()
+    step.rebase()
     const applying = __('Publishing your form')
     // a Change to a live form is done; a new form goes on to its embed code
     if (isChange && isUpdate && !published.value)
-      return setup.finishPiece('form', { line, applying })
+      return step.finish({ line, applying })
     if (!isChange) rememberPublished(publisher.name)
     forgetLinkLater()
     await setup.sayDone(line, { applying })
@@ -413,12 +368,12 @@ async function place({ kind, domains }) {
       ? __('Embeds allowed on {0}', [allowed.join(', ')])
       : __('Embed code ready · no sites allowed yet')
   }
-  if (await setup.finishPiece('form', { line })) forgetPublished()
+  if (await step.finish({ line })) forgetPublished()
 }
 
 function skip() {
   forgetLinkLater()
-  setup.skipPiece('form', __('Web form skipped for now'))
+  step.skip()
 }
 
 function showError(error) {
@@ -427,13 +382,12 @@ function showError(error) {
   )
 }
 
-// left with edits not published (Keep it as it was, or another step's line): the preview shows the saved form again
-onBeforeUnmount(() => {
+function showSavedForm() {
   if (!isEdited.value) return
-  reset()
+  step.undo()
   Object.assign(
     setupPreview.form,
     toPreviewForm(draft.value, previewSite.value),
   )
-})
+}
 </script>

@@ -19,13 +19,6 @@ function getPieceFiles(dir = PIECES) {
   })
 }
 
-function isInsidePieceActions(template, index) {
-  const before = template.slice(0, index)
-  const opened = before.split('<PieceActions').length - 1
-  const closed = before.split('</PieceActions>').length - 1
-  return opened > closed
-}
-
 // a div whose first child element is a Button: a row of buttons
 function isRowOfButtons(template, tag) {
   const after = template.slice(tag.index + tag[0].length).trimStart()
@@ -57,15 +50,11 @@ describe('flow setup piece actions', () => {
     expect(pulled).toEqual([])
   })
 
-  it('puts every solid button of a piece in that row', () => {
-    const loose = []
-    for (const file of getPieceFiles()) {
-      const template = fs.readFileSync(file, 'utf8').split('<script')[0]
-      for (const match of template.matchAll(/variant="solid"/g)) {
-        if (!isInsidePieceActions(template, match.index))
-          loose.push(path.relative(PIECES, file))
-      }
-    }
-    expect(loose).toEqual([])
+  // the row's primary is the only solid button: no piece or part draws one of its own
+  it('draws a solid button only in PieceActions', () => {
+    const solid = getPieceFiles()
+      .filter((file) => path.basename(file) !== 'PieceActions.vue')
+      .filter((file) => /variant="solid"/.test(fs.readFileSync(file, 'utf8')))
+    expect(solid.map((file) => path.relative(PIECES, file))).toEqual([])
   })
 })

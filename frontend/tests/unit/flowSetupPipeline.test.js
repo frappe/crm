@@ -99,7 +99,8 @@ describe('Deal stages from Ready', () => {
 
     pill.open(setup)
     expect(setup.state.open).toMatchObject({ key: 'pipeline', change: true })
-    expect(setup.setupPreview.region).toBe('pipeline')
+    expect(setup.setupPreview.region).toBe('deals')
+    expect(setup.setupPreview.wide).toBe(true)
     expect(lines(setup, 'flow').at(-1)).toMatch(/^Deal stages are the steps/)
 
     setup.cancelChange('Not now')
@@ -119,15 +120,18 @@ describe('Deal stages from Ready', () => {
       status: 'done',
     })
     expect(setup.state.open.key).toBe('ready')
-    expect(setup.setupPreview.region).toBe('deal_status')
+    expect(setup.setupPreview.region).toBe('status')
     expect(setup.isDone('pipeline')).toBe(true)
     expect(pill.isDone(setup)).toBe(true)
   })
 
   it('reopens on Change once applied, and folds again after a reload', () => {
     const setup = start({ ...ALL_DONE, pipeline: 'done' })
-    expect(lines(setup, 'ok')).toHaveLength(6)
-    expect(setup.setupPreview.region).toBe('deal_status')
+    // a result line for each piece answered: samples, website, channels, the 3 lead channels,
+    // team, owners, pipeline
+    expect(lines(setup, 'ok')).toHaveLength(9)
+    expect(lines(setup, 'ok').at(-1)).toMatch(/deal stages/)
+    expect(setup.setupPreview.region).toBe('status')
     setup.startChange('pipeline')
     expect(setup.state.open).toMatchObject({ key: 'pipeline', change: true })
     expect(lines(setup, 'flow').at(-1)).toBe('Changing your deal stages.')

@@ -100,9 +100,10 @@ const {
 const { getFormFields } = await import(
   '@/components/FlowSetup/preview/previewForm'
 )
-const { COLUMNS, REGIONS, getRegionKey } = await import(
+const { COLUMNS, REGIONS } = await import(
   '@/components/FlowSetup/preview/previewCamera'
 )
+const { getPiece } = await import('@/components/FlowSetup/steps')
 const PreviewLeads = (
   await import('@/components/FlowSetup/preview/PreviewLeads.vue')
 ).default
@@ -159,8 +160,8 @@ describe('the preview list, as the real Leads list draws it', () => {
   it('keeps the rows framing while the list is empty', () => {
     // no whole-page region: an empty list keeps its column titles, with the Leads empty state under them
     expect(REGIONS.page).toBeUndefined()
-    expect(getRegionKey('channels')).toBe('rows')
-    expect(getRegionKey('import')).toBe('rows')
+    expect(getPiece('channels').preview.scene).toBe('rows')
+    expect(getPiece('import').preview.scene).toBe('rows')
   })
 
   it('offers the quick filters the install gives CRM Lead', () => {

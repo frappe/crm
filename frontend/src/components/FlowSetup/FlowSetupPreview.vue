@@ -187,7 +187,6 @@ import {
   getFormZoom,
   getGlideStart,
   getPillWidth,
-  getRegionKey,
   getSceneStyle,
   getSpot,
   getVeilStyle,
@@ -306,9 +305,7 @@ const clear = computed(() =>
 
 /* The region the open piece frames; `shown` is the one on screen. Reduced motion crossfades. */
 // an empty list keeps the rows framing: its column titles, then the Leads empty state (PreviewLeads)
-const target = computed(() =>
-  props.welcome ? 'overview' : getRegionKey(preview.region),
-)
+const target = computed(() => (props.welcome ? 'overview' : preview.region))
 const shown = ref(props.arriveFrom ? 'overview' : target.value)
 const fading = ref(false)
 let fadeTimer
@@ -414,11 +411,6 @@ const team = computed(() =>
  * saved yet, and where a setting kept in Settings lives (the preview shows
  * its result).
  */
-const SETTINGS = {
-  email: () => __('Email accounts'),
-  team: () => __('Users'),
-  owners: () => __('Assignment rules'),
-}
 const TITLES = {
   form: () => __('Public form'),
   deals: () => __('Deals'),
@@ -429,7 +421,7 @@ const bar = computed(() => ({
     TITLES[region.value.page]?.() ??
     (shown.value === 'brand' ? __('Brand') : __('Leads')),
   draft: !play.applied && hasDraft(),
-  stored: SETTINGS[preview.region]?.() ?? '',
+  stored: preview.settings ?? '',
 }))
 
 // what the window shows and the server does not hold yet

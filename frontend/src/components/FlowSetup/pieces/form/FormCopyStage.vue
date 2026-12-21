@@ -43,38 +43,21 @@
         {{ shotLine }}
       </span>
     </div>
-    <PieceActions class="mt-4">
-      <template v-if="failed && !reading">
-        <Button
-          variant="solid"
-          icon-left="lucide-image"
-          :label="__('Choose a screenshot')"
-          :disabled="!ready || state.busy"
-          @click="chooseShot"
-        />
-        <Button
-          variant="ghost"
-          :label="__('Make a fresh form')"
-          :disabled="state.busy"
-          @click="fresh"
-        />
-      </template>
-      <template v-else>
-        <Button
-          variant="solid"
-          :label="__('Copy the form')"
-          :loading="reading === 'page'"
-          :disabled="!url.trim() || !ready || state.busy || isReadingShot"
-          @click="copy"
-        />
-        <Button
-          v-if="!reading"
-          variant="ghost"
-          :label="__('Choose a screenshot')"
-          :disabled="!ready || state.busy"
-          @click="chooseShot"
-        />
-      </template>
+    <PieceActions class="mt-4" :primary="primary" no-leave>
+      <Button
+        v-if="failed && !reading"
+        variant="ghost"
+        :label="__('Make a fresh form')"
+        :disabled="state.busy"
+        @click="fresh"
+      />
+      <Button
+        v-else-if="!reading"
+        variant="ghost"
+        :label="__('Choose a screenshot')"
+        :disabled="!ready || state.busy"
+        @click="chooseShot"
+      />
       <Button
         v-if="reading"
         variant="ghost"
@@ -88,14 +71,14 @@
         :disabled="state.busy"
         @click="back"
       />
-      <span v-if="reading" class="ms-auto text-base text-ink-gray-5">
+      <template v-if="reading" #hint>
         {{
           isReadingShot ? __('This can take a minute') : __('Reading the page')
         }}
-      </span>
-      <span v-else-if="error" class="ms-auto text-base text-ink-red-4">
-        {{ error }}
-      </span>
+      </template>
+      <template v-else-if="error" #hint>
+        <span class="text-ink-red-4">{{ error }}</span>
+      </template>
     </PieceActions>
   </div>
 </template>
@@ -135,6 +118,26 @@ const fileInput = ref(null)
 let attempt = 0
 
 const isReadingShot = computed(() => ['upload', 'shot'].includes(reading.value))
+// a failed read offers a screenshot; else the page's form is copied
+const primary = computed(() =>
+  failed.value && !reading.value
+    ? {
+        label: __('Choose a screenshot'),
+        iconLeft: 'lucide-image',
+        disabled: !props.ready || state.busy,
+        onClick: chooseShot,
+      }
+    : {
+        label: __('Copy the form'),
+        loading: reading.value === 'page',
+        disabled:
+          !url.value.trim() ||
+          !props.ready ||
+          state.busy ||
+          isReadingShot.value,
+        onClick: copy,
+      },
+)
 const shotLine = computed(() => {
   if (reading.value === 'upload') return __('Uploading {0}', [shotName.value])
   if (reading.value === 'shot') return __('Reading {0}', [shotName.value])

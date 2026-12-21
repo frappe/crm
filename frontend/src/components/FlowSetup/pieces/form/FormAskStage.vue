@@ -4,29 +4,19 @@
     :disabled="state.busy"
     @pick="pick"
   />
-  <PieceActions v-if="stage === 'ask' || isChange" class="mt-3">
-    <Button
-      v-if="isChange"
-      variant="ghost"
-      :label="__('Keep it as it was')"
-      :disabled="state.busy"
-      @click="setup.cancelChange()"
-    />
-    <Button
-      v-else
-      variant="ghost"
-      :label="__('Skip the form')"
-      :disabled="state.busy"
-      @click="skip"
-    />
-  </PieceActions>
+  <PieceActions
+    v-if="stage === 'ask' || isChange"
+    class="mt-3"
+    :skip="__('Skip the form')"
+    :on-skip="skip"
+    :disabled="state.busy"
+  />
 </template>
 
 <script setup>
 import PieceActions from '../PieceActions.vue'
 import PieceChoices from '../PieceChoices.vue'
 import { forgetLinkLater, rememberLinkLater } from './savedForm'
-import { Button } from 'frappe-ui'
 import { inject, ref } from 'vue'
 
 /*
@@ -41,6 +31,7 @@ const props = defineProps({
 const emit = defineEmits(['fresh', 'copy'])
 
 const setup = inject('flowSetup')
+const step = inject('flowStep')
 const { state } = setup
 const isChange = Boolean(state.open?.change)
 const stage = ref(props.start)
@@ -101,7 +92,7 @@ async function linkLater() {
         ],
       }
   rememberLinkLater()
-  const done = await setup.finishPiece('form', {
+  const done = await step.finish({
     line: __('Using your own form · link it later'),
     status: 'skipped',
     next,
@@ -111,6 +102,6 @@ async function linkLater() {
 
 function skip() {
   forgetLinkLater()
-  setup.skipPiece('form', __('Web form skipped for now'))
+  step.skip()
 }
 </script>

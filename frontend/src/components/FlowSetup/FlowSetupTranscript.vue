@@ -187,18 +187,9 @@
           :inert="Boolean(state.working)"
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
-            <!-- a thin outline sets the piece apart from Flow's lines. Each piece pads its own
-                 top, so its first row's boxes (buttons, inputs, a line of text) sit 16px in, as
-                 at the sides and bottom. Buttons line up by their box, never by their text, so
-                 none is pulled into the padding. Ready is the end page, not a piece to fill. -->
-            <div
-              :class="
-                state.open.key !== 'ready' &&
-                'mt-4 rounded-7 border border-outline-gray-2 px-4 pb-4'
-              "
-            >
-              <component :is="getPiece(state.open.key).component" />
-            </div>
+            <PieceFrame :bare="getPiece(state.open.key).kind === 'end'">
+              <component :is="getPiece(state.open.key).piece" />
+            </PieceFrame>
           </div>
         </div>
       </Transition>
@@ -212,6 +203,7 @@
 import FlowIcon from '@/components/Icons/FlowIcon.vue'
 import FlowSetupDown from './FlowSetupDown.vue'
 import FlowSetupMessage from './FlowSetupMessage.vue'
+import PieceFrame from './pieces/PieceFrame.vue'
 import { getPiece, getSection } from './steps'
 import {
   getFilledParts,
@@ -302,7 +294,7 @@ function describe(row) {
     label: section.label(),
     piece: section.piece,
     canChange:
-      Boolean(getPiece(section.piece)?.change) && setup.isDone(row.section),
+      Boolean(getPiece(section.piece)?.say.change) && setup.isDone(row.section),
     detail,
     summary: getSummary(section, detail),
     isBusy: Boolean(done && section.isBusy?.(status)),
@@ -438,7 +430,11 @@ watch(
     follow()
   },
 )
-onMounted(() => nextTick(follow))
+// on a reload the open piece grows from its skeleton after the chat mounts
+onMounted(() => {
+  followUntil = Date.now() + 1500
+  nextTick(follow)
+})
 
 /* Lines that come in above the open piece push it down: it slides there from where it was. */
 const motion = usePreferredReducedMotion()

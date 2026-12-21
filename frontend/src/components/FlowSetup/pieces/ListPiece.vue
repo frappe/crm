@@ -47,34 +47,23 @@
       {{ list.moveLine(move) }}
     </p>
 
-    <PieceActions class="mt-4">
-      <Button
-        variant="solid"
-        :label="isApplied ? __('Save changes') : list.applyLabel()"
-        :loading="saving"
-        :disabled="!canSave"
-        @click="apply"
-      />
-      <Button
-        v-if="isEdited"
-        variant="ghost"
-        :label="__('Undo my changes')"
-        :disabled="saving"
-        @click="undo"
-      />
-      <Button
-        variant="ghost"
-        :label="isApplied ? __('Keep it as it was') : __('Not now')"
-        :disabled="saving"
-        @click="setup.cancelChange(isApplied ? undefined : __('Not now'))"
-      />
-    </PieceActions>
+    <PieceActions
+      class="mt-4"
+      :primary="{
+        label: isApplied ? __('Save changes') : list.applyLabel(),
+        loading: saving,
+        disabled: !canSave,
+        onClick: apply,
+      }"
+      :disabled="saving"
+    />
   </div>
 </template>
 
 <script setup>
 import ChoiceList from './ChoiceList.vue'
 import PieceActions from './PieceActions.vue'
+import { useStep } from '../useStep'
 import IndicatorIcon from '@/components/Icons/IndicatorIcon.vue'
 import {
   getChipColors,
@@ -92,24 +81,35 @@ import {
 } from './lists'
 import { statusesStore } from '@/stores/statuses'
 import { parseColor } from '@/utils'
-import { Button, Tooltip, call, toast } from 'frappe-ui'
-import { computed, inject, onMounted, ref, watch } from 'vue'
+import { Tooltip, call } from 'frappe-ui'
+import { computed, onMounted, ref, watch } from 'vue'
 
-/* Lead statuses, lead sources or lost reasons: the open piece's key picks the list (lists.js). */
-const setup = inject('flowSetup')
-const { state, setupPreview } = setup
-const key = state.open.key
+/*
+ * Lead statuses, lead sources or lost reasons: the open piece's key picks the list (lists.js).
+ * The draft starts from the saved rows; Flow's last fill rebases it, so Undo goes back to that.
+ * Left without saving, Flow is told the saved rows again.
+ */
+const step = useStep({
+  draft: (setup) =>
+    getSavedChips(getSavedList(setup.status.data, setup.state.open.key).open),
+  fill: takeFill,
+  restore: () => (setupPreview.lists[key] = getLabels(base)),
+})
+const {
+  setup,
+  state,
+  preview: setupPreview,
+  key,
+  isApplied,
+  isEdited,
+  saving,
+  draft: chips,
+} = step
 const list = LISTS[key]
 
-// applied before: Change on its line, not the first open from Ready
-const isApplied = state.steps[key] === 'done'
 // what the site holds: after a save, Apply again starts from it
 const saved = ref(getSavedList(setup.status.data, key))
-// what the piece opened with, or Flow's last fill: Undo goes back to it
-const base = ref(getSavedChips(saved.value.open))
-const chips = ref(copy(base.value))
-const isEdited = ref(false)
-const saving = ref(false)
+const base = getSavedChips(saved.value.open)
 const drafting = ref(false)
 
 const locks = computed(() => getLocks(saved.value.open))
@@ -139,30 +139,23 @@ const canSave = computed(
     (!isApplied || !isSameDraft(chips.value, getSavedChips(saved.value.open))),
 )
 
-// Flow reads the list it fills from here (setupAgent's getPieceState)
-watch(
-  chips,
-  (rows) =>
-    (setupPreview.lists[key] = rows
-      .map((chip) => chip.label.trim())
-      .filter(Boolean)),
-  { immediate: true, deep: true },
-)
+// Flow reads the list it fills from here (the step's toFlow)
+watch(chips, (rows) => (setupPreview.lists[key] = getLabels(rows)), {
+  immediate: true,
+  deep: true,
+})
+
+function getLabels(rows) {
+  return rows.map((chip) => chip.label.trim()).filter(Boolean)
+}
 
 /* Flow's fill, from a typed list or its own draft; its draft never undoes the user's edits. */
-watch(
-  () => state.open?.prefill,
-  (prefill) => {
-    if (!prefill || (drafting.value && isEdited.value)) return
-    // rows the fill leaves as they are stay put: no remount, no fade
-    const filled = getListChips(prefill[key] ?? [], saved.value, chips.value)
-    if (!filled.length) return
-    base.value = filled
-    chips.value = copy(base.value)
-    isEdited.value = false
-  },
-  { immediate: true },
-)
+function takeFill(prefill) {
+  if (drafting.value && isEdited.value) return
+  // rows the fill leaves as they are stay put: no remount, no fade
+  const filled = getListChips(prefill[key] ?? [], saved.value, chips.value)
+  if (filled.length) step.rebase(filled)
+}
 
 onMounted(draftList)
 
@@ -187,37 +180,21 @@ async function draftList() {
 
 function setChips(rows) {
   chips.value = rows
-  isEdited.value = true
 }
 
-function undo() {
-  chips.value = copy(base.value)
-  isEdited.value = false
-}
-
-function copy(rows) {
-  return rows.map((chip) => ({ ...chip }))
-}
-
-async function apply() {
+function apply() {
   if (!canSave.value) return
-  saving.value = true
-  try {
+  return step.run(async () => {
     const result = await call('crm.api.setup.save_choice_list', {
       choice_list: key,
       rows: getRowsToSave(chips.value),
     })
     if (key === 'lead_statuses') statusesStore().leadStatuses.reload()
+    step.keep()
     saved.value = getSavedList({ [key]: result.rows }, key)
-    base.value = getSavedChips(saved.value.open)
-    chips.value = copy(base.value)
-    isEdited.value = false
-    await setup.finishPiece(key, { line: getAppliedLine(result) })
-  } catch (error) {
-    toast.error(error?.messages?.[0] || __('Could not save. Try again.'))
-  } finally {
-    saving.value = false
-  }
+    step.rebase(getSavedChips(saved.value.open))
+    await step.finish({ line: getAppliedLine(result) })
+  })
 }
 
 function getAppliedLine(result) {

@@ -4,15 +4,16 @@
     <h2 class="text-3xl font-semibold text-ink-gray-9">
       {{ __('Your CRM is ready.') }}
     </h2>
-    <div class="mt-4 flex items-center gap-2">
-      <Button
-        variant="solid"
-        :label="__('Open your CRM')"
-        :loading="state.busy && !state.removingSamples"
-        :disabled="state.removingSamples"
-        @click="setup.openCrm()"
-      />
-    </div>
+    <PieceActions
+      class="mt-4"
+      :primary="{
+        label: __('Open your CRM'),
+        loading: state.busy && !state.removingSamples,
+        disabled: state.removingSamples,
+        onClick: setup.openCrm,
+      }"
+      no-leave
+    />
     <div v-if="left.length || hasSamples" class="mt-5">
       <div class="flex h-8 items-center text-base text-ink-gray-5">
         {{ __('Still to do') }}
@@ -72,12 +73,13 @@
 </template>
 
 <script setup>
+import PieceActions from './PieceActions.vue'
 import { NEXT, getPiece, getSampleDataLabel } from '../steps'
+import { useStep } from '../useStep'
 import { Button } from 'frappe-ui'
-import { computed, inject, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 
-const setup = inject('flowSetup')
-const { state } = setup
+const { setup, state } = useStep()
 
 const next = computed(() => NEXT.filter((item) => !item.isDone(setup)))
 const status = computed(() => setup.status.data ?? {})

@@ -9,35 +9,11 @@ from frappe.utils.telemetry import capture
 
 from crm.api.me import CRM_ALLOWED_ROLES
 from crm.api.setup.setup_draft import clear_draft
+from crm.api.setup.steps import BRANCHES, OPTIONAL_STEPS, TELEMETRY_STEPS, Step
 
 SetupMode = Literal["flow", "guided"]
-Step = Literal[
-	"sample_data",
-	"website",
-	"channels",
-	"email",
-	"form",
-	"import",
-	"team",
-	"owners",
-	"pipeline",
-	"lead_statuses",
-	"lead_sources",
-	"lost_reasons",
-]
 # off: a lead channel the Channels step did not pick, so it is not a to-do
 StepStatus = Literal["done", "skipped", "off"]
-
-# the step names guided Setup's events use, so both funnels line up
-TELEMETRY_STEPS = {
-	"website": "set_brand",
-	"email": "connect_email",
-	"form": "bring_leads",
-	"import": "bring_leads",
-	"team": "invite_team",
-	"owners": "lead_owners",
-	"pipeline": "deal_stages",
-}
 
 
 class SetupProgress:
@@ -186,6 +162,3 @@ def has_team() -> bool:
 
 # a put-off step that is done another way (in Settings, say) is no longer left
 DONE_ELSEWHERE = {"email": has_inbox, "form": has_web_form, "team": has_team}
-BRANCHES = ("email", "form", "import")
-# never a setup to-do: the sample data answer, and Ready's next steps (an `extra` piece in steps.js)
-OPTIONAL_STEPS = ("sample_data", "pipeline", "lead_statuses", "lead_sources", "lost_reasons")

@@ -5,6 +5,8 @@ import {
   SECTIONS,
   getNextPieceKey,
   getPiece,
+  getResultLine,
+  getScene,
   getSection,
   isSectionDone,
   isSubStep,
@@ -97,7 +99,11 @@ export function createFlowSetup({
     stages: [],
     // each choice list piece's draft labels, by list key: what Flow is told the piece holds
     lists: {},
-    region: 'website',
+    // the open step's preview (steps/*.js `preview`): the camera's region, whether the window
+    // reaches into the chat, and the Settings page it stands for
+    region: 'brand',
+    wide: false,
+    settings: '',
   })
 
   // statuses this page saved: a cached or in-flight GET cannot undo them
@@ -133,15 +139,20 @@ export function createFlowSetup({
     { lines, change = false, resume = null, offer = null } = {},
   ) {
     const section = getPiece(key).section
-    for (const text of lines ?? getPiece(key).ask(status.data ?? {}))
+    const entry = getPiece(key)
+    for (const text of lines ?? entry.say.ask(status.data ?? {}))
       add('flow', text, section, key)
     state.open = { key, change, resume, prefill: null, path: null, offer }
-    setupPreview.region = getPiece(key).region?.(state.steps) ?? key
+    Object.assign(setupPreview, {
+      region: getScene(entry, state.steps),
+      wide: Boolean(entry.preview.wide),
+      settings: entry.preview.settings?.() ?? '',
+    })
   }
 
   /*
-   * After the welcome, or on a reload mid-setup: each step's kept lines, or a
-   * folded row drawn from saved data for a done step with none, then the next piece.
+   * After the welcome, or on a reload mid-setup: each step's kept lines, or its
+   * lines drawn from saved data when this browser kept none, then the next piece.
    */
   function enterChat({ greet }) {
     state.phase = 'chat'
@@ -156,13 +167,12 @@ export function createFlowSetup({
       const kept = getKeptLines(section.key, state.steps)
       for (const line of kept)
         add(line.kind, line.text, line.section, line.piece ?? null)
-      if (!kept.length && isSectionDone(section.key, state.steps))
-        addDoneLines(section.key)
+      if (!kept.length) addSavedLines(section.key)
     }
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
       return openPiece('email', {
-        lines: [getPiece('email').change()],
+        lines: [getPiece('email').say.change()],
         change: true,
         resume: getNextPieceKey(state.steps),
       })
@@ -174,21 +184,30 @@ export function createFlowSetup({
         )
       : __("Welcome back. Let's carry on where you left off.")
     openPiece(next, {
-      lines: [first, ...getPiece(next).ask(status.data ?? {})],
+      lines: [first, ...getPiece(next).say.ask(status.data ?? {})],
     })
   }
 
-  /* A done section's folded row; Ready's lists get a line each, so each can be changed. */
-  function addDoneLines(section) {
-    const done = PIECES.filter(
+  /*
+   * A section's lines from saved data (another browser, cleared storage): for
+   * each piece answered, Flow's question and the piece's result line, tagged
+   * with the piece so a sub-step keeps its Change. A done section with no
+   * answered piece still gets its folded row.
+   */
+  function addSavedLines(section) {
+    const data = status.data ?? {}
+    const answered = PIECES.filter(
       (entry) =>
         entry.section === section &&
-        entry.line &&
-        state.steps[entry.key] === 'done',
+        ['done', 'skipped'].includes(state.steps[entry.key]),
     )
-    if (!done.length) return add('ok', '', section, null)
-    for (const entry of done)
-      add('ok', entry.line(status.data ?? {}), section, entry.key)
+    if (!answered.length && isSectionDone(section, state.steps))
+      return add('ok', '', section, null)
+    for (const entry of answered) {
+      for (const text of entry.say.asked(data))
+        add('flow', text, section, entry.key)
+      add('ok', getResultLine(entry, data, state.steps), section, entry.key)
+    }
   }
 
   async function startWithFlow() {
@@ -330,7 +349,7 @@ export function createFlowSetup({
     const next = state.queue[0] ?? getNextPieceKey(state.steps)
     if (resume && next === resume) {
       // said once: back from Ready's lists one after another, Ready says it the first time only
-      const line = getPiece(next).back()
+      const line = getPiece(next).say.back()
       const section = getPiece(next).section
       const last = state.messages.findLast((entry) => entry.section === section)
       return openPiece(next, { lines: last?.text === line ? [] : [line] })
@@ -352,13 +371,13 @@ export function createFlowSetup({
   function startChange(pieceKey) {
     if (state.busy || !canChange(pieceKey)) return
     const resume = state.open?.change ? state.open.resume : state.open?.key
-    const lines = [getPiece(pieceKey).change()]
+    const lines = [getPiece(pieceKey).say.change()]
     openPiece(pieceKey, { lines, change: true, resume })
   }
 
   function canChange(pieceKey) {
     const entry = getPiece(pieceKey)
-    if (!entry?.change || state.open?.key === pieceKey) return false
+    if (!entry?.say.change || state.open?.key === pieceKey) return false
     if (isSubStep(pieceKey))
       return ['done', 'skipped'].includes(state.steps[pieceKey])
     return isDone(entry.section)
@@ -393,7 +412,8 @@ export function createFlowSetup({
     if (isSetAside(section)) return 'back'
     const piece = getSection(section)?.piece
     const isOpen = openSection.value === section
-    if (!isOpen && getPiece(piece)?.change && isDone(section)) return 'change'
+    if (!isOpen && getPiece(piece)?.say.change && isDone(section))
+      return 'change'
     return null
   }
 
@@ -406,7 +426,8 @@ export function createFlowSetup({
   /* An extra piece from Ready's pills: it opens like a Change, so Cancel goes back to Ready. */
   function openExtra(pieceKey) {
     const entry = getPiece(pieceKey)
-    if (state.busy || !entry?.extra || state.open?.key === pieceKey) return
+    if (state.busy || entry?.kind !== 'extra' || state.open?.key === pieceKey)
+      return
     openPiece(pieceKey, { change: true, resume: state.open?.key ?? 'ready' })
   }
 

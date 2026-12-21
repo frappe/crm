@@ -177,8 +177,9 @@ describe('Ready offers the lists', () => {
 
   it('after a reload, gives each applied list its line, so each can be changed', () => {
     const setup = start({ ...ALL_DONE, lead_sources: 'done' })
-    expect(okLines(setup).map((m) => [m.section, m.piece, m.text])).toEqual([
-      ['lists', 'lead_sources', '3 lead sources'],
+    const lists = okLines(setup).filter((m) => m.section === 'lists')
+    expect(lists.map((m) => [m.piece, m.text])).toEqual([
+      ['lead_sources', '3 lead sources'],
     ])
     expect(setup.getSubStepAction('lead_sources')).toBe('change')
     expect(setup.getSubStepAction('lead_statuses')).toBeNull()
