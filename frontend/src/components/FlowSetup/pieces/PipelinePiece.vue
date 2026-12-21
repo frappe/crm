@@ -72,7 +72,7 @@
         </ActionContextMenu>
         <div class="pt-1">
           <Button
-            variant="ghost"
+            variant="subtle"
             icon-left="lucide-plus"
             :label="__('Add stage')"
             :disabled="saving || chips.length >= MAX_STAGES"
@@ -289,9 +289,11 @@ watch(
   () => state.open?.prefill,
   (prefill) => {
     if (!prefill || (drafting.value && isEdited.value)) return
+    // rows the fill leaves as they are stay put: no remount, no fade
     const filled = getChipsFromLabels(
       prefill.deal_stages ?? [],
       saved.value.open,
+      chips.value,
     )
     if (filled.length) {
       base.value = filled

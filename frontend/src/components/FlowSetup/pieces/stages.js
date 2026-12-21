@@ -41,17 +41,34 @@ export function getSavedChips(open) {
   return open.map((stage) => newChip(stage.name, stage.name))
 }
 
-/* Labels Flow drafted or the user typed: a label named like a saved stage keeps it. */
-export function getChipsFromLabels(labels, open) {
-  const free = new Map(open.map((stage) => [stage.name.toLowerCase(), stage]))
-  return labels
+/*
+ * Labels Flow drafted or the user typed: a label named like a saved stage keeps it.
+ * A label `shown` already has keeps that row (its id and stage), so a fill moves
+ * only the rows it changes.
+ */
+export function getChipsFromLabels(labels, open, shown = []) {
+  const cleaned = labels
     .map((label) => String(label ?? '').trim())
     .filter((label) => label && !CLOSING.test(label))
-    .map((label) => {
-      const stage = free.get(label.toLowerCase())
-      free.delete(label.toLowerCase())
-      return newChip(label, stage?.name ?? null)
-    })
+  const unused = [...shown]
+  const kept = cleaned.map((label) => {
+    const at = unused.findIndex(
+      (chip) => chip.label.trim().toLowerCase() === label.toLowerCase(),
+    )
+    return at < 0 ? null : unused.splice(at, 1)[0]
+  })
+  const taken = new Set(kept.map((chip) => chip?.name?.toLowerCase()))
+  const free = new Map(
+    open
+      .filter((stage) => !taken.has(stage.name.toLowerCase()))
+      .map((stage) => [stage.name.toLowerCase(), stage]),
+  )
+  return cleaned.map((label, index) => {
+    if (kept[index]) return { ...kept[index], label }
+    const stage = free.get(label.toLowerCase())
+    free.delete(label.toLowerCase())
+    return newChip(label, stage?.name ?? null)
+  })
 }
 
 /* A new chip named like a saved stage no other chip keeps takes it back, as the server does. */

@@ -24,9 +24,8 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { NEXT, getNextPieceKey, getSection } = await import(
-  '@/components/FlowSetup/steps'
-)
+const { NEXT, getNextPieceKey, getSection } =
+  await import('@/components/FlowSetup/steps')
 const {
   getBoard,
   getChipColors,
@@ -240,6 +239,38 @@ describe('Deal stage drafts', () => {
     const closing = ['Won', 'Closed Won', 'closed-lost', 'Close Lost', 'Lost']
     expect(getChipsFromLabels([...closing, 'Won over'], saved.open)).toEqual([
       expect.objectContaining({ label: 'Won over' }),
+    ])
+  })
+
+  it('keeps the rows a fill does not change: same ids, so nothing remounts', () => {
+    const shown = chips('Qualification', 'Demo', 'Pitch')
+    const same = getChipsFromLabels(
+      ['Qualification', 'Demo', 'Pitch'],
+      saved.open,
+      shown,
+    )
+    expect(same.map((chip) => chip.id)).toEqual(shown.map((chip) => chip.id))
+    expect(isSameDraft(same, shown)).toBe(true)
+
+    const next = getChipsFromLabels(
+      ['pitch', 'Proposal', 'Demo'],
+      saved.open,
+      shown,
+    )
+    expect(next.map((chip) => [chip.id, chip.name, chip.label])).toEqual([
+      [shown[2].id, null, 'pitch'],
+      [expect.any(Number), 'Proposal', 'Proposal'],
+      [shown[1].id, 'Demo', 'Demo'],
+    ])
+    expect(shown.map((chip) => chip.id)).not.toContain(next[1].id)
+  })
+
+  it("never gives a kept row's stage to another label", () => {
+    const shown = [newChip('Pitch', 'Demo')]
+    const filled = getChipsFromLabels(['Demo', 'Pitch'], saved.open, shown)
+    expect(filled.map((chip) => [chip.name, chip.label])).toEqual([
+      [null, 'Demo'],
+      ['Demo', 'Pitch'],
     ])
   })
 
