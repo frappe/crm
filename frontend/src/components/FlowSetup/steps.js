@@ -200,7 +200,7 @@ export const SECTIONS = [
       if (steps.owners === 'skipped') return ''
       // people invited count too: they join the rule when they accept
       const picked = (rule) =>
-        (rule.disabled ? 0 : (rule.users?.length ?? 0)) +
+        (rule.disabled ? 0 : rule.users?.length ?? 0) +
         (status.invitations ?? []).filter(
           (invite) => invite.lead_owner_rule === rule.name,
         ).length
