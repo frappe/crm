@@ -114,6 +114,7 @@
         :title="title"
         :canEmail="canEmail && !commentOnly"
         :canComment="canComment"
+        :emailShortcut="emailShortcut"
         :draft="draft"
         :draftText="draftText"
         @open="open"
@@ -148,6 +149,8 @@ const props = defineProps({
   commentOnly: { type: Boolean, default: false },
   /** Beside Reply the pills offer Comment; the Inbox replies to customers only. */
   canComment: { type: Boolean, default: true },
+  /** The key the pill's Reply tooltip names; the Inbox's own reply key there. */
+  emailShortcut: { type: Object, default: undefined },
   /** The band spans its pane on the pane's own lane, as the Inbox's; else the feed's centered column. */
   fullWidth: { type: Boolean, default: false },
   /** The band shows on the tabs that hold the feed. */

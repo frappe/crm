@@ -5,10 +5,10 @@
     data-composer-pill
   >
     <!-- h-7, a button's height, so a pill with no buttons is as tall as one with them;
-         the tooltip names the record key that opens the same writer -->
+         the tooltip names the page's key that opens the same writer -->
     <ShortcutTooltip
       :label="canEmail ? __('Reply') : __('Add a comment')"
-      :combo="getShortcutCombo(canEmail ? SHORTCUTS.email : SHORTCUTS.comment)"
+      :combo="getShortcutCombo(canEmail ? emailShortcut : SHORTCUTS.comment)"
       :disabled="Boolean(draft)"
     >
       <button
@@ -69,6 +69,8 @@ const props = defineProps({
   canEmail: { type: Boolean, default: false },
   /** Shows the Comment button beside Reply. */
   canComment: { type: Boolean, default: true },
+  /** The key that opens the email writer on this page: E on a record. */
+  emailShortcut: { type: Object, default: () => SHORTCUTS.email },
   /** The closed writer an unsent draft waits in: 'email', 'comment' or null. */
   draft: { type: String, default: null },
   /** The draft's opening words. */
