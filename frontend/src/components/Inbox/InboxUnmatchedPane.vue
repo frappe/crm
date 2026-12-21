@@ -125,6 +125,14 @@
         <MessageList
           :messages="messages.whatsapp"
           :canReply="false"
+          :windowOpen="false"
+          :phone="isPhone"
+          :copyLabel="__('Copy')"
+          :copiedLabel="__('Copied')"
+          :copyFailedLabel="
+            __('Could not copy. Select the text and copy it instead.')
+          "
+          :messageActionsLabel="__('Message actions')"
           :senderName="title"
           :youLabel="__('You')"
           :reactedByLabel="__('Reacted by')"

@@ -71,13 +71,14 @@ def miss_call(receiver=None, number=NUMBER, status="No Answer"):
 	).insert(ignore_permissions=True)
 
 
-def receive_whatsapp(**recipient):
+def receive_whatsapp(reaction=None, **recipient):
 	message = frappe.get_doc(
 		{
 			"doctype": "WA Message",
 			"direction": "Incoming",
 			"status": "Sent",
 			"message": "Hi, is this still available?",
+			"reaction": reaction,
 			**(recipient or make_whatsapp_recipient()),
 		}
 	)
@@ -163,6 +164,14 @@ class TestUnmatchedRows(UnmatchedTestCase):
 		manager_row = rows(user=MANAGER, sender=NUMBER)
 		self.assertEqual(len(manager_row), 1)
 		self.assertEqual(manager_row[0].last_channel, "WhatsApp")
+
+	@requires_whatsapp
+	def test_a_removed_reaction_is_not_a_message(self):
+		# removing a reaction stores an empty one; only a message stores none
+		receive_whatsapp(reaction="")
+		self.assertEqual(rows(sender=NUMBER), [])
+		backfill()
+		self.assertEqual(rows(sender=NUMBER), [])
 
 	def test_a_call_linked_later_leaves_unmatched(self):
 		call = miss_call(receiver=AGENT)
