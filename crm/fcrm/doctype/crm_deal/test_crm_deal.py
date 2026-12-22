@@ -381,6 +381,26 @@ class TestCRMDeal(IntegrationTestCase):
 		deal.reload()
 		self.assertEqual(len(deal.contacts), 0)
 
+	def test_contacts_are_linked_to_deal(self):
+		"""A deal's contacts carry a link to it, so ERPNext quotations find them"""
+		contact = create_test_contact(first_name="Linked", email="linked@example.com")
+		deal = create_test_deal(organization="Linked Contact Org")
+
+		add_contact(deal.name, contact.name)
+		self.assertEqual(deal_links(contact.name), [deal.name])
+
+		remove_contact(deal.name, contact.name)
+		self.assertEqual(deal_links(contact.name), [])
+
+	def test_deleting_deal_keeps_its_contacts(self):
+		contact = create_test_contact(first_name="Kept", email="kept@example.com")
+		deal = create_test_deal(organization="Deleted Deal Org")
+		add_contact(deal.name, contact.name)
+
+		frappe.delete_doc("CRM Deal", deal.name)
+		self.assertTrue(frappe.db.exists("Contact", contact.name))
+		self.assertEqual(deal_links(contact.name), [])
+
 	def test_set_primary_contact_api(self):
 		"""Test set_primary_contact API function"""
 		contact1 = create_test_contact(first_name="First", email="first@example.com")
@@ -941,6 +961,11 @@ def create_test_deal(**kwargs):
 	data = {"doctype": "CRM Deal"}
 	data.update(kwargs)
 	return frappe.get_doc(data).insert()
+
+
+def deal_links(contact: str) -> list[str]:
+	links = frappe.get_doc("Contact", contact).links
+	return [link.link_name for link in links if link.link_doctype == "CRM Deal"]
 
 
 def create_test_contact(**kwargs):
