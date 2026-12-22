@@ -141,6 +141,13 @@ function start(steps = DESCRIBING) {
   })
 }
 
+/* A fresh run: Website is saved and the card opens after it, with no line yet. */
+async function startFresh() {
+  const started = start({ sample_data: 'skipped' })
+  await started.setup.finishPiece('website', { line: 'Brand saved' })
+  return started
+}
+
 function mountPiece(setup) {
   const root = document.createElement('div')
   app = createApp(DescribePiece)
@@ -272,7 +279,7 @@ describe('follow-up questions', () => {
 
 describe('the describe card', { timeout: 20_000 }, () => {
   it('opens with Flow saying what the website read found', async () => {
-    const { setup } = start()
+    const { setup } = await startFresh()
     flow.runs.push(said('I read meridianpumps.in.'))
     mountPiece(setup)
 
@@ -289,7 +296,7 @@ describe('the describe card', { timeout: 20_000 }, () => {
   })
 
   it('saves the description to the draft, then sends it, and answers each question after saving it', async () => {
-    const { setup } = start()
+    const { setup } = await startFresh()
     flow.runs.push(said('I read meridianpumps.in.'))
     const root = mountPiece(setup)
     await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
@@ -343,8 +350,17 @@ describe('the describe card', { timeout: 20_000 }, () => {
     ])
   })
 
-  it('goes step by step: the step is skipped and Channels opens', async () => {
+  it("says CRM's line after a reload, with no second opening turn", async () => {
     const { setup } = start()
+    mountPiece(setup)
+    await until(() =>
+      expect(linesOf(setup, 'about').at(-1)[1]).toMatch(/^Tell me how you sell/),
+    )
+    expect(calls('frappe.flow.api.run')).toHaveLength(0)
+  })
+
+  it('goes step by step: the step is skipped and Channels opens', async () => {
+    const { setup } = await startFresh()
     flow.runs.push(said('I read meridianpumps.in.'))
     const root = mountPiece(setup)
     await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))

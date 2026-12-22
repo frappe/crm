@@ -1,5 +1,6 @@
 <template>
-  <PieceFrame>
+  <!-- while Flow answers, its typing line stands in for the card: the answer is in the chat already -->
+  <PieceFrame v-if="!(waiting && state.typing)">
     <!-- Flow's follow-up question: a row answers it at once -->
     <div v-if="stage === 'asking' && question" class="pt-4">
       <h3 class="text-base font-medium text-ink-gray-9">
@@ -34,13 +35,26 @@
       </PieceActions>
     </div>
 
+    <div v-else-if="!isLoaded" class="pt-2">
+      <PieceStatus state="loading" :text="__('Loading')" />
+    </div>
+
+    <!-- the description went (a reload, or Flow failed): Flow's next turn decides -->
+    <div v-else-if="isSent" class="pt-2">
+      <PieceStatus
+        :state="state.failed || state.down ? 'empty' : 'loading'"
+        :text="__('Waiting for Flow')"
+      />
+      <PieceActions class="mt-2" :skip="__('Skip')" :disabled="state.typing" />
+    </div>
+
     <div v-else class="pt-4">
       <h3 class="text-base font-medium text-ink-gray-9">
         {{ __('How do you sell?') }}
       </h3>
       <Textarea
         v-model="description"
-        class="mt-3 text-p-base"
+        class="mt-3 !text-p-base"
         size="md"
         :rows="5"
         :placeholder="
@@ -98,7 +112,7 @@
 
   <!-- the step-by-step path, under the card: the same as Skip -->
   <Button
-    v-if="stage === 'describe' && !waiting && !isChange"
+    v-if="isLoaded && stage === 'describe' && !waiting && !isSent && !isChange"
     class="mt-2"
     variant="ghost"
     icon-left="lucide-list"
@@ -112,6 +126,7 @@
 import PieceActions from './PieceActions.vue'
 import PieceChoices from './PieceChoices.vue'
 import PieceFrame from './PieceFrame.vue'
+import PieceStatus from './PieceStatus.vue'
 import { getFollowUpLine } from '../steps/describe'
 import { useStep } from '../useStep'
 import { getSiteFacts } from '../website'
@@ -138,6 +153,10 @@ const description = ref('')
 const files = ref([])
 // a turn from this card is out, or a reload waits for Flow's run
 const waiting = ref(false)
+// the description is saved and went to Flow
+const isSent = ref(false)
+// the stored draft is read: a reload mid-run must not flash an empty card
+const isLoaded = ref(false)
 // the question on the card: the pending call goes while its answer is out
 const question = ref(null)
 const picked = ref(null)
@@ -149,7 +168,8 @@ const isWorking = computed(() => waiting.value || step.isWorking.value)
 
 const continuePrimary = computed(() => ({
   label: __('Continue'),
-  disabled: !description.value.trim() || waiting.value,
+  // Flow still answering takes no message
+  disabled: !description.value.trim() || waiting.value || state.typing,
   loading: waiting.value && !state.failed && !state.down,
   onClick: sendDescription,
 }))
@@ -179,10 +199,11 @@ onMounted(async () => {
   const stored = setup.draft.data ?? {}
   description.value = stored.description ?? ''
   files.value = [...(stored.files ?? [])]
+  isLoaded.value = true
   if (isChange) return
   if (!stored.description) return openWithFlow()
   // a reload after the description went: Flow's question, its draft or its reply decides
-  waiting.value = true
+  isSent.value = waiting.value = true
   await setup.idle()
   decide()
 })
@@ -201,17 +222,19 @@ function decide() {
     return endWait()
   }
   // Flow failed: its Try again runs the turn again
-  if (state.failed || state.down) return
+  if (state.failed || state.down) return (picked.value = null)
   step.finish({ line: step.entry.result() })
 }
 
-/* Flow says what the website read found and asks how they sell, once a run. */
+/*
+ * Flow says what the website read found and asks how they sell, once a run: a
+ * reload (its Welcome back line is there) or a failed turn gets CRM's line instead.
+ */
 async function openWithFlow() {
-  const isOpened = state.messages.some(
-    (message) => message.section === 'about' && message.kind === 'answer',
-  )
-  if (isOpened) return
-  const isOk = await setup.draftPiece(step.key, getOpening())
+  const lines = state.messages.filter((message) => message.section === 'about')
+  if (lines.some((message) => message.kind === 'answer')) return
+  const isOk =
+    !lines.length && (await setup.draftPiece(step.key, getOpening()))
   if (!isOk && state.open?.key === step.key)
     step.say(
       'flow',
@@ -243,7 +266,8 @@ async function sendDescription() {
     setup.saveDraft({ description: text, files: files.value, follow_ups: [] }),
   )
   if (!saved) return (waiting.value = false)
-  if (!(await setup.send(text))) waiting.value = false
+  isSent.value = true
+  if (!(await setup.send(text))) isSent.value = waiting.value = false
 }
 
 function pick(choice) {
