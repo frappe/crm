@@ -5,7 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.search import records, search_records
-from crm.api.search.records import get_candidates, _search_all, _search_doctype
+from crm.api.search.records import _get_candidates, _search_all, _search_doctype
 from crm.record_correction import MAX_CORRECTABLE_LENGTH, is_correctable
 from crm.record_search import RECORD_SEARCHES, SEARCH_TYPES, can_serve
 from crm.tests import load_crm_user_test_records
@@ -45,32 +45,32 @@ class TestRecordSearch(IntegrationTestCase):
 
 	def test_phone_tail_and_email_fragment_match_from_the_index(self):
 		for query in ["43210", "exley@amberm"]:
-			self.assertEqual(get_candidates("CRM Lead", query), [self.own_lead])
+			self.assertEqual(_get_candidates("CRM Lead", query), [self.own_lead])
 			self.assertIn(self.own_lead, found(query, "CRM Lead"))
 
 	def test_two_characters_and_like_wildcards_use_like(self):
 		self.assertFalse(can_serve("ve"))
 		self.assertFalse(can_serve("q_vexley"))
-		self.assertIsNone(get_candidates("CRM Lead", "q_vexley"))
+		self.assertIsNone(_get_candidates("CRM Lead", "q_vexley"))
 		self.assertIn(self.own_lead, found("q_vexley", "CRM Lead"))
 
 	def test_unreadable_candidates_are_never_returned(self):
 		frappe.set_user(SALES_USER)
 		# the own lead is the oldest candidate, past the first slices
 		with patch.object(records, "CANDIDATE_SLICES", (2, 4, 8)):
-			self.assertEqual(len(get_candidates("CRM Lead", "quorrin")), 7)
+			self.assertEqual(len(_get_candidates("CRM Lead", "quorrin")), 7)
 			self.assertEqual(found("quorrin", "CRM Lead"), [self.own_lead])
 
 	def test_too_many_candidates_fall_back_to_like(self):
 		frappe.set_user(SALES_USER)
 		with patch.object(records, "CANDIDATE_SLICES", (2, 3)):
-			self.assertIsNone(get_candidates("CRM Lead", "quorrin"))
+			self.assertIsNone(_get_candidates("CRM Lead", "quorrin"))
 			self.assertEqual(found("quorrin", "CRM Lead"), [self.own_lead])
 
 	def test_candidate_slices_fill_the_limit(self):
 		# 7 quorrin leads: newest first, across the slices
 		with patch.object(records, "CANDIDATE_SLICES", (2, 4, 8)):
-			candidates = get_candidates("CRM Lead", "quorrin")
+			candidates = _get_candidates("CRM Lead", "quorrin")
 			for limit in [1, 3, 5, 7]:
 				with self.subTest(limit=limit):
 					rows = _search_doctype("CRM Lead", SEARCH_TYPES["CRM Lead"], "quorrin", candidates, limit)
@@ -85,7 +85,7 @@ class TestRecordSearch(IntegrationTestCase):
 			for query in queries:
 				for doctype, config in SEARCH_TYPES.items():
 					with self.subTest(user=user, query=query, doctype=doctype):
-						candidates = get_candidates(doctype, query)
+						candidates = _get_candidates(doctype, query)
 						self.assertIsNotNone(candidates)
 						by_index = _search_doctype(doctype, config, query, candidates)
 						self.assertEqual(by_index, _search_doctype(doctype, config, query))
@@ -93,11 +93,11 @@ class TestRecordSearch(IntegrationTestCase):
 	def test_accents_and_case_do_not_matter(self):
 		lead = make_lead(SALES_USER, "Zoë Brontésen", None, None)
 		for query in ["brontesen", "BRONTÉS", "zoe br"]:
-			self.assertEqual(get_candidates("CRM Lead", query), [lead])
+			self.assertEqual(_get_candidates("CRM Lead", query), [lead])
 
 	def test_a_new_record_is_searchable_at_once(self):
 		lead = make_lead(SALES_USER, "Brandolin Xu", None, None)
-		self.assertEqual(get_candidates("CRM Lead", "brandolin"), [lead])
+		self.assertEqual(_get_candidates("CRM Lead", "brandolin"), [lead])
 
 	def test_an_edit_replaces_the_old_text(self):
 		lead = frappe.get_doc(
@@ -105,25 +105,25 @@ class TestRecordSearch(IntegrationTestCase):
 		)
 		lead.email = "c.nim@newhost.example"
 		lead.save(ignore_permissions=True)
-		self.assertEqual(get_candidates("CRM Lead", "oldhost"), [])
-		self.assertEqual(get_candidates("CRM Lead", "newhost"), [lead.name])
+		self.assertEqual(_get_candidates("CRM Lead", "oldhost"), [])
+		self.assertEqual(_get_candidates("CRM Lead", "newhost"), [lead.name])
 
 	def test_delete_and_rename_update_the_index(self):
 		deleted = make_lead(SALES_USER, "Dashiell Ormond", None, None)
 		frappe.delete_doc("CRM Lead", deleted, ignore_permissions=True)
-		self.assertEqual(get_candidates("CRM Lead", "dashiell"), [])
+		self.assertEqual(_get_candidates("CRM Lead", "dashiell"), [])
 
 		renamed = frappe.rename_doc("CRM Organization", self.organization, "Quorrin Groves", force=True)
-		self.assertEqual(get_candidates("CRM Organization", "quorrin"), [renamed])
+		self.assertEqual(_get_candidates("CRM Organization", "quorrin"), [renamed])
 
 	def test_missing_or_unfinished_index_falls_back_to_like(self):
 		with patch.object(RECORD_SEARCHES["CRM Lead"], "INDEX_NAME", "test_crm_records_missing.db"):
-			self.assertIsNone(get_candidates("CRM Lead", "quorrin"))
+			self.assertIsNone(_get_candidates("CRM Lead", "quorrin"))
 			self.assertIn(self.own_lead, found("vexley", "CRM Lead"))
 
 		set_index_complete("CRM Lead", False)
 		try:
-			self.assertIsNone(get_candidates("CRM Lead", "quorrin"))
+			self.assertIsNone(_get_candidates("CRM Lead", "quorrin"))
 			self.assertIn(self.own_lead, found("vexley", "CRM Lead"))
 		finally:
 			set_index_complete("CRM Lead", True)

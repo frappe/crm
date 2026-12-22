@@ -47,7 +47,7 @@ class TestCommandPalette(TestCase):
 		clear_doctype_slugs()
 		get_doctype_slugs()
 		# the mocked get_list stands in for LIKE; the site's record index must not answer instead
-		patcher = patch("crm.api.search.records.get_candidates", return_value=None)
+		patcher = patch("crm.api.search.records._get_candidates", return_value=None)
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
@@ -657,7 +657,7 @@ class TestSearchRecords(IntegrationTestCase):
 	def setUp(self):
 		# LIKE, not the site's record index; the global search index holds no test text
 		for target, value in [
-			("crm.api.search.records.get_candidates", None),
+			("crm.api.search.records._get_candidates", None),
 			("crm.api.search.records.search_global_index", []),
 		]:
 			patcher = patch(target, return_value=value)
@@ -794,7 +794,7 @@ class TestSearchApiRules(AgentApiRules, IntegrationTestCase):
 	def test_search_records_contract(self):
 		load_crm_user_test_records()
 		lead = make_named_lead(SALES_USER, "Quillotrine Contract", "+91 70000 11111")
-		with patch("crm.api.search.records.get_candidates", return_value=None):
+		with patch("crm.api.search.records._get_candidates", return_value=None):
 			[row] = search_records("quillotrine contract", doctypes=["CRM Lead"])
 		self.assertEqual(
 			set(row), {"doctype", "name", "title", "lead_name", "organization", "email", "mobile_no"}

@@ -1,12 +1,14 @@
+import sqlite3
 from urllib.parse import urlparse
 
 import frappe
+from frappe.search.sqlite_search import SQLiteSearchIndexMissingError
 
 from crm.api.inbox.unmatched.link import get_own_rows
 from crm.api.inbox.unmatched.senders import equals_ignoring_case, is_email_sender
-from crm.api.search.records import get_candidates
 from crm.domain_enrichment.crawler import registrable_domain
 from crm.integrations.phone_lookup import get_contacts_with_digits, get_leads_with_digits
+from crm.record_search import RECORD_SEARCHES, can_serve
 from crm.utils import FREE_EMAIL_DOMAINS, normalize_phone, phone_search_digits
 
 # strongest first: a record found by several keeps the first
@@ -14,6 +16,8 @@ REASONS = ("email", "phone", "domain", "name")
 MAX_LIMIT = 10
 # a contact or organization with more deals than this is not a useful hint
 MAX_DEALS = 1000
+# past this many record index matches a domain or name is too common to say anything
+MAX_INDEX_MATCHES = 1000
 # as the Inbox titles records: a deal with no organization goes by its person
 TITLE_FIELDS = {"CRM Lead": ["lead_name"], "CRM Deal": ["organization", "lead_name"]}
 
@@ -215,9 +219,19 @@ def get_organization_deals(domain: str) -> list[str]:
 	)
 
 
-def get_field_values(doctype: str, names: list[str] | None, field: str) -> list[tuple]:
-	"""(name, value) of the record index's candidates; none when the text is too common or the
-	index is not built: no LIKE fallback, which costs hundreds of milliseconds."""
+def get_candidates(doctype: str, text: str) -> list[str]:
+	"""The record index's names holding the text; none when it is too common or the index is not
+	built: no LIKE fallback, which costs hundreds of milliseconds."""
+	if not can_serve(text):
+		return []
+	try:
+		return RECORD_SEARCHES[doctype]().get_candidates(text, MAX_INDEX_MATCHES) or []
+	except (sqlite3.Error, SQLiteSearchIndexMissingError):
+		frappe.log_error(title=f"CRM record search failed for {doctype}")
+		return []
+
+
+def get_field_values(doctype: str, names: list[str], field: str) -> list[tuple]:
 	if not names:
 		return []
 	return frappe.get_all(doctype, filters={"name": ("in", names)}, fields=["name", field], as_list=True)

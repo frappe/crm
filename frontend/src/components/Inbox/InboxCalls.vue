@@ -1,6 +1,8 @@
 <!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call without a note opens nothing. The ⋯ and right-click offer Call back, Add a note (Edit note), Create a task, Copy number and Open the call log; the note opens in an editor on the card. An Unmatched sender's calls have no record, so no note or task. A name shows its person's card on hover; an unknown number shows none. On a phone a long-press on a card's head opens its menu. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
+    <!-- what heads the cards and scrolls with them -->
+    <slot name="top" />
     <div
       ref="cards"
       class="flex w-full flex-col gap-2 py-5"

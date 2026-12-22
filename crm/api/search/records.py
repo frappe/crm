@@ -55,12 +55,12 @@ def _search_all(query: str, doctypes: list[str] | None = None, limit: int = RECO
 	results = []
 	for doctype, config in SEARCH_TYPES.items():
 		if (doctypes is None or doctype in doctypes) and frappe.has_permission(doctype, "read"):
-			candidates = get_candidates(doctype, query)
+			candidates = _get_candidates(doctype, query)
 			results.extend(_search_doctype(doctype, config, query, candidates, limit))
 	return results
 
 
-def get_candidates(doctype: str, query: str) -> list[str] | None:
+def _get_candidates(doctype: str, query: str) -> list[str] | None:
 	"""The doctype's names the record index matches, newest first; None means search with LIKE."""
 	if not can_serve(query):
 		return None

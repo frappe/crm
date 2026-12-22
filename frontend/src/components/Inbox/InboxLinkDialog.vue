@@ -1,4 +1,4 @@
-<!-- Link Unmatched senders to a lead or deal: one field that searches leads and deals together, each option with its status and a Lead or Deal badge, and whether to add the address or number to the record. A Dialog with a combobox on a computer; on a phone a full-height BottomSheet, its search field over the results, which scroll in the sheet. -->
+<!-- Link Unmatched senders to a lead or deal: one field that searches leads and deals together, each option with its status and a Lead or Deal badge, and whether to add the address or number to the record. For one sender, before any typing, the leads and deals that may be them show as "Suggested", each with why in the status's place. A Dialog with a combobox on a computer; on a phone a full-height BottomSheet, its search field over the results, which scroll in the sheet. -->
 <template>
   <SheetDialog
     v-model:open="open"
@@ -28,9 +28,15 @@
           role="listbox"
           :aria-label="__('Lead or deal')"
         >
+          <p
+            v-if="showsSuggested"
+            class="flex h-8 items-center px-3 text-sm font-medium text-ink-gray-5"
+          >
+            {{ __('Suggested') }}
+          </p>
           <!-- a native button: `as="button"` would resolve to frappe-ui's Button, registered app-wide -->
           <button
-            v-for="option in found"
+            v-for="option in phoneOptions"
             :key="option.value"
             type="button"
             class="group rounded-4 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
@@ -56,7 +62,8 @@
           </button>
           <p
             v-if="!found.length && !searching"
-            class="px-3 py-6 text-center text-sm text-ink-gray-5"
+            class="px-3 text-center text-sm text-ink-gray-5"
+            :class="showsSuggested ? 'py-4' : 'py-6'"
           >
             {{ emptyText }}
           </p>
@@ -67,7 +74,7 @@
         ref="field"
         v-model:open="searchOpen"
         :modelValue="picked?.value || null"
-        :options="found"
+        :options="options"
         :query="query"
         :loading="searching"
         :filterable="false"
@@ -115,10 +122,13 @@
 
 <script setup>
 import SheetDialog from '@/components/SheetDialog.vue'
-import { useUnmatchedActions } from '@/composables/inboxUnmatched'
+import {
+  usePossibleMatches,
+  useUnmatchedActions,
+} from '@/composables/inboxUnmatched'
 import { isPhone } from '@/composables/phone'
 import { getRowTitle, getSenderAddress } from '@/utils/inbox'
-import { findLinkOptions } from '@/utils/inboxUnmatched'
+import { findLinkOptions, getSuggestedOptions } from '@/utils/inboxUnmatched'
 import { watchDebounced } from '@vueuse/core'
 import {
   Badge,
@@ -128,7 +138,7 @@ import {
   ItemListRow,
   TextInput,
 } from 'frappe-ui'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 const unmatched = useUnmatchedActions()
 const rows = computed(() => unmatched.linking.value || [])
@@ -156,6 +166,34 @@ watch(open, (isOpen) => {
   searchId++
   setTimeout(() => field.value?.focus(), 50)
 })
+
+// one sender's possible matches, as the pane loaded them, until the user types
+const matches = shallowRef(null)
+watch(open, (isOpen) => {
+  matches.value =
+    isOpen && rows.value.length === 1 ? usePossibleMatches(rows.value[0]) : null
+  if (matches.value && !matches.value.data) matches.value.fetch()
+})
+const suggested = computed(() =>
+  getSuggestedOptions(matches.value?.data || []).map((option) => ({
+    ...option,
+    suggested: true,
+  })),
+)
+// a picked suggestion's title fills the field and keeps them shown
+const showsSuggested = computed(
+  () =>
+    suggested.value.length > 0 &&
+    (query.value.trim().length < 2 || Boolean(picked.value?.suggested)),
+)
+const phoneOptions = computed(() =>
+  showsSuggested.value ? suggested.value : found.value,
+)
+const options = computed(() =>
+  showsSuggested.value
+    ? [{ group: __('Suggested'), options: suggested.value }]
+    : found.value,
+)
 
 const description = computed(() =>
   rows.value.length === 1
@@ -196,14 +234,18 @@ watchDebounced(
   },
   { debounce: 200 },
 )
-const emptyText = computed(() =>
-  query.value.trim().length < 2
-    ? __('Type a name, email or phone')
-    : __('No leads or deals found'),
-)
+const emptyText = computed(() => {
+  if (query.value.trim().length >= 2) return __('No leads or deals found')
+  return showsSuggested.value
+    ? __('Type a name, email or phone to search all')
+    : __('Type a name, email or phone')
+})
 
 function pick(value) {
-  picked.value = found.value.find((option) => option.value === value) || null
+  picked.value =
+    [...found.value, ...suggested.value].find(
+      (option) => option.value === value,
+    ) || null
 }
 
 async function submit() {
