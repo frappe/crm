@@ -50,15 +50,15 @@ export function getSection(key) {
   return SECTIONS.find((entry) => entry.key === key)
 }
 
-/* The first setup step with no stored status that is due; Ready when every step has one. */
-export function getNextPieceKey(steps) {
+/* The first setup step with no stored status that is due; Ready when every step has one. `context`: { completed }. */
+export function getNextPieceKey(steps, context = {}) {
   return (
     PIECES.find(
       (entry) =>
         entry.kind !== 'end' &&
         entry.kind !== 'extra' &&
         !steps[entry.key] &&
-        (entry.isDue?.(steps) ?? true),
+        (entry.isDue?.(steps, context) ?? true),
     )?.key ?? 'ready'
   )
 }

@@ -393,31 +393,6 @@ class TestSetupProgress(IntegrationTestCase):
 		self.assertRaises(frappe.ValidationError, setup.start_setup, "guided")
 		self.capture.assert_called_once_with("setup_finished", "crm", properties={"setup_mode": "flow"})
 
-	def test_complete_shuts_the_describe_card_for_a_reopened_chat(self):
-		set_settings(setup_mode="flow")
-		with patch("crm.api.setup.status.is_flow_setup_eligible", return_value=True):
-			setup.complete_setup(skip=True)
-		self.assertEqual(SetupProgress().steps, {"describe": "skipped"})
-
-		set_settings(setup_completed=0, setup_steps=frappe.as_json({"describe": "done"}))
-		setup.complete_setup()
-		self.assertEqual(SetupProgress().steps, {"describe": "done"})
-
-	def test_a_setup_started_before_the_describe_card_goes_on_step_by_step(self):
-		from crm.patches.v1_0.skip_describe_card_for_started_setup import execute
-
-		execute()
-		self.assertEqual(SetupProgress().steps, {}, "a fresh run keeps the card")
-		set_settings(setup_steps=frappe.as_json({"website": "done"}))
-		execute()
-		self.assertEqual(SetupProgress().steps, {"website": "done", "describe": "skipped"})
-		set_settings(setup_steps=frappe.as_json({"website": "done", "describe": "done"}))
-		execute()
-		self.assertEqual(SetupProgress().steps["describe"], "done")
-		set_settings(setup_completed=1, setup_steps=None)
-		execute()
-		self.assertEqual(SetupProgress().steps, {"describe": "skipped"})
-
 	def test_skip_after_setup_ended_changes_nothing(self):
 		set_settings(setup_mode="flow")
 		setup.complete_setup()

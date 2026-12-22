@@ -186,16 +186,17 @@ export function createFlowSetup({
       addSavedLines(section.key)
       drawn.add(section.key)
     }
-    if (!greet && isDescribeRun(state.steps)) addDraftLines(drawn)
+    if (!greet && isDescribeRun(state.steps, isCompleted.value))
+      addDraftLines(drawn)
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
       return openPiece('email', {
         lines: [getPiece('email').say.change()],
         change: true,
-        resume: getNextPieceKey(state.steps),
+        resume: getNextPieceKey(state.steps, { completed: isCompleted.value }),
       })
     }
-    const next = getNextPieceKey(state.steps)
+    const next = getNextPieceKey(state.steps, { completed: isCompleted.value })
     const first = greet
       ? __(
           "I'll set up your CRM with you. For each part I'll explain it in a line, then set it up.",
@@ -395,7 +396,9 @@ export function createFlowSetup({
   }
 
   function openAfter(resume) {
-    const next = state.queue[0] ?? getNextPieceKey(state.steps)
+    const next =
+      state.queue[0] ??
+      getNextPieceKey(state.steps, { completed: isCompleted.value })
     if (resume && next === resume) {
       // said once: back from Ready's lists one after another, Ready says it the first time only
       const line = getPiece(next).say.back()
@@ -845,9 +848,12 @@ export async function reopenWelcome() {
 }
 
 // the describe card is open or done, and Channels not answered yet
-function isDescribeRun(steps) {
-  if (steps.channels) return false
-  return steps.describe === 'done' || getNextPieceKey(steps) === 'describe'
+function isDescribeRun(steps, completed) {
+  if (steps.channels || completed) return false
+  return (
+    steps.describe === 'done' ||
+    getNextPieceKey(steps, { completed }) === 'describe'
+  )
 }
 
 function hasEmailSignIn() {

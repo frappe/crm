@@ -81,7 +81,9 @@ const brandLogo = computed(() => ({ logo: setupPreview.brand.logo }))
  */
 const TOOLTIPS = { change: () => __('Change'), back: () => __('Go back') }
 const steps = computed(() =>
-  getHeaderSections(state.steps).map((section) => {
+  getHeaderSections(state.steps, {
+    completed: setup.isCompleted.value,
+  }).map((section) => {
     const current = setup.openSection.value === section.key
     const action = setup.getStepSwitch(section.key)
     return {

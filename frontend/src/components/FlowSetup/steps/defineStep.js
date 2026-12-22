@@ -11,7 +11,7 @@
  * - preview: { scene, wide, settings }: the camera's region (or a function of the
  *   steps), whether the window reaches into the chat, and the Settings page it stands for
  * - toFlow(preview): what Flow is told the open piece holds; null tells Flow nothing
- * - isDue(steps): false keeps it shut when its turn comes (getNextPieceKey); leave out: always due
+ * - isDue(steps, { completed }): false keeps it shut when its turn comes (getNextPieceKey); leave out: always due
  * - savedLines(draft): its lines from the stored describe-first draft ([{ kind, text }]), drawn after
  *   a reload with no kept lines, while it is open too
  * - frame: false when the piece draws its own PieceFrame, to put something under it

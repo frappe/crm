@@ -129,9 +129,13 @@ const DESCRIBING = { sample_data: 'skipped', website: 'done' }
 
 let scope
 let app
-function start(steps = DESCRIBING) {
+function start(steps = DESCRIBING, { completed = false } = {}) {
   stored = { ...steps }
-  status.data = { setup_mode: 'flow', setup_steps: { ...steps } }
+  status.data = {
+    setup_mode: 'flow',
+    setup_completed: completed,
+    setup_steps: { ...steps },
+  }
   scope = effectScope()
   return scope.run(() => {
     const setup = createFlowSetup({ onGuided: vi.fn() })
@@ -214,6 +218,20 @@ describe('the describe step', () => {
     expect(
       getNextPieceKey({ ...past, email: 'off', form: 'off', import: 'off' }),
     ).toBe('team')
+  })
+
+  it('never opens on a completed setup reopened from Home', async () => {
+    const completed = { completed: true }
+    expect(getPiece('describe').isDue({}, completed)).toBe(false)
+    expect(
+      getNextPieceKey({ sample_data: 'skipped', website: 'done' }, completed),
+    ).toBe('channels')
+
+    const { setup } = start({ website: 'done' }, completed)
+    expect(setup.state.open.key).toBe('sample_data')
+    await setup.skipPiece('sample_data')
+    expect(setup.state.open.key).toBe('channels')
+    expect(draft.reload).not.toHaveBeenCalled()
   })
 
   it('sends Flow no step context', () => {

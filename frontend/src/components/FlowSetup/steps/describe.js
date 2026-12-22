@@ -28,8 +28,8 @@ export default defineStep({
           ]),
         ]
       : [],
-  // a site past Channels is on the step-by-step path already
-  isDue: (steps) => !steps.channels,
+  // a site past Channels is on the step-by-step path already; a completed setup reopened from Home has no draft
+  isDue: (steps, { completed } = {}) => !completed && !steps.channels,
   preview: { scene: 'brand' },
   toFlow: () => null,
 })

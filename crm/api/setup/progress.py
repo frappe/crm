@@ -112,9 +112,6 @@ class SetupProgress:
 		if self.completed:
 			return
 		clear_draft()
-		# the describe card is for a fresh run: a completed setup reopened from Home never opens it
-		if "describe" not in self.steps:
-			self.set_step("describe", "skipped")
 		self.completed = True
 		frappe.db.set_single_value("FCRM Settings", "setup_completed", 1)
 		self.capture("setup_skipped" if skipped else "setup_finished")
