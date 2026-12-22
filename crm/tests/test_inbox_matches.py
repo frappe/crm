@@ -74,9 +74,17 @@ class TestPossibleMatches(UnmatchedTestCase):
 		item = self.email_row(name="")
 		lead = make_lead(email="otto@mail.quillfeather.io")
 		deal = make_deal(contact=make_contact(email="ida@quillfeather.io"))
-		organization = frappe.get_doc(
-			{"doctype": "CRM Organization", "organization_name": "Quillfeather", "website": "https://www.quillfeather.io/"}
-		).insert().name
+		organization = (
+			frappe.get_doc(
+				{
+					"doctype": "CRM Organization",
+					"organization_name": "Quillfeather",
+					"website": "https://www.quillfeather.io/",
+				}
+			)
+			.insert()
+			.name
+		)
 		org_deal = make_deal(organization=organization)
 		make_lead(email="someone@notquillfeather.io")
 		self.assertEqual(
@@ -96,14 +104,18 @@ class TestPossibleMatches(UnmatchedTestCase):
 		item = self.email_row()
 		self.assertEqual(set(self.found(item)), {("CRM Lead", lead, "name"), ("CRM Deal", deal, "name")})
 		self.assertEqual(self.matches(item)[0]["matched_on"], "Zephyra Quill")
-		self.assertEqual(self.found(self.email_row(sender="zq@quillmail.example", name="zq@quillmail.example")), [])
+		self.assertEqual(
+			self.found(self.email_row(sender="zq@quillmail.example", name="zq@quillmail.example")), []
+		)
 
 	def test_strongest_reason_first_then_newest(self):
 		item = self.email_row()
 		by_email = make_lead(email=SENDER)
 		older_by_name = make_lead(first_name="Zephyra", last_name="Quill")
 		newer_by_name = make_lead(first_name="Zephyra", last_name="Quill")
-		frappe.db.set_value("CRM Lead", older_by_name, "modified", "2026-01-01 00:00:00", update_modified=False)
+		frappe.db.set_value(
+			"CRM Lead", older_by_name, "modified", "2026-01-01 00:00:00", update_modified=False
+		)
 		names = [name for _doctype, name, _reason in self.found(item)]
 		self.assertEqual(names, [by_email, newer_by_name, older_by_name])
 
@@ -150,7 +162,13 @@ class TestPossibleMatches(UnmatchedTestCase):
 def make_lead(lead_owner=AGENT, first_name="Match", last_name="Lead", **values) -> str:
 	return (
 		frappe.get_doc(
-			{"doctype": "CRM Lead", "first_name": first_name, "last_name": last_name, "lead_owner": lead_owner, **values}
+			{
+				"doctype": "CRM Lead",
+				"first_name": first_name,
+				"last_name": last_name,
+				"lead_owner": lead_owner,
+				**values,
+			}
 		)
 		.insert()
 		.name

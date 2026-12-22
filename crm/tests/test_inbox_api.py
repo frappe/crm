@@ -56,7 +56,14 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 		}
 	)
 	reads = frozenset(
-		{"get_items", "get_item", "get_counts", "get_view_counts", "get_sender_messages", "get_possible_matches"}
+		{
+			"get_items",
+			"get_item",
+			"get_counts",
+			"get_view_counts",
+			"get_sender_messages",
+			"get_possible_matches",
+		}
 	)
 
 

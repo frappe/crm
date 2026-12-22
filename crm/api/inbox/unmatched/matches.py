@@ -63,7 +63,9 @@ class SenderMatches:
 			for name in get_names_with_email(doctype, self.sender)
 		]
 		contacts = get_contacts_with_email(self.sender)
-		return hits + [(doctype, name, self.sender) for doctype, name, _contact in get_contact_deals(contacts)]
+		return hits + [
+			(doctype, name, self.sender) for doctype, name, _contact in get_contact_deals(contacts)
+		]
 
 	def find_by_phone(self) -> list[tuple]:
 		digits = phone_search_digits(self.sender)
@@ -71,7 +73,9 @@ class SenderMatches:
 			return []
 		hits = []
 		for lead in get_leads_with_digits(digits, open_only=False):
-			number = next((n for n in (lead.mobile_no, lead.phone) if normalize_phone(n) == self.sender), None)
+			number = next(
+				(n for n in (lead.mobile_no, lead.phone) if normalize_phone(n) == self.sender), None
+			)
 			if number:
 				hits.append(("CRM Lead", lead.name, number))
 		numbers = {}
@@ -159,7 +163,12 @@ def get_readable_rows(doctype: str, names: list[str], title_fields: list[str], f
 
 def get_names_with_email(doctype: str, address: str) -> list[str]:
 	table = frappe.qb.DocType(doctype)
-	return frappe.qb.from_(table).select(table.name).where(equals_ignoring_case(table.email, address)).run(pluck=True)
+	return (
+		frappe.qb.from_(table)
+		.select(table.name)
+		.where(equals_ignoring_case(table.email, address))
+		.run(pluck=True)
+	)
 
 
 def get_contacts_with_email(address: str) -> list[str]:
@@ -172,7 +181,10 @@ def get_contacts_with_email(address: str) -> list[str]:
 		.run(pluck=True)
 	)
 	by_field = (
-		frappe.qb.from_(contact).select(contact.name).where(equals_ignoring_case(contact.email_id, address)).run(pluck=True)
+		frappe.qb.from_(contact)
+		.select(contact.name)
+		.where(equals_ignoring_case(contact.email_id, address))
+		.run(pluck=True)
 	)
 	return list(dict.fromkeys(by_row + by_field))
 
