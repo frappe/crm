@@ -118,7 +118,8 @@ export function createSetupAgent(
   function getTurnLines(reply) {
     const lines = [...turn.lines]
     if (reply.trim() || isPausedOn(isDescribeCall)) return lines
-    if (turn.filled) lines.push(__('I filled it in below. Check it, then save.'))
+    if (turn.filled)
+      lines.push(__('I filled it in below. Check it, then save.'))
     else if (!lines.length)
       lines.push(__("That doesn't fit this step. Use the piece below."))
     return lines

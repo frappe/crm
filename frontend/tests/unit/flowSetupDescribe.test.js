@@ -60,17 +60,20 @@ const stub = (tag) => ({
 const field = (tag) => ({
   props: ['modelValue'],
   emits: ['update:modelValue'],
-  setup: (props, { emit }) => () =>
-    h(tag, {
-      value: props.modelValue,
-      onInput: (event) => emit('update:modelValue', event.target.value),
-    }),
+  setup:
+    (props, { emit }) =>
+    () =>
+      h(tag, {
+        value: props.modelValue,
+        onInput: (event) => emit('update:modelValue', event.target.value),
+      }),
 })
 
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   frappeRequest: vi.fn(),
-  createResource: ({ url }) => (url.endsWith('get_setup_draft') ? draft : status),
+  createResource: ({ url }) =>
+    url.endsWith('get_setup_draft') ? draft : status,
   toast: { error: vi.fn(), info: vi.fn() },
   Button: stub('button'),
   ItemListRow: stub('div'),
@@ -351,9 +354,7 @@ describe('the describe card', { timeout: 20_000 }, () => {
     expect(callIndex('crm.api.setup.draft.save_setup_draft')).toBeLessThan(
       callIndex('frappe.flow.api.run'),
     )
-    await until(() =>
-      expect(root.textContent).toContain(QUESTION.question),
-    )
+    await until(() => expect(root.textContent).toContain(QUESTION.question))
     expect(root.textContent).toContain('1 of 2')
     // CRM's own Something else, once
     expect(root.textContent.match(/Something else/g)).toHaveLength(1)
@@ -390,7 +391,9 @@ describe('the describe card', { timeout: 20_000 }, () => {
     const { setup } = start()
     mountPiece(setup)
     await until(() =>
-      expect(linesOf(setup, 'about').at(-1)[1]).toMatch(/^Tell me how you sell/),
+      expect(linesOf(setup, 'about').at(-1)[1]).toMatch(
+        /^Tell me how you sell/,
+      ),
     )
     expect(calls('frappe.flow.api.run')).toHaveLength(0)
   })

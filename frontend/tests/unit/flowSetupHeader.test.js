@@ -124,8 +124,7 @@ describe('FlowSetupHeader', () => {
 })
 
 describe('getHeaderSections', () => {
-  const keys = (steps) =>
-    getHeaderSections(steps).map((section) => section.key)
+  const keys = (steps) => getHeaderSections(steps).map((section) => section.key)
   const STEP_PATH = ['website', 'leads', 'team', 'owners', 'ready']
   const DESCRIBE_PATH = ['website', 'about', 'review', 'ready']
 

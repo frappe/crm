@@ -237,8 +237,7 @@ function decide() {
 async function openWithFlow() {
   const lines = state.messages.filter((message) => message.section === 'about')
   if (lines.some((message) => message.kind === 'answer')) return
-  const isOk =
-    !lines.length && (await setup.draftPiece(step.key, getOpening()))
+  const isOk = !lines.length && (await setup.draftPiece(step.key, getOpening()))
   if (!isOk && state.open?.key === step.key)
     step.say(
       'flow',
