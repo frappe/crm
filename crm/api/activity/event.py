@@ -554,36 +554,55 @@ def plain_filter_field(field):
 def add_booking_guests(rows: list[dict]) -> list[dict]:
 	"""Mark booked meetings (moves and deletes email the guest) with the guest and their answers.
 
-	Every booked meeting has is_booking, so the CRM can warn before emailing. The guest and
-	their answers come only with a booking the user can read.
+	Every booked meeting has is_booking, so the CRM can warn before emailing, and from_invite
+	when a rep's link booked it. The guest, their answers and the page title come only with
+	a booking the user can read.
 	"""
 	names = [row.get("name") for row in rows if row.get("name")]
-	booked, bookings = set(), {}
+	booked, bookings = {}, {}
 	if names:
 		filters = {"event": ["in", names], "status": "Confirmed"}
-		booked = set(frappe.get_all("CRM Booking", filters=filters, pluck="event"))
+		booked = dict(frappe.get_all("CRM Booking", filters=filters, fields=["event", "name"], as_list=True))
 	if booked and frappe.has_permission("CRM Booking", "read"):
 		bookings = {
 			b.event: b
 			for b in frappe.get_list(
 				"CRM Booking",
 				filters=filters,
-				fields=["event", "guest_email", "guest_name", "guest_phone", "answers"],
+				fields=[
+					"event",
+					"guest_email",
+					"guest_name",
+					"guest_phone",
+					"answers",
+					"booking_page.title as page_title",
+				],
 				limit_page_length=0,
 			)
 		}
+	from_invite = booked_from_invite(booked.values())
 	for row in rows:
 		booking = bookings.get(row.get("name"))
 		row["is_booking"] = row.get("name") in booked
+		row["from_invite"] = booked.get(row.get("name")) in from_invite
 		row["booking_guest"] = booking and booking.guest_email
 		# who booked and what they answered, shown on the meeting; it used to be its description
 		row["booking_details"] = booking and {
 			"name": booking.guest_name,
 			"email": booking.guest_email,
 			"phone": booking.guest_phone,
+			"page_title": booking.page_title,
 			"answers": frappe.parse_json(booking.answers) or {},
 		}
 	return rows
+
+
+def booked_from_invite(bookings) -> set:
+	if not bookings:
+		return set()
+	return set(
+		frappe.get_all("CRM Booking Invite", filters={"booking": ["in", list(bookings)]}, pluck="booking")
+	)
 
 
 def connected_google_calendar(user: str) -> str | None:

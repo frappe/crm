@@ -617,6 +617,17 @@ describe('groupConnections', () => {
     ])
   })
 
+  it('leaves out booking links, which the Events tab shows', () => {
+    const groups = groupConnections(
+      [
+        { doctype: 'CRM Booking Invite', records: [{ name: 'i1' }], count: 1 },
+        { doctype: 'CRM Booking', records: [{ name: 'b1' }], count: 1 },
+      ],
+      getRoute,
+    )
+    expect(groups.map((group) => group.doctype)).toEqual(['CRM Booking'])
+  })
+
   it('names each record as the rows and peeks read it', () => {
     const [group] = groupConnections(
       [

@@ -53,7 +53,8 @@ vi.mock('@/composables/settings', () => ({ openSettings: host.openSettings }))
 vi.mock('@/composables/useBroadcast', () => ({
   useBroadcast: () => ({ send: host.send }),
 }))
-vi.mock('@/composables/recordEmail', () => ({
+vi.mock('@/composables/recordEmail', async (importOriginal) => ({
+  ...(await importOriginal()),
   getSenders: vi.fn(),
   getUnsubscribedEmails: host.getUnsubscribedEmails,
   notifyEmailSent: host.notifyEmailSent,

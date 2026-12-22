@@ -3,7 +3,7 @@
   <EmailComposerHost
     :subject="getWriterSubject"
     :senders="getSenders"
-    :signature="getSignature"
+    :signature="getEmailSignature"
     :user="getWriter"
     :searchRecipients="searchRecipients"
     :unsubscribed="getUnsubscribedEmails"
@@ -34,8 +34,10 @@ import {
 import { importOldEmailDrafts } from '@/composables/oldEmailDrafts'
 import { isPhone, useBackClose } from '@/composables/phone'
 import {
+  getEmailSignature,
   getSenders,
   getUnsubscribedEmails,
+  loadUserSignature,
   notifyEmailSent,
 } from '@/composables/recordEmail'
 import { openSettings } from '@/composables/settings'
@@ -73,20 +75,6 @@ function importDrafts(email) {
     doctypes: Object.values(window.doctype_slugs || {}),
     loadSignature: loadUserSignature,
   }).catch((error) => console.warn('Old email drafts stay:', error))
-}
-
-function loadUserSignature() {
-  return frappeRequest({
-    url: '/api/method/crm.api.activity.ui.get_user_signature',
-    method: 'GET',
-  })
-}
-
-// the writer docs ask for an empty paragraph first, where the user writes; the server's leading break was that line
-async function getSignature() {
-  const signature = await loadUserSignature()
-  if (!signature) return ''
-  return `<p></p>${signature.replace(/^<br>/, '').replace(/\n/g, '<br>')}`
 }
 
 function getWriter() {
