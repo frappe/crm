@@ -4,6 +4,7 @@ import importStep from './import'
 import pipeline from './pipeline'
 import { getSampleDataLabel } from './sample_data'
 import { getOwnersSummary } from './owners'
+import { getInvitesLine } from './team'
 import { LISTS, getListsSummary } from '../pieces/lists'
 
 /*
@@ -13,6 +14,7 @@ import { LISTS, getListsSummary } from '../pieces/lists'
  * A section with `header: false` has a folded row but no header step. `isBusy` puts a
  * spinner after the summary; `retry` puts Try again on the row when its `when` holds.
  * A section of `anyDone` pieces (Ready's lists) is done once any of them is done.
+ * A header step with a `path` shows only on that path (getHeaderSections).
  */
 export const SECTIONS = [
   {
@@ -38,9 +40,18 @@ export const SECTIONS = [
         : status.brand?.brand_name || '',
   },
   {
+    key: 'about',
+    label: () => __('About you'),
+    piece: 'describe',
+    path: 'describe',
+  },
+  // the review list's header step: #4363 gives it its piece
+  { key: 'review', label: () => __('Review'), path: 'describe' },
+  {
     key: 'leads',
     label: () => __('Leads'),
     piece: 'channels',
+    path: 'steps',
     summary: (status, steps, { leadCount } = {}) => {
       const parts = [email, form, importStep]
         .filter((entry) => steps[entry.key] === 'done')
@@ -53,16 +64,14 @@ export const SECTIONS = [
     key: 'team',
     label: () => __('Team'),
     piece: 'team',
-    summary: (status) => {
-      const count = status.invitations?.length ?? 0
-      if (!count) return __('Just you for now')
-      return count === 1 ? __('1 invite') : __('{0} invites', [count])
-    },
+    path: 'steps',
+    summary: (status) => getInvitesLine(status.invitations?.length ?? 0),
   },
   {
     key: 'owners',
     label: () => __('Owners'),
     piece: 'owners',
+    path: 'steps',
     summary: (status, steps) =>
       steps.owners === 'skipped' ? '' : getOwnersSummary(status),
   },
@@ -84,6 +93,21 @@ export const SECTIONS = [
   },
   { key: 'ready', label: () => __('Ready') },
 ]
+
+/*
+ * The header's steps: the describe-first path's until "Step by step" or until Channels
+ * is answered (a site past Channels never had the card), else the step-by-step path's,
+ * as on a completed setup reopened from Home.
+ */
+export function getHeaderSections(steps, { completed } = {}) {
+  const isDescribing =
+    !completed && steps.describe !== 'skipped' && !steps.channels
+  const path = isDescribing ? 'describe' : 'steps'
+  return SECTIONS.filter(
+    (section) =>
+      section.header !== false && (!section.path || section.path === path),
+  )
+}
 
 /*
  * What Ready offers next, as pills: { key, icon, label, isDone(setup), open(setup) }.

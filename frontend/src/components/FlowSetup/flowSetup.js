@@ -55,6 +55,12 @@ export function createFlowSetup({
     cache: STATUS_CACHE,
     auto: true,
   })
+  // the describe-first draft (crm/api/setup/setup_draft.py); the describe piece loads it
+  const draft = createResource({
+    url: 'crm.api.setup.draft.get_setup_draft',
+    method: 'GET',
+    cache: DRAFT_CACHE,
+  })
 
   const state = reactive({
     // loading, welcome, then chat
@@ -112,6 +118,9 @@ export function createFlowSetup({
   // statuses this page saved: a cached or in-flight GET cannot undo them
   const saved = {}
   let leadsAsked = false
+  let draftLoad = null
+  // the failed turn's own send (a follow-up's answer), for Try again
+  let failedAsk = null
 
   // reopened from Home's setup line after "Open your CRM": no welcome or guided Setup to go to
   const isCompleted = computed(() => Boolean(status.data?.setup_completed))
@@ -167,22 +176,27 @@ export function createFlowSetup({
       forgetLinkLater()
       forgetTranscript()
     }
+    const drawn = new Set()
     for (const section of SECTIONS) {
       if (section.key === 'ready') continue
       const kept = getKeptLines(section.key, state.steps)
       for (const line of kept)
         add(line.kind, line.text, line.section, line.piece ?? null)
-      if (!kept.length) addSavedLines(section.key)
+      if (kept.length) continue
+      addSavedLines(section.key)
+      drawn.add(section.key)
     }
+    if (!greet && isDescribeRun(state.steps, isCompleted.value))
+      addDraftLines(drawn)
     // back from a mailbox sign-in started from Change: the email piece takes the result
     if (!greet && hasEmailSignIn() && state.steps.email) {
       return openPiece('email', {
         lines: [getPiece('email').say.change()],
         change: true,
-        resume: getNextPieceKey(state.steps),
+        resume: getNextPieceKey(state.steps, { completed: isCompleted.value }),
       })
     }
-    const next = getNextPieceKey(state.steps)
+    const next = getNextPieceKey(state.steps, { completed: isCompleted.value })
     const first = greet
       ? __(
           "I'll set up your CRM with you. For each part I'll explain it in a line, then set it up.",
@@ -213,6 +227,37 @@ export function createFlowSetup({
         add('flow', text, section, entry.key)
       add('ok', getResultLine(entry, data, state.steps), section, entry.key)
     }
+  }
+
+  /*
+   * A step's lines from the stored describe-first draft (`savedLines`), in the
+   * sections drawn from saved data: before its result line, or while it is
+   * still open, before the section's first line. The draft comes in after them.
+   */
+  async function addDraftLines(sections) {
+    await loadDraft()
+    for (const entry of PIECES) {
+      if (!entry.savedLines || !sections.has(entry.section)) continue
+      const lines = entry.savedLines(draft.data ?? {}).map((line) => ({
+        id: ++lastId,
+        ...line,
+        section: entry.section,
+        piece: entry.key,
+      }))
+      state.messages.splice(getDraftLinesIndex(entry), 0, ...lines)
+    }
+  }
+
+  function getDraftLinesIndex(entry) {
+    const { messages } = state
+    const result = messages.findIndex(
+      (message) => message.piece === entry.key && message.kind === 'ok',
+    )
+    if (result >= 0) return result
+    const first = messages.findIndex(
+      (message) => message.section === entry.section,
+    )
+    return first >= 0 ? first : messages.length
   }
 
   async function startWithFlow() {
@@ -351,7 +396,9 @@ export function createFlowSetup({
   }
 
   function openAfter(resume) {
-    const next = state.queue[0] ?? getNextPieceKey(state.steps)
+    const next =
+      state.queue[0] ??
+      getNextPieceKey(state.steps, { completed: isCompleted.value })
     if (resume && next === resume) {
       // said once: back from Ready's lists one after another, Ready says it the first time only
       const line = getPiece(next).say.back()
@@ -444,29 +491,50 @@ export function createFlowSetup({
     openAfter(state.open.resume)
   }
 
-  /* Typed text goes to Flow through the `answer` seam (setupAgent.js). */
-  async function send(text) {
+  /*
+   * Typed text goes to Flow through the `answer` seam (setupAgent.js), unless the
+   * open piece takes it (useStep `take`), as the describe card takes its description.
+   * The piece sends what it took with `toPiece` false.
+   */
+  async function send(text, { toPiece = true } = {}) {
     if (!text || state.down || state.typing) return false
+    if (toPiece && state.open?.take?.(text)) return true
     add('me', text, openSection.value)
     await reply(text)
     return true
   }
 
-  // Flow's reply, then CRM's lines about it; a failure keeps the text for Try again
-  async function reply(text, again = false) {
+  /* The follow-up card's answer (`payload`, { answer } or { skipped: true }); `line` is the user's line. */
+  async function replyToFollowUp(payload, line) {
+    if (state.down || state.typing) return false
+    add('me', line, openSection.value)
+    // Try again answers the question while it still waits; once a failed run took it, the line goes as a message
+    const ask = () =>
+      setup.asking.value
+        ? setup.answerFollowUp(payload)
+        : setup.answer(line, { step: state.open?.key, preview: setupPreview })
+    await reply(line, false, ask)
+    return true
+  }
+
+  // Flow's reply, then CRM's lines about it; a failure keeps the text (and its send) for Try again
+  async function reply(text, again = false, ask = null) {
     Object.assign(state, { typing: true, failed: null })
+    failedAsk = null
     try {
       const { text: answer, lines = [] } =
-        (await setup.answer(text, {
-          step: state.open?.key,
-          preview: setupPreview,
-          again,
-        })) ?? {}
+        (await (ask?.() ??
+          setup.answer(text, {
+            step: state.open?.key,
+            preview: setupPreview,
+            again,
+          }))) ?? {}
       if (answer) say('answer', answer)
       for (const line of lines) say('flow', line)
       state.retryFirst = false
     } catch (error) {
       console.error('Flow could not answer', error)
+      failedAsk = ask
       fail(text, error, again)
     } finally {
       state.typing = false
@@ -502,6 +570,22 @@ export function createFlowSetup({
     } finally {
       state.typing = false
     }
+  }
+
+  /* The draft, read once a page: the describe card, or a reload of a run on the describe-first path. */
+  function loadDraft() {
+    draftLoad ??= Promise.resolve(draft.reload()).catch((error) => {
+      draftLoad = null
+      console.error('Could not load the setup draft', error)
+    })
+    return draftLoad
+  }
+
+  /* The draft's one writer: `changes` as save_setup_draft takes them; the whole draft comes back. */
+  async function saveDraft(changes) {
+    const saved = await call('crm.api.setup.draft.save_setup_draft', changes)
+    draft.setData(saved)
+    return saved
   }
 
   /* Flow fills the open piece from what the user typed (`fill_piece`). Another step stays shut. */
@@ -645,7 +729,7 @@ export function createFlowSetup({
     if (state.typing) return
     if (state.failed) {
       state.down = false
-      return reply(state.failed, true)
+      return reply(state.failed, true, failedAsk)
     }
     state.typing = true
     try {
@@ -696,6 +780,9 @@ export function createFlowSetup({
 
   const setup = {
     status,
+    draft,
+    loadDraft,
+    saveDraft,
     state,
     setupPreview,
     openSection,
@@ -718,6 +805,7 @@ export function createFlowSetup({
     getStepSwitch,
     switchToStep,
     send,
+    replyToFollowUp,
     draftPiece,
     fillPiece,
     loadLeadCount,
@@ -732,6 +820,11 @@ export function createFlowSetup({
     answer: async () => null,
     retry: async () => true,
     settle: () => {},
+    // the describe card's: Flow's waiting follow-up question or draft, its answer, and Flow idle after a reload
+    asking: ref(null),
+    drafting: ref(false),
+    answerFollowUp: async () => null,
+    idle: async () => {},
   }
   return setup
 }
@@ -740,6 +833,7 @@ export function createFlowSetup({
 const PREVIEW_LEADS = 5
 
 const STATUS_CACHE = 'crm-flow-setup-status'
+const DRAFT_CACHE = 'crm-flow-setup-draft'
 
 /*
  * Back to the welcome from guided Setup or the setup chat. The cached status
@@ -750,6 +844,15 @@ export async function reopenWelcome() {
   const progress = await call('crm.api.setup.reopen_welcome')
   getCachedResource(STATUS_CACHE)?.setData(
     (data) => data && { ...data, ...progress },
+  )
+}
+
+// the describe card is open or done, and Channels not answered yet
+function isDescribeRun(steps, completed) {
+  if (steps.channels || completed) return false
+  return (
+    steps.describe === 'done' ||
+    getNextPieceKey(steps, { completed }) === 'describe'
   )
 }
 

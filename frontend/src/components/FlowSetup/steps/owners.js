@@ -1,6 +1,6 @@
-import { defineStep } from './defineStep'
+import { defineStep, toEditedPart } from './defineStep'
 import { definePiece } from '../pieceLoader'
-import { LEAD_OWNER_RULE } from '../pieces/owners'
+import { LEAD_OWNER_RULE, getPicked } from '../pieces/owners'
 
 export default defineStep({
   key: 'owners',
@@ -21,6 +21,18 @@ export default defineStep({
     mode: preview.owners.mode,
     users: [...preview.owners.users],
   }),
+  // the piece's draft (pieces/owners.js): { mode, turns, one }; the rule type stays as drafted
+  draft: {
+    part: 'lead_owners',
+    toPiece: ({ values }) => {
+      const users = values.users ?? []
+      const mode = users.length > 1 ? 'turns' : users.length ? 'one' : 'hand'
+      return { mode, turns: [...users], one: users[0] ?? '' }
+    },
+    toPart: (draft, part) =>
+      toEditedPart(part, { rule: part?.values.rule, users: getPicked(draft) }),
+    line: ({ values }) => getPickedLine(values.users?.length ?? 0),
+  },
 })
 
 /* "New leads go to one person", "3 people take turns", or '' with no rule on. */
@@ -34,8 +46,11 @@ export function getOwnersSummary(status) {
   const rules = (status.lead_owner_rules ?? []).filter(picked)
   // setup's own rule first: other rules on leads may be on too
   const rule = rules.find((entry) => entry.name === LEAD_OWNER_RULE) ?? rules[0]
-  if (!rule) return ''
-  const count = picked(rule)
+  return rule ? getPickedLine(picked(rule)) : ''
+}
+
+function getPickedLine(count) {
+  if (!count) return __('New leads wait for you to assign them')
   return count === 1
     ? __('New leads go to one person')
     : __('{0} people take turns', [count])

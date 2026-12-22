@@ -1,4 +1,4 @@
-import { defineStep } from './defineStep'
+import { defineStep, toEditedPart } from './defineStep'
 import { definePiece } from '../pieceLoader'
 import { getFormToOpen, isLinkLater } from '../pieces/form/savedForm'
 
@@ -43,4 +43,23 @@ export default defineStep({
     title: preview.form.title,
     fields: [...preview.form.fields],
   }),
+  // the editor draft needs the Lead fields the piece loads: the piece takes this shape,
+  // { title, fields: labels }, as Flow's fill (`fill` → applyPrefill)
+  draft: {
+    part: 'website_form',
+    toPiece: ({ values }) => ({
+      title: values.title ?? '',
+      fields: [...(values.fields ?? [])],
+    }),
+    toPart: (draft, part) =>
+      toEditedPart(part, {
+        title: draft.title.trim(),
+        fields: [...draft.fields],
+      }),
+    line: ({ values }) => {
+      const count = values.fields?.length ?? 0
+      const fields = count === 1 ? __('1 field') : __('{0} fields', [count])
+      return values.title ? `${values.title} · ${fields}` : fields
+    },
+  },
 })

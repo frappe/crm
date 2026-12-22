@@ -108,7 +108,7 @@ describe('Flow setup steps', () => {
 
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     expect(setup.state.phase).toBe('chat')
     expect(setup.state.open.key).toBe('channels')
@@ -138,6 +138,9 @@ describe('Flow setup steps', () => {
       setup_mode: 'flow',
     })
     await setup.finishPiece('website', { line: 'Saved' })
+    // a fresh run asks how they sell first: Step by step goes on to Channels
+    expect(setup.state.open.key).toBe('describe')
+    await setup.skipPiece('describe', 'Step by step')
     await setup.finishPiece('channels', {
       steps: { email: 'skipped' },
       queue: ['form', 'import'],
@@ -228,7 +231,7 @@ describe('Flow setup steps', () => {
   it('maps a step click to Change, back to the set-aside step, or nothing', () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     const switches = () =>
       ['website', 'leads', 'team', 'ready'].map(setup.getStepSwitch)
@@ -252,7 +255,7 @@ describe('Flow setup steps', () => {
   it('ignores a step click while a save runs', () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     setup.switchToStep('website')
     setup.state.busy = true
@@ -266,7 +269,7 @@ describe('Flow setup steps', () => {
   it('keeps a piece as it was on cancel', () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     setup.startChange('website')
     expect(setup.isDone('website')).toBe(true)
@@ -281,7 +284,7 @@ describe('Flow setup steps', () => {
   it("adds a piece's own lines to the open step", () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     setup.say('flow', 'Where do leads come from?')
     setup.say('me', 'Email and a spreadsheet')
@@ -322,7 +325,7 @@ describe('Flow setup steps', () => {
   it('redoes a finished sub-step, and goes back to the one it set aside', async () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     await setup.finishPiece('channels', {
       line: 'Leads come from Email and Website form',
@@ -364,7 +367,7 @@ describe('Flow setup steps', () => {
   it('takes a fresh server status over the cached one', async () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     status.data = { setup_mode: 'flow', setup_steps: { website: 'skipped' } }
     await nextTick()
@@ -377,13 +380,13 @@ describe('Flow setup steps', () => {
     status.data = { setup_mode: 'flow', setup_steps: {} }
     await nextTick()
     expect(setup.state.steps.website).toBe('done')
-    expect(setup.state.open.key).toBe('channels')
+    expect(setup.state.open.key).toBe('describe')
   })
 
   it("saves the piece's own status after the others", async () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     call.mockClear()
     await setup.finishPiece('channels', {
@@ -397,7 +400,7 @@ describe('Flow setup steps', () => {
   it('keeps the piece open when a status fails to save', async () => {
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     // the branch saves, then the piece's own status fails
     call.mockImplementationOnce(call.getMockImplementation())
@@ -469,8 +472,8 @@ describe('Flow setup steps', () => {
     setup.settle = vi.fn()
     await setup.finishPiece('website')
     expect(setup.settle).toHaveBeenLastCalledWith('website')
-    await setup.skipPiece('channels')
-    expect(setup.settle).toHaveBeenLastCalledWith('channels')
+    await setup.skipPiece('describe')
+    expect(setup.settle).toHaveBeenLastCalledWith('describe')
     setup.startChange('website')
     setup.cancelChange()
     expect(setup.settle).toHaveBeenCalledTimes(3)
@@ -618,7 +621,7 @@ describe('preview leads after a reload', () => {
     lists = [LEADS]
     const { setup } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     await vi.waitFor(() => expect(setup.setupPreview.leads).toHaveLength(1))
   })
@@ -837,7 +840,7 @@ describe('Ready', () => {
       expect(await finished).toBe(true)
       expect(setup.state.working).toBe(null)
       expect(setup.state.busy).toBe(false)
-      expect(setup.state.open.key).toBe('channels')
+      expect(setup.state.open.key).toBe('describe')
     } finally {
       vi.useRealTimers()
     }
@@ -856,13 +859,13 @@ describe('Back to the welcome', () => {
     const { setup, onWelcome } = start({
       setup_mode: 'flow',
       setup_flow_session: 'session-1',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     call.mockImplementationOnce(() =>
       Promise.resolve({
         setup_mode: null,
         setup_flow_session: null,
-        setup_steps: { website: 'done' },
+        setup_steps: { website: 'done', describe: 'skipped' },
       }),
     )
     await setup.backToStart()
@@ -877,7 +880,7 @@ describe('Back to the welcome', () => {
   it('stays in the chat when the server refuses', async () => {
     const { setup, onWelcome } = start({
       setup_mode: 'flow',
-      setup_steps: { website: 'done' },
+      setup_steps: { website: 'done', describe: 'skipped' },
     })
     call.mockImplementationOnce(() => Promise.reject(new Error('refused')))
     await setup.backToStart()

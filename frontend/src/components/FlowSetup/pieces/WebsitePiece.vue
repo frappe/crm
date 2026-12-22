@@ -154,6 +154,7 @@ import {
   getWebsiteDomain,
   hasFoundAnything,
   rememberSiteChannels,
+  rememberSiteFacts,
 } from '../website'
 import { useStep } from '../useStep'
 import { getSettings } from '@/stores/settings'
@@ -223,6 +224,7 @@ function showFound(url, found) {
       : __('What is your website?'),
   )
   setup.say('me', __('Yes, read it'))
+  rememberSiteFacts(setup, url, found)
   Object.assign(draft, getFoundDraft(found, savedBrand))
   draft.website ||= getWebsiteDomain(url)
   // the Website form piece offers it for embedding

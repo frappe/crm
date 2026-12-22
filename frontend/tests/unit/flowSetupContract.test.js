@@ -55,6 +55,7 @@ const { default: PieceActions } = await import(
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const FLOW_SETUP = path.join(ROOT, 'src/components/FlowSetup')
 const SERVER_STEPS = path.resolve(ROOT, '../crm/api/setup/steps.py')
+const SERVER_DRAFT = path.resolve(ROOT, '../crm/api/setup/setup_draft.py')
 
 // what get_setup_status holds once every step is set up
 const SAVED = {
@@ -88,11 +89,113 @@ const EMPTY_PREVIEW = {
 
 const STEPS = PIECES.filter((step) => step.kind !== 'end')
 
+// a stored draft part each (get_setup_draft's `parts`), with Flow's guesses
+const PARTS = {
+  brand: {
+    values: {
+      brand_name: 'Greenfield',
+      brand_logo: '/files/greenfield.png',
+      favicon: '/files/greenfield-icon.png',
+    },
+    guesses: ['brand_name', 'brand_logo'],
+    edited: false,
+  },
+  lead_channels: {
+    values: { channels: ['email', 'form'] },
+    guesses: ['channels'],
+    edited: false,
+  },
+  website_form: {
+    values: { title: 'Enquire now', fields: ['Phone', 'Organization'] },
+    guesses: ['title', 'fields'],
+    edited: false,
+  },
+  team_invites: {
+    values: { invites: [{ email: 'ravi@greenfield.in', role: 'Sales User' }] },
+    guesses: ['invites'],
+    edited: false,
+  },
+  lead_owners: {
+    values: {
+      rule: 'Round Robin',
+      users: ['ravi@greenfield.in', 'meera@greenfield.in'],
+    },
+    guesses: ['rule', 'users'],
+    edited: false,
+  },
+  deal_stages: {
+    values: {
+      stages: [
+        { label: 'Enquiry', color: 'gray' },
+        { label: 'Site visit', color: 'blue' },
+        { label: 'Quotation', color: 'orange' },
+      ],
+    },
+    guesses: ['stages'],
+    edited: false,
+  },
+  currency: {
+    values: { currency: 'INR' },
+    guesses: ['currency'],
+    edited: false,
+  },
+}
+
+// for each step that takes a draft part: one edit in its piece, and the part and key it changes
+const DRAFT_EDITS = {
+  website: {
+    edit: (draft) => (draft.name = 'Greenfield Farms'),
+    changes: ['brand', 'brand_name'],
+  },
+  channels: {
+    edit: (draft) => draft.push('import'),
+    changes: ['lead_channels', 'channels'],
+  },
+  form: {
+    edit: (draft) => draft.fields.push('City'),
+    changes: ['website_form', 'fields'],
+  },
+  team: {
+    edit: (draft) => (draft[0].role = 'Sales Manager'),
+    changes: ['team_invites', 'invites'],
+  },
+  owners: {
+    edit: (draft) => draft.turns.pop(),
+    changes: ['lead_owners', 'users'],
+  },
+  pipeline: {
+    edit: (draft) => (draft.stages[1].label = 'Demo'),
+    changes: ['deal_stages', 'stages'],
+  },
+}
+
 function readServerSteps() {
   const source = fs.readFileSync(SERVER_STEPS, 'utf8')
   return [...source.matchAll(/SetupStep\("(\w+)", "(\w+)"/g)].map(
     ([, key, kind]) => ({ key, kind }),
   )
+}
+
+/* The part names of the server's draft (`Parts` in setup_draft.py). */
+function readServerParts() {
+  const source = fs.readFileSync(SERVER_DRAFT, 'utf8')
+  const parts = source.match(/class Parts\(Strict\):\n((?:\t.*\n)+)/)[1]
+  return [...parts.matchAll(/^\t(\w+): Part\[/gm)].map(([, name]) => name)
+}
+
+/* The step's stored part, or its parts by name when it takes several. */
+function getStoredPart(step) {
+  const { part } = step.draft
+  if (!Array.isArray(part)) return structuredClone(PARTS[part])
+  return Object.fromEntries(
+    part.map((name) => [name, structuredClone(PARTS[name])]),
+  )
+}
+
+/* toPart's result by part name, whether the step takes one part or several. */
+function getSavedParts(step, pieceDraft, stored) {
+  const saved = step.draft.toPart(pieceDraft, stored)
+  return Array.isArray(step.draft.part) ? saved : { [step.draft.part]: saved }
 }
 
 /* The piece's .vue file, from the step file's import (or the list helper's). */
@@ -169,6 +272,19 @@ describe('the server and the steps', () => {
   })
 })
 
+describe('the draft parts', () => {
+  it('are declared by the steps the describe-first draft fills', () => {
+    const steps = PIECES.filter((step) => step.draft).map((step) => step.key)
+    expect(steps).toEqual(Object.keys(DRAFT_EDITS))
+  })
+
+  it('name only parts the server keeps', () => {
+    const names = PIECES.flatMap((step) => [step.draft?.part ?? []].flat())
+    expect(readServerParts()).toEqual(expect.arrayContaining(names))
+    expect(Object.keys(PARTS).sort()).toEqual([...names].sort())
+  })
+})
+
 describe.each(PIECES.map((step) => [step.key, step]))(
   'step %s',
   (key, step) => {
@@ -202,6 +318,34 @@ describe.each(PIECES.map((step) => [step.key, step]))(
       // a result line from a status that holds nothing of this step yet
       for (const saved of [SAVED, {}])
         expect(step.result(saved, {})).toBeTypeOf('string')
+    })
+
+    it('opens its draft part in its piece and saves it back as edited', () => {
+      if (!step.draft) return
+      const { toPiece, line } = step.draft
+      const stored = getStoredPart(step)
+      expect(line(stored), 'line(part)').toMatch(/\S/)
+
+      // untouched: the same values, Flow's guesses kept
+      const same = getSavedParts(step, toPiece(stored), stored)
+      for (const [name, part] of Object.entries(same))
+        expect(part).toEqual({ ...PARTS[name], edited: true })
+
+      const pieceDraft = toPiece(stored)
+      const { edit, changes } = DRAFT_EDITS[key]
+      edit(pieceDraft)
+      const saved = getSavedParts(step, pieceDraft, stored)
+      const [changed, changedKey] = changes
+      for (const [name, part] of Object.entries(saved)) {
+        expect(part.edited, `${name} edited`).toBe(true)
+        const guesses = PARTS[name].guesses.filter(
+          (guess) => name !== changed || guess !== changedKey,
+        )
+        expect(part.guesses, `${name} guesses`).toEqual(guesses)
+      }
+      expect(saved[changed].values[changedKey]).not.toEqual(
+        PARTS[changed].values[changedKey],
+      )
     })
 
     it('builds its piece on useStep, with its buttons from PieceActions', () => {

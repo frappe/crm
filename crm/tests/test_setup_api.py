@@ -112,6 +112,12 @@ class TestSampleData(IntegrationTestCase):
 		self.assertEqual(SetupProgress().steps["sample_data"], "done")
 		self.assertNotIn("sample_data", state["setup_left"])
 
+	def test_the_describe_card_is_a_step_that_is_never_left(self):
+		self.assertNotIn("describe", SetupProgress().left)
+		state = setup.set_step("describe", "skipped")
+		self.assertEqual(SetupProgress().steps["describe"], "skipped")
+		self.assertNotIn("describe", state["setup_left"])
+
 	def test_sample_users_are_not_the_team(self):
 		from crm.api.setup import overview, progress
 
