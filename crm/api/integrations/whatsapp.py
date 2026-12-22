@@ -4,7 +4,16 @@ import frappe
 from frappe import _
 
 from crm.api.integrations import ui as integrations_ui
-from crm.api.whatsapp_conversation import HOLDER_DOCTYPES, crm_conversations, holder, move, title
+from crm.api.whatsapp_conversation import (
+	HOLDER_DOCTYPES,
+	crm_conversations,
+	crm_profile_links,
+	holder,
+	move,
+	title,
+)
+
+HELD_CHATS_LIMIT = 50
 
 
 @frappe.whitelist(methods=["GET"])
@@ -47,16 +56,45 @@ def move_conversation_here(doctype: str, name: str) -> None:
 		move(profile, doctype, name)
 
 
+@frappe.whitelist(methods=["GET"])
+def get_held_chats(doctype: str, name: str) -> list[dict]:
+	"""Get the WhatsApp chats this lead or deal holds: where its replies can go.
+
+	doctype: "CRM Lead" or "CRM Deal".
+	name: the record's name.
+
+	Returns up to 50 WA Profiles as `{name, phone_number}`. A chat that moved to another record,
+	or that a number change let go, is not one of them, though its old messages still show here.
+	"""
+	if not _is_whatsapp_on(doctype, name, "read"):
+		return []
+	query, Link = crm_profile_links()
+	Profile = frappe.qb.DocType("WA Profile")
+	return (
+		query.select(Profile.name, Profile.phone_number)
+		.distinct()
+		.where(Link.link_doctype == doctype)
+		.where(Link.link_name == name)
+		.orderby(Profile.name)
+		.limit(HELD_CHATS_LIMIT)
+	).run(as_dict=True)
+
+
 def _record_number(doctype: str, name: str, ptype: str) -> str | None:
+	if not _is_whatsapp_on(doctype, name, ptype):
+		return None
+	return frappe.db.get_value(doctype, name, "mobile_no")
+
+
+def _is_whatsapp_on(doctype: str, name: str, ptype: str) -> bool:
+	"""Throw unless the user may `ptype` the lead or deal; False when WhatsApp is not installed."""
 	from crm.api.whatsapp import validate_access
 
 	validate_access()
 	if doctype not in HOLDER_DOCTYPES:
 		frappe.throw(_("Only a lead or deal holds a WhatsApp chat."))
 	frappe.has_permission(doctype, ptype, name, throw=True)
-	if not integrations_ui.is_whatsapp_installed():
-		return None
-	return frappe.db.get_value(doctype, name, "mobile_no")
+	return integrations_ui.is_whatsapp_installed()
 
 
 def _held_elsewhere(number: str, record: tuple[str, str]) -> dict[str, tuple[str, str]]:

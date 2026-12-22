@@ -170,7 +170,7 @@
           :doctype="record.doctype"
           :docname="record.name"
           :doc="doc"
-          :messages="messages"
+          :recordMessages="recordMessages"
         />
       </div>
       <InboxCalls
@@ -317,10 +317,7 @@ import { provideRecordPeople } from '@/composables/inboxPeople'
 import { useCallPillBand } from '@/composables/callPill'
 import { isPhone } from '@/composables/phone'
 import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
-import {
-  getReplyRecipient,
-  useRecordMessages,
-} from '@/composables/recordMessages'
+import { useRecordMessages } from '@/composables/recordMessages'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { focusWhatsAppMessage, whatsappEnabled } from '@/composables/whatsapp'
 import { useDocument } from '@/data/document'
@@ -418,12 +415,13 @@ useCallPillBand(
 )
 provideRecordPeople(record, doc)
 
-const messages = useRecordMessages(
+const recordMessages = useRecordMessages(
   useMessages,
   record.doctype,
   record.name,
   doc,
 )
+const { messages, recipient: whatsappRecipient } = recordMessages
 
 // the record's rows per channel; a call's note is among the notes
 const channelRows = computed(() => {
@@ -494,7 +492,7 @@ const isComposerShown = computed(
 const replyByWhatsApp = computed(
   () =>
     tab.value === 'whatsapp' &&
-    Boolean(getReplyRecipient(messages.messages, doc.value.mobile_no)) &&
+    Boolean(whatsappRecipient.value) &&
     messages.messages.length > 0 &&
     !messages.needsAccount,
 )

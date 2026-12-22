@@ -1,78 +1,211 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, reactive, ref } from 'vue'
 
-const controller = reactive({ messages: [] })
+const controller = reactive({ messages: [], loading: false })
 const useMessages = vi.fn()
+// the held chats resource: `data` is what get_held_chats answered
+const held = reactive({
+  data: null,
+  error: null,
+  loading: false,
+  reload: vi.fn(),
+})
+const createResource = vi.fn(() => held)
 vi.mock('@/composables/whatsapp', () => ({ whatsappEnabled: { value: true } }))
+vi.mock('frappe-ui', () => ({ createResource }))
 
 const recordMessages = await import('@/composables/recordMessages')
-const { getReplyRecipient, useRecordMessages } = recordMessages
+const { getRecipientName, getReplyRecipient, useRecordMessages } =
+  recordMessages
 
-const incoming = (to) => ({ direction: 'Incoming', to })
+const incoming = (to, fields) => ({ direction: 'Incoming', to, ...fields })
 const outgoing = (to) => ({ direction: 'Outgoing', to })
+const chats = (...names) => new Set(names)
 
 beforeEach(() => {
   controller.messages = []
+  controller.loading = false
+  held.data = null
+  held.loading = false
+  held.reload.mockReset()
+  createResource.mockClear()
   useMessages.mockReset().mockReturnValue(controller)
 })
 
 describe('getReplyRecipient', () => {
-  it('replies to the mobile number when the record has one', () => {
+  it('replies into the chat of the latest message the record holds', () => {
     const messages = [incoming('PROFILE-A'), incoming('PROFILE-B')]
-    expect(getReplyRecipient(messages, '+919812345678')).toBe('+919812345678')
+    expect(getReplyRecipient(messages, '+91981', chats('A', 'PROFILE-B'))).toBe(
+      'PROFILE-B',
+    )
   })
 
-  it('replies to whoever wrote last when the record has no mobile number', () => {
-    const messages = [incoming('PROFILE-A'), incoming('PROFILE-B')]
-    expect(getReplyRecipient(messages, '')).toBe('PROFILE-B')
+  it("counts the record's own sends: the conversation going on now", () => {
+    const messages = [incoming('PROFILE-B'), outgoing('PROFILE-A')]
+    const held = chats('PROFILE-A', 'PROFILE-B')
+    expect(getReplyRecipient(messages, '', held)).toBe('PROFILE-A')
   })
 
-  it("skips the record's own sends to find the writer", () => {
-    const messages = [incoming('PROFILE-A'), outgoing('PROFILE-B')]
-    expect(getReplyRecipient(messages, '')).toBe('PROFILE-A')
+  it('skips a chat that moved to another record or was let go', () => {
+    const messages = [incoming('PROFILE-A'), incoming('MOVED')]
+    expect(getReplyRecipient(messages, '+91981', chats('PROFILE-A'))).toBe(
+      'PROFILE-A',
+    )
+    expect(getReplyRecipient([incoming('MOVED')], '+91981', chats())).toBe(
+      '+91981',
+    )
+    expect(getReplyRecipient([incoming('MOVED')], '', chats())).toBe('')
   })
 
-  it('takes the mobile number when no one wrote', () => {
-    expect(getReplyRecipient([outgoing('PROFILE-A')], '+91981')).toBe('+91981')
-    expect(getReplyRecipient([], undefined)).toBe('')
+  it('skips reactions', () => {
+    const messages = [
+      incoming('PROFILE-A'),
+      incoming('PROFILE-B', { reaction: '👍' }),
+    ]
+    const held = chats('PROFILE-A', 'PROFILE-B')
+    expect(getReplyRecipient(messages, '', held)).toBe('PROFILE-A')
+  })
+
+  it('takes the mobile number when no held chat has a message', () => {
+    expect(getReplyRecipient([], '+91981', chats())).toBe('+91981')
+    expect(getReplyRecipient([], undefined, chats())).toBe('')
+  })
+})
+
+describe('getRecipientName', () => {
+  const people = { find: () => null }
+
+  it('names the writer of the recipient chat', () => {
+    const messages = [
+      incoming('PROFILE-A', { sender_name: 'Asha' }),
+      incoming('PROFILE-B', { sender_name: 'Priya' }),
+    ]
+    expect(getRecipientName(messages, 'PROFILE-A', people, 'Lead')).toBe('Asha')
+  })
+
+  it('names the record when no one wrote in that chat', () => {
+    expect(
+      getRecipientName([outgoing('PROFILE-A')], 'PROFILE-A', people, 'Lead'),
+    ).toBe('Lead')
+    expect(getRecipientName([], '+91981', people, 'Lead')).toBe('Lead')
   })
 })
 
 describe('useRecordMessages', () => {
+  let scope
+  afterEach(() => scope.stop())
+
   function start(doctype, doc) {
-    effectScope().run(() =>
+    scope = effectScope()
+    const result = scope.run(() =>
       useRecordMessages(useMessages, doctype, 'REC-1', doc),
     )
-    return useMessages.mock.calls[0][0]
+    return { options: useMessages.mock.calls[0][0], ...result }
   }
 
   it("reads a deal's messages and those of its lead", () => {
-    const options = start('CRM Deal', ref({ lead: 'LEAD-1' }))
+    const { options } = start('CRM Deal', ref({ lead: 'LEAD-1' }))
     expect(options.references.value).toEqual([
       ['CRM Deal', 'REC-1'],
       ['CRM Lead', 'LEAD-1'],
     ])
   })
 
-  it('keeps to the mobile number when someone else wrote', async () => {
-    const options = start('CRM Lead', ref({ mobile_no: '+919812345678' }))
-    expect(options.references.value).toEqual([['CRM Lead', 'REC-1']])
+  it('asks which chats the record holds', () => {
+    start('CRM Lead', ref({}))
+    expect(createResource.mock.calls[0][0]).toMatchObject({
+      url: 'crm.api.integrations.whatsapp.get_held_chats',
+      method: 'GET',
+    })
+    expect(createResource.mock.calls[0][0].makeParams()).toEqual({
+      doctype: 'CRM Lead',
+      name: 'REC-1',
+    })
+    expect(held.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('replies to another writer whose chat the record holds', async () => {
+    const { options, recipient } = start(
+      'CRM Deal',
+      ref({ name: 'REC-1', mobile_no: '+919812345678' }),
+    )
     expect(options.to()).toBe('+919812345678')
 
-    controller.messages = [incoming('PROFILE-A')]
+    held.data = [{ name: 'PROFILE-2', phone_number: '+919800000002' }]
+    controller.messages = [incoming('PROFILE-2')]
+    await nextTick()
+
+    expect(options.to()).toBe('PROFILE-2')
+    expect(recipient.value).toBe('PROFILE-2')
+  })
+
+  it("keeps to the mobile number when the writer's chat is elsewhere", async () => {
+    const { options } = start(
+      'CRM Lead',
+      ref({ name: 'REC-1', mobile_no: '+919812345678' }),
+    )
+    held.data = []
+    controller.messages = [incoming('MOVED')]
     await nextTick()
 
     expect(options.to()).toBe('+919812345678')
   })
 
-  it('has a recipient without a mobile number once someone wrote', async () => {
-    const options = start('CRM Lead', ref({}))
-    expect(options.to()).toBe('')
-
-    controller.messages = [incoming('PROFILE-A')]
+  it('has no recipient without a number or a held chat', async () => {
+    const { options } = start('CRM Lead', ref({ name: 'REC-1' }))
+    held.data = []
+    controller.messages = [incoming('MOVED')]
     await nextTick()
 
-    expect(options.to()).toBe('PROFILE-A')
+    expect(options.to()).toBe('')
+  })
+
+  it('asks again when the latest message is in a chat it does not know', async () => {
+    start('CRM Lead', ref({ name: 'REC-1' }))
+    held.data = [{ name: 'PROFILE-A' }]
+    controller.messages = [incoming('PROFILE-A')]
+    await nextTick()
+    expect(held.reload).toHaveBeenCalledTimes(1)
+
+    controller.messages = [incoming('PROFILE-A'), incoming('NEW')]
+    await nextTick()
+    expect(held.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again once a loaded record is saved, not on its first load', async () => {
+    const doc = ref(null)
+    start('CRM Lead', doc)
+    doc.value = { name: 'REC-1', modified: '1', mobile_no: '+91981' }
+    await nextTick()
+    // an unsaved edit of the number is not asked about: the server still holds the old chats
+    doc.value = { name: 'REC-1', modified: '1', mobile_no: '+91982' }
+    await nextTick()
+    expect(held.reload).toHaveBeenCalledTimes(1)
+
+    doc.value = { name: 'REC-1', modified: '2', mobile_no: '+91982' }
+    await nextTick()
+    expect(held.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs a refresh asked mid-load after that load', async () => {
+    const doc = ref({ name: 'REC-1', modified: '1' })
+    start('CRM Lead', doc)
+    held.loading = true
+    doc.value = { name: 'REC-1', modified: '2' }
+    await nextTick()
+    expect(held.reload).toHaveBeenCalledTimes(1)
+
+    held.loading = false
+    await nextTick()
+    expect(held.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('knows the recipient once the held chats answered', async () => {
+    const { isRecipientKnown } = start('CRM Lead', ref({ name: 'REC-1' }))
+    expect(isRecipientKnown.value).toBe(false)
+    held.data = []
+    await nextTick()
+    expect(isRecipientKnown.value).toBe(true)
   })
 })
 
