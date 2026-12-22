@@ -172,7 +172,8 @@ const matches = shallowRef(null)
 watch(open, (isOpen) => {
   matches.value =
     isOpen && rows.value.length === 1 ? usePossibleMatches(rows.value[0]) : null
-  if (matches.value && !matches.value.data) matches.value.fetch()
+  if (matches.value && !matches.value.data && !matches.value.loading)
+    matches.value.fetch()
 })
 const suggested = computed(() =>
   getSuggestedOptions(matches.value?.data || []).map((option) => ({

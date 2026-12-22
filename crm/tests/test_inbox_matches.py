@@ -108,6 +108,18 @@ class TestPossibleMatches(UnmatchedTestCase):
 			self.found(self.email_row(sender="zq@quillmail.example", name="zq@quillmail.example")), []
 		)
 
+	def test_similar_name_is_the_record_name_not_its_other_text(self):
+		make_lead(organization="Zephyra Quill Works")
+		make_lead(email="zephyra.quill@elsewhere.example")
+		self.assertEqual(self.found(self.email_row(sender="zq.name@gmail.com")), [])
+
+	def test_a_name_too_common_for_the_index_is_no_signal(self):
+		make_lead(first_name="Zephyra", last_name="Quill")
+		make_lead(first_name="Zephyra", last_name="Quill")
+		item = self.email_row(sender="zq.name@gmail.com")
+		with patch("crm.api.inbox.unmatched.matches.MAX_INDEX_MATCHES", 1):
+			self.assertEqual(self.found(item), [])
+
 	def test_strongest_reason_first_then_newest(self):
 		item = self.email_row()
 		by_email = make_lead(email=SENDER)

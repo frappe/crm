@@ -8,16 +8,18 @@ from crm.api.inbox.unmatched.link import get_own_rows
 from crm.api.inbox.unmatched.senders import equals_ignoring_case, is_email_sender
 from crm.domain_enrichment.crawler import registrable_domain
 from crm.integrations.phone_lookup import get_contacts_with_digits, get_leads_with_digits
-from crm.record_search import RECORD_SEARCHES, can_serve
+from crm.record_search import RECORD_SEARCHES, can_serve, fold
 from crm.utils import FREE_EMAIL_DOMAINS, normalize_phone, phone_search_digits
 
 # strongest first: a record found by several keeps the first
 REASONS = ("email", "phone", "domain", "name")
 MAX_LIMIT = 10
-# a contact or organization with more deals than this is not a useful hint
+# bounds the deals one signal brings through contacts or organizations
 MAX_DEALS = 1000
 # past this many record index matches a domain or name is too common to say anything
 MAX_INDEX_MATCHES = 1000
+# the write check loads each record: stop when the best readable ones are not writable
+MAX_WRITE_CHECKS = 50
 # as the Inbox titles records: a deal with no organization goes by its person
 TITLE_FIELDS = {"CRM Lead": ["lead_name"], "CRM Deal": ["organization", "lead_name"]}
 
@@ -57,11 +59,8 @@ class SenderMatches:
 		return self.find_by_name() if self.has_real_name else []
 
 	def find_by_email(self) -> list[tuple]:
-		hits = [
-			(doctype, name, self.sender)
-			for doctype in ("CRM Lead", "CRM Deal")
-			for name in get_names_with_email(doctype, self.sender)
-		]
+		# a deal's email is its primary contact's, so the contacts find those deals
+		hits = [("CRM Lead", name, self.sender) for name in get_leads_with_email(self.sender)]
 		contacts = get_contacts_with_email(self.sender)
 		return hits + [
 			(doctype, name, self.sender) for doctype, name, _contact in get_contact_deals(contacts)
@@ -72,7 +71,7 @@ class SenderMatches:
 		if not digits:
 			return []
 		hits = []
-		for lead in get_leads_with_digits(digits, open_only=False):
+		for lead in get_leads_with_digits(digits, open_only=False, limit=MAX_INDEX_MATCHES):
 			number = next(
 				(n for n in (lead.mobile_no, lead.phone) if normalize_phone(n) == self.sender), None
 			)
@@ -98,11 +97,18 @@ class SenderMatches:
 		return hits + [("CRM Deal", name, domain) for name in get_organization_deals(domain)]
 
 	def find_by_name(self) -> list[tuple]:
-		leads = get_field_values("CRM Lead", get_candidates("CRM Lead", self.sender_name), "lead_name")
-		contacts = dict(get_field_values("Contact", get_candidates("Contact", self.sender_name), "full_name"))
+		leads = self.get_named("CRM Lead", "lead_name")
+		contacts = dict(self.get_named("Contact", "full_name"))
 		deals = get_contact_deals(list(contacts))
-		hits = [("CRM Lead", name, lead_name or self.sender_name) for name, lead_name in leads]
-		return hits + [(d, name, contacts[contact] or self.sender_name) for d, name, contact in deals]
+		hits = [("CRM Lead", name, lead_name) for name, lead_name in leads]
+		return hits + [(d, name, contacts[contact]) for d, name, contact in deals]
+
+	def get_named(self, doctype: str, field: str) -> list[tuple]:
+		"""Index candidates whose name holds the sender's: the index also holds their email,
+		organization and number."""
+		names = get_field_values(doctype, get_candidates(doctype, self.sender_name), field)
+		sender_name = fold(self.sender_name)
+		return [(name, value) for name, value in names if value and sender_name in fold(value)]
 
 	@property
 	def has_real_name(self) -> bool:
@@ -133,7 +139,7 @@ def get_writable_rows(found: dict, limit: int) -> list[dict]:
 	rows.sort(key=lambda row: row["modified"], reverse=True)
 	rows.sort(key=lambda row: REASONS.index(row["reason"]))
 	writable = []
-	for row in rows:
+	for row in rows[:MAX_WRITE_CHECKS]:
 		if len(writable) == limit:
 			break
 		if frappe.has_permission(row["doctype"], "write", row["name"]):
@@ -161,12 +167,12 @@ def get_readable_rows(doctype: str, names: list[str], title_fields: list[str], f
 	]
 
 
-def get_names_with_email(doctype: str, address: str) -> list[str]:
-	table = frappe.qb.DocType(doctype)
+def get_leads_with_email(address: str) -> list[str]:
+	lead = frappe.qb.DocType("CRM Lead")
 	return (
-		frappe.qb.from_(table)
-		.select(table.name)
-		.where(equals_ignoring_case(table.email, address))
+		frappe.qb.from_(lead)
+		.select(lead.name)
+		.where(equals_ignoring_case(lead.email, address))
 		.run(pluck=True)
 	)
 
@@ -227,7 +233,11 @@ def get_organization_deals(domain: str) -> list[str]:
 	if not organizations:
 		return []
 	return frappe.get_all(
-		"CRM Deal", filters={"organization": ("in", organizations)}, pluck="name", limit=MAX_DEALS
+		"CRM Deal",
+		filters={"organization": ("in", organizations)},
+		pluck="name",
+		order_by="modified desc",
+		limit=MAX_DEALS,
 	)
 
 
@@ -239,7 +249,10 @@ def get_candidates(doctype: str, text: str) -> list[str]:
 	try:
 		return RECORD_SEARCHES[doctype]().get_candidates(text, MAX_INDEX_MATCHES) or []
 	except (sqlite3.Error, SQLiteSearchIndexMissingError):
-		frappe.log_error(title=f"CRM record search failed for {doctype}")
+		# once per request: one pane open asks the index up to six times
+		if not frappe.flags.crm_possible_matches_index_failed:
+			frappe.flags.crm_possible_matches_index_failed = True
+			frappe.log_error(title=f"CRM record search failed for {doctype}")
 		return []
 
 

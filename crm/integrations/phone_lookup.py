@@ -137,8 +137,9 @@ def get_contacts_with_digits(digits: str) -> list:
 	return by_row + by_mobile
 
 
-def get_leads_with_digits(digits: str, open_only: bool = True) -> list:
-	"""Leads whose mobile or phone contains the digits; with `open_only`, not converted ones."""
+def get_leads_with_digits(digits: str, open_only: bool = True, limit: int | None = None) -> list:
+	"""Leads whose mobile or phone contains the digits, newest first; with `open_only`, not
+	converted ones."""
 	Lead = frappe.qb.DocType("CRM Lead")
 	pattern = f"%{digits}%"
 	query = (
@@ -149,4 +150,6 @@ def get_leads_with_digits(digits: str, open_only: bool = True) -> list:
 	)
 	if open_only:
 		query = query.where(Lead.converted == 0)
+	if limit:
+		query = query.limit(limit)
 	return query.run(as_dict=True)
