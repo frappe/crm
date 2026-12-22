@@ -1,3 +1,5 @@
+import { mergePanelSections } from '@/utils/pageExtensions'
+
 /**
  * The side panel's field sections (the Side Panel layout's) move, hide and
  * stay at the top as one block, the panel section named FIELDS_BLOCK. The
@@ -39,6 +41,26 @@ export function applyFieldsBlock(items = [], order = [], fieldNames = []) {
 }
 
 /**
+ * Field sections `sections` with a record's script panel section items
+ * applied as the record page's side panel applies them (applyFieldsBlock,
+ * then mergePanelSections), for a panel that has its own layout: the
+ * scripts show, hide or collapse its sections. The record page's Fields
+ * block item (its Arrange page) and items for other sections are left out;
+ * an item that draws its own section (a component, a linked list, a
+ * render) only shows or hides the layout's.
+ */
+export function applyScriptToFieldSections(sections = [], items = []) {
+  const names = sections.map((section) => section.name)
+  const ownItems = (items || []).filter((item) => item?.name !== FIELDS_BLOCK)
+  const fieldItems = applyFieldsBlock(ownItems, [], names)
+    .items.filter((item) => names.includes(item?.name))
+    .map((item) =>
+      item.component || item.linkedList ? getShowKeys(item) : item,
+    )
+  return mergePanelSections(sections, fieldItems)
+}
+
+/**
  * `order` with the block in place: its field sections, in layout order,
  * where FIELDS_BLOCK or the first field section is named; the other field
  * section names go. An order that names neither leaves the sections where
@@ -76,4 +98,12 @@ function withoutLayoutKeys(item) {
   if (typeof kept.condition === 'boolean') delete kept.condition
   delete kept.sticky
   return kept
+}
+
+// whether an item that draws its own section shows: the layout draws it instead
+function getShowKeys({ name, condition, shown }) {
+  const keys = { name }
+  if (condition !== undefined) keys.condition = condition
+  if (shown !== undefined) keys.shown = shown
+  return keys
 }

@@ -1,4 +1,8 @@
-import { applyFieldsBlock, getBlockOrder } from '@/utils/fieldsBlock'
+import {
+  applyFieldsBlock,
+  applyScriptToFieldSections,
+  getBlockOrder,
+} from '@/utils/fieldsBlock'
 import { mergePanelSections, orderByName } from '@/utils/pageExtensions'
 
 const FIELDS = ['details', 'organization', 'contacts_section']
@@ -117,5 +121,79 @@ describe('applyFieldsBlock', () => {
       'people',
     ])
     expect(merged.every((section) => section.isShown !== false)).toBe(true)
+  })
+})
+
+describe('applyScriptToFieldSections', () => {
+  const layout = () => [
+    { name: 'details', columns: [] },
+    { name: 'lost_reason_section', columns: [] },
+    { name: 'organization', columns: [], opened: true },
+  ]
+  const names = (sections) => sections.map((section) => section.name)
+
+  it("drops a section whose `shown` is false, as record.js's Lost Reason", () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'lost_reason_section', shown: false },
+    ])
+    expect(names(sections)).toEqual(['details', 'organization'])
+  })
+
+  it('keeps it once `shown` is true', () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'lost_reason_section', shown: true },
+    ])
+    expect(names(sections)).toEqual(layout().map((section) => section.name))
+  })
+
+  it("leaves out the record page's Fields block", () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'fields', condition: false, sticky: true },
+    ])
+    expect(sections).toEqual(layout())
+  })
+
+  it("ignores a single section's own hide, as the record page does", () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'details', condition: false },
+    ])
+    expect(names(sections)).toEqual(names(layout()))
+  })
+
+  it('hides a section by a condition that is not met', () => {
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'details', condition: () => false },
+    ])
+    expect(names(sections)).toEqual(['lost_reason_section', 'organization'])
+  })
+
+  it('collapses a section a script collapses', () => {
+    const [, , organization] = applyScriptToFieldSections(layout(), [
+      { name: 'organization', collapsed: true },
+    ])
+    expect(organization.opened).toBe(false)
+  })
+
+  it("leaves out the scripts' other sections and draws the layout's in place of theirs", () => {
+    const Panel = { name: 'Panel' }
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'next_step', component: Panel },
+      { name: 'organization', component: Panel },
+      { name: 'details', linkedList: { doctype: 'CRM Task', fieldname: 'x' } },
+      { name: 'connections', condition: false },
+    ])
+    expect(sections).toEqual(layout())
+  })
+
+  it('hides a section whose own-drawing item hides it', () => {
+    const Panel = { name: 'Panel' }
+    const sections = applyScriptToFieldSections(layout(), [
+      { name: 'organization', component: Panel, condition: () => false },
+    ])
+    expect(names(sections)).toEqual(['details', 'lost_reason_section'])
+  })
+
+  it('leaves the sections as they are with no script items', () => {
+    expect(applyScriptToFieldSections(layout(), undefined)).toEqual(layout())
   })
 })

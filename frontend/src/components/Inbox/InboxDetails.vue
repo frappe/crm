@@ -1,6 +1,9 @@
 <!-- The Inbox details panel's sections, as the record side panel draws them (RecordPanelSections), top to bottom: the SLA rows, the deal's Contacts or the lead's person, the Inbox Panel layout's field sections (which save on change), the record's open Tasks, and a deal's other open deals at its organization. The desktop panel and the phone's Details sheet both draw it. -->
 <template>
-  <div v-if="!sections.data" class="flex flex-col gap-3 px-4 py-3">
+  <div
+    v-if="!sections.data || !areScriptsReady"
+    class="flex flex-col gap-3 px-4 py-3"
+  >
     <Skeleton v-for="i in 5" :key="i" class="h-6 w-full rounded" />
   </div>
   <RecordPanelSections
@@ -31,6 +34,7 @@ import {
   openInboxPanelCustomize,
   useCanEditInboxFields,
 } from '@/composables/inboxDetails'
+import { useScriptsReady } from '@/composables/useScriptsReady'
 import { useDocument } from '@/data/document'
 import { useLinkTitles } from '@/data/linkTitles'
 import { hasCreatePermission } from '@/data/permission'
@@ -39,7 +43,8 @@ import {
   isRecordTimelineLoaded,
   openActivityForm,
 } from '@/data/recordActivities'
-import { statusesStore } from '@/stores/statuses'
+import { applyScriptToFieldSections } from '@/utils/fieldsBlock'
+import { isFieldSection } from '@/utils/pageExtensions'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { formatTaskDue, isTaskOverdue } from '@/utils/task'
 import { Skeleton } from 'frappe-ui'
@@ -53,7 +58,12 @@ const props = defineProps({
 
 const router = useRouter()
 const isDeal = props.record.doctype === 'CRM Deal'
-const { document } = useDocument(props.record.doctype, props.record.name)
+const { document, hasNoScripts } = useDocument(
+  props.record.doctype,
+  props.record.name,
+)
+// the scripts may hide field sections, so they draw once the scripts ran, as on the record page
+const areScriptsReady = useScriptsReady(document, hasNoScripts)
 const doc = computed(() => document.doc || {})
 const linkTitles = useLinkTitles(props.record.doctype, props.record.name)
 
@@ -111,7 +121,7 @@ const panelSections = computed(() =>
           rows: true,
           component: markRaw(InboxLeadPerson),
         },
-    ...(sections.data || []).filter(isFieldSectionShown),
+    ...fieldSections.value,
     tasksSection.value,
     isDeal &&
       doc.value.organization && {
@@ -128,18 +138,15 @@ const panelSections = computed(() =>
   ].filter(Boolean),
 )
 
-// the layout's field sections; Lost Reason only on a lost record, as the
-// record page's script shows it (salesRecord.js)
-const { getLeadStatus, getDealStatus } = statusesStore()
-function isFieldSectionShown(section) {
-  if (!section.columns) return false
-  if (section.name !== 'lost_reason_section') return true
-  if (!doc.value.status) return false
-  const status = isDeal
-    ? getDealStatus(doc.value.status)
-    : getLeadStatus(doc.value.status)
-  return status?.type === 'Lost'
-}
+// the layout's field sections with the record's scripts' panel sections
+// applied, as the record page's side panel applies them: record.js shows
+// Lost Reason only on a lost record, a site script may hide or collapse them
+const fieldSections = computed(() =>
+  applyScriptToFieldSections(
+    (sections.data || []).filter(isFieldSection),
+    document.panelSections,
+  ),
+)
 
 // the record's open tasks, the soonest due first, from the pane's timeline
 const CLOSED_TASKS = ['Done', 'Canceled']
