@@ -9,10 +9,12 @@ frappe.ui.form.on('Quotation', {
 				? `<a href="${window.location.origin}/crm/deals/${encodeURIComponent(value)}" target="_blank" rel="noopener">${frappe.utils.escape_html(value)}</a>`
 				: value
 		field.refresh()
+		restore_deal_contact(frm)
 	},
 	onload(frm) {
 		const crm_deal = frm.doc.crm_deal || frappe.route_options?.crm_deal
 		if (!crm_deal) return
+		if (frm.is_new()) frm.crm_deal_contact = frm.doc.contact_person
 		if ((frm.doc.items || []).some((i) => i.item_code)) return
 
 		frappe.call({
@@ -39,3 +41,11 @@ frappe.ui.form.on('Quotation', {
 		})
 	},
 });
+
+// ERPNext's party details clear the contact sent from the deal, as it only fills a primary contact
+function restore_deal_contact(frm) {
+	const contact = frm.crm_deal_contact
+	if (!contact || !frm.is_new() || frm.doc.contact_person) return
+	frm.crm_deal_contact = null
+	frm.set_value('contact_person', contact)
+}
