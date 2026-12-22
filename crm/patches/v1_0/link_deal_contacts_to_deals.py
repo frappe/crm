@@ -13,9 +13,35 @@ def execute():
 	timestamp = now()
 	rows = []
 	for contact, deal in pairs:
-		rows.append((frappe.generate_hash(), contact, "Contact", "links", next_idx[contact], "CRM Deal", deal, timestamp, timestamp, "Administrator", "Administrator"))
+		rows.append(
+			(
+				frappe.generate_hash(),
+				contact,
+				"Contact",
+				"links",
+				next_idx[contact],
+				"CRM Deal",
+				deal,
+				timestamp,
+				timestamp,
+				"Administrator",
+				"Administrator",
+			)
+		)
 		next_idx[contact] += 1
-	fields = ["name", "parent", "parenttype", "parentfield", "idx", "link_doctype", "link_name", "creation", "modified", "owner", "modified_by"]
+	fields = [
+		"name",
+		"parent",
+		"parenttype",
+		"parentfield",
+		"idx",
+		"link_doctype",
+		"link_name",
+		"creation",
+		"modified",
+		"owner",
+		"modified_by",
+	]
 	frappe.db.bulk_insert("Dynamic Link", fields, rows)
 
 
