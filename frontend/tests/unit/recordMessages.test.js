@@ -12,11 +12,22 @@ const held = reactive({
 })
 const createResource = vi.fn(() => held)
 vi.mock('@/composables/whatsapp', () => ({ whatsappEnabled: { value: true } }))
-vi.mock('frappe-ui', () => ({ createResource }))
+// creation stamps are naive and in the browser's zone here, as dayjsLocal reads them on a site in that zone
+vi.mock('frappe-ui', async () => {
+  const { default: dayjs } = await import('dayjs')
+  return { createResource, dayjsLocal: (value) => dayjs(value) }
+})
 
 const recordMessages = await import('@/composables/recordMessages')
-const { getRecipientName, getReplyRecipient, useRecordMessages } =
-  recordMessages
+const {
+  findChatRow,
+  getChatName,
+  getChatRows,
+  getChatWindow,
+  getRecipientName,
+  getReplyRecipient,
+  useRecordMessages,
+} = recordMessages
 
 const incoming = (to, fields) => ({ direction: 'Incoming', to, ...fields })
 const outgoing = (to) => ({ direction: 'Outgoing', to })
@@ -281,5 +292,236 @@ describe('getWriterAvatar', () => {
       label: '',
       image: undefined,
     })
+  })
+})
+
+describe('getChatRows', () => {
+  const priya = { name: 'PRIYA', phone_number: '+919820012345' }
+  const rahul = { name: 'RAHUL', phone_number: '+919930044551' }
+
+  it('has no rows with fewer than two held chats: the composer has no picker', () => {
+    expect(getChatRows([incoming('PRIYA')], [priya], '+91981')).toEqual([])
+    expect(getChatRows([], [], '+91981')).toEqual([])
+  })
+
+  it('lists the held chats newest first, the default on top', () => {
+    const messages = [
+      incoming('RAHUL', { creation: '2026-12-22 09:00:00' }),
+      incoming('PRIYA', { creation: '2026-12-22 10:00:00' }),
+      outgoing('RAHUL'),
+      incoming('PRIYA', { reaction: '👍' }),
+    ]
+    const rows = getChatRows(messages, [priya, rahul], '+91 98200 12345')
+    expect(rows.map((row) => row.to)).toEqual(['RAHUL', 'PRIYA'])
+    expect(rows[0].to).toBe(
+      getReplyRecipient(messages, '', chats('PRIYA', 'RAHUL')),
+    )
+    expect(rows[0].lastIncoming.creation).toBe('2026-12-22 09:00:00')
+    expect(rows[1].phone).toBe('+919820012345')
+  })
+
+  it('keeps chats without messages last, in the order the server gave', () => {
+    const third = { name: 'THIRD', phone_number: '+919800000003' }
+    const rows = getChatRows([incoming('THIRD')], [priya, rahul, third], '')
+    expect(rows.map((row) => row.to)).toEqual(['THIRD', 'PRIYA', 'RAHUL'])
+    expect(rows[1].lastIncoming).toBeNull()
+  })
+
+  it("adds the record's mobile number when it is none of the chats", () => {
+    const rows = getChatRows([], [priya, rahul], '98111 22233')
+    expect(rows.at(-1)).toEqual({
+      to: '98111 22233',
+      phone: '98111 22233',
+      lastIncoming: null,
+      isMobile: true,
+    })
+  })
+
+  it('leaves the mobile number out when a chat has it, with or without the country code', () => {
+    expect(getChatRows([], [priya, rahul], '98200 12345')).toHaveLength(2)
+    expect(getChatRows([], [priya, rahul], '')).toHaveLength(2)
+  })
+})
+
+describe('findChatRow', () => {
+  const rows = [
+    { to: 'PRIYA', phone: '+919820012345' },
+    { to: '9811122233', phone: '9811122233', isMobile: true },
+  ]
+
+  it('finds the row by chat, else by number', () => {
+    expect(findChatRow(rows, 'PRIYA')).toBe(rows[0])
+    expect(findChatRow(rows, '9811122233')).toBe(rows[1])
+    expect(findChatRow(rows, '+91 98200 12345')).toBe(rows[0])
+    expect(findChatRow(rows, 'OTHER')).toBeNull()
+    expect(findChatRow([], '')).toBeNull()
+  })
+})
+
+describe('getChatName', () => {
+  const ravi = { full_name: 'Ravi Kulkarni' }
+  const people = {
+    find: ({ phone }) => (phone?.endsWith('44551') ? ravi : null),
+  }
+
+  it('names the writer, else the record person with the number, else the number', () => {
+    const lastIncoming = incoming('P', { sender_name: 'Priya' })
+    expect(getChatName({ lastIncoming, phone: '+91981' }, people)).toBe('Priya')
+    expect(getChatName({ phone: '+919930044551' }, people)).toBe(
+      'Ravi Kulkarni',
+    )
+    expect(getChatName({ phone: '+919820012345' }, people)).toBe(
+      '+91 98200 12345',
+    )
+  })
+})
+
+describe('getChatWindow', () => {
+  const at = (stamp) => new Date(stamp).valueOf()
+
+  it('is open for 24 hours after the last incoming message, then closed', () => {
+    const lastIncoming = incoming('P', { creation: '2026-12-22 10:00:00' })
+    const open = getChatWindow(lastIncoming, at('2026-12-23T09:59:00'))
+    expect(open.status).toBe('open')
+    expect(open.expiresAt.valueOf()).toBe(at('2026-12-23T10:00:00'))
+    expect(getChatWindow(lastIncoming, at('2026-12-23T10:00:01')).status).toBe(
+      'closed',
+    )
+  })
+
+  it('is unopened when the person never wrote', () => {
+    expect(getChatWindow(null, Date.now())).toEqual({
+      status: 'unopened',
+      expiresAt: null,
+    })
+  })
+})
+
+describe('useRecordMessages To line', () => {
+  let scope
+  afterEach(() => {
+    scope.stop()
+    vi.useRealTimers()
+  })
+
+  const priya = { name: 'PRIYA', phone_number: '+919820012345' }
+  const rahul = { name: 'RAHUL', phone_number: '+919930044551' }
+
+  function start(doc = { name: 'REC-1', mobile_no: '+919820012345' }) {
+    scope = effectScope()
+    controller.setReplyTo = vi.fn()
+    const result = scope.run(() =>
+      useRecordMessages(useMessages, 'CRM Deal', 'REC-1', ref(doc)),
+    )
+    return { options: useMessages.mock.calls[0][0], ...result }
+  }
+
+  async function hold(messages) {
+    held.data = [priya, rahul]
+    controller.messages = messages
+    await nextTick()
+  }
+
+  it('keeps the pick when someone else writes', async () => {
+    const { options, chatRows, pickChat } = start()
+    await hold([incoming('PRIYA'), incoming('RAHUL')])
+    expect(chatRows.value.map((row) => row.to)).toEqual(['RAHUL', 'PRIYA'])
+    expect(options.to()).toBe('RAHUL')
+
+    pickChat('PRIYA')
+    controller.messages = [...controller.messages, incoming('RAHUL')]
+    await nextTick()
+    expect(options.to()).toBe('PRIYA')
+  })
+
+  it("sends to the record's mobile number when picked", async () => {
+    const { options, chatRows, pickChat } = start({
+      name: 'REC-1',
+      mobile_no: '+919811122233',
+    })
+    await hold([incoming('PRIYA'), incoming('RAHUL')])
+    expect(chatRows.value.at(-1).isMobile).toBe(true)
+    pickChat('+919811122233')
+    expect(options.to()).toBe('+919811122233')
+  })
+
+  it('ignores a pick once the record holds fewer than two chats', async () => {
+    const { options, pickChat } = start()
+    await hold([incoming('PRIYA'), incoming('RAHUL')])
+    pickChat('PRIYA')
+    held.data = [rahul]
+    await nextTick()
+    expect(options.to()).toBe('RAHUL')
+  })
+
+  it("replying to a bubble sends to that bubble's chat", async () => {
+    const { options, replyTo } = start()
+    await hold([incoming('PRIYA'), incoming('RAHUL'), incoming('MOVED')])
+    const message = controller.messages[0]
+    replyTo(message)
+    expect(controller.setReplyTo).toHaveBeenCalledWith(message)
+    expect(options.to()).toBe('PRIYA')
+
+    // a chat the record no longer holds is quoted but not picked
+    replyTo(controller.messages[2])
+    expect(options.to()).toBe('PRIYA')
+  })
+
+  it("follows the chosen person's own window and closes it on time", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-22T12:00:00'))
+    const { chatWindow, pickChat } = start()
+    await hold([
+      incoming('PRIYA', { creation: '2026-12-20 10:00:00' }),
+      incoming('RAHUL', { creation: '2026-12-22 11:00:00' }),
+    ])
+    expect(chatWindow.value.status).toBe('open')
+
+    pickChat('PRIYA')
+    await nextTick()
+    expect(chatWindow.value.status).toBe('closed')
+
+    pickChat('RAHUL')
+    await nextTick()
+    vi.advanceTimersByTime(23 * 3600 * 1000)
+    await nextTick()
+    expect(chatWindow.value.status).toBe('closed')
+  })
+
+  it('reads the clock afresh for a pick made later', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-22T12:00:00'))
+    const { chatWindow, pickChat } = start()
+    await hold([
+      incoming('PRIYA', { creation: '2026-12-21 12:30:00' }),
+      incoming('RAHUL', { creation: '2026-12-22 11:00:00' }),
+    ])
+    // an hour on, Priya's window has closed though no timer watched it
+    vi.setSystemTime(new Date('2026-12-22T13:00:00'))
+    pickChat('PRIYA')
+    await nextTick()
+    expect(chatWindow.value.status).toBe('closed')
+  })
+
+  it('keeps no pick from a reply while the record holds one chat', async () => {
+    const { options, replyTo } = start()
+    held.data = [priya]
+    controller.messages = [incoming('PRIYA')]
+    await nextTick()
+    replyTo(controller.messages[0])
+
+    // a second chat arrives: the newest chat leads, not the old reply
+    held.data = [priya, rahul]
+    controller.messages = [...controller.messages, incoming('RAHUL')]
+    await nextTick()
+    expect(options.to()).toBe('RAHUL')
+  })
+
+  it('has no window of its own without the To line', async () => {
+    const { chatWindow } = start()
+    held.data = [priya]
+    controller.messages = [incoming('PRIYA')]
+    await nextTick()
+    expect(chatWindow.value).toBeNull()
   })
 })

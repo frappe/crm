@@ -1,7 +1,7 @@
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import LucideInbox from '~icons/lucide/inbox'
 import { dayjsLocal } from 'frappe-ui'
-import { formatPhone } from '@/utils/callLog'
+import { formatPhone, phoneDigits } from '@/utils/callLog'
 import { recordRoute } from '@/utils/home'
 import { markRaw } from 'vue'
 
@@ -532,9 +532,4 @@ export function findPerson(people, { contact, email, phone, label }) {
     (label && people.find((person) => person.full_name === label)) ||
     null
   )
-}
-
-// a number's last ten digits: the same number with or without its country code
-function phoneDigits(phone) {
-  return (phone || '').replace(/\D/g, '').slice(-10)
 }

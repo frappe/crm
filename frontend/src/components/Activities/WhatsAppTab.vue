@@ -34,7 +34,7 @@
         :flow-no-label="__('No')"
         :flow-one-file-label="__('1 file')"
         :flow-files-label="__('{0} files', ['{0}'])"
-        @reply="messages.setReplyTo"
+        @reply="replyTo"
         @react="({ messageName, emoji }) => messages.react(messageName, emoji)"
       >
         <!-- a writer the record knows opens their card on a computer; an unknown number has none -->
@@ -219,34 +219,46 @@
         @click="moveHere"
       />
     </div>
-    <MessageInput
+    <template
       v-else-if="
         chatChecked && messages.messages.length && !messages.needsAccount
       "
-      ref="messageInput"
-      v-bind="messages"
-      class="mx-3 mb-2.5 sm:mx-0"
-      :sender-name="replyWriterName"
-      :placeholder="__('Message {0}…', [recipientName])"
-      :you-label="__('You')"
-      :upload-document-label="__('Upload Document')"
-      :upload-image-label="__('Upload Image')"
-      :upload-video-label="__('Upload Video')"
-      :caption-placeholder="__('Add a caption...')"
-      :send-label="__('Send')"
-      :replying-to-label="__('Replying to')"
-      :dismiss-reply-label="__('Dismiss reply')"
-      @send="onSent"
     >
-      <template #leading-actions>
-        <Button
-          variant="ghost"
-          :tooltip="__('Send Template')"
-          :icon="EmailTemplateIcon"
-          @click="showTemplates = true"
-        />
-      </template>
-    </MessageInput>
+      <WhatsAppToLine
+        v-if="chatRows.length > 1"
+        class="mb-1"
+        :rows="chatRows"
+        :recipient="recipient"
+        :people="people"
+        :doctype="doctype"
+        @pick="pickChat"
+      />
+      <MessageInput
+        ref="messageInput"
+        v-bind="{ ...messages, ...chatWindowProps }"
+        class="mx-3 mb-2.5 sm:mx-0"
+        :sender-name="replyWriterName"
+        :placeholder="__('Message {0}…', [recipientName])"
+        :you-label="__('You')"
+        :upload-document-label="__('Upload Document')"
+        :upload-image-label="__('Upload Image')"
+        :upload-video-label="__('Upload Video')"
+        :caption-placeholder="__('Add a caption...')"
+        :send-label="__('Send')"
+        :replying-to-label="__('Replying to')"
+        :dismiss-reply-label="__('Dismiss reply')"
+        @send="onSent"
+      >
+        <template #leading-actions>
+          <Button
+            variant="ghost"
+            :tooltip="__('Send Template')"
+            :icon="EmailTemplateIcon"
+            @click="showTemplates = true"
+          />
+        </template>
+      </MessageInput>
+    </template>
     <AccountChooser
       v-else-if="messages.messages.length"
       class="mx-3 mb-2.5 border-t border-outline-gray-1 sm:mx-0"
@@ -284,6 +296,7 @@ import Link from '@/components/Controls/Link.vue'
 import EmailTemplateIcon from '@/components/Icons/EmailTemplateIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import WhatsAppToLine from '@/components/Activities/WhatsAppToLine.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import AddMobileNumberModal from '@/components/Modals/AddMobileNumberModal.vue'
 import WhatsAppTemplateSelectorModal from '@/components/Modals/WhatsAppTemplateSelectorModal.vue'
@@ -292,6 +305,8 @@ import { useChatElsewhere } from '@/composables/whatsappChatElsewhere'
 import { provideRecordPeople, useRecordPeople } from '@/composables/inboxPeople'
 import { isPhone } from '@/composables/phone'
 import {
+  findChatRow,
+  getChatName,
   getRecipientName,
   getWriterAvatar,
   getWriterName,
@@ -374,17 +389,45 @@ const writerProps = namesWriters
   ? { getSenderName: (message) => getWriterName(message, people) }
   : {}
 
-const { messages, recipient, isRecipientKnown } =
+const {
+  messages,
+  recipient,
+  isRecipientKnown,
+  chatRows,
+  chatWindow,
+  pickChat,
+  replyTo,
+} =
   props.recordMessages ||
   useRecordMessages(useMessages, props.doctype, props.docname, () => props.doc)
-const recipientName = computed(() =>
-  getRecipientName(
+// with the To line, the chosen chat's name; the record's mobile number goes by the record's
+const recipientName = computed(() => {
+  const row = findChatRow(chatRows.value, recipient.value)
+  if (row && !row.isMobile) return getChatName(row, people)
+  return getRecipientName(
     messages.messages,
     recipient.value,
     people,
     senderName.value,
-  ),
-)
+  )
+})
+// with the To line, the composer follows the chosen person's own 24-hour window
+const chatWindowProps = computed(() => {
+  const own = chatWindow.value
+  if (!own) return {}
+  return {
+    serviceWindow: own,
+    disabled: messages.disabled || own.status !== 'open',
+    windowClosedLabel: __(
+      'The 24-hour window with {0} has closed. Send a template to reopen it.',
+      [recipientName.value],
+    ),
+    windowUnopenedLabel: __(
+      'Send a template to start the conversation with {0}.',
+      [recipientName.value],
+    ),
+  }
+})
 // the reply preview names whoever wrote the message being answered
 const replyWriterName = computed(
   () =>

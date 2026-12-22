@@ -30,6 +30,11 @@ export function getCallPartyName(party, number) {
   return (label !== 'Unknown' && label) || number || label || ''
 }
 
+/** A number's last ten digits: the same number with or without its country code. */
+export function phoneDigits(phone) {
+  return (phone || '').replace(/\D/g, '').slice(-10)
+}
+
 /** "+14155550123" as "+1 415 555 0123"; another number is grouped by its last four digits. */
 export function formatPhone(value) {
   if (!value) return ''
