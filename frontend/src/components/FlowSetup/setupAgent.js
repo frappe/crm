@@ -83,7 +83,11 @@ export function createSetupAgent(
     const failedRow = again ? sentRow : null
     sentRow = null
     if (failedRow) await rewindBefore(failedRow)
-    return takeTurn(() => sendTurn(text, withContext(text, step, preview)))
+    // a step Flow is told nothing about (the describe card) gets no "doesn't fit" line
+    const isTold = getPieceState(step, preview) !== null
+    return takeTurn(() => sendTurn(text, withContext(text, step, preview)), {
+      isTold,
+    })
   }
 
   /* The follow-up card's answer to the waiting question: { answer } or { skipped: true }. */
@@ -102,8 +106,8 @@ export function createSetupAgent(
     )
   }
 
-  async function takeTurn(send) {
-    turn = { lines: [], filled: false }
+  async function takeTurn(send, { isTold = false } = {}) {
+    turn = { lines: [], filled: false, isTold }
     try {
       const since = Date.now()
       await send()
@@ -120,7 +124,7 @@ export function createSetupAgent(
     if (reply.trim() || isPausedOn(isDescribeCall)) return lines
     if (turn.filled)
       lines.push(__('I filled it in below. Check it, then save.'))
-    else if (!lines.length)
+    else if (!lines.length && turn.isTold)
       lines.push(__("That doesn't fit this step. Use the piece below."))
     return lines
   }

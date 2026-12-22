@@ -140,6 +140,7 @@ function start(steps = DESCRIBING) {
       answer: agent.answer,
       answerFollowUp: agent.answerFollowUp,
       asking: agent.asking,
+      drafting: agent.drafting,
       idle: agent.idle,
       retry: agent.retry,
       settle: agent.settle,
@@ -424,6 +425,140 @@ describe('the describe card', { timeout: 20_000 }, () => {
     expect(linesOf(setup, 'about').at(-1)).toEqual(['ok', 'Step by step'])
   })
 })
+
+describe(
+  'the describe card, when Flow goes off script',
+  { timeout: 20_000 },
+  () => {
+    const DOES_NOT_FIT = "That doesn't fit this step. Use the piece below."
+    const quiet = [
+      { type: 'run_started' },
+      { type: 'run_ended', reason: 'completed' },
+    ]
+
+    it("says CRM's line when Flow opens with nothing to say", async () => {
+      const { setup } = await startFresh()
+      flow.runs.push(quiet)
+      mountPiece(setup)
+      await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+      await until(() =>
+        expect(linesOf(setup, 'about').at(-1)?.[1]).toMatch(
+          /^Tell me how you sell/,
+        ),
+      )
+      expect(linesOf(setup, 'about').map(([, text]) => text)).not.toContain(
+        DOES_NOT_FIT,
+      )
+    })
+
+    it('says no "doesn\'t fit" line when Flow answers the description with nothing', async () => {
+      const { setup } = start()
+      flow.runs.push(quiet)
+      await setup.send('We sell pumps to factories')
+      expect(linesOf(setup, 'about').at(-1)).toEqual([
+        'me',
+        'We sell pumps to factories',
+      ])
+    })
+
+    it('closes a question Flow asked before the description, and sends the description as a message', async () => {
+      const { setup } = await startFresh()
+      flow.runs.push(
+        pauses('ask_follow_up', QUESTION, 'I read meridianpumps.in.'),
+      )
+      mountPiece(setup)
+      await until(() =>
+        expect(linesOf(setup, 'about').at(-1)).toEqual([
+          'answer',
+          'I read meridianpumps.in.',
+        ]),
+      )
+      await until(() => expect(setup.state.typing).toBe(false))
+
+      flow.runs.push(said('Thanks, drafting now.'))
+      call.mockClear()
+      await setup.send('We sell pumps to factories')
+      await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+      expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(1)
+      expect(calls('frappe.flow.api.resume')).toHaveLength(0)
+      expect(calls('frappe.flow.api.run')[0].message).toBe(
+        'We sell pumps to factories',
+      )
+    })
+
+    it('saves a long question and answer cut to what the draft keeps', async () => {
+      const { setup } = start()
+      const root = mountPiece(setup)
+      await until(() => expect(root.querySelector('textarea')).toBeTruthy())
+      const long = { ...QUESTION, question: `${'Why '.repeat(100)}?` }
+      flow.runs.push(pauses('ask_follow_up', long))
+      await setup.send('We sell pumps to factories')
+      await until(() => expect(buttonOf(root, 'Something else')).toBeTruthy())
+
+      flow.runs.push(pauses('draft_setup', { parts: {} }))
+      call.mockClear()
+      await setup.send('x'.repeat(1200))
+      await until(() =>
+        expect(calls('crm.api.setup.draft.save_setup_draft')).toHaveLength(1),
+      )
+      const [saved] = calls('crm.api.setup.draft.save_setup_draft')[0]
+        .follow_ups
+      expect(saved.question).toHaveLength(300)
+      expect(saved.answer).toHaveLength(1000)
+    })
+  },
+)
+
+describe(
+  'the description sent again after a reload',
+  { timeout: 20_000 },
+  () => {
+    const ANSWERED = [
+      { question: 'Who buys?', choices: ['Factories'], answer: 'Factories' },
+    ]
+
+    async function mountStored() {
+      savedDraft = {
+        description: 'We sell pumps to factories',
+        follow_ups: ANSWERED,
+      }
+      const { setup } = start()
+      const root = mountPiece(setup)
+      await until(() =>
+        expect(root.querySelector('textarea')?.value).toBe(
+          'We sell pumps to factories',
+        ),
+      )
+      flow.runs.push(said('Thanks.'))
+      call.mockClear()
+      return { setup, root }
+    }
+
+    it('keeps the answers given for it', async () => {
+      const { root } = await mountStored()
+      buttonOf(root, 'Continue').click()
+      await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+      expect(calls('crm.api.setup.draft.save_setup_draft')[0]).toEqual({
+        description: 'We sell pumps to factories',
+        files: [],
+      })
+      expect(savedDraft.follow_ups).toEqual(ANSWERED)
+    })
+
+    it('drops them once the description changes', async () => {
+      const { root } = await mountStored()
+      const box = root.querySelector('textarea')
+      box.value = 'We sell pumps and valves to factories'
+      box.dispatchEvent(new Event('input'))
+      await nextTick()
+      buttonOf(root, 'Continue').click()
+      await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+      expect(calls('crm.api.setup.draft.save_setup_draft')[0]).toMatchObject({
+        follow_ups: [],
+      })
+    })
+  },
+)
 
 describe('after a reload in another browser', () => {
   const DRAFT = {

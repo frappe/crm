@@ -235,16 +235,21 @@ function decide() {
  * reload (its Welcome back line is there) or a failed turn gets CRM's line instead.
  */
 async function openWithFlow() {
-  const lines = state.messages.filter((message) => message.section === 'about')
-  if (lines.some((message) => message.kind === 'answer')) return
-  const isOk = !lines.length && (await setup.draftPiece(step.key, getOpening()))
-  if (!isOk && state.open?.key === step.key)
-    step.say(
-      'flow',
-      __(
-        'Tell me how you sell: how leads reach you, what happens until an order, and who works on them.',
-      ),
-    )
+  const hasAnswer = () =>
+    getLines().some((message) => message.kind === 'answer')
+  if (hasAnswer()) return
+  if (!getLines().length) await setup.draftPiece(step.key, getOpening())
+  // Flow said nothing (an empty reply, or a tool call only): CRM asks instead, once
+  const line = __(
+    'Tell me how you sell: how leads reach you, what happens until an order, and who works on them.',
+  )
+  const isSaid = getLines().some((message) => message.text === line)
+  if (!hasAnswer() && !isSaid && state.open?.key === step.key)
+    step.say('flow', line)
+}
+
+function getLines() {
+  return state.messages.filter((message) => message.section === 'about')
 }
 
 // the opening turn's format is the agent's contract (crm#4392)
@@ -265,11 +270,19 @@ async function sendDescription() {
   const text = description.value.trim()
   if (!text || waiting.value) return
   waiting.value = true
+  // the answers stay with the description they were given for: sent again after a reload, it keeps them
+  const isSame = text === setup.draft.data?.description
   const saved = await step.run(() =>
-    setup.saveDraft({ description: text, files: files.value, follow_ups: [] }),
+    setup.saveDraft({
+      description: text,
+      files: files.value,
+      ...(!isSame && { follow_ups: [] }),
+    }),
   )
   if (!saved) return (waiting.value = false)
   isSent.value = true
+  // a question or a draft Flow made before the description is closed: the description goes as a message
+  if (asking.value || setup.drafting.value) setup.settle(step.key)
   if (!(await setup.send(text, { toPiece: false })))
     isSent.value = waiting.value = false
 }
@@ -295,11 +308,12 @@ async function answerQuestion(payload, key) {
   const stored = (setup.draft.data?.follow_ups ?? []).filter(
     (followUp) => followUp.question !== asked.question,
   )
+  // what the draft keeps (save_setup_draft refuses more, and the card could not go on)
   const followUp = {
-    question: asked.question,
-    // what the draft keeps: 6 choices of up to 140 characters
+    question: asked.question.slice(0, 300),
     choices: asked.choices.slice(0, 6).map((choice) => choice.slice(0, 140)),
     ...payload,
+    ...(payload.answer && { answer: payload.answer.slice(0, 1000) }),
   }
   const saved = await step.run(() =>
     setup.saveDraft({
