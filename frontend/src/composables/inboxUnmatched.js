@@ -1,8 +1,9 @@
 import { useListCreate, useListScript } from '@/data/listScript'
+import { sessionStore } from '@/stores/session'
 import { recordRoute } from '@/utils/home'
 import { getRowTitle } from '@/utils/inbox'
 import { getLeadValues } from '@/utils/inboxUnmatched'
-import { call, toast } from 'frappe-ui'
+import { call, createResource, toast } from 'frappe-ui'
 import {
   effectScope,
   inject,
@@ -112,6 +113,20 @@ export function provideUnmatchedActions(removed) {
 
 export function useUnmatchedActions() {
   return inject(UNMATCHED)
+}
+
+/**
+ * The row's possible leads and deals, best first (`get_possible_matches`):
+ * one resource per row, kept across the pane and the Link dialog, so a
+ * reopen draws at once. It loads on `fetch()`.
+ */
+export function usePossibleMatches(row) {
+  return createResource({
+    url: 'crm.api.inbox.get_possible_matches',
+    method: 'GET',
+    params: { item: row.name },
+    cache: ['InboxPossibleMatches', sessionStore().user, row.name],
+  })
 }
 
 // the Leads list's create, with its scripts, staying in the Inbox: made on

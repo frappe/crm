@@ -50,11 +50,21 @@ class TestInboxApiRules(AgentApiRules, IntegrationTestCase):
 			"mark_read",
 			"mark_unread",
 			"get_sender_messages",
+			"get_possible_matches",
 			"link",
 			"discard",
 		}
 	)
-	reads = frozenset({"get_items", "get_item", "get_counts", "get_view_counts", "get_sender_messages"})
+	reads = frozenset(
+		{
+			"get_items",
+			"get_item",
+			"get_counts",
+			"get_view_counts",
+			"get_sender_messages",
+			"get_possible_matches",
+		}
+	)
 
 
 class InboxApiTestCase(IntegrationTestCase):

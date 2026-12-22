@@ -13,6 +13,8 @@ address, so turning them on is a deliberate act.
 
 import frappe
 
+from crm.utils import FREE_EMAIL_DOMAINS
+
 TEMPLATES = {
 	"CRM Web Lead Welcome": (
 		"Thanks for reaching out, {{ doc.first_name }}",
@@ -161,7 +163,6 @@ def reply_temperature() -> dict:
 # ---------------------------------------------------------------------------
 # 3. Score a new lead on its profile, then band the total into a temperature.
 # ---------------------------------------------------------------------------
-FREE_EMAIL_DOMAINS = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "aol.com"]
 SENIOR_TITLES = ["chief", "head", "vp", "vice president", "director", "founder", "owner", "president"]
 LARGE_COMPANY_SIZES = ["201-500", "501-1000", "1000+"]
 INBOUND_SOURCES = ["Website", "Referral", "Existing Customer"]

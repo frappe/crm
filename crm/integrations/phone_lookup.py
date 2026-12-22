@@ -79,7 +79,7 @@ def find_by_phone(phone_number: str) -> list[dict]:
 		seen.add((doctype, docname))
 		bucket.append({"doctype": doctype, "docname": docname, "contact": None, "image": None, **fields})
 
-	for contact in _contacts_with_digits(digits):
+	for contact in get_contacts_with_digits(digits):
 		if normalize_phone(contact.matched_phone) != target:
 			continue
 		fields = dict(title=contact.full_name, image=contact.image, matching_phone=contact.matched_phone)
@@ -88,7 +88,7 @@ def find_by_phone(phone_number: str) -> list[dict]:
 			add(deals, "CRM Deal", deal, contact=contact.name, **fields)
 		add(contacts, "Contact", contact.name, **fields)
 
-	for lead in _leads_with_digits(digits):
+	for lead in get_leads_with_digits(digits):
 		matching_phone = next(
 			(number for number in (lead.mobile_no, lead.phone) if normalize_phone(number) == target),
 			None,
@@ -110,7 +110,7 @@ def _digits_only(column):
 	return Replace(Replace(Replace(Replace(Replace(column, " ", ""), "-", ""), "(", ""), ")", ""), "+", "")
 
 
-def _contacts_with_digits(digits: str) -> list:
+def get_contacts_with_digits(digits: str) -> list:
 	"""Contacts whose primary mobile or any listed phone contains the digits. A contact's
 	extra numbers live in the Contact Phone rows, so a secondary number still resolves."""
 	Contact = frappe.qb.DocType("Contact")
@@ -137,13 +137,19 @@ def _contacts_with_digits(digits: str) -> list:
 	return by_row + by_mobile
 
 
-def _leads_with_digits(digits: str) -> list:
+def get_leads_with_digits(digits: str, open_only: bool = True, limit: int | None = None) -> list:
+	"""Leads whose mobile or phone contains the digits, newest first; with `open_only`, not
+	converted ones."""
 	Lead = frappe.qb.DocType("CRM Lead")
 	pattern = f"%{digits}%"
-	return (
+	query = (
 		frappe.qb.from_(Lead)
 		.select(Lead.name, Lead.lead_name, Lead.image, Lead.mobile_no, Lead.phone)
-		.where(Lead.converted == 0)
 		.where(_digits_only(Lead.mobile_no).like(pattern) | _digits_only(Lead.phone).like(pattern))
 		.orderby(Lead.modified, order=Order.desc)
-	).run(as_dict=True)
+	)
+	if open_only:
+		query = query.where(Lead.converted == 0)
+	if limit:
+		query = query.limit(limit)
+	return query.run(as_dict=True)

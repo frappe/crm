@@ -6,6 +6,7 @@ from crm.api.inbox import actions
 from crm.api.inbox.items import InboxQuery, check_page_length
 from crm.api.inbox.realtime import get_counts as get_user_counts
 from crm.api.inbox.unmatched import link as unmatched
+from crm.api.inbox.unmatched.matches import get_possible_matches as get_unmatched_matches
 from crm.api.inbox.unmatched.pane import get_sender_messages as get_unmatched_messages
 from crm.api.inbox.unmatched.rows import get_row as get_unmatched_row
 from crm.api.inbox.unmatched.rows import get_rows as get_unmatched_rows
@@ -147,6 +148,23 @@ def get_sender_messages(item: str, channel: Channel) -> list[dict]:
 	channel: "Email", "WhatsApp" or "Call".
 	"""
 	return get_unmatched_messages(item, channel)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_possible_matches(item: str, limit: int = 5) -> list[dict]:
+	"""Leads and deals that may be an Unmatched row's sender, best first.
+
+	Looks for the sender's exact email address (on the lead, the deal or a contact of the deal),
+	the same phone number in any format, the same company email domain (not free mail such as
+	gmail.com; on a lead, deal, contact or organization website) and a similar name. A contact
+	stands for its deals and a converted lead for its deal; only records the user can write come.
+	Rows: {"doctype": "CRM Lead" | "CRM Deal", "name", "title", "status", "reason": "email" |
+	"phone" | "domain" | "name", "matched_on"}: one per record, its strongest reason, then the newest
+	first; `matched_on` is the address, the number as stored, the domain or the stored name.
+	item: the user's own Unmatched CRM Inbox Item.
+	limit: rows to return, 1 to 10.
+	"""
+	return get_unmatched_matches(item, limit)
 
 
 @frappe.whitelist(methods=["POST"])

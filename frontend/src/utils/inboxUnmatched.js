@@ -1,3 +1,4 @@
+import { formatPhone } from '@/utils/callLog'
 import { isEmailSender } from '@/utils/inbox'
 import { call, frappeRequest } from 'frappe-ui'
 
@@ -16,7 +17,8 @@ export async function findLinkOptions(text) {
 
 /**
  * search_records rows as Combobox options, newest first as found: the title,
- * the record (`doctype`, `name`, `title`), its Lead or Deal kind and `statuses`' status.
+ * the record (`doctype`, `name`, `title`), its Lead or Deal kind and
+ * `statuses`' status, else the row's own.
  */
 export function getLinkOptions(found, statuses = []) {
   const statusOf = new Map(
@@ -29,8 +31,30 @@ export function getLinkOptions(found, statuses = []) {
     name: row.name,
     title: row.title || row.name,
     kind: __(KINDS[row.doctype] || row.doctype),
-    status: statusOf.get(`${row.doctype}\u0000${row.name}`) || '',
+    status: statusOf.get(`${row.doctype}\u0000${row.name}`) || row.status || '',
   }))
+}
+
+/** get_possible_matches rows as the Link dialog's suggested options: why each may be the sender in the status's place. */
+export function getSuggestedOptions(matches) {
+  return getLinkOptions(matches).map((option, index) => ({
+    ...option,
+    status: getMatchReason(matches[index]).label,
+  }))
+}
+
+/**
+ * Why a possible match may be the sender, as a short badge and its tooltip:
+ * the domain itself for a company domain, a number only in the tooltip.
+ */
+export function getMatchReason(match) {
+  if (match.reason === 'email')
+    return { label: __('Same email'), tooltip: match.matched_on }
+  if (match.reason === 'phone')
+    return { label: __('Same phone'), tooltip: formatPhone(match.matched_on) }
+  if (match.reason === 'domain')
+    return { label: match.matched_on, tooltip: __('Same company domain') }
+  return { label: __('Similar name'), tooltip: match.matched_on }
 }
 
 // one list per doctype; without them the options show no status

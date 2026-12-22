@@ -1,4 +1,4 @@
-<!-- The Inbox's reading pane for an Unmatched sender, someone on no lead or deal: their name and address or number, Discard, Create lead and Link to lead or deal, and their messages, read only (a reply waits until they are linked). An email address has its emails; a number has a WhatsApp and a Calls tab, opening on the row's latest channel. On a phone it is its own screen: back and the sender in the app header, the actions in a bar at its foot. -->
+<!-- The Inbox's reading pane for an Unmatched sender, someone on no lead or deal: their name and address or number, Discard, Create lead and Link to lead or deal, the leads and deals that may be them, and their messages, read only (a reply waits until they are linked). An email address has its emails; a number has a WhatsApp and a Calls tab, opening on the row's latest channel. On a phone it is its own screen: back and the sender in the app header, the possible matches at the top of the thread, the actions in a bar at its foot. -->
 <template>
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
     <LayoutHeader v-if="isPhone">
@@ -71,6 +71,12 @@
       </div>
     </div>
 
+    <InboxPossibleMatches
+      v-if="!isPhone"
+      class="border-b border-outline-gray-1 px-5"
+      :item="item"
+    />
+
     <Tabs v-if="tabs.length > 1" v-model="tab">
       <!-- the list's folder tabs' height and spacing -->
       <TabList
@@ -115,13 +121,18 @@
         :emails="messages.email"
         :linkedEmail="route.query.email"
         :user="userEmail"
-      />
+      >
+        <template v-if="isPhone" #top>
+          <InboxPossibleMatches class="px-3" :item="item" />
+        </template>
+      </InboxEmailThread>
       <div
         v-else-if="tab === 'whatsapp'"
         key="whatsapp"
         class="flex min-h-0 flex-1 flex-col overflow-y-auto pt-4"
         :class="isPhone ? 'px-3' : 'px-5'"
       >
+        <InboxPossibleMatches v-if="isPhone" class="-mt-2 mb-2" :item="item" />
         <MessageList
           :messages="messages.whatsapp"
           :canReply="false"
@@ -150,7 +161,11 @@
           rowClass="activity"
         />
       </div>
-      <InboxCalls v-else key="calls" :calls="messages.calls" />
+      <InboxCalls v-else key="calls" :calls="messages.calls">
+        <template v-if="isPhone" #top>
+          <InboxPossibleMatches class="px-3" :item="item" />
+        </template>
+      </InboxCalls>
     </KeepAlive>
 
     <div
@@ -189,10 +204,14 @@ import DropdownSheet from '@/components/DropdownSheet.vue'
 import InboxCalls from '@/components/Inbox/InboxCalls.vue'
 import InboxEmailThread from '@/components/Inbox/InboxEmailThread.vue'
 import InboxPaneSkeleton from '@/components/Inbox/InboxPaneSkeleton.vue'
+import InboxPossibleMatches from '@/components/Inbox/InboxPossibleMatches.vue'
 import LayoutHeader from '@/components/LayoutHeader.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import ShortcutTooltip from '@/components/ShortcutTooltip.vue'
-import { useUnmatchedActions } from '@/composables/inboxUnmatched'
+import {
+  usePossibleMatches,
+  useUnmatchedActions,
+} from '@/composables/inboxUnmatched'
 import { isPhone } from '@/composables/phone'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
 import { whatsappEnabled } from '@/composables/whatsapp'
@@ -228,6 +247,9 @@ const { user } = sessionStore()
 const users = usersStore()
 const unmatched = useUnmatchedActions()
 const userEmail = computed(() => users.getUser().email || '')
+
+// the leads and deals that may be the sender: cached per row, refreshed on each opening
+usePossibleMatches(props.item).fetch()
 
 const title = computed(() => getRowTitle(props.item))
 const address = computed(() => getSenderAddress(props.item))
