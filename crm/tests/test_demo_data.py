@@ -337,3 +337,23 @@ class TestDemoDataForSetup(IntegrationTestCase):
 		self.assertIsNone(frappe.db.get_default(data.DEMO_FAILED_KEY))
 		with patch.object(data, "is_job_enqueued", return_value=True):
 			self.assertEqual(data.get_demo_data_state(), "creating")
+
+	def test_sample_automations_are_disabled_and_cleared(self):
+		from crm.demo.data import DEMO_AUTOMATIONS_KEY, clear_demo_data, create_demo_data
+
+		if not frappe.db.exists("DocType", "Automation Flow"):
+			self.skipTest("the automation engine is not installed")
+
+		clear_demo_data()
+		create_demo_data()
+		names = json.loads(frappe.db.get_default(DEMO_AUTOMATIONS_KEY))
+		self.assertEqual(len(names), 5)
+		for name in names:
+			flow = frappe.get_doc("Automation Flow", name)
+			self.assertFalse(flow.enabled)
+			action_types = {row.action_type for row in flow.actions if row.action_type}
+			self.assertFalse(action_types & {"SendCRMEmail", "SendEmailToRecord", "SendNotification"})
+
+		clear_demo_data()
+		self.assertFalse(frappe.db.exists("Automation Flow", {"name": ["in", names]}))
+		self.assertIsNone(frappe.db.get_default(DEMO_AUTOMATIONS_KEY))
