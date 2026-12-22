@@ -60,7 +60,7 @@
 
 <script setup>
 import BrandLogo from '@/components/BrandLogo.vue'
-import { SECTIONS } from './steps'
+import { getHeaderSections } from './steps'
 import { Button, Dropdown, useColorScheme } from 'frappe-ui'
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
@@ -81,7 +81,7 @@ const brandLogo = computed(() => ({ logo: setupPreview.brand.logo }))
  */
 const TOOLTIPS = { change: () => __('Change'), back: () => __('Go back') }
 const steps = computed(() =>
-  SECTIONS.filter((section) => section.header !== false).map((section) => {
+  getHeaderSections(state.steps, state.open?.key).map((section) => {
     const current = setup.openSection.value === section.key
     const action = setup.getStepSwitch(section.key)
     return {

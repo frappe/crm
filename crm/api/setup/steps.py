@@ -18,6 +18,8 @@ class SetupStep(NamedTuple):
 STEPS = (
 	SetupStep("sample_data", "step", optional=True),
 	SetupStep("website", "step", telemetry="set_brand"),
+	# the describe-first path's "How do you sell?" card; only a fresh run opens it
+	SetupStep("describe", "step", optional=True),
 	SetupStep("channels", "step"),
 	SetupStep("email", "branch", telemetry="connect_email"),
 	SetupStep("form", "branch", telemetry="bring_leads"),
@@ -31,8 +33,8 @@ STEPS = (
 )
 
 Step = Literal[tuple(step.key for step in STEPS)]
-# the steps Flow fills: every piece but the sample data answer
-PieceStep = Literal[tuple(step.key for step in STEPS if step.key != "sample_data")]
+# the steps Flow fills: every piece but the sample data answer and the describe card
+PieceStep = Literal[tuple(step.key for step in STEPS if step.key not in ("sample_data", "describe"))]
 BRANCHES = tuple(step.key for step in STEPS if step.kind == "branch")
 OPTIONAL_STEPS = tuple(step.key for step in STEPS if step.optional)
 TELEMETRY_STEPS = {step.key: step.telemetry for step in STEPS if step.telemetry}

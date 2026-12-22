@@ -55,6 +55,12 @@ export function createFlowSetup({
     cache: STATUS_CACHE,
     auto: true,
   })
+  // the describe-first draft (crm/api/setup/setup_draft.py); the describe piece loads it
+  const draft = createResource({
+    url: 'crm.api.setup.draft.get_setup_draft',
+    method: 'GET',
+    cache: DRAFT_CACHE,
+  })
 
   const state = reactive({
     // loading, welcome, then chat
@@ -504,6 +510,13 @@ export function createFlowSetup({
     }
   }
 
+  /* The draft's one writer: `changes` as save_setup_draft takes them; the whole draft comes back. */
+  async function saveDraft(changes) {
+    const saved = await call('crm.api.setup.draft.save_setup_draft', changes)
+    draft.setData(saved)
+    return saved
+  }
+
   /* Flow fills the open piece from what the user typed (`fill_piece`). Another step stays shut. */
   function fillPiece(key, values, path = null) {
     if (state.open?.key !== key) return false
@@ -696,6 +709,8 @@ export function createFlowSetup({
 
   const setup = {
     status,
+    draft,
+    saveDraft,
     state,
     setupPreview,
     openSection,
@@ -740,6 +755,7 @@ export function createFlowSetup({
 const PREVIEW_LEADS = 5
 
 const STATUS_CACHE = 'crm-flow-setup-status'
+const DRAFT_CACHE = 'crm-flow-setup-draft'
 
 /*
  * Back to the welcome from guided Setup or the setup chat. The cached status

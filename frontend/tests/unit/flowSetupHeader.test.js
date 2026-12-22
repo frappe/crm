@@ -51,6 +51,7 @@ vi.mock('@/components/BrandLogo.vue', () => ({
 const { default: FlowSetupHeader } = await import(
   '@/components/FlowSetup/FlowSetupHeader.vue'
 )
+const { getHeaderSections } = await import('@/components/FlowSetup/steps')
 
 let app
 let root
@@ -59,9 +60,9 @@ afterEach(() => {
   root?.remove()
 })
 
-async function mountHeader(switches, open) {
+async function mountHeader(switches, open, { steps = {}, openKey } = {}) {
   const setup = {
-    state: reactive({ busy: false }),
+    state: reactive({ busy: false, steps, open: openKey && { key: openKey } }),
     setupPreview: { brand: {} },
     isCompleted: computed(() => false),
     openSection: computed(() => open),
@@ -103,6 +104,16 @@ describe('FlowSetupHeader', () => {
     expect(setup.switchToStep).toHaveBeenCalledWith('leads')
   })
 
+  it('reads Website › About you › Review › Ready on the describe-first path', async () => {
+    const labels = () =>
+      [...root.querySelectorAll('nav button')].map((b) => b.textContent)
+    await mountHeader({}, 'about', {
+      steps: { website: 'done' },
+      openKey: 'describe',
+    })
+    expect(labels()).toEqual(['Website', 'About you', 'Review', 'Ready'])
+  })
+
   it('shows Restart setup only when the site keeps a restart page', async () => {
     const labels = () => menu.options.map((o) => o.label)
     status.data = { has_restart_page: false }
@@ -111,5 +122,35 @@ describe('FlowSetupHeader', () => {
     status.data = { has_restart_page: true }
     await nextTick()
     expect(labels()).toContain('Restart setup')
+  })
+})
+
+describe('getHeaderSections', () => {
+  const keys = (steps, openKey) =>
+    getHeaderSections(steps, openKey).map((section) => section.key)
+  const STEP_PATH = ['website', 'leads', 'team', 'owners', 'ready']
+  const DESCRIBE_PATH = ['website', 'about', 'review', 'ready']
+
+  it('is the step-by-step path until the describe card opens', () => {
+    expect(keys({}, 'website')).toEqual(STEP_PATH)
+    expect(keys({}, undefined)).toEqual(STEP_PATH)
+  })
+
+  it('is the describe-first path while the card is open or done, before Channels', () => {
+    expect(keys({ website: 'done' }, 'describe')).toEqual(DESCRIBE_PATH)
+    const described = { website: 'done', describe: 'done' }
+    expect(keys(described, 'channels')).toEqual(DESCRIBE_PATH)
+  })
+
+  it('goes back to the step-by-step path after Step by step, or once Channels is answered', () => {
+    expect(keys({ website: 'done', describe: 'skipped' }, 'channels')).toEqual(
+      STEP_PATH,
+    )
+    const answered = { website: 'done', describe: 'done', channels: 'done' }
+    expect(keys(answered, 'team')).toEqual(STEP_PATH)
+    // a site past Channels that never had the card
+    expect(keys({ website: 'done', channels: 'done' }, 'team')).toEqual(
+      STEP_PATH,
+    )
   })
 })

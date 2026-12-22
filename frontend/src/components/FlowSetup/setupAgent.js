@@ -271,15 +271,17 @@ export function createSetupAgent(
   return { chat, answer, settle, retry, dispose }
 }
 
-/* What the open piece holds now, from the preview drafts (its step's `toFlow`). */
+/* What the open piece holds now, from the preview drafts (its step's `toFlow`); null for a step Flow is not told about. */
 export function getPieceState(key, preview) {
-  return getPiece(key)?.toFlow(preview) ?? {}
+  const piece = getPiece(key)
+  return piece ? piece.toFlow(preview) : {}
 }
 
 /* The typed message with the open step and its piece, for Flow to read first. */
 export function withContext(text, step, preview) {
-  if (!step) return text
-  const piece = JSON.stringify(getPieceState(step, preview))
+  const state = step ? getPieceState(step, preview) : null
+  if (!state) return text
+  const piece = JSON.stringify(state)
   return `Context: the open setup step is "${step}". Its piece holds ${piece}.\n\n${text}`
 }
 

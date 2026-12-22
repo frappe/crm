@@ -86,7 +86,7 @@ def reopen_welcome() -> dict:
 def set_step(step: Step, status: StepStatus) -> dict:
 	"""Mark a setup step done or skipped; returns the setup state.
 
-	step: sample_data, website, channels, email, form, import, team, owners, pipeline,
+	step: sample_data, website, describe, channels, email, form, import, team, owners, pipeline,
 	lead_statuses, lead_sources or lost_reasons.
 	status: done, skipped (put off), or off (a lead channel not picked).
 	"""

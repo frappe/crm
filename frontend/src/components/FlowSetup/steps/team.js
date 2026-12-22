@@ -1,5 +1,6 @@
-import { defineStep } from './defineStep'
+import { defineStep, toEditedPart } from './defineStep'
 import { definePiece } from '../pieceLoader'
+import { ROLES } from '../pieces/team'
 
 export default defineStep({
   key: 'team',
@@ -25,4 +26,24 @@ export default defineStep({
   toFlow: (preview) => ({
     invites: preview.invites.map((row) => ({ ...row })),
   }),
+  // the piece's invite rows, none sent yet
+  draft: {
+    part: 'team_invites',
+    toPiece: ({ values }) =>
+      (values.invites ?? []).map((invite) => ({
+        email: invite.email,
+        role: invite.role ?? ROLES[0],
+        sent: false,
+      })),
+    toPart: (invites, part) =>
+      toEditedPart(part, {
+        invites: invites.map(({ email, role }) => ({ email, role })),
+      }),
+    line: ({ values }) => getInvitesLine(values.invites?.length ?? 0),
+  },
 })
+
+export function getInvitesLine(count) {
+  if (!count) return __('Just you for now')
+  return count === 1 ? __('1 invite') : __('{0} invites', [count])
+}

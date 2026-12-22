@@ -1,4 +1,5 @@
 import channels from './channels'
+import describe from './describe'
 import email from './email'
 import form from './form'
 import importStep from './import'
@@ -12,9 +13,9 @@ import sampleData from './sample_data'
 import team from './team'
 import website from './website'
 
-import { NEXT, SECTIONS } from './sections'
+import { NEXT, SECTIONS, getHeaderSections } from './sections'
 
-export { NEXT, SECTIONS }
+export { NEXT, SECTIONS, getHeaderSections }
 export { getSampleDataLabel, hasSampleData } from './sample_data'
 export { getResultLine, getScene } from './defineStep'
 
@@ -25,6 +26,7 @@ export { getResultLine, getScene } from './defineStep'
 export const PIECES = [
   sampleData,
   website,
+  describe,
   channels,
   email,
   form,
@@ -48,12 +50,15 @@ export function getSection(key) {
   return SECTIONS.find((entry) => entry.key === key)
 }
 
-/* The first setup step with no stored status; Ready when every step has one. */
+/* The first setup step with no stored status that is due; Ready when every step has one. */
 export function getNextPieceKey(steps) {
   return (
     PIECES.find(
       (entry) =>
-        entry.kind !== 'end' && entry.kind !== 'extra' && !steps[entry.key],
+        entry.kind !== 'end' &&
+        entry.kind !== 'extra' &&
+        !steps[entry.key] &&
+        (entry.isDue?.(steps) ?? true),
     )?.key ?? 'ready'
   )
 }
@@ -66,8 +71,9 @@ export function isSubStep(key) {
 
 /* A section is done once each of its pieces is done or skipped; an `anyDone` one once any is done. */
 export function isSectionDone(section, steps) {
-  if (section === 'ready') return false
   const pieces = PIECES.filter((entry) => entry.section === section)
+  // Ready, and Review, which has no piece yet
+  if (section === 'ready' || !pieces.length) return false
   if (getSection(section)?.anyDone)
     return pieces.some((entry) => steps[entry.key] === 'done')
   return pieces.every((entry) => steps[entry.key])
