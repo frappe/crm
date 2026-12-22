@@ -16,10 +16,12 @@ import { getPiece } from './steps'
  * `rebase()` makes the current draft the one Undo goes back to (after a save,
  * or a fill from Flow). `fill(prefill)` takes Flow's fill and `path(path)` an
  * alternative Flow opened (state.open). `restore()` runs when the piece closes
- * without a save, to put the live preview back. PieceActions reads the step for
+ * without a save, to put the live preview back. `take(text)` gets the text typed
+ * while the piece is open first, and returns true when it took it (flowSetup
+ * `send`). PieceActions reads the step for
  * its Undo, Keep it as it was, Not now and skip buttons.
  */
-export function useStep({ draft: start, fill, path, restore } = {}) {
+export function useStep({ draft: start, fill, path, restore, take } = {}) {
   const setup = inject('flowSetup')
   const { state } = setup
   const key = state.open.key
@@ -85,6 +87,7 @@ export function useStep({ draft: start, fill, path, restore } = {}) {
     }
   }
 
+  if (take) state.open.take = take
   follow(() => state.open?.prefill, fill)
   follow(() => state.open?.path, path)
   onBeforeUnmount(() => !kept && restore?.())

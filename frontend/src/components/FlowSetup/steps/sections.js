@@ -95,12 +95,11 @@ export const SECTIONS = [
 ]
 
 /*
- * The header's steps: the describe-first path's while its card is open or done and
- * Channels is not answered yet, else the step-by-step path's.
+ * The header's steps: the describe-first path's until "Step by step" or until Channels
+ * is answered (a site past Channels never had the card), else the step-by-step path's.
  */
-export function getHeaderSections(steps, openKey) {
-  const isDescribing =
-    !steps.channels && (openKey === 'describe' || steps.describe === 'done')
+export function getHeaderSections(steps) {
+  const isDescribing = steps.describe !== 'skipped' && !steps.channels
   const path = isDescribing ? 'describe' : 'steps'
   return SECTIONS.filter(
     (section) =>

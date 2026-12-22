@@ -61,6 +61,23 @@ export function isTickedFromSite(setup, channels) {
   )
 }
 
+// what each setup's website read found, for the describe card's opening line
+const siteFacts = new WeakMap()
+
+/* The facts the describe-first opening tells Flow (crm#4392): domain, brand name, description, emails. */
+export function rememberSiteFacts(setup, url, found) {
+  siteFacts.set(setup, {
+    domain: getWebsiteDomain(found.website || url),
+    brand_name: found.brand_name ?? '',
+    description: found.description ?? '',
+    emails: found.emails ?? [],
+  })
+}
+
+export function getSiteFacts(setup) {
+  return siteFacts.get(setup) ?? null
+}
+
 /* The domain of a site URL, such as erpnext.com; a bare domain stays as it is. */
 export function getWebsiteDomain(website) {
   if (!website) return ''

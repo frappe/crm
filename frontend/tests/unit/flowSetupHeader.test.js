@@ -60,9 +60,9 @@ afterEach(() => {
   root?.remove()
 })
 
-async function mountHeader(switches, open, { steps = {}, openKey } = {}) {
+async function mountHeader(switches, open, { steps = {} } = {}) {
   const setup = {
-    state: reactive({ busy: false, steps, open: openKey && { key: openKey } }),
+    state: reactive({ busy: false, steps }),
     setupPreview: { brand: {} },
     isCompleted: computed(() => false),
     openSection: computed(() => open),
@@ -91,6 +91,7 @@ describe('FlowSetupHeader', () => {
     const { setup, step } = await mountHeader(
       { leads: 'back', owners: 'change' },
       'website',
+      { steps: { describe: 'skipped' } },
     )
     expect(step('Website').disabled).toBe(true)
     expect(step('Owners').disabled).toBe(false)
@@ -107,10 +108,7 @@ describe('FlowSetupHeader', () => {
   it('reads Website › About you › Review › Ready on the describe-first path', async () => {
     const labels = () =>
       [...root.querySelectorAll('nav button')].map((b) => b.textContent)
-    await mountHeader({}, 'about', {
-      steps: { website: 'done' },
-      openKey: 'describe',
-    })
+    await mountHeader({}, 'about', { steps: { website: 'done' } })
     expect(labels()).toEqual(['Website', 'About you', 'Review', 'Ready'])
   })
 
@@ -126,31 +124,23 @@ describe('FlowSetupHeader', () => {
 })
 
 describe('getHeaderSections', () => {
-  const keys = (steps, openKey) =>
-    getHeaderSections(steps, openKey).map((section) => section.key)
+  const keys = (steps) =>
+    getHeaderSections(steps).map((section) => section.key)
   const STEP_PATH = ['website', 'leads', 'team', 'owners', 'ready']
   const DESCRIBE_PATH = ['website', 'about', 'review', 'ready']
 
-  it('is the step-by-step path until the describe card opens', () => {
-    expect(keys({}, 'website')).toEqual(STEP_PATH)
-    expect(keys({}, undefined)).toEqual(STEP_PATH)
+  it('is the describe-first path from the start of a fresh run', () => {
+    expect(keys({})).toEqual(DESCRIBE_PATH)
+    expect(keys({ sample_data: 'done' })).toEqual(DESCRIBE_PATH)
+    expect(keys({ website: 'done' })).toEqual(DESCRIBE_PATH)
+    expect(keys({ website: 'done', describe: 'done' })).toEqual(DESCRIBE_PATH)
   })
 
-  it('is the describe-first path while the card is open or done, before Channels', () => {
-    expect(keys({ website: 'done' }, 'describe')).toEqual(DESCRIBE_PATH)
-    const described = { website: 'done', describe: 'done' }
-    expect(keys(described, 'channels')).toEqual(DESCRIBE_PATH)
-  })
-
-  it('goes back to the step-by-step path after Step by step, or once Channels is answered', () => {
-    expect(keys({ website: 'done', describe: 'skipped' }, 'channels')).toEqual(
-      STEP_PATH,
-    )
+  it('is the step-by-step path after Step by step, or once Channels is answered', () => {
+    expect(keys({ website: 'done', describe: 'skipped' })).toEqual(STEP_PATH)
     const answered = { website: 'done', describe: 'done', channels: 'done' }
-    expect(keys(answered, 'team')).toEqual(STEP_PATH)
+    expect(keys(answered)).toEqual(STEP_PATH)
     // a site past Channels that never had the card
-    expect(keys({ website: 'done', channels: 'done' }, 'team')).toEqual(
-      STEP_PATH,
-    )
+    expect(keys({ website: 'done', channels: 'done' })).toEqual(STEP_PATH)
   })
 })

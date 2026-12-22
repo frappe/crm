@@ -1,15 +1,183 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, effectScope, h, nextTick, reactive } from 'vue'
+
+/*
+ * The describe-first card (#4362): the step, Flow's follow-up questions through
+ * the setup agent, and the card saving to the draft before Flow gets each answer.
+ */
+
+// A Flow that plays recorded runs: each run or resume appends the next batch of rows.
+const flow = { log: [], runs: [], seq: 0 }
+let stored = {}
+// the server's draft (save_setup_draft merges what it is given)
+let savedDraft = {}
+const status = reactive({ data: null, reload: vi.fn() })
+const draft = reactive({
+  data: null,
+  reload: vi.fn(async () => (draft.data = { ...savedDraft })),
+  setData: (data) => (draft.data = data),
+})
+
+const call = vi.fn(async (method, args) => {
+  switch (method) {
+    case 'frappe.flow.api.create_session':
+      return { name: 'S-1' }
+    case 'frappe.flow.api.run':
+    case 'frappe.flow.api.resume':
+      play(flow.runs.shift())
+      return { run: 'R-1', status: 'started' }
+    case 'frappe.flow.api.entries':
+      return { entries: flow.log.filter((row) => row.seq > args.since) }
+    case 'frappe.flow.api.cancel_pending':
+      return { status: 'cancelled' }
+    case 'crm.api.setup.draft.save_setup_draft':
+      savedDraft = { ...savedDraft, ...args }
+      return { ...savedDraft }
+    case 'crm.api.setup.set_step':
+      stored = { ...stored, [args.step]: args.status }
+      return { setup_steps: stored }
+    default:
+      return { setup_steps: stored }
+  }
+})
+
+function play(rows = []) {
+  for (const row of rows) flow.log.push({ ...row, seq: ++flow.seq })
+}
+
+// renders its label, so a test finds a button by it
+const stub = (tag) => ({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs, slots }) =>
+    () =>
+      h(tag, attrs, slots.default?.() ?? attrs.label),
+})
+const field = (tag) => ({
+  props: ['modelValue'],
+  emits: ['update:modelValue'],
+  setup: (props, { emit }) => () =>
+    h(tag, {
+      value: props.modelValue,
+      onInput: (event) => emit('update:modelValue', event.target.value),
+    }),
+})
 
 vi.mock('frappe-ui', () => ({
-  call: vi.fn(),
-  createResource: vi.fn(),
+  call: (...args) => call(...args),
+  frappeRequest: vi.fn(),
+  createResource: ({ url }) => (url.endsWith('get_setup_draft') ? draft : status),
   toast: { error: vi.fn() },
+  Button: stub('button'),
+  ItemListRow: stub('div'),
+  LoadingIndicator: stub('span'),
+  Textarea: field('textarea'),
+  TextInput: field('input'),
+  FileUploader: {
+    emits: ['success'],
+    setup:
+      (_, { slots }) =>
+      () =>
+        slots.default({ openFileSelector: vi.fn(), uploading: false }),
+  },
 }))
+vi.mock('@/composables/homeWidget', () => ({ refreshHome: vi.fn() }))
 
 const { getNextPieceKey, getPiece } = await import(
   '@/components/FlowSetup/steps'
 )
-const { withContext } = await import('@/components/FlowSetup/setupAgent')
+const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
+const { createSetupAgent, withContext } = await import(
+  '@/components/FlowSetup/setupAgent'
+)
+const { default: DescribePiece } = await import(
+  '@/components/FlowSetup/pieces/DescribePiece.vue'
+)
+
+const said = (text) => [
+  { type: 'run_started' },
+  { type: 'assistant_message', content: [{ type: 'text', text }] },
+  { type: 'run_ended', reason: 'completed' },
+]
+const pauses = (name, args, text = '') => [
+  { type: 'run_started' },
+  ...(text
+    ? [{ type: 'assistant_message', content: [{ type: 'text', text }] }]
+    : []),
+  {
+    type: 'approval_required',
+    calls: [{ id: `${name}-${flow.seq}`, name: `crm__${name}`, args }],
+  },
+  { type: 'run_ended', reason: 'paused' },
+]
+const QUESTION = {
+  question: 'Which orders need a credit check?',
+  choices: ['Every order', 'Something else', 'Only new customers'],
+  number: 1,
+  total: 2,
+}
+
+// Website is answered, so the card is the open piece
+const DESCRIBING = { sample_data: 'skipped', website: 'done' }
+
+let scope
+let app
+function start(steps = DESCRIBING) {
+  stored = { ...steps }
+  status.data = { setup_mode: 'flow', setup_steps: { ...steps } }
+  scope = effectScope()
+  return scope.run(() => {
+    const setup = createFlowSetup({ onGuided: vi.fn() })
+    const agent = createSetupAgent(setup)
+    Object.assign(setup, {
+      answer: agent.answer,
+      answerFollowUp: agent.answerFollowUp,
+      asking: agent.asking,
+      idle: agent.idle,
+      retry: agent.retry,
+      settle: agent.settle,
+    })
+    return { setup, agent }
+  })
+}
+
+function mountPiece(setup) {
+  const root = document.createElement('div')
+  app = createApp(DescribePiece)
+  app.config.globalProperties.__ = __
+  app.provide('flowSetup', setup)
+  app.mount(root)
+  return root
+}
+
+// Flow's log is polled every second
+const until = (check) => vi.waitFor(check, { timeout: 5000 })
+const calls = (method) =>
+  call.mock.calls.filter(([name]) => name === method).map(([, args]) => args)
+const callIndex = (method) =>
+  call.mock.calls.findIndex(([name]) => name === method)
+const buttonOf = (root, label) =>
+  [...root.querySelectorAll('button')].find(
+    (button) => button.textContent.trim() === label,
+  )
+const linesOf = (setup, section) =>
+  setup.state.messages
+    .filter((message) => message.section === section)
+    .map(({ kind, text }) => [kind, text])
+
+beforeEach(() => {
+  Object.assign(flow, { log: [], runs: [], seq: 0 })
+  savedDraft = {}
+  draft.data = null
+  draft.reload.mockClear()
+  call.mockClear()
+  localStorage.clear()
+})
+afterEach(() => {
+  app?.unmount()
+  app = null
+  scope?.stop()
+})
 
 describe('the describe step', () => {
   it('opens after Website on a fresh run, then Channels', () => {
@@ -36,5 +204,204 @@ describe('the describe step', () => {
     expect(withContext('We sell solar panels', 'describe', {})).toBe(
       'We sell solar panels',
     )
+  })
+})
+
+describe('follow-up questions', () => {
+  it('shows the waiting question without a stray Something else, and no line of its own', async () => {
+    const { setup, agent } = start()
+    flow.runs.push(pauses('ask_follow_up', QUESTION, 'Two things.'))
+    await setup.send('We sell pumps to factories')
+
+    expect(agent.asking.value).toMatchObject({
+      question: QUESTION.question,
+      choices: ['Every order', 'Only new customers'],
+      number: 1,
+      total: 2,
+    })
+    expect(setup.state.messages.at(-1)).toMatchObject({
+      kind: 'answer',
+      text: 'Two things.',
+    })
+  })
+
+  it('takes typed text as the answer to the waiting question', async () => {
+    const { setup, agent } = start()
+    flow.runs.push(pauses('ask_follow_up', QUESTION))
+    await setup.send('We sell pumps to factories')
+    // a question with no reply text gets no "doesn't fit" line
+    expect(setup.state.messages.at(-1).kind).toBe('me')
+
+    flow.runs.push(said('Got it.'))
+    await setup.send('Orders above 5 lakh')
+    const [resume] = calls('frappe.flow.api.resume')
+    expect(Object.values(resume.answers)).toEqual([
+      JSON.stringify({ answer: 'Orders above 5 lakh' }),
+    ])
+    expect(agent.asking.value).toBeNull()
+  })
+
+  it('answers a skipped question with { skipped: true }', async () => {
+    const { setup } = start()
+    flow.runs.push(pauses('ask_follow_up', QUESTION))
+    await setup.send('We sell pumps to factories')
+
+    flow.runs.push(said('Fine.'))
+    await setup.replyToFollowUp({ skipped: true }, 'Skip this one')
+    const [resume] = calls('frappe.flow.api.resume')
+    expect(Object.values(resume.answers)).toEqual([
+      JSON.stringify({ skipped: true }),
+    ])
+    expect(linesOf(setup, 'about').slice(-2)).toEqual([
+      ['me', 'Skip this one'],
+      ['answer', 'Fine.'],
+    ])
+  })
+
+  it('closes a waiting draft_setup when the card ends, and only then', async () => {
+    const { setup, agent } = start()
+    flow.runs.push(pauses('draft_setup', { parts: {} }, 'Here is a draft.'))
+    await setup.send('We sell pumps to factories')
+
+    agent.settle('channels')
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(0)
+    agent.settle('describe')
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(1)
+  })
+})
+
+describe('the describe card', { timeout: 20_000 }, () => {
+  it('opens with Flow saying what the website read found', async () => {
+    const { setup } = start()
+    flow.runs.push(said('I read meridianpumps.in.'))
+    mountPiece(setup)
+
+    await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+    expect(calls('frappe.flow.api.run')[0].message).toMatch(
+      /^Context: describe-first\. The website read found \{.*\}\. Say what it found/,
+    )
+    await until(() =>
+      expect(linesOf(setup, 'about').at(-1)).toEqual([
+        'answer',
+        'I read meridianpumps.in.',
+      ]),
+    )
+  })
+
+  it('saves the description to the draft, then sends it, and answers each question after saving it', async () => {
+    const { setup } = start()
+    flow.runs.push(said('I read meridianpumps.in.'))
+    const root = mountPiece(setup)
+    await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+    await until(() => expect(setup.state.typing).toBe(false))
+
+    // typed in the chat box while the card waits: the description
+    flow.runs.push(pauses('ask_follow_up', QUESTION, 'Two things.'))
+    call.mockClear()
+    await setup.send('We sell pumps to factories')
+    await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+    expect(calls('crm.api.setup.draft.save_setup_draft')[0]).toEqual({
+      description: 'We sell pumps to factories',
+      files: [],
+      follow_ups: [],
+    })
+    expect(callIndex('crm.api.setup.draft.save_setup_draft')).toBeLessThan(
+      callIndex('frappe.flow.api.run'),
+    )
+    await until(() =>
+      expect(root.textContent).toContain(QUESTION.question),
+    )
+    expect(root.textContent).toContain('1 of 2')
+    // CRM's own Something else, once
+    expect(root.textContent.match(/Something else/g)).toHaveLength(1)
+
+    // a choice: saved to the draft first, then Flow drafts and the card ends
+    flow.runs.push(pauses('draft_setup', { parts: {} }, 'Drafted it.'))
+    call.mockClear()
+    buttonOf(root, 'Every order').click()
+    await until(() => expect(setup.state.open.key).toBe('channels'))
+    expect(calls('crm.api.setup.draft.save_setup_draft')[0]).toEqual({
+      follow_ups: [
+        {
+          question: QUESTION.question,
+          choices: ['Every order', 'Only new customers'],
+          answer: 'Every order',
+        },
+      ],
+    })
+    expect(callIndex('crm.api.setup.draft.save_setup_draft')).toBeLessThan(
+      callIndex('frappe.flow.api.resume'),
+    )
+    expect(stored.describe).toBe('done')
+    // the card's end closes Flow's waiting draft (#4363 approves it instead)
+    expect(calls('frappe.flow.api.cancel_pending')).toHaveLength(1)
+    expect(linesOf(setup, 'about').slice(-4)).toEqual([
+      ['flow', QUESTION.question],
+      ['me', 'Every order'],
+      ['answer', 'Drafted it.'],
+      ['ok', 'Described how you sell'],
+    ])
+  })
+
+  it('goes step by step: the step is skipped and Channels opens', async () => {
+    const { setup } = start()
+    flow.runs.push(said('I read meridianpumps.in.'))
+    const root = mountPiece(setup)
+    await until(() => expect(calls('frappe.flow.api.run')).toHaveLength(1))
+    await until(() => expect(setup.state.typing).toBe(false))
+
+    buttonOf(root, 'Go step by step instead').click()
+    await until(() => expect(setup.state.open.key).toBe('channels'))
+    expect(stored.describe).toBe('skipped')
+    expect(linesOf(setup, 'about').at(-1)).toEqual(['ok', 'Step by step'])
+  })
+})
+
+describe('after a reload in another browser', () => {
+  const DRAFT = {
+    description: 'We sell pumps to factories',
+    follow_ups: [
+      { question: 'Who buys?', choices: ['Factories'], answer: 'Factories' },
+      { question: 'Credit check?', choices: [], skipped: true },
+    ],
+  }
+
+  it('draws the description and the answered questions from the stored draft', async () => {
+    savedDraft = DRAFT
+    const { setup } = start()
+    await until(() => expect(draft.reload).toHaveBeenCalled())
+    await nextTick()
+    expect(linesOf(setup, 'about')).toEqual([
+      ['me', 'We sell pumps to factories'],
+      ['flow', 'Who buys?'],
+      ['me', 'Factories'],
+      ['flow', 'Credit check?'],
+      ['me', 'Skip this one'],
+      ['flow', "Welcome back. Let's carry on where you left off."],
+    ])
+  })
+
+  it('puts them between the question and the result line once the card is done', async () => {
+    savedDraft = DRAFT
+    const { setup } = start({ ...DESCRIBING, describe: 'done' })
+    await until(() => expect(draft.reload).toHaveBeenCalled())
+    await nextTick()
+    const lines = linesOf(setup, 'about')
+    expect(lines[0]).toEqual(['flow', 'How do you sell?'])
+    expect(lines.slice(1, 6).map(([, text]) => text)).toEqual([
+      'We sell pumps to factories',
+      'Who buys?',
+      'Factories',
+      'Credit check?',
+      'Skip this one',
+    ])
+    expect(lines[6]).toEqual(['ok', 'Described how you sell'])
+  })
+
+  it('draws nothing past Channels or after Step by step', async () => {
+    savedDraft = DRAFT
+    start({ ...DESCRIBING, describe: 'skipped' })
+    await nextTick()
+    expect(draft.reload).not.toHaveBeenCalled()
   })
 })

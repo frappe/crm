@@ -1,5 +1,5 @@
 import { call } from 'frappe-ui'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { SETUP_AGENT, createFlowChat } from '@/components/FlowChat/askFlow'
 import { getPiece, getSection } from './steps'
 
@@ -30,7 +30,9 @@ export class SetupAgentError extends Error {
  * The setup chat with Flow's crm/setup agent, behind the shell's seams:
  * `answer` sends a typed message and waits for the reply, `settle` closes the
  * fill of a piece that ended, `retry` checks that Flow is back. Flow fills
- * the open piece through `fill_piece`; the piece's own button saves.
+ * the open piece through `fill_piece`; the piece's own button saves. On the
+ * describe-first path it asks back through `ask_follow_up` (`asking`), and the
+ * describe piece answers with `answerFollowUp`.
  */
 export function createSetupAgent(
   setup,
@@ -80,44 +82,93 @@ export function createSetupAgent(
     await untilIdle()
     const failedRow = again ? sentRow : null
     sentRow = null
+    if (failedRow) await rewindBefore(failedRow)
+    return takeTurn(() => sendTurn(text, withContext(text, step, preview)))
+  }
+
+  /* The follow-up card's answer to the waiting question: { answer } or { skipped: true }. */
+  async function answerFollowUp(payload) {
+    await untilIdle()
+    if (!asking.value)
+      throw new SetupAgentError(__('No question is waiting'), 'request')
+    return takeTurn(() =>
+      answerPaused((entry) =>
+        isFollowUp(entry)
+          ? JSON.stringify(payload)
+          : JSON.stringify({ filled: false }),
+      ),
+    )
+  }
+
+  async function takeTurn(send) {
     turn = { lines: [], filled: false }
     try {
-      if (failedRow) await rewindBefore(failedRow)
       const since = Date.now()
-      await sendTurn(text, withContext(text, step, preview))
+      await send()
       const reply = await untilSettled(since)
-      const lines = [...turn.lines]
-      if (!reply.trim() && turn.filled)
-        lines.push(__('I filled it in below. Check it, then save.'))
-      else if (!reply.trim() && !lines.length)
-        lines.push(__("That doesn't fit this step. Use the piece below."))
-      return { text: reply, lines }
+      return { text: reply, lines: getTurnLines(reply) }
     } finally {
       turn = null
     }
   }
 
-  // A run waiting on fill_piece takes the message as the call's answer.
+  // a question or a draft waiting on the describe card is the turn's answer, with no line
+  function getTurnLines(reply) {
+    const lines = [...turn.lines]
+    if (reply.trim() || isPausedOn(isDescribeCall)) return lines
+    if (turn.filled) lines.push(__('I filled it in below. Check it, then save.'))
+    else if (!lines.length)
+      lines.push(__("That doesn't fit this step. Use the piece below."))
+    return lines
+  }
+
+  // A run waiting on fill_piece takes the message as the call's answer; one waiting on a follow-up, as its answer.
   async function sendTurn(text, message) {
     if (chat.state.status === 'working')
       throw new SetupAgentError(__('Flow is still busy'), 'request')
     if (!isPaused()) {
       return chat.ask(text, { followUp: Boolean(chat.state.session), message })
     }
+    await answerPaused((entry) =>
+      JSON.stringify(
+        isFollowUp(entry) ? { answer: text } : { filled: false, message },
+      ),
+    )
+  }
+
+  async function answerPaused(getAnswer) {
     chat.state.answer = ''
     try {
-      await answerAll(() => JSON.stringify({ filled: false, message }))
+      await answerAll(getAnswer)
     } catch (error) {
       throw new SetupAgentError(errorText(error), 'request')
     }
   }
+
+  /* The follow-up question Flow waits on: { id, question, choices, number, total }. CRM adds Something else. */
+  const asking = computed(() => {
+    const entry = isPaused() && chat.state.approval.calls.find(isFollowUp)
+    if (!entry) return null
+    const { question = '', choices = [], number = 1, total = 1 } =
+      getArgs(entry)
+    const isOther = (choice) => /^something else$/i.test(String(choice).trim())
+    return {
+      id: entry.id,
+      question,
+      choices: choices.filter((choice) => !isOther(choice)),
+      number,
+      total,
+    }
+  })
 
   /*
    * The piece ended (saved, skipped or kept) and CRM said so. A fill waiting for it is closed
    * with no model turn; a fill for another step waits for that step.
    */
   function settle(key) {
-    if (!isPaused() || !chat.state.approval.calls.some(isFillFor(key))) return
+    const isFor = (entry) =>
+      isFillFor(key)(entry) || (key === 'describe' && isDescribeCall(entry))
+    if (!isPausedOn(isFor)) return
     closing = chat
       .cancelApproval()
       .catch((error) => console.warn('Flow did not close the fill', error))
@@ -146,6 +197,10 @@ export function createSetupAgent(
 
   function isPaused() {
     return chat.state.status === 'needs_you' && Boolean(chat.state.approval)
+  }
+
+  function isPausedOn(match) {
+    return isPaused() && chat.state.approval.calls.some(match)
   }
 
   // answerApproval sends the batch once every call has an answer
@@ -268,7 +323,7 @@ export function createSetupAgent(
     chat.dispose()
   }
 
-  return { chat, answer, settle, retry, dispose }
+  return { chat, answer, answerFollowUp, asking, settle, retry, idle: untilIdle, dispose }
 }
 
 /* What the open piece holds now, from the preview drafts (its step's `toFlow`); null for a step Flow is not told about. */
@@ -296,6 +351,15 @@ export function getNotOpenLine(step, steps) {
 
 function isFillPiece(entry) {
   return /(^|__|\/)fill_piece$/.test(entry.name || '')
+}
+
+function isFollowUp(entry) {
+  return /(^|__|\/)ask_follow_up$/.test(entry.name || '')
+}
+
+// the describe-first tools (crm/setup/draft_tool.py)
+function isDescribeCall(entry) {
+  return isFollowUp(entry) || /(^|__|\/)draft_setup$/.test(entry.name || '')
 }
 
 function isEmptyFill(values, path) {

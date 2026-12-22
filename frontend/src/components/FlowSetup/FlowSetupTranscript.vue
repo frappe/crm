@@ -187,7 +187,7 @@
           :inert="Boolean(state.working)"
         >
           <div class="-mx-3 min-h-0 overflow-hidden px-3 pb-1">
-            <PieceFrame :bare="getPiece(state.open.key).kind === 'end'">
+            <PieceFrame :bare="isBare(getPiece(state.open.key))">
               <component :is="getPiece(state.open.key).piece" />
             </PieceFrame>
           </div>
@@ -240,6 +240,9 @@ const QUIET =
 const setup = inject('flowSetup')
 const { state } = setup
 const expanded = reactive({})
+
+// Ready has no outline; a piece with `frame: false` draws its own
+const isBare = (entry) => entry.kind === 'end' || entry.frame === false
 
 const pieceKey = computed(
   () => `${state.open.key}:${state.open.change ? state.open.resume : ''}`,

@@ -12,6 +12,9 @@
  *   steps), whether the window reaches into the chat, and the Settings page it stands for
  * - toFlow(preview): what Flow is told the open piece holds; null tells Flow nothing
  * - isDue(steps): false keeps it shut when its turn comes (getNextPieceKey); leave out: always due
+ * - savedLines(draft): its lines from the stored describe-first draft ([{ kind, text }]), drawn after
+ *   a reload with no kept lines, while it is open too
+ * - frame: false when the piece draws its own PieceFrame, to put something under it
  * - draft: { part, toPiece, toPart, line }, for a step the describe-first draft fills
  *   (crm/api/setup/setup_draft.py `Parts`): `part` the stored part's name, or an array of
  *   names; toPiece(part) the piece's draft from the stored part ({ values, guesses, edited },
