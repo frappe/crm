@@ -12,6 +12,38 @@ from phonenumbers import NumberParseException
 from phonenumbers import PhoneNumberFormat as PNF
 
 FALLBACK_REGION = "IN"
+# Mail providers anyone can sign up with: their domain says nothing about the sender's company.
+FREE_EMAIL_DOMAINS = [
+	"gmail.com",
+	"googlemail.com",
+	"yahoo.com",
+	"yahoo.co.in",
+	"yahoo.co.uk",
+	"ymail.com",
+	"hotmail.com",
+	"outlook.com",
+	"live.com",
+	"msn.com",
+	"icloud.com",
+	"me.com",
+	"mac.com",
+	"aol.com",
+	"proton.me",
+	"protonmail.com",
+	"gmx.com",
+	"gmx.net",
+	"gmx.de",
+	"zoho.com",
+	"zohomail.com",
+	"yandex.com",
+	"yandex.ru",
+	"mail.com",
+	"mail.ru",
+	"rediffmail.com",
+	"qq.com",
+	"163.com",
+	"126.com",
+]
 
 
 def get_default_region() -> str:

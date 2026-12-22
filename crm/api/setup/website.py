@@ -9,10 +9,10 @@ import requests
 from frappe import _
 from urllib3.util import Retry
 
-from crm.automation.reference_flows import FREE_EMAIL_DOMAINS
 from crm.domain_enrichment import pipeline
 from crm.domain_enrichment.config import get_config
 from crm.domain_enrichment.result import Method
+from crm.utils import FREE_EMAIL_DOMAINS
 
 # a small crawl, so the setup chat can wait for it
 READ_SETTINGS = {"max_pages": 3, "max_depth": 1, "request_timeout": 5, "retry_count": 0, "use_sitemap": 0}
