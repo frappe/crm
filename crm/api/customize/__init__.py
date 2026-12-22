@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html
 
+from crm.fcrm.doctype.crm_fields_layout.side_panel import check_blocks
 from crm.form_layout import fields as form_fields
 from crm.form_layout import rename
 from crm.form_layout.app_layout import check_part
@@ -39,7 +40,11 @@ def get_form_layout(
 	is_default, can_change_fields (false on a core doctype such as User: only the layout saves), tabs ([{name, label}], none for
 	Side Panel and Inbox Panel),
 	sections ([{name, label, tab, collapsed, hidden, depends_on, columns: [{name, label, fields: [fieldname]}]}];
-	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won")
+	hidden: never shown, depends_on: shown only while its condition holds, such as eval:doc.status == "Won";
+	an Inbox Panel also lists its built-in blocks among them, in their places, as {name, label, block: true, hidden}
+	with no columns: sla, contacts_section (CRM Deal) or person (CRM Lead), tasks and other_deals (CRM Deal);
+	a block the layout does not place is in its default place, SLA and Contacts or Person on top, Tasks and
+	Other deals at the bottom)
 	and fields: every field but layout breaks, with fieldname, fieldtype, options, hidden,
 	is_custom_field, can_delete and cannot_delete_reason (see delete_custom_field), allowed_fieldtypes
 	(the types it can change to, its own first), label, reqd, read_only, default, description,
@@ -113,7 +118,9 @@ def save_form_layout(
 	part: "Details", "Side Panel", "Quick Entry", "Required Fields", "Grid Row" or "Inbox Panel" (CRM Lead and
 		CRM Deal only).
 	sections: the part's sections, as get_form_layout returns them; leave out to keep the layout.
-		Each section's tab names the tab it is on.
+		Each section's tab names the tab it is on. An Inbox Panel's built-in blocks go in their order among
+		them as {name, block: true, hidden} with no columns (label is ignored); a block left out keeps its
+		place. Any other part, a name the doctype has no block of, or a block with columns is refused.
 	tabs: the part's tabs in order, [{name, label}], as get_form_layout returns them; a tab with no
 		sections is kept, and a renamed tab keeps its name. Leave out to keep the tabs it has.
 	fields: field-wide changes by fieldname, such as {"status": {"reqd": 1, "label": "Stage"}}: any
@@ -134,6 +141,8 @@ def save_form_layout(
 		check_design(doctype)
 	if isinstance(store, AppLayoutStore) and sections is not None:
 		check_no_site_custom_fields(doctype, sections)
+	if sections is not None:
+		check_blocks(doctype, part, sections)
 	if fields or new_fields:
 		form_fields.check_can_change_fields(doctype)
 	fieldnames = {
@@ -146,7 +155,7 @@ def save_form_layout(
 		frappe.clear_cache(doctype=doctype)
 		written.append(design and get_doctype_file(doctype))
 	if sections is not None:
-		for column in (column for section in sections for column in section["columns"]):
+		for column in (column for section in sections for column in section.get("columns") or []):
 			column["fields"] = [fieldnames.get(fieldname, fieldname) for fieldname in column["fields"]]
 		written.append(store.save(sections, tabs))
 	response = get_layout_response(doctype, part, parent_doctype=parent_doctype, mode=mode)

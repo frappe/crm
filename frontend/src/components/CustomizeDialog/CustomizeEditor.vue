@@ -1,4 +1,4 @@
-<!-- The Customize editor of one part (parts.js), as the Customize dialog and the DocType page draw it: the part edited as it is drawn, Quick entry inside its Create dialog's frame, and a right panel that is always there: Fields to add at rest, the selected field's, section's, column's or tab's properties otherwise. A right-click opens what it is on's menu. Its owner holds the editor (useLayoutEditor), the part switcher and Save; its `canvas-top` slot draws over the part (a notice) and `panel-top` over Fields to add. -->
+<!-- The Customize editor of one part (parts.js), as the Customize dialog and the DocType page draw it: the part edited as it is drawn, Quick entry inside its Create dialog's frame, and a right panel that is always there: Fields to add at rest, the selected field's, section's (an Inbox Panel built-in block's: BlockProperties), column's or tab's properties otherwise. A right-click opens what it is on's menu. Its owner holds the editor (useLayoutEditor), the part switcher and Save; its `canvas-top` slot draws over the part (a notice) and `panel-top` over Fields to add. -->
 <template>
   <div class="flex min-h-0 flex-1">
     <ContextMenu :options="contextOptions">
@@ -65,6 +65,13 @@
         @back="editor.select.none()"
         @change="(key, value, field) => (field[key] = value)"
         @allProperties="openProperties(editor.selectedField.value.fieldname)"
+      />
+      <BlockProperties
+        v-else-if="editor.selectedSection.value?.block"
+        :section="editor.selectedSection.value"
+        :menu="menus.sectionMenu(editor.selectedSection.value)"
+        @back="editor.select.none()"
+        @change="(key, value, section) => (section[key] = value)"
       />
       <SectionProperties
         v-else-if="editor.selectedSection.value"
@@ -139,6 +146,7 @@ import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import { getDoctypeNoun } from '@/utils/doctypeRoutes'
 import { ContextMenu } from 'frappe-ui'
 import { computed, nextTick, provide, ref, useTemplateRef, watch } from 'vue'
+import BlockProperties from './BlockProperties.vue'
 import ColumnProperties from './ColumnProperties.vue'
 import CreateDialogFrame from './CreateDialogFrame.vue'
 import CustomizeSkeleton from './CustomizeSkeleton.vue'

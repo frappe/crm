@@ -45,7 +45,10 @@
     class="mx-auto mb-10 mt-6 flex w-[380px] flex-col rounded-7 border border-outline-gray-2"
     aria-busy="true"
   >
-    <p class="flex h-10 items-center gap-2 px-4 text-base text-ink-gray-5">
+    <p
+      v-if="!isInboxPanel"
+      class="flex h-10 items-center gap-2 px-4 text-base text-ink-gray-5"
+    >
       <span class="lucide-lock size-4 shrink-0" aria-hidden="true" />
       <span class="truncate">{{
         __('Other blocks are set in Arrange page')
@@ -55,6 +58,7 @@
       v-for="([rows], section) in shape"
       :key="section"
       class="flex flex-col border-t border-outline-gray-1 px-4 py-2"
+      :class="isInboxPanel && 'first:border-t-0'"
     >
       <div class="flex h-[42px] items-center">
         <Skeleton class="h-4 w-28" />
@@ -94,6 +98,7 @@ const props = defineProps({
 })
 
 const isForm = computed(() => isFormPart(props.part))
+const isInboxPanel = computed(() => props.part.type === 'Inbox Panel')
 const shape = computed(() =>
   getSkeletonShape(props.part, {
     isDialogRecord: isDialogRecord(props.part.doctype),

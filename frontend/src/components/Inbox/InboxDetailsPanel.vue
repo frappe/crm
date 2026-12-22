@@ -101,7 +101,7 @@ const actions = computed(() =>
 const menu = computed(() =>
   [
     canEditFields() && {
-      label: __('Edit fields'),
+      label: __('Customize panel'),
       icon: 'lucide-layout-panel-left',
       onClick: () => openInboxPanelCustomize(record, document.doc),
     },

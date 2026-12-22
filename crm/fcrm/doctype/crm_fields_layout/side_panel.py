@@ -73,3 +73,84 @@ def get_inbox_panel_fallback(doctype: str) -> list[dict]:
 		for section in get_side_panel_layout(doctype)
 		if "columns" in section
 	]
+
+
+# the Inbox Panel's built-in blocks, by doctype: where each goes while its layout does not place it
+TOP_BLOCKS = {"CRM Lead": ["sla", "person"], "CRM Deal": ["sla", "contacts_section"]}
+BOTTOM_BLOCKS = {"CRM Lead": ["tasks"], "CRM Deal": ["tasks", "other_deals"]}
+
+
+def get_block_names(doctype: str) -> list[str]:
+	"""The built-in blocks of a lead's or a deal's Inbox Panel, in their default order."""
+	return TOP_BLOCKS.get(doctype, []) + BOTTOM_BLOCKS.get(doctype, [])
+
+
+def with_blocks(doctype: str, layout: list[dict]) -> list[dict]:
+	"""An Inbox Panel layout's field sections with every built-in block among them, as `to_block` gives it.
+
+	A stored block (an entry with no columns, such as `{"name": "tasks"}`) keeps its place; a block the
+	layout does not place goes to its default place: SLA and Contacts or Person on top, Tasks and
+	Other deals at the bottom. An entry with no columns that is not one of the doctype's blocks is left out.
+	"""
+	names = get_block_names(doctype)
+	placed = [entry for entry in layout if "columns" in entry or entry.get("name") in names]
+	stored = {entry["name"] for entry in placed if "columns" not in entry}
+	top = [{"name": name} for name in TOP_BLOCKS[doctype] if name not in stored]
+	bottom = [{"name": name} for name in BOTTOM_BLOCKS[doctype] if name not in stored]
+	return [entry if "columns" in entry else to_block(entry) for entry in top + placed + bottom]
+
+
+def to_block(entry: dict) -> dict:
+	return {
+		"name": entry["name"],
+		"label": get_block_labels()[entry["name"]],
+		"block": True,
+		"hidden": bool(entry.get("hidden")),
+	}
+
+
+def from_block(block: dict) -> dict:
+	"""A block as the Inbox Panel row keeps it: its name, and hidden when hidden."""
+	return {"name": block["name"], "hidden": True} if block.get("hidden") else {"name": block["name"]}
+
+
+def check_blocks(doctype: str, part: str, sections: list[dict]):
+	"""Refuse a block outside the Inbox Panel, one the doctype does not have, one with columns, one given
+	twice, or an Inbox Panel field section named as a block."""
+	blocks = [section for section in sections if section.get("block")]
+	if blocks and part != "Inbox Panel":
+		frappe.throw(
+			_("Only the Inbox Panel has built-in blocks, not the {0}.").format(part), frappe.ValidationError
+		)
+	names = get_block_names(doctype)
+	for section in sections:
+		if part == "Inbox Panel" and not section.get("block") and section.get("name") in names:
+			frappe.throw(
+				_("{0} is the name of a built-in block; give the section another name.").format(
+					section["name"]
+				),
+				frappe.ValidationError,
+			)
+	for block in blocks:
+		if block.get("name") not in names:
+			frappe.throw(
+				_("{0} is not a built-in block of the {1} Inbox Panel; use one of {2}.").format(
+					block.get("name"), doctype, ", ".join(names)
+				),
+				frappe.ValidationError,
+			)
+		if block.get("columns"):
+			frappe.throw(_("The {0} block has no columns.").format(block["name"]), frappe.ValidationError)
+	given = [block["name"] for block in blocks]
+	if len(set(given)) != len(given):
+		frappe.throw(_("A built-in block is given twice."), frappe.ValidationError)
+
+
+def get_block_labels() -> dict[str, str]:
+	return {
+		"sla": _("SLA"),
+		"contacts_section": _("Contacts"),
+		"person": _("Person"),
+		"tasks": _("Tasks"),
+		"other_deals": _("Other deals"),
+	}

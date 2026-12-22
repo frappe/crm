@@ -196,11 +196,12 @@ class FCRMSettings(Document):
 				"opened": True,
 				"columns": [{"name": "forecasted_sales_column", "fields": fields}],
 			}
-			# Insert after contacts_section if it's the first section, else insert at the beginning
-			if sections and sections[0].get("name") == "contacts_section":
-				sections.insert(1, new_section)
-			else:
-				sections.insert(0, new_section)
+			# below the top entries with no columns: contacts_section, or the Inbox Panel's top blocks
+			top = next(
+				(index for index, section in enumerate(sections) if section.get("columns") is not None),
+				len(sections),
+			)
+			sections.insert(top, new_section)
 		else:
 			# one column per field so they render in a single row
 			new_section = {

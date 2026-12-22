@@ -98,6 +98,7 @@ export function useLayoutEditor(part) {
   let newFieldCount = 0
 
   function load(data) {
+    moves.shapeBlocks(data.sections)
     loaded.value = data
     state.sections = JSON.parse(JSON.stringify(data.sections))
     state.tabs = JSON.parse(JSON.stringify(data.tabs))
@@ -245,10 +246,14 @@ export function useLayoutEditor(part) {
   // where a click in the panel lands a field: the end (getEndColumn) of the
   // open tab's section last selected or changed, else its first section
   const targetName = ref(null)
+  const fieldSections = computed(() =>
+    tabs.shown.value.filter((section) => !section.block),
+  )
   const targetSection = computed(
     () =>
-      tabs.shown.value.find((section) => section.name === targetName.value) ||
-      tabs.shown.value[0],
+      fieldSections.value.find(
+        (section) => section.name === targetName.value,
+      ) || fieldSections.value[0],
   )
   const aim = (section) => section && (targetName.value = section.name)
   /** A panel row is hovered: the editing area shows where a click lands it. */
@@ -263,7 +268,7 @@ export function useLayoutEditor(part) {
   }
 
   function ensureSection() {
-    if (tabs.shown.value.length) return
+    if (fieldSections.value.length) return
     moves.addSection(state.sections, null, {
       label: '',
       columns: 1,
@@ -274,7 +279,7 @@ export function useLayoutEditor(part) {
   /** Adds a field at the end of `section` (getEndColumn), or at `spot` (addFieldSpot.js) in it. */
   function addField(fieldname, section = targetSection.value, spot = null) {
     ensureSection()
-    section ||= tabs.shown.value[0]
+    section ||= fieldSections.value[0]
     if (spot) insertFieldAt(spot, fieldname)
     else moves.appendField(state.sections, fieldname, sectionIndex(section))
     aim(section)
@@ -445,7 +450,7 @@ export function useLayoutEditor(part) {
   /** Puts the part's default layout in the editor; nothing is stored until Save. */
   async function reset() {
     const data = await getDefaultLayout(part)
-    state.sections = data.sections
+    state.sections = moves.shapeBlocks(data.sections)
     state.tabs = data.tabs
     state.isReset = true
     defaultLayout = layoutKey(data)

@@ -1,10 +1,18 @@
 /**
  * Moves on a part's sections, as the Customize dialog makes them. A section is
- * `{ name, label, tab, collapsed, columns: [{ name, label, fields: [fieldname] }] }`.
- * Each function changes the sections in place.
+ * `{ name, label, tab, collapsed, columns: [{ name, label, fields: [fieldname] }] }`;
+ * an Inbox Panel's built-in block is `{ name, label, block: true, hidden, columns: [] }`
+ * and takes no field. Each function changes the sections in place.
  */
 
 export const MAX_COLUMNS = 3
+
+/** Gives each built-in block no columns and the panel's one tab (''), so every move over sections works on it. */
+export function shapeBlocks(sections) {
+  for (const section of sections)
+    if (section.block) Object.assign(section, { columns: [], tab: '' })
+  return sections
+}
 
 /** Where a field is: its section's and column's index, and its row in that column. */
 export function findField(sections, fieldname) {
@@ -32,11 +40,12 @@ export function canStepField(sections, fieldname, direction) {
   if (!place) return false
   const { sectionIndex, columnIndex, row } = place
   const columns = sections[sectionIndex].columns
-  if (direction === 'up') return row > 0 || sectionIndex > 0
+  if (direction === 'up')
+    return row > 0 || Boolean(getFieldSection(sections, sectionIndex, -1))
   if (direction === 'down')
     return (
       row < columns[columnIndex].fields.length - 1 ||
-      sectionIndex < sections.length - 1
+      Boolean(getFieldSection(sections, sectionIndex, 1))
     )
   if (direction === 'left') return columnIndex > 0
   return columnIndex < columns.length - 1
@@ -59,17 +68,24 @@ export function stepField(sections, fieldname, direction) {
   } else if (direction === 'up' ? row > 0 : row < from.length) {
     from.splice(row + by, 0, fieldname)
   } else {
-    const next = sections[sectionIndex + by].columns
+    const next = getFieldSection(sections, sectionIndex, by).columns
     const into = next[Math.min(columnIndex, next.length - 1)].fields
     if (direction === 'up') into.push(fieldname)
     else into.unshift(fieldname)
   }
 }
 
+/** The nearest section with columns above (`by` -1) or below (`by` 1) the one at `sectionIndex`: blocks are passed over. */
+export function getFieldSection(sections, sectionIndex, by) {
+  for (let index = sectionIndex + by; sections[index]; index += by)
+    if (sections[index].columns.length) return sections[index]
+  return null
+}
+
 /** Adds a field to the shortest column of a section (the first one by default). */
 export function addField(sections, fieldname, sectionIndex = 0) {
   const section = sections[sectionIndex]
-  if (!section) return
+  if (!section?.columns.length) return
   const shortest = section.columns.reduce((short, next) =>
     next.fields.length < short.fields.length ? next : short,
   )
@@ -85,7 +101,8 @@ export function getEndColumn(section) {
 /** Puts a field at the end of a section (getEndColumn), where a click from the panel lands it. */
 export function appendField(sections, fieldname, sectionIndex = 0) {
   const section = sections[sectionIndex]
-  section?.columns[getEndColumn(section)].fields.push(fieldname)
+  if (section?.columns.length)
+    section.columns[getEndColumn(section)].fields.push(fieldname)
 }
 
 export function removeField(sections, fieldname) {

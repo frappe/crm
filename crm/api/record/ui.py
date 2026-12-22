@@ -141,6 +141,11 @@ def get_sidepanel_sections(doctype: str, part: PanelPart = "Side Panel") -> list
 	Each section has name, label and columns; each column has fields with the DocField's own
 	keys, read_only or hidden set by the user's permission levels, and masked with read_only on
 	a field whose value the server masks for the user.
+	An Inbox Panel also returns its built-in blocks in their places among the sections, as
+	{name, label, block: true, hidden} with no columns: sla, contacts_section (CRM Deal) or person
+	(CRM Lead), tasks and other_deals (CRM Deal). A hidden block is returned with hidden: true, as a hidden
+	section is; a block the layout does not place is in its default place (SLA and Contacts or Person on top,
+	Tasks and Other deals at the bottom).
 	doctype: the DocType whose side panel to return.
 	part: "Side Panel" (the record page's) or "Inbox Panel" (the Inbox's details panel of a CRM Lead or
 		CRM Deal: its own layout once saved, else the Side Panel's field sections).
