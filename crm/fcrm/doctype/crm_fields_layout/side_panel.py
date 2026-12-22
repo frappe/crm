@@ -115,13 +115,22 @@ def from_block(block: dict) -> dict:
 
 
 def check_blocks(doctype: str, part: str, sections: list[dict]):
-	"""Refuse a block outside the Inbox Panel, one the doctype does not have, one with columns, or one given twice."""
+	"""Refuse a block outside the Inbox Panel, one the doctype does not have, one with columns, one given
+	twice, or an Inbox Panel field section named as a block."""
 	blocks = [section for section in sections if section.get("block")]
 	if blocks and part != "Inbox Panel":
 		frappe.throw(
 			_("Only the Inbox Panel has built-in blocks, not the {0}.").format(part), frappe.ValidationError
 		)
 	names = get_block_names(doctype)
+	for section in sections:
+		if part == "Inbox Panel" and not section.get("block") and section.get("name") in names:
+			frappe.throw(
+				_("{0} is the name of a built-in block; give the section another name.").format(
+					section["name"]
+				),
+				frappe.ValidationError,
+			)
 	for block in blocks:
 		if block.get("name") not in names:
 			frappe.throw(

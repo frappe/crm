@@ -230,6 +230,31 @@ class TestInboxPanelBlocks(IntegrationTestCase):
 			save_form_layout("CRM Deal", "Inbox Panel", sections=[{**tasks, "columns": [column]}])
 		with self.assertRaises(frappe.ValidationError):
 			save_form_layout("CRM Deal", "Inbox Panel", sections=[tasks, tasks])
+		with self.assertRaises(frappe.ValidationError):
+			save_form_layout("CRM Deal", "Inbox Panel", sections=[{"name": "tasks", "columns": [column]}])
+
+	def test_refuses_a_bad_block_before_making_a_field(self):
+		new_field = {"key": "new-1", "label": "Panel Block Probe", "fieldtype": "Data"}
+		with self.assertRaises(frappe.ValidationError):
+			save_form_layout(
+				"CRM Deal", "Inbox Panel", new_fields=[new_field], sections=[{"name": "notes", "block": True}]
+			)
+		self.assertFalse(frappe.db.exists("Custom Field", {"dt": "CRM Deal", "label": "Panel Block Probe"}))
+
+	def test_forecasting_goes_below_the_top_blocks(self):
+		sections = get_form_layout("CRM Deal", "Inbox Panel")["sections"]
+		sections[0]["hidden"] = True
+		save_form_layout("CRM Deal", "Inbox Panel", sections=sections)
+		settings = frappe.get_single("FCRM Settings")
+		if settings.enable_forecasting:
+			settings.enable_forecasting = 0
+			settings.save()
+		settings.enable_forecasting = 1
+		settings.save()
+		names = get_section_names(get_form_layout("CRM Deal", "Inbox Panel"))
+		self.assertEqual(names[:3], [*DEAL_TOP, "forecasted_sales_section"])
+		settings.enable_forecasting = 0
+		settings.save()
 
 
 def get_field_sections(layout: dict) -> list[dict]:

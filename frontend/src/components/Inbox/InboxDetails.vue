@@ -58,7 +58,6 @@ const props = defineProps({
 })
 
 const router = useRouter()
-const isDeal = props.record.doctype === 'CRM Deal'
 const { document, hasNoScripts } = useDocument(
   props.record.doctype,
   props.record.name,

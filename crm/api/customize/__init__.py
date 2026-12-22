@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html
 
+from crm.fcrm.doctype.crm_fields_layout.side_panel import check_blocks
 from crm.form_layout import fields as form_fields
 from crm.form_layout import rename
 from crm.form_layout.app_layout import check_part
@@ -140,6 +141,8 @@ def save_form_layout(
 		check_design(doctype)
 	if isinstance(store, AppLayoutStore) and sections is not None:
 		check_no_site_custom_fields(doctype, sections)
+	if sections is not None:
+		check_blocks(doctype, part, sections)
 	if fields or new_fields:
 		form_fields.check_can_change_fields(doctype)
 	fieldnames = {
