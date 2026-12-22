@@ -9,6 +9,7 @@ import lostReasons from './lost_reasons'
 import owners from './owners'
 import pipeline from './pipeline'
 import ready from './ready'
+import review from './review'
 import sampleData from './sample_data'
 import team from './team'
 import website from './website'
@@ -37,6 +38,7 @@ export const PIECES = [
   leadStatuses,
   leadSources,
   lostReasons,
+  review,
   ready,
 ]
 
@@ -63,6 +65,17 @@ export function getNextPieceKey(steps, context = {}) {
   )
 }
 
+/* The steps the describe-first draft fills, in step order: the drafting rows and the review list. */
+export const DRAFT_STEPS = PIECES.filter((entry) => entry.draft)
+
+/* A step's stored part, or its parts by name when it takes several; null when none is drafted. */
+export function getStoredPart(entry, parts = {}) {
+  const { part } = entry.draft
+  if (!Array.isArray(part)) return parts[part] ?? null
+  if (!part.some((name) => parts[name])) return null
+  return Object.fromEntries(part.map((name) => [name, parts[name]]))
+}
+
 /* A piece of a step with several (Channels and the lead channels): its result line can be redone. */
 export function isSubStep(key) {
   const section = getPiece(key)?.section
@@ -72,8 +85,8 @@ export function isSubStep(key) {
 /* A section is done once each of its pieces is done or skipped; an `anyDone` one once any is done. */
 export function isSectionDone(section, steps) {
   const pieces = PIECES.filter((entry) => entry.section === section)
-  // Ready, and Review, which has no piece yet
-  if (section === 'ready' || !pieces.length) return false
+  // an end page (Review, Ready) keeps no status
+  if (pieces.every((entry) => entry.kind === 'end')) return false
   if (getSection(section)?.anyDone)
     return pieces.some((entry) => steps[entry.key] === 'done')
   return pieces.every((entry) => steps[entry.key])

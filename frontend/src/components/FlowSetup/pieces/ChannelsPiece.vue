@@ -104,8 +104,9 @@ const picked = reactive(
   Object.fromEntries(
     BRANCHES.map((branch) => [
       branch.key,
-      setupPreview.channels.includes(branch.key) ||
-        state.steps[branch.key] === 'done',
+      step.review?.draft.includes(branch.key) ??
+        (setupPreview.channels.includes(branch.key) ||
+          state.steps[branch.key] === 'done'),
     ]),
   ),
 )
@@ -157,6 +158,7 @@ function takeFill({ channels }) {
    list. Picked ones with no answer yet open next (on a Change, only the ones added); one that
    was off stays a to-do (put off) until it is answered. */
 function save() {
+  if (step.isReview) return step.review.save(setupPreview.channels)
   const queue = setupPreview.channels.filter((key) =>
     [undefined, 'off'].includes(state.steps[key]),
   )

@@ -1,4 +1,6 @@
 import { defineListStep } from './defineListStep'
+import { toEditedPart } from './defineStep'
+import { getChipsFromLabels } from '../pieces/choiceList'
 
 export default defineListStep(
   'lead_sources',
@@ -15,5 +17,16 @@ export default defineListStep(
     scene: 'field',
     record: 'lead',
     field: 'source',
+  },
+  {
+    part: 'lead_sources',
+    label: () => __('Lead sources'),
+    icon: 'lucide-inbox',
+    toPiece: ({ values }) => getChipsFromLabels(values.sources ?? [], []),
+    toPart: (chips, part) =>
+      toEditedPart(part, {
+        sources: chips.map((chip) => chip.label.trim()).filter(Boolean),
+      }),
+    line: ({ values }) => (values.sources ?? []).join(', '),
   },
 )

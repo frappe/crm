@@ -24,6 +24,8 @@ export default defineStep({
   // the piece's draft (pieces/owners.js): { mode, turns, one }; the rule type stays as drafted
   draft: {
     part: 'lead_owners',
+    label: () => __('Lead owners'),
+    icon: 'lucide-user',
     toPiece: ({ values }) => {
       const users = values.users ?? []
       const mode = users.length > 1 ? 'turns' : users.length ? 'one' : 'hand'

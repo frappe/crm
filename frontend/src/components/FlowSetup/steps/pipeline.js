@@ -29,6 +29,8 @@ export default defineStep({
   // the piece's draft is its stage chips (useStep) and its currency (a ref of its own)
   draft: {
     part: ['deal_stages', 'currency'],
+    label: () => __('Deal stages'),
+    icon: 'lucide-kanban',
     toPiece: ({ deal_stages, currency }) => ({
       stages: getStageChips(getLabels(deal_stages), []),
       currency: currency?.values.currency ?? '',

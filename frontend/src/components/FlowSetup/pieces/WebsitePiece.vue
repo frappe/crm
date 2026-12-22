@@ -180,7 +180,8 @@ const suggested = ref(
 )
 const domain = ref(suggested.value)
 const stage = ref(getFirstStage())
-const draft = reactive(getSavedDraft(savedBrand))
+// a review row starts from the drafted brand
+const draft = reactive(step.review?.draft ?? getSavedDraft(savedBrand))
 const reading = ref(false)
 const saving = ref(false)
 let alive = true
@@ -197,6 +198,7 @@ const question = computed(() =>
 )
 
 function getFirstStage() {
+  if (step.isReview) return 'found'
   if (state.open.path === 'no_website') return 'none'
   return hasSavedBrand ? 'found' : 'ask'
 }
@@ -248,6 +250,7 @@ function skipWebsite() {
 }
 
 async function saveBrand() {
+  if (step.isReview) return step.review.save(draft)
   if (saving.value || state.busy) return
   // busy holds Change and the header still while the brand saves
   saving.value = state.busy = true

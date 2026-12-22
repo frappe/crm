@@ -155,6 +155,11 @@ export function createFlowSetup({
     for (const text of lines ?? entry.say.ask(status.data ?? {}))
       add('flow', text, section, key)
     state.open = { key, change, resume, prefill: null, path: null, offer }
+    framePreview(entry)
+  }
+
+  /* The preview frames the step's scene. */
+  function framePreview(entry) {
     Object.assign(setupPreview, {
       region: getScene(entry, state.steps),
       wide: Boolean(entry.preview.wide),
@@ -197,14 +202,32 @@ export function createFlowSetup({
       })
     }
     const next = getNextPieceKey(state.steps, { completed: isCompleted.value })
+    const isDrafted = state.steps.describe === 'done' && !isCompleted.value
+    if (!greet && isDrafted && next === 'channels')
+      return openReviewOrChannels()
     const first = greet
       ? __(
           "I'll set up your CRM with you. For each part I'll explain it in a line, then set it up.",
         )
-      : __("Welcome back. Let's carry on where you left off.")
-    openPiece(next, {
-      lines: [first, ...getPiece(next).say.ask(status.data ?? {})],
+      : undefined
+    openWelcomeBack(next, first)
+  }
+
+  function openWelcomeBack(
+    key,
+    first = __("Welcome back. Let's carry on where you left off."),
+  ) {
+    openPiece(key, {
+      lines: [first, ...getPiece(key).say.ask(status.data ?? {})],
     })
+  }
+
+  /* A reload after the describe card: the review list while the draft has parts, else Channels. */
+  async function openReviewOrChannels() {
+    // the cached draft draws the first frame
+    if (!draft.data) await loadDraft()
+    const parts = Object.keys(draft.data?.parts ?? {})
+    openWelcomeBack(parts.length ? 'review' : 'channels')
   }
 
   /*
@@ -384,7 +407,8 @@ export function createFlowSetup({
   async function saveSteps(key, pieceStatus, extra) {
     const statuses = [...Object.entries(extra), [key, pieceStatus]]
     for (const [step, value] of statuses) {
-      if (step === 'ready') continue
+      // an end page (Review, Ready) keeps no status
+      if (getPiece(step)?.kind === 'end') continue
       const result = await call('crm.api.setup.set_step', {
         step,
         status: value,
@@ -396,9 +420,13 @@ export function createFlowSetup({
   }
 
   function openAfter(resume) {
+    // an end page set aside (the review list) is always where it goes back to
+    const isEnd = getPiece(resume)?.kind === 'end'
     const next =
       state.queue[0] ??
-      getNextPieceKey(state.steps, { completed: isCompleted.value })
+      (isEnd
+        ? resume
+        : getNextPieceKey(state.steps, { completed: isCompleted.value }))
     if (resume && next === resume) {
       // said once: back from Ready's lists one after another, Ready says it the first time only
       const line = getPiece(next).say.back()
@@ -473,6 +501,28 @@ export function createFlowSetup({
     const action = getStepSwitch(section)
     if (action === 'back') cancelChange()
     if (action === 'change') startChange(getSection(section).piece)
+  }
+
+  /*
+   * A review row opens its step's piece in place, on the draft (useStep's review mode);
+   * the preview frames the step's scene until it closes.
+   */
+  function openReviewRow(key) {
+    if (state.busy || state.open?.key !== 'review') return
+    state.open.review = key
+    framePreview(getPiece(key))
+  }
+
+  function closeReviewRow() {
+    if (state.open?.key !== 'review') return
+    state.open.review = null
+    framePreview(getPiece('review'))
+  }
+
+  /* A step with no draft part still to do (email, import): its piece opens as it is, then back to the review list. */
+  function openFromReview(key) {
+    if (state.busy || state.open?.key !== 'review') return
+    openPiece(key, { change: true, resume: 'review' })
   }
 
   /* An extra piece from Ready's pills: it opens like a Change, so Cancel goes back to Ready. */
@@ -800,6 +850,9 @@ export function createFlowSetup({
     setAsideSubStep,
     openLeft,
     openExtra,
+    openReviewRow,
+    closeReviewRow,
+    openFromReview,
     cancelChange,
     isSetAside,
     getStepSwitch,
@@ -823,6 +876,8 @@ export function createFlowSetup({
     // the describe card's: Flow's waiting follow-up question or draft, its answer, and Flow idle after a reload
     asking: ref(null),
     drafting: ref(false),
+    approveDraft: async () => false,
+    stopDraft: async () => {},
     answerFollowUp: async () => null,
     idle: async () => {},
   }

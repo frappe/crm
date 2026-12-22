@@ -29,6 +29,8 @@ export default defineStep({
   // the piece's invite rows, none sent yet
   draft: {
     part: 'team_invites',
+    label: () => __('Team'),
+    icon: 'lucide-users',
     toPiece: ({ values }) =>
       (values.invites ?? []).map((invite) => ({
         email: invite.email,

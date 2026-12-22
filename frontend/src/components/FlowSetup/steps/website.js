@@ -23,6 +23,8 @@ export default defineStep({
   // the piece keeps its draft in a reactive of its own (website.js getSavedDraft), not in useStep
   draft: {
     part: 'brand',
+    label: () => __('Brand'),
+    icon: 'lucide-globe',
     toPiece: ({ values }) =>
       getSavedDraft({
         name: values.brand_name,

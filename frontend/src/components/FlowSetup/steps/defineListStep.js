@@ -5,8 +5,9 @@ import { LISTS } from '../pieces/lists'
 /*
  * A choice list Ready offers (lists.js), edited in ListPiece.vue. `preview` is
  * its record scene: the record's status menu, or a Details field, held open on the draft.
+ * `draft`: the describe-first draft's declaration (defineStep), for a list it fills.
  */
-export function defineListStep(key, say, preview) {
+export function defineListStep(key, say, preview, draft) {
   const list = LISTS[key]
   return defineStep({
     key,
@@ -24,5 +25,6 @@ export function defineListStep(key, say, preview) {
         .filter((row) => !row.closed)
         .map((row) => row.label),
     }),
+    draft,
   })
 }

@@ -47,6 +47,8 @@ export default defineStep({
   // { title, fields: labels }, as Flow's fill (`fill` → applyPrefill)
   draft: {
     part: 'website_form',
+    label: () => __('Website form'),
+    icon: 'lucide-file-text',
     toPiece: ({ values }) => ({
       title: values.title ?? '',
       fields: [...(values.fields ?? [])],

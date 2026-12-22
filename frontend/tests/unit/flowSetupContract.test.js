@@ -10,7 +10,19 @@ import { createApp, effectScope, h, nextTick, reactive } from 'vue'
 
 // set_step echoes the stored statuses back, as the server does
 let stored = {}
+// the stored describe-first draft: save_setup_draft replaces each part given, null removes it
+const draftResource = reactive({
+  data: null,
+  reload: vi.fn(async () => draftResource.data),
+  setData: (data) => (draftResource.data = data),
+})
 const call = vi.fn((method, args) => {
+  if (method === 'crm.api.setup.draft.save_setup_draft') {
+    const parts = { ...draftResource.data?.parts, ...args.parts }
+    for (const [name, part] of Object.entries(parts))
+      if (part === null) delete parts[name]
+    return Promise.resolve({ ...draftResource.data, parts })
+  }
   if (method === 'crm.api.setup.set_step')
     stored = { ...stored, [args.step]: args.status }
   return Promise.resolve({ setup_steps: stored })
@@ -31,7 +43,8 @@ const stub = (tag) => ({
 
 vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
-  createResource: () => status,
+  createResource: ({ url } = {}) =>
+    url?.endsWith('get_setup_draft') ? draftResource : status,
   getCachedResource: () => status,
   toast: { error: vi.fn() },
   Button: stub('button'),
@@ -39,8 +52,18 @@ vi.mock('frappe-ui', () => ({
 vi.mock('@/composables/homeWidget', () => ({ refreshHome: vi.fn() }))
 
 const { createFlowSetup } = await import('@/components/FlowSetup/flowSetup')
-const { PIECES, SECTIONS, getResultLine, getScene, isSubStep } = await import(
-  '@/components/FlowSetup/steps'
+const {
+  DRAFT_STEPS,
+  PIECES,
+  SECTIONS,
+  getResultLine,
+  getScene,
+  getStoredPart: getDraftPart,
+  isSectionDone,
+  isSubStep,
+} = await import('@/components/FlowSetup/steps')
+const { getReviewRows } = await import(
+  '@/components/FlowSetup/pieces/review/reviewRows'
 )
 const { REGIONS } = await import('@/components/FlowSetup/preview/previewCamera')
 const { RECORDS, getRecordScene, getSceneFields } = await import(
@@ -139,6 +162,11 @@ const PARTS = {
     guesses: ['currency'],
     edited: false,
   },
+  lead_sources: {
+    values: { sources: ['Email', 'IndiaMART', 'Dealer'] },
+    guesses: ['sources'],
+    edited: false,
+  },
 }
 
 // for each step that takes a draft part: one edit in its piece, and the part and key it changes
@@ -166,6 +194,10 @@ const DRAFT_EDITS = {
   pipeline: {
     edit: (draft) => (draft.stages[1].label = 'Demo'),
     changes: ['deal_stages', 'stages'],
+  },
+  lead_sources: {
+    edit: (draft) => (draft[1].label = 'Trade show'),
+    changes: ['lead_sources', 'sources'],
   },
 }
 
@@ -261,7 +293,11 @@ function open(step) {
 const linesOf = (setup, key) =>
   setup.state.messages.filter((message) => message.piece === key)
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  // the cached draft: nothing drafted
+  draftResource.data = { parts: {} }
+})
 afterEach(() => scope?.stop())
 
 describe('the server and the steps', () => {
@@ -348,6 +384,14 @@ describe.each(PIECES.map((step) => [step.key, step]))(
       )
     })
 
+    it('starts its piece on the draft in a review row, and saves only the draft', () => {
+      if (!step.draft) return
+      const [file] = getPieceSources(getPieceFile(step))
+      expect(file, 'step.review').toMatch(/step\.review\b|isReview/)
+      expect(step.draft.label(), 'draft.label()').toMatch(/\S/)
+      expect(step.draft.icon, 'draft.icon').toMatch(/^lucide-/)
+    })
+
     it('builds its piece on useStep, with its buttons from PieceActions', () => {
       const sources = getPieceSources(getPieceFile(step))
       const all = sources.join('\n')
@@ -425,6 +469,161 @@ describe.each(PIECES.map((step) => [step.key, step]))(
     })
   },
 )
+
+// chips get a new id each time they are made
+const withoutIds = (value) =>
+  JSON.parse(
+    JSON.stringify(value, (key, entry) => (key === 'id' ? undefined : entry)),
+  )
+
+/* The describe-first path after the card: the review list opens on a reload while the draft has parts. */
+const DRAFTED = { sample_data: 'done', website: 'done', describe: 'done' }
+
+function startReview() {
+  if (!Object.keys(draftResource.data.parts).length)
+    draftResource.data = { parts: structuredClone(PARTS) }
+  return start(DRAFTED)
+}
+
+/* A review row's piece: useStep in review mode, as the step's own piece starts it. */
+function mountReviewRow(setup) {
+  let step
+  const app = createApp({
+    setup() {
+      step = useStep({ draft: (_, { drafted }) => drafted })
+      return () => h(PieceActions, { primary: { label: 'Apply' } })
+    },
+  })
+  app.config.globalProperties.__ = __
+  app.provide('flowSetup', setup)
+  const root = document.createElement('div')
+  app.mount(root)
+  return { app, root, step }
+}
+
+describe('the review list', () => {
+  it('is an end page the server keeps no status for, never done', () => {
+    const review = PIECES.find((step) => step.key === 'review')
+    expect(review.kind).toBe('end')
+    expect(isSectionDone('review', { review: 'done' })).toBe(false)
+    expect(readServerSteps().map((step) => step.key)).not.toContain('review')
+  })
+
+  it('opens after a reload of a drafted run, with a row per drafted step in step order', () => {
+    const setup = startReview()
+    expect(setup.state.open.key).toBe('review')
+    const rows = getReviewRows(setup.draft.data.parts)
+    expect(rows.map((row) => row.key)).toEqual(
+      DRAFT_STEPS.map((step) => step.key),
+    )
+    expect(rows.every((row) => row.isGuess)).toBe(true)
+  })
+
+  it('is never opened on the step-by-step path', () => {
+    draftResource.data = { parts: structuredClone(PARTS) }
+    const setup = start({ ...DRAFTED, describe: 'skipped' })
+    expect(setup.state.open.key).toBe('channels')
+  })
+
+  it('goes back to the review list after a Change of an earlier step', async () => {
+    const setup = startReview()
+    setup.startChange('website')
+    expect(setup.state.open).toMatchObject({ key: 'website', resume: 'review' })
+    await setup.finishPiece('website', { line: 'Brand updated' })
+    expect(setup.state.open.key).toBe('review')
+  })
+
+  it('goes on to the next step on Continue, saving no status of its own', async () => {
+    const setup = startReview()
+    call.mockClear()
+    await setup.finishPiece('review')
+    expect(setup.state.open.key).toBe('channels')
+    expect(call).not.toHaveBeenCalledWith(
+      'crm.api.setup.set_step',
+      expect.anything(),
+    )
+  })
+
+  describe.each(DRAFT_STEPS.map((step) => [step.key, step]))(
+    'row %s',
+    (key, step) => {
+      let app
+      afterEach(() => app?.unmount())
+
+      it('opens its piece on the draft, saves the edit to the draft, and keeps it after a reload', async () => {
+        const setup = startReview()
+        const stored = getDraftPart(step, setup.draft.data.parts)
+        const row = getReviewRows(setup.draft.data.parts).find(
+          (entry) => entry.key === key,
+        )
+        expect(row.line).toBe(step.draft.line(stored))
+
+        setup.openReviewRow(key)
+        expect(setup.state.open).toMatchObject({ key: 'review', review: key })
+        expect(setup.setupPreview.region).toBe(
+          getScene(step, setup.state.steps),
+        )
+        let mounted = mountReviewRow(setup)
+        app = mounted.app
+        expect(mounted.step.key).toBe(key)
+        expect(mounted.step.isReview).toBe(true)
+        expect(withoutIds(mounted.step.draft.value)).toEqual(
+          withoutIds(step.draft.toPiece(stored)),
+        )
+
+        // Done is the one solid button; Keep it as it was goes back to the list
+        const labels = () =>
+          [...mounted.root.querySelectorAll('button')].map((button) => [
+            button.getAttribute('label'),
+            button.getAttribute('variant'),
+          ])
+        DRAFT_EDITS[key].edit(mounted.step.draft.value)
+        await nextTick()
+        expect(labels()).toEqual([
+          ['Done', 'solid'],
+          ['Undo my changes', 'ghost'],
+          ['Keep it as it was', 'ghost'],
+        ])
+
+        call.mockClear()
+        await mounted.step.review.save(mounted.step.draft.value)
+        expect(setup.state.open.review).toBeNull()
+        expect(setup.state.open.key).toBe('review')
+        // the draft only: no record is saved and no step is set
+        expect(call.mock.calls.map(([method]) => method)).toEqual([
+          'crm.api.setup.draft.save_setup_draft',
+        ])
+        const [part, changedKey] = DRAFT_EDITS[key].changes
+        const saved = setup.draft.data.parts[part]
+        expect(saved.edited).toBe(true)
+        expect(saved.guesses).not.toContain(changedKey)
+
+        // a reload: the review list again, the row from the edited part
+        app.unmount()
+        const reloaded = startReview()
+        expect(reloaded.state.open.key).toBe('review')
+        const edited = getReviewRows(reloaded.draft.data.parts).find(
+          (entry) => entry.key === key,
+        )
+        expect(edited.line).toBe(
+          step.draft.line(getDraftPart(step, reloaded.draft.data.parts)),
+        )
+
+        // Keep it as it was closes the row with nothing saved
+        reloaded.openReviewRow(key)
+        mounted = mountReviewRow(reloaded)
+        app = mounted.app
+        call.mockClear()
+        const keep = [...mounted.root.querySelectorAll('button')].find(
+          (button) => button.getAttribute('label') === 'Keep it as it was',
+        )
+        keep.click()
+        expect(reloaded.state.open.review).toBeNull()
+        expect(call).not.toHaveBeenCalled()
+      })
+    },
+  )
+})
 
 describe('PieceActions', () => {
   let app

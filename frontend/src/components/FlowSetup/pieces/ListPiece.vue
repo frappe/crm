@@ -90,8 +90,8 @@ import { computed, onMounted, ref, watch } from 'vue'
  * Left without saving, Flow is told the saved rows again.
  */
 const step = useStep({
-  draft: (setup) =>
-    getSavedChips(getSavedList(setup.status.data, setup.state.open.key).open),
+  draft: (setup, { key, drafted }) =>
+    drafted ?? getSavedChips(getSavedList(setup.status.data, key).open),
   fill: takeFill,
   restore: () => (setupPreview.lists[key] = getPreviewRows(base)),
 })
@@ -196,6 +196,7 @@ function setChips(rows) {
 
 function apply() {
   if (!canSave.value) return
+  if (step.isReview) return step.review.save(chips.value)
   return step.run(async () => {
     const result = await call('crm.api.setup.save_choice_list', {
       choice_list: key,

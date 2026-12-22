@@ -138,7 +138,11 @@ const { setup, preview: setupPreview, isChange, saving } = step
 const me = sessionStore().user
 
 const people = getPeople(setup.status.data, me)
-const savedDraft = getSavedDraft(setup.status.data, people, me)
+// a review row starts from the drafted rule
+const savedDraft = {
+  ...getSavedDraft(setup.status.data, people, me),
+  ...step.review?.draft,
+}
 const draft = reactive({ ...savedDraft, turns: [...savedDraft.turns] })
 const stage = ref('pick')
 // Share them shares among the users the rule was saved with
@@ -214,6 +218,7 @@ function toggle(id, on) {
 }
 
 async function save() {
+  if (step.isReview) return step.review.save(draft)
   if (saving.value) return
   saving.value = true
   const { users, invitees } = splitPicks(picked.value, people)

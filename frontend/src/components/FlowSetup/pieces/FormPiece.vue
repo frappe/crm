@@ -163,7 +163,8 @@ const addedKey = ref('')
 // copy: the page to copy it from; fields: the form's fields
 const stage = ref('')
 let publisher = null
-let pendingPrefill = null
+// a review row starts from the drafted form, as from Flow's fill
+let pendingPrefill = step.review?.draft ?? null
 
 const isWorking = computed(() => publishing.value || state.busy)
 const shownCount = computed(() =>
@@ -251,6 +252,8 @@ function build() {
     published.value = getFormLinks(saved.route, saved.title)
   }
   applyPending()
+  // the drafted form is where Undo goes back to
+  if (step.isReview) step.rebase()
 }
 
 /* The editor dialog, from the fields stage or the embed stage; Flow's fill waiting for the draft goes in first. */
@@ -307,6 +310,7 @@ watchEffect(() => {
 })
 
 async function publish() {
+  if (step.isReview) return step.review.save(getReviewForm())
   publishing.value = true
   try {
     const result = await publisher.publish(draft.value, getRoute())
@@ -330,6 +334,13 @@ async function publish() {
 }
 
 /* A new form gets a free route on its first save. */
+// untouched, the drafted fields stay as Flow wrote them (the new form's own fields left out)
+function getReviewForm() {
+  if (!isEdited.value) return step.review.draft
+  const fields = getShownRows(draft.value).map((row) => row.label)
+  return { title: draft.value.title ?? '', fields }
+}
+
 function getRoute() {
   if (publisher.name) return {}
   const taken = (setup.status.data?.forms ?? []).map((form) => form.route)

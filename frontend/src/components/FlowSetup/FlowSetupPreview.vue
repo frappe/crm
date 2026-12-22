@@ -427,11 +427,14 @@ const TITLES = {
   deals: () => __('Deals'),
   record: () => RECORDS[recordScene.value.record].list(),
 }
+// the review list shows the describe-first draft: nothing in it is saved yet
+const isReview = computed(() => setup?.state.open?.key === 'review')
 const bar = computed(() => ({
-  title:
-    TITLES[region.value.page]?.() ??
-    (shown.value === 'brand' ? __('Brand') : __('Leads')),
-  draft: !play.applied && hasDraft(),
+  title: isReview.value
+    ? __('draft, nothing saved yet')
+    : TITLES[region.value.page]?.() ??
+      (shown.value === 'brand' ? __('Brand') : __('Leads')),
+  draft: isReview.value || (!play.applied && hasDraft()),
   stored: preview.settings ?? '',
 }))
 

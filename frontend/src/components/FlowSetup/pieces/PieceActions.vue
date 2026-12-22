@@ -6,7 +6,7 @@
       v-if="primary"
       data-piece-primary
       variant="solid"
-      :label="primary.label"
+      :label="step?.isReview ? __('Done') : primary.label"
       :loading="primary.loading"
       :disabled="primary.disabled"
       :type="primary.type"
@@ -41,7 +41,8 @@ import { computed, inject } from 'vue'
 
 /*
  * The open step (useStep) gives the row its Undo while the draft is edited,
- * and its way out: Keep it as it was on a Change, Not now on an extra not
+ * and its way out: Keep it as it was on a Change or a review row (whose solid
+ * button reads Done: it saves only the draft), Not now on an extra not
  * applied yet, else `skip` (its label; `onSkip`, or the step's skip with its
  * put-off line). Without a step (a piece that failed to load) it is only the
  * buttons given.
@@ -60,6 +61,8 @@ const step = inject('flowStep', null)
 
 const leave = computed(() => {
   if (!step || props.noLeave) return null
+  if (step.isReview)
+    return { label: __('Keep it as it was'), run: () => step.review.close() }
   if (step.isChange) {
     const isNotNow = step.entry.kind === 'extra' && !step.isApplied
     const label = isNotNow ? __('Not now') : __('Keep it as it was')

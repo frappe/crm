@@ -25,6 +25,8 @@ export default defineStep({
   // the piece ticks its channels from setupPreview.channels: the draft is that list of keys
   draft: {
     part: 'lead_channels',
+    label: () => __('Lead channels'),
+    icon: 'lucide-mail',
     toPiece: ({ values }) => [...(values.channels ?? [])],
     toPart: (channels, part) => toEditedPart(part, { channels: [...channels] }),
     line: ({ values }) => getChannelsLine(values.channels ?? []),

@@ -109,7 +109,8 @@ const MAX_STAGES = 50
 // the draft starts from the saved stages; Flow's last fill rebases it, so Undo goes back to that.
 // Left without saving: the preview goes back to what it showed
 const step = useStep({
-  draft: (setup) => getSavedChips(getSavedStages(setup.status.data).open),
+  draft: (setup, { drafted }) =>
+    drafted?.stages ?? getSavedChips(getSavedStages(setup.status.data).open),
   fill: takeFill,
   restore: () => (setupPreview.stages = boardAtOpen),
 })
@@ -127,7 +128,12 @@ const { dealStatuses } = statusesStore()
 // what the site holds: after a save, Apply again starts from it
 const saved = ref(getSavedStages(setup.status.data))
 const savedCurrency = ref(setup.status.data?.currency || '')
-const currency = ref(savedCurrency.value || window.sysdefaults?.currency || '')
+const currency = ref(
+  step.review?.draft.currency ||
+    savedCurrency.value ||
+    window.sysdefaults?.currency ||
+    '',
+)
 const drafting = ref(false)
 const boardAtOpen = setupPreview.stages
 
@@ -186,6 +192,8 @@ function setChips(list) {
 
 function apply() {
   if (!canSave.value) return
+  if (step.isReview)
+    return step.review.save({ stages: chips.value, currency: currency.value })
   return step.run(async () => {
     const result = await call('crm.api.setup.save_deal_stages', {
       stages: getRowsToSave(chips.value),

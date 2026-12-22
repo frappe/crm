@@ -32,7 +32,8 @@ export class SetupAgentError extends Error {
  * fill of a piece that ended, `retry` checks that Flow is back. Flow fills
  * the open piece through `fill_piece`; the piece's own button saves. On the
  * describe-first path it asks back through `ask_follow_up` (`asking`), and the
- * describe piece answers with `answerFollowUp`.
+ * describe piece answers with `answerFollowUp`, and approves Flow's draft with
+ * `approveDraft` (`stopDraft` stops it).
  */
 export function createSetupAgent(
   setup,
@@ -183,6 +184,27 @@ export function createSetupAgent(
     closing = chat
       .cancelApproval()
       .catch((error) => console.warn('Flow did not close the fill', error))
+  }
+
+  /*
+   * The describe card approves Flow's waiting draft_setup: its tool writes the draft.
+   * True once Flow's run ends; false when it fails or nothing was waiting.
+   */
+  async function approveDraft() {
+    if (!isPausedOn(isDraftSetup)) return false
+    try {
+      await takeTurn(() => chat.approveAll())
+      return true
+    } catch (error) {
+      console.warn('Flow could not draft the setup', error)
+      return false
+    }
+  }
+
+  /* Stop on the drafting rows: the run stops, or the waiting draft is closed. */
+  async function stopDraft() {
+    if (isPaused()) return settle('describe')
+    await chat.stop()
   }
 
   /*
@@ -340,6 +362,8 @@ export function createSetupAgent(
     answerFollowUp,
     asking,
     drafting,
+    approveDraft,
+    stopDraft,
     settle,
     retry,
     idle: untilIdle,

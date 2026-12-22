@@ -35,6 +35,38 @@
       </PieceActions>
     </div>
 
+    <!-- Flow drafts every part: one row each, then the review list -->
+    <div v-else-if="stage === 'drafting' || stage === 'failed'" class="pt-2">
+      <DraftingRows
+        v-if="stage === 'drafting'"
+        :parts="setup.draft.data?.parts"
+        :working="!isDrafted"
+      />
+      <PieceStatus
+        v-else
+        state="failed"
+        :text="__('I could not draft your CRM just now.')"
+      />
+      <PieceActions
+        class="mt-3"
+        :primary="
+          stage === 'failed'
+            ? { label: __('Try again'), onClick: draftAgain }
+            : null
+        "
+        no-leave
+      >
+        <Button
+          variant="ghost"
+          :label="
+            stage === 'failed' ? __('Go step by step instead') : __('Stop')
+          "
+          :disabled="isDrafted"
+          @click="stopDrafting"
+        />
+      </PieceActions>
+    </div>
+
     <div v-else-if="!isLoaded" class="pt-2">
       <PieceStatus state="loading" :text="__('Loading')" />
     </div>
@@ -127,6 +159,7 @@ import PieceActions from './PieceActions.vue'
 import PieceChoices from './PieceChoices.vue'
 import PieceFrame from './PieceFrame.vue'
 import PieceStatus from './PieceStatus.vue'
+import DraftingRows from './review/DraftingRows.vue'
 import { getFollowUpLine } from '../steps/describe'
 import { useStep } from '../useStep'
 import { getSiteFacts } from '../website'
@@ -141,8 +174,9 @@ const MAX_FOLLOW_UPS = 3
  * The describe-first card (#4362): how they sell, then Flow's follow-up
  * questions (`setup.asking`), one at a time. The card saves the description
  * and each answer to the draft before Flow gets it. Once Flow drafts, or ends a
- * turn with no question, the step is done and Channels opens (#4363 puts the
- * review list there).
+ * turn with no question, the step is done and Channels opens. When Flow drafts,
+ * the card approves the draft, shows its rows while Flow writes it, then opens the
+ * review list (#4363); Stop goes step by step.
  */
 const step = useStep({ take })
 const { setup, state, isChange } = step
@@ -163,6 +197,8 @@ const picked = ref(null)
 const isOther = ref(false)
 const other = ref('')
 const otherInput = ref(null)
+// the approved draft is in: its rows are done, and the review list opens
+const isDrafted = ref(false)
 
 const isWorking = computed(
   () => waiting.value || state.typing || step.isWorking.value,
@@ -227,7 +263,35 @@ function decide() {
     stage.value = 'asking'
     return endWait()
   }
+  if (setup.drafting.value) return approveDraft()
   step.finish({ line: step.entry.result() })
+}
+
+/* Flow's draft_setup is approved: its tool writes the draft, then the review list opens. */
+async function approveDraft() {
+  stage.value = 'drafting'
+  endWait()
+  step.say('flow', __('Drafting your CRM. Nothing is saved yet.'))
+  const isApproved = await setup.approveDraft()
+  if (stage.value !== 'drafting' || state.open?.key !== step.key) return
+  await setup.draft.reload()
+  if (!isApproved || !Object.keys(setup.draft.data?.parts ?? {}).length)
+    return (stage.value = 'failed')
+  isDrafted.value = true
+  step.finish({ line: step.entry.result(), next: { key: 'review' } })
+}
+
+/* Stop, or a failed draft: the step-by-step path, at Channels. */
+async function stopDrafting() {
+  stage.value = 'stopped'
+  await setup.stopDraft()
+  step.skip()
+}
+
+/* The description goes to Flow again: it drafts again, and the card approves it. */
+function draftAgain() {
+  stage.value = 'describe'
+  sendDescription()
 }
 
 /*

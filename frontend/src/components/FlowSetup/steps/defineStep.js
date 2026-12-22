@@ -2,7 +2,8 @@
  * One setup step, declared in its own file under steps/. What a step declares:
  * - key: the step the server stores (crm/api/setup/steps.py); section: its header step
  * - kind: 'step' (asked in turn), 'branch' (opens when Channels picks it), 'extra'
- *   (offered by Ready as a pill; opens like a Change) or 'end' (Ready)
+ *   (offered by Ready as a pill; opens like a Change) or 'end' (Ready, and Review: the
+ *   describe-first path's draft; an end page keeps no status)
  * - piece: definePiece(() => import(...), { height }), the component the chat opens
  * - say: ask(status) the lines Flow says when it opens; asked(status) the question as the
  *   history shows it, when the piece asks it itself; back() after a Change elsewhere;
@@ -19,7 +20,8 @@
  *   (crm/api/setup/setup_draft.py `Parts`): `part` the stored part's name, or an array of
  *   names; toPiece(part) the piece's draft from the stored part ({ values, guesses, edited },
  *   or those by name for an array); toPart(pieceDraft, part) the part(s) to save from an
- *   edited piece draft (toEditedPart); line(part) the review row's one line
+ *   edited piece draft (toEditedPart); line(part) the review row's one line, beside its
+ *   label() and icon (a lucide class)
  * - label, short, todo: its name in the chat, in the Leads summary and in Still to do
  */
 export function defineStep(step) {

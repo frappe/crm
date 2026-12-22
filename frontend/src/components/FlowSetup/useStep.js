@@ -8,11 +8,13 @@ import {
   ref,
   watch,
 } from 'vue'
-import { getPiece } from './steps'
+import { getPiece, getStoredPart } from './steps'
 
 /*
  * The open step, for its piece and the piece's parts (inject('flowStep')).
- * `draft(setup)` starts an editable draft: `isEdited` and `undo()` follow it, and
+ * A row of the review list (state.open.review) opens its step's piece on the
+ * describe-first draft: `isReview`, and `review` { draft, save(pieceDraft), close() }.
+ * `draft(setup, { key, drafted })` starts an editable draft (`drafted`: the review's): `isEdited` and `undo()` follow it, and
  * `rebase()` makes the current draft the one Undo goes back to (after a save,
  * or a fill from Flow). `fill(prefill)` takes Flow's fill and `path(path)` an
  * alternative Flow opened (state.open). `restore()` runs when the piece closes
@@ -24,8 +26,10 @@ import { getPiece } from './steps'
 export function useStep({ draft: start, fill, path, restore, take } = {}) {
   const setup = inject('flowSetup')
   const { state } = setup
-  const key = state.open.key
-  const base = ref(start ? start(setup) : null)
+  const key = state.open.review ?? state.open.key
+  const stored = state.open.review ? getReviewPart(setup, key) : null
+  const drafted = stored && getPiece(key).draft.toPiece(stored)
+  const base = ref(start ? start(setup, { key, drafted }) : null)
   const draft = ref(copy(base.value))
   const saving = ref(false)
   // the draft is saved: closing the piece leaves the preview as it is
@@ -61,6 +65,12 @@ export function useStep({ draft: start, fill, path, restore, take } = {}) {
       setup.skipPiece(key, line ?? undefined),
     cancel: (line) => setup.cancelChange(line),
     run,
+    isReview: Boolean(stored),
+    review: stored && {
+      draft: drafted,
+      save: (pieceDraft) => run(() => saveReview(pieceDraft)),
+      close: () => setup.closeReviewRow(),
+    },
   }
   provide('flowStep', step)
 
@@ -72,6 +82,17 @@ export function useStep({ draft: start, fill, path, restore, take } = {}) {
     const finished = await setup.finishPiece(key, options)
     if (!finished) kept = wasKept
     return finished
+  }
+
+  /* The edited piece draft goes back to the stored draft, marked edited; no record is saved. */
+  async function saveReview(pieceDraft) {
+    const { part, toPart } = getPiece(key).draft
+    const saved = toPart(copy(pieceDraft), stored)
+    await setup.saveDraft({
+      parts: Array.isArray(part) ? saved : { [part]: saved },
+    })
+    kept = true
+    setup.closeReviewRow()
   }
 
   /* Runs a save: `saving` holds the buttons; a failure shows as a toast, `error` when it has no message. */
@@ -103,4 +124,8 @@ function follow(source, take) {
 
 function copy(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value))
+}
+
+function getReviewPart(setup, key) {
+  return getStoredPart(getPiece(key), setup.draft.data?.parts)
 }

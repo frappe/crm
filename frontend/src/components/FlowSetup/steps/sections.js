@@ -45,7 +45,7 @@ export const SECTIONS = [
     piece: 'describe',
     path: 'describe',
   },
-  // the review list's header step: #4363 gives it its piece
+  // the describe-first path ends in the review list (steps/review.js); no folded row, as Ready
   { key: 'review', label: () => __('Review'), path: 'describe' },
   {
     key: 'leads',

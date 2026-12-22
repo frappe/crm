@@ -88,6 +88,8 @@ Object.assign(setup, {
   answerFollowUp: agent.answerFollowUp,
   asking: agent.asking,
   drafting: agent.drafting,
+  approveDraft: agent.approveDraft,
+  stopDraft: agent.stopDraft,
   idle: agent.idle,
   retry: agent.retry,
   settle: agent.settle,

@@ -116,6 +116,14 @@ describe('FlowSetupHeader', () => {
     expect(labels()).toEqual(['Website', 'About you', 'Review', 'Ready'])
   })
 
+  it('marks Review the current step while the review list is open', async () => {
+    const { step } = await mountHeader({}, 'review', {
+      steps: { website: 'done', describe: 'done' },
+    })
+    expect(step('Review').getAttribute('aria-current')).toBe('step')
+    expect(step('About you').getAttribute('aria-current')).toBeNull()
+  })
+
   it('reads the step-by-step path on a completed setup reopened from Home', async () => {
     const labels = () =>
       [...root.querySelectorAll('nav button')].map((b) => b.textContent)

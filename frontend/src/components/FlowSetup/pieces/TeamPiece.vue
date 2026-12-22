@@ -133,7 +133,10 @@ const sent = (setup.status.data?.invitations ?? []).map((row) => ({
   role: row.role,
   sent: true,
 }))
-const draft = reactive(sent.map((invite) => ({ ...invite })))
+// a review row starts from the drafted invites
+const draft = reactive(
+  step.review?.draft ?? sent.map((invite) => ({ ...invite })),
+)
 const text = ref('')
 const error = ref('')
 const uploading = ref(state.open?.path === 'upload')
@@ -214,6 +217,7 @@ function showMembers(emails) {
 }
 
 async function save() {
+  if (step.isReview) return step.review.save(draft)
   if (saving.value) return
   saving.value = true
   const { toSend, toCancel } = changes.value
