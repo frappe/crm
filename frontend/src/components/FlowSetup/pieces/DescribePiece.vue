@@ -130,7 +130,7 @@ import PieceStatus from './PieceStatus.vue'
 import { getFollowUpLine } from '../steps/describe'
 import { useStep } from '../useStep'
 import { getSiteFacts } from '../website'
-import { Button, FileUploader, TextInput, Textarea } from 'frappe-ui'
+import { Button, FileUploader, TextInput, Textarea, toast } from 'frappe-ui'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 // save_setup_draft keeps at most 5 files and 3 follow-ups
@@ -164,7 +164,9 @@ const isOther = ref(false)
 const other = ref('')
 const otherInput = ref(null)
 
-const isWorking = computed(() => waiting.value || step.isWorking.value)
+const isWorking = computed(
+  () => waiting.value || state.typing || step.isWorking.value,
+)
 
 const continuePrimary = computed(() => ({
   label: __('Continue'),
@@ -202,10 +204,12 @@ onMounted(async () => {
   isLoaded.value = true
   if (isChange) return
   if (!stored.description) return openWithFlow()
-  // a reload after the description went: Flow's question, its draft or its reply decides
+  // a reload after the description went: Flow's question or its draft decides
   isSent.value = waiting.value = true
   await setup.idle()
-  decide()
+  if (asking.value || setup.drafting.value) return decide()
+  // nothing waits on the card: the description may never have reached Flow, so it can go again
+  isSent.value = waiting.value = false
 })
 
 // a turn from this card ended: the next question, or the step is done
@@ -216,13 +220,13 @@ watch(
 
 function decide() {
   if (state.open?.key !== step.key) return
+  // Flow failed: its Try again runs the turn again, and this runs once it ends
+  if (state.failed || state.down) return (picked.value = null)
   if (asking.value) {
     question.value = asking.value
     stage.value = 'asking'
     return endWait()
   }
-  // Flow failed: its Try again runs the turn again
-  if (state.failed || state.down) return (picked.value = null)
   step.finish({ line: step.entry.result() })
 }
 
@@ -267,7 +271,8 @@ async function sendDescription() {
   )
   if (!saved) return (waiting.value = false)
   isSent.value = true
-  if (!(await setup.send(text))) isSent.value = waiting.value = false
+  if (!(await setup.send(text, { toPiece: false })))
+    isSent.value = waiting.value = false
 }
 
 function pick(choice) {
@@ -293,7 +298,8 @@ async function answerQuestion(payload, key) {
   )
   const followUp = {
     question: asked.question,
-    choices: asked.choices.slice(0, 6),
+    // what the draft keeps: 6 choices of up to 140 characters
+    choices: asked.choices.slice(0, 6).map((choice) => choice.slice(0, 140)),
     ...payload,
   }
   const saved = await step.run(() =>
@@ -321,7 +327,11 @@ function endWait() {
 
 /* Text typed in the chat box while the card waits: the description, or the question's answer. */
 function take(text) {
-  if (waiting.value) return false
+  // the card is busy: the text would reach Flow without the card saving it
+  if (waiting.value || !isLoaded.value) {
+    toast.info(__('Flow is still answering. Send it once its question shows.'))
+    return true
+  }
   if (stage.value === 'asking') {
     answerQuestion({ answer: text }, 'other')
     return true

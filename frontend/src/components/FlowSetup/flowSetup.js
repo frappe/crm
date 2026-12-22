@@ -119,6 +119,8 @@ export function createFlowSetup({
   const saved = {}
   let leadsAsked = false
   let draftLoad = null
+  // the failed turn's own send (a follow-up's answer), for Try again
+  let failedAsk = null
 
   // reopened from Home's setup line after "Open your CRM": no welcome or guided Setup to go to
   const isCompleted = computed(() => Boolean(status.data?.setup_completed))
@@ -489,10 +491,11 @@ export function createFlowSetup({
   /*
    * Typed text goes to Flow through the `answer` seam (setupAgent.js), unless the
    * open piece takes it (useStep `take`), as the describe card takes its description.
+   * The piece sends what it took with `toPiece` false.
    */
-  async function send(text) {
+  async function send(text, { toPiece = true } = {}) {
     if (!text || state.down || state.typing) return false
-    if (state.open?.take?.(text)) return true
+    if (toPiece && state.open?.take?.(text)) return true
     add('me', text, openSection.value)
     await reply(text)
     return true
@@ -502,13 +505,19 @@ export function createFlowSetup({
   async function replyToFollowUp(payload, line) {
     if (state.down || state.typing) return false
     add('me', line, openSection.value)
-    await reply(line, false, () => setup.answerFollowUp(payload))
+    // Try again answers the question while it still waits; once a failed run took it, the line goes as a message
+    const ask = () =>
+      setup.asking.value
+        ? setup.answerFollowUp(payload)
+        : setup.answer(line, { step: state.open?.key, preview: setupPreview })
+    await reply(line, false, ask)
     return true
   }
 
-  // Flow's reply, then CRM's lines about it; a failure keeps the text for Try again
+  // Flow's reply, then CRM's lines about it; a failure keeps the text (and its send) for Try again
   async function reply(text, again = false, ask = null) {
     Object.assign(state, { typing: true, failed: null })
+    failedAsk = null
     try {
       const { text: answer, lines = [] } =
         (await (ask?.() ??
@@ -522,6 +531,7 @@ export function createFlowSetup({
       state.retryFirst = false
     } catch (error) {
       console.error('Flow could not answer', error)
+      failedAsk = ask
       fail(text, error, again)
     } finally {
       state.typing = false
@@ -716,7 +726,7 @@ export function createFlowSetup({
     if (state.typing) return
     if (state.failed) {
       state.down = false
-      return reply(state.failed, true)
+      return reply(state.failed, true, failedAsk)
     }
     state.typing = true
     try {
@@ -807,8 +817,9 @@ export function createFlowSetup({
     answer: async () => null,
     retry: async () => true,
     settle: () => {},
-    // the describe card's: Flow's waiting follow-up question, its answer, and Flow idle after a reload
+    // the describe card's: Flow's waiting follow-up question or draft, its answer, and Flow idle after a reload
     asking: ref(null),
+    drafting: ref(false),
     answerFollowUp: async () => null,
     idle: async () => {},
   }

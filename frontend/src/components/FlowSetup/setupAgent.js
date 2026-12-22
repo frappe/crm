@@ -91,6 +91,8 @@ export function createSetupAgent(
     await untilIdle()
     if (!asking.value)
       throw new SetupAgentError(__('No question is waiting'), 'request')
+    // Try again of a later typed message must not rewind to before an earlier one
+    sentRow = null
     return takeTurn(() =>
       answerPaused((entry) =>
         isFollowUp(entry)
@@ -149,17 +151,21 @@ export function createSetupAgent(
   const asking = computed(() => {
     const entry = isPaused() && chat.state.approval.calls.find(isFollowUp)
     if (!entry) return null
-    const { question = '', choices = [], number = 1, total = 1 } =
-      getArgs(entry)
-    const isOther = (choice) => /^something else$/i.test(String(choice).trim())
+    const { question, choices, number, total } = getArgs(entry)
+    const labels = (Array.isArray(choices) ? choices : [])
+      .map((choice) => String(choice ?? '').trim())
+      .filter((choice) => choice && !/^something else$/i.test(choice))
     return {
       id: entry.id,
-      question,
-      choices: choices.filter((choice) => !isOther(choice)),
-      number,
-      total,
+      question: String(question ?? ''),
+      choices: labels,
+      number: number || 1,
+      total: total || 1,
     }
   })
+
+  /* Flow drafted the setup and waits for its approval (draft_setup). */
+  const drafting = computed(() => isPausedOn(isDraftSetup))
 
   /*
    * The piece ended (saved, skipped or kept) and CRM said so. A fill waiting for it is closed
@@ -323,7 +329,17 @@ export function createSetupAgent(
     chat.dispose()
   }
 
-  return { chat, answer, answerFollowUp, asking, settle, retry, idle: untilIdle, dispose }
+  return {
+    chat,
+    answer,
+    answerFollowUp,
+    asking,
+    drafting,
+    settle,
+    retry,
+    idle: untilIdle,
+    dispose,
+  }
 }
 
 /* What the open piece holds now, from the preview drafts (its step's `toFlow`); null for a step Flow is not told about. */
@@ -357,9 +373,13 @@ function isFollowUp(entry) {
   return /(^|__|\/)ask_follow_up$/.test(entry.name || '')
 }
 
+function isDraftSetup(entry) {
+  return /(^|__|\/)draft_setup$/.test(entry.name || '')
+}
+
 // the describe-first tools (crm/setup/draft_tool.py)
 function isDescribeCall(entry) {
-  return isFollowUp(entry) || /(^|__|\/)draft_setup$/.test(entry.name || '')
+  return isFollowUp(entry) || isDraftSetup(entry)
 }
 
 function isEmptyFill(values, path) {

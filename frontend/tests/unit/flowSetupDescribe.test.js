@@ -18,7 +18,11 @@ const draft = reactive({
   setData: (data) => (draft.data = data),
 })
 
+// methods that fail once, as a dropped request does
+const failing = new Set()
+
 const call = vi.fn(async (method, args) => {
+  if (failing.delete(method)) throw new Error('Request failed')
   switch (method) {
     case 'frappe.flow.api.create_session':
       return { name: 'S-1' }
@@ -67,7 +71,7 @@ vi.mock('frappe-ui', () => ({
   call: (...args) => call(...args),
   frappeRequest: vi.fn(),
   createResource: ({ url }) => (url.endsWith('get_setup_draft') ? draft : status),
-  toast: { error: vi.fn() },
+  toast: { error: vi.fn(), info: vi.fn() },
   Button: stub('button'),
   ItemListRow: stub('div'),
   LoadingIndicator: stub('span'),
@@ -173,6 +177,7 @@ const linesOf = (setup, section) =>
     .map(({ kind, text }) => [kind, text])
 
 beforeEach(() => {
+  failing.clear()
   Object.assign(flow, { log: [], runs: [], seq: 0 })
   savedDraft = {}
   draft.data = null
@@ -263,6 +268,37 @@ describe('follow-up questions', () => {
       ['me', 'Skip this one'],
       ['answer', 'Fine.'],
     ])
+  })
+
+  it('answers the same question again on Try again after a failed answer', async () => {
+    const { setup } = start()
+    flow.runs.push(pauses('ask_follow_up', QUESTION))
+    await setup.send('We sell pumps to factories')
+
+    failing.add('frappe.flow.api.resume')
+    await setup.replyToFollowUp({ skipped: true }, 'Skip this one')
+    expect(setup.state.failed).toBe('Skip this one')
+
+    flow.runs.push(said('Fine.'))
+    await setup.tryAgain()
+    const [, retried] = calls('frappe.flow.api.resume')
+    expect(Object.values(retried.answers)).toEqual([
+      JSON.stringify({ skipped: true }),
+    ])
+    expect(calls('frappe.flow.api.rewind')).toHaveLength(0)
+  })
+
+  it('reads a question with odd choices as one it can save', async () => {
+    const { setup, agent } = start()
+    const odd = { question: 'Who buys?', choices: null }
+    flow.runs.push(pauses('ask_follow_up', odd))
+    await setup.send('We sell pumps to factories')
+    expect(agent.asking.value).toMatchObject({
+      question: 'Who buys?',
+      choices: [],
+      number: 1,
+      total: 1,
+    })
   })
 
   it('closes a waiting draft_setup when the card ends, and only then', async () => {
@@ -357,6 +393,19 @@ describe('the describe card', { timeout: 20_000 }, () => {
       expect(linesOf(setup, 'about').at(-1)[1]).toMatch(/^Tell me how you sell/),
     )
     expect(calls('frappe.flow.api.run')).toHaveLength(0)
+  })
+
+  it('opens the card again after a reload when nothing waits on it', async () => {
+    savedDraft = { description: 'We sell pumps to factories', follow_ups: [] }
+    const { setup } = start()
+    const root = mountPiece(setup)
+    await until(() =>
+      expect(root.querySelector('textarea')?.value).toBe(
+        'We sell pumps to factories',
+      ),
+    )
+    expect(setup.state.open.key).toBe('describe')
+    expect(stored.describe).toBeUndefined()
   })
 
   it('goes step by step: the step is skipped and Channels opens', async () => {
