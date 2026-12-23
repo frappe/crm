@@ -1,4 +1,4 @@
-<!-- One email of the Inbox thread, a card as Suite Mail's thread draws it. Folded: avatar, sender, first words and date on one line; Reply and ⋯ take the date's place on hover; a click opens it, and a click on the open card's header folds it back. Open: sender and address, "to me, Mark" with the full addresses in a popover, the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. On a phone a folded card is two lines (sender and date, then the first words), a long-press on the card's head opens the menu, and the address details open in a sheet. -->
+<!-- One email of the Inbox thread, on the pane's own surface. Folded: a row with the avatar, sender, first words and date; Reply and ⋯ take the date's place on hover; a click opens it, and a click on the open email's head folds it back. Open: one line with the sender, "to me, Mark" (the full addresses in a popover), the date, Reply (all) and ⋯, then the body and its attachments. Right-click opens the ⋯ menu. On a phone a row and an open head are two lines, a long-press on them opens the menu, and the address details open in a sheet. -->
 <template>
   <ActionContextMenu
     v-model:open="menuOpen"
@@ -6,11 +6,16 @@
     :title="__('Email')"
   >
     <div
-      class="group/card w-full min-w-0 rounded-6 border border-outline-gray-2 px-4 py-3"
-      :class="{
-        'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3':
-          folded,
-      }"
+      class="group/card min-w-0 rounded-[10px]"
+      :class="[
+        isPhone ? 'w-full' : '-mx-2 w-[calc(100%+1rem)] px-2',
+        folded
+          ? 'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3'
+          : isPhone
+            ? 'pb-5 pt-2.5'
+            : 'pb-5 pt-1.5',
+        folded && (isPhone ? 'py-2.5' : 'flex h-10 items-center'),
+      ]"
       :data-email="email.key"
       :role="folded ? 'button' : null"
       :tabindex="folded ? 0 : null"
@@ -21,24 +26,20 @@
         <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
           <div class="flex h-5 items-center gap-2">
-            <span
-              class="min-w-0 flex-1 truncate text-md-semibold text-ink-gray-9"
-            >
+            <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
               {{ senderName }}
             </span>
             <span class="shrink-0 text-xs text-ink-gray-5">{{ time }}</span>
           </div>
-          <span class="truncate text-base text-ink-gray-7">{{ snippet }}</span>
+          <span class="truncate text-base text-ink-gray-6">{{ snippet }}</span>
         </div>
       </div>
-      <div v-else-if="folded" class="flex h-6 items-center gap-3">
+      <div v-else-if="folded" class="flex h-6 w-full items-center gap-3">
         <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
-        <span
-          class="max-w-[40%] shrink-0 truncate text-md-semibold text-ink-gray-9"
-        >
+        <span class="w-32 shrink-0 truncate text-base text-ink-gray-9">
           {{ senderName }}
         </span>
-        <span class="min-w-0 flex-1 truncate text-base text-ink-gray-7">
+        <span class="min-w-0 flex-1 truncate text-base text-ink-gray-6">
           {{ snippet }}
         </span>
         <!-- the actions take the date's place on hover and focus -->
@@ -85,7 +86,8 @@
         <!-- a click or Enter on the header folds the email back -->
         <div
           ref="head"
-          class="flex cursor-pointer items-start gap-3 pb-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
+          class="flex cursor-pointer items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
+          :class="{ 'h-7': !isPhone }"
           role="button"
           tabindex="0"
           :aria-label="__('Fold the email')"
@@ -94,35 +96,38 @@
           @keydown.space.self.prevent.stop="emit('fold')"
         >
           <Avatar
-            :size="isPhone ? 'xl' : '2xl'"
+            :size="isPhone ? 'xl' : 'md'"
             :label="avatarLabel"
             :image="email.author?.image"
           />
-          <div class="min-w-0 flex-1">
-            <div class="flex h-6 min-w-0 items-center gap-1.5">
-              <span class="shrink-0 truncate text-md-semibold text-ink-gray-9">
+          <!-- one line; on a phone the recipients go under the name and the time -->
+          <div
+            class="flex min-w-0 flex-1"
+            :class="isPhone ? 'flex-col gap-0.5' : 'items-center gap-3'"
+          >
+            <div
+              class="flex h-5 items-center gap-2"
+              :class="isPhone ? 'min-w-0' : 'max-w-[40%] shrink-0'"
+            >
+              <span class="min-w-0 truncate text-base-medium text-ink-gray-9">
                 <PersonHoverCard :user="senderUser" :person="senderPerson">
                   {{ senderName }}
                 </PersonHoverCard>
               </span>
-              <span
-                v-if="senderAddress"
-                class="min-w-0 truncate text-sm text-ink-gray-5"
-              >
-                &lt;{{ senderAddress }}&gt;
-              </span>
-              <Badge
-                v-if="status"
-                variant="subtle"
-                :theme="status.theme"
-                :label="status.label"
-              />
+              <template v-if="isPhone">
+                <Badge v-if="status" v-bind="status" class="shrink-0" />
+                <span class="ml-auto shrink-0 text-xs text-ink-gray-5">
+                  {{ time }}
+                </span>
+              </template>
             </div>
             <div
-              v-if="recipientSummary"
-              class="flex h-5 min-w-0 items-center gap-1 text-sm text-ink-gray-5"
+              class="flex h-5 min-w-0 items-center gap-0.5 text-ink-gray-5"
+              :class="isPhone ? 'text-sm' : 'text-base'"
             >
-              <span class="truncate">{{ recipientSummary }}</span>
+              <span v-if="recipientSummary" class="truncate">
+                {{ recipientSummary }}
+              </span>
               <Button
                 v-if="isPhone"
                 variant="ghost"
@@ -176,9 +181,16 @@
                 </div>
               </BottomSheet>
             </div>
-            <div class="mt-1 text-xs text-ink-gray-5">{{ fullTime }}</div>
+            <template v-if="!isPhone">
+              <Badge v-if="status" v-bind="status" class="shrink-0" />
+              <Tooltip :text="fullTime">
+                <span class="ml-auto shrink-0 text-xs text-ink-gray-5">
+                  {{ shortTime }}
+                </span>
+              </Tooltip>
+            </template>
           </div>
-          <div class="flex h-6 shrink-0 items-center gap-1">
+          <div class="flex shrink-0 items-center gap-1">
             <Button
               v-if="record && actions.replyable"
               variant="ghost"
@@ -202,8 +214,9 @@
             </DropdownSheet>
           </div>
         </div>
+        <!-- the body brings 12px of its own -->
         <div
-          class="text-p-base text-ink-gray-8"
+          class="pt-1 text-p-base text-ink-gray-8"
           :class="{ 'opacity-60': email.pending }"
         >
           <EmailContent :content="data.content || ''" />
@@ -244,6 +257,7 @@ import {
   getSenderName,
   inboxTime,
   isReplyAll,
+  shortDateTime,
 } from '@/utils/inbox'
 import EmailContent from '@framework/ui/components/ActivityTimeline/EmailContent.vue'
 import { Avatar, Badge, BottomSheet, Button, Popover, Tooltip } from 'frappe-ui'
@@ -403,6 +417,7 @@ const replyAction = computed(() => {
 const snippet = computed(() => emailSnippet(data.value.content))
 const time = computed(() => inboxTime(props.email.timestamp))
 const fullTime = computed(() => fullDateTime(props.email.timestamp))
+const shortTime = computed(() => shortDateTime(props.email.timestamp))
 const details = computed(() =>
   [
     [__('From'), data.value.sender],
@@ -422,6 +437,7 @@ const status = computed(() => {
   const state = data.value.deliveryStatus || ''
   if (QUIET_STATES.includes(state)) return null
   return {
+    variant: 'subtle',
     label: __(state),
     theme: ['Scheduled', 'Sending'].includes(state) ? 'amber' : 'red',
   }

@@ -123,7 +123,7 @@
         :user="userEmail"
       >
         <template v-if="isPhone" #top>
-          <InboxPossibleMatches class="px-3" :item="item" />
+          <InboxPossibleMatches class="px-4" :item="item" />
         </template>
       </InboxEmailThread>
       <div
@@ -163,7 +163,7 @@
       </div>
       <InboxCalls v-else key="calls" :calls="messages.calls">
         <template v-if="isPhone" #top>
-          <InboxPossibleMatches class="px-3" :item="item" />
+          <InboxPossibleMatches class="px-4" :item="item" />
         </template>
       </InboxCalls>
     </KeepAlive>
