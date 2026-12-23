@@ -536,6 +536,7 @@ describe('getRowTitle', () => {
     }
     expect(getRowTitle(row)).toBe('Kevin Hill')
     expect(getRowSenderName(row)).toBe('')
+    expect(getRowTitle({ ...row, title: 'kevin' })).toBe('Kevin Hill')
   })
 
   it("keeps the record's title otherwise", () => {
