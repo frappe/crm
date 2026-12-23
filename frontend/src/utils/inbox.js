@@ -159,10 +159,17 @@ export function isEmailSender(row) {
   return (row.sender || '').includes('@')
 }
 
-/** A row's title: its record's, else an Unmatched sender's name, else their address or number. */
+/**
+ * A row's title: its record's, else an Unmatched sender's name, else their address or number.
+ * A record titled by the sender's own address takes the sender's name instead.
+ */
 export function getRowTitle(row) {
-  if (!isUnmatched(row)) return row.title || row.reference_name
-  return row.sender_name?.trim() || getSenderAddress(row)
+  const name = row.sender_name?.trim()
+  if (isUnmatched(row)) return name || getSenderAddress(row)
+  const title = row.title || row.reference_name
+  const isSendersAddress =
+    isEmailSender(row) && title?.trim().toLowerCase() === row.sender.toLowerCase()
+  return isSendersAddress && name ? name : title
 }
 
 /** An Unmatched sender's address, or their number grouped for reading. */
