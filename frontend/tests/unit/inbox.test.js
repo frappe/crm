@@ -13,6 +13,7 @@ import {
   getRecipientSummary,
   getRecordHolders,
   getRowSenderName,
+  getRowTitle,
   getSenderName,
   getSnoozeChoices,
   getSnoozeLabel,
@@ -522,6 +523,46 @@ describe('people', () => {
       getSenderName(email('p@x.com', { fullname: 'Priya Raman' }), 'me@z.com'),
     ).toBe('Priya Raman')
     expect(getSenderName(email('Me <me@z.com>'), 'me@z.com')).toBe('me')
+  })
+})
+
+describe('getRowTitle', () => {
+  it("takes the sender's name when the record is titled by their address", () => {
+    const row = {
+      reference_doctype: 'CRM Lead',
+      title: 'kevin@hill.dev',
+      sender: 'Kevin@Hill.dev',
+      sender_name: 'Kevin Hill',
+    }
+    expect(getRowTitle(row)).toBe('Kevin Hill')
+    expect(getRowSenderName(row)).toBe('')
+    expect(getRowTitle({ ...row, title: 'kevin' })).toBe('Kevin Hill')
+  })
+
+  it("keeps the record's title otherwise", () => {
+    const lead = { reference_doctype: 'CRM Lead', sender_name: 'Kevin Hill' }
+    expect(
+      getRowTitle({ ...lead, title: 'kevin@hill.dev', sender: 'ana@hill.dev' }),
+    ).toBe('kevin@hill.dev')
+    expect(
+      getRowTitle({
+        ...lead,
+        title: 'kevin@hill.dev',
+        sender: 'kevin@hill.dev',
+        sender_name: '',
+      }),
+    ).toBe('kevin@hill.dev')
+    expect(
+      getRowTitle({ ...lead, title: 'Acme', sender: 'kevin@hill.dev' }),
+    ).toBe('Acme')
+    expect(
+      getRowTitle({
+        ...lead,
+        reference_doctype: 'CRM Deal',
+        title: 'acme',
+        sender: 'acme@acme.com',
+      }),
+    ).toBe('acme')
   })
 })
 

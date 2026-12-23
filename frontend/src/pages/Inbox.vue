@@ -74,7 +74,7 @@
               v-model:selection="selection"
               class="px-3 list-row-px-2"
               :columns="LIST_COLUMNS"
-              :rowHeight="60"
+              :rowHeight="64"
               :selectable="selecting"
             >
               <ListRows v-slot="{ item }" :items="rows">

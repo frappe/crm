@@ -294,7 +294,13 @@ def make_deal(lead: str) -> str:
 
 
 def make_communication(
-	doctype, name, sent_or_received, date, communication_type="Communication", sender_full_name=None
+	doctype,
+	name,
+	sent_or_received,
+	date,
+	communication_type="Communication",
+	sender_full_name=None,
+	subject="Interactions",
 ):
 	return frappe.get_doc(
 		{
@@ -303,7 +309,7 @@ def make_communication(
 			"communication_medium": "Email",
 			"sent_or_received": sent_or_received,
 			"communication_date": date,
-			"subject": "Interactions",
+			"subject": subject,
 			"content": "Hello",
 			"sender": "customer@example.com",
 			"sender_full_name": sender_full_name,

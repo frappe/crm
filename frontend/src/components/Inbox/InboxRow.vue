@@ -1,4 +1,4 @@
-<!-- One Inbox item on two lines: channel, record and time, then who wrote the latest message (when not the row's own person) and what it says and, in a list of others' items, who holds it. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
+<!-- One Inbox item on two lines: channel, record, the emails in its thread and time, then who wrote the latest message (when not the row's own person) and what it says and, in a list of others' items, who holds it. Unread shows by weight only. The open row's surface is a step lighter than the List's own, a step over hover. -->
 <template>
   <ListRow
     :value="row.name"
@@ -16,13 +16,26 @@
         />
       </span>
     </ListCell>
-    <ListCell class="flex-col items-stretch text-base">
+    <ListCell class="flex-col items-stretch gap-1 text-base">
       <div class="flex h-5 items-center gap-2">
-        <span
-          class="min-w-0 flex-1 truncate"
-          :class="unread ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8'"
-        >
-          {{ getRowTitle(row) }}
+        <span class="flex min-w-0 flex-1 items-center gap-1.5">
+          <span
+            class="min-w-0 truncate"
+            :class="unread ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8'"
+          >
+            {{ getRowTitle(row) }}
+          </span>
+          <Tooltip
+            v-if="row.email_count > 1"
+            :text="__('{0} emails in this thread', [row.email_count])"
+          >
+            <span
+              class="flex shrink-0 items-center gap-1 tabular-nums text-ink-gray-6"
+            >
+              <LucideMessagesSquare class="size-3.5" aria-hidden="true" />
+              {{ row.email_count > 99 ? '99+' : row.email_count }}
+            </span>
+          </Tooltip>
         </span>
         <span
           class="shrink-0 whitespace-nowrap text-sm tabular-nums"
@@ -54,6 +67,8 @@ import {
   getSnoozedTime,
   inboxTime,
 } from '@/utils/inbox'
+import { Tooltip } from 'frappe-ui'
+import LucideMessagesSquare from '~icons/lucide/messages-square'
 import { ListCell, ListRow } from 'frappe-ui/list'
 import { computed } from 'vue'
 

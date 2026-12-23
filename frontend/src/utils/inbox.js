@@ -159,10 +159,21 @@ export function isEmailSender(row) {
   return (row.sender || '').includes('@')
 }
 
-/** A row's title: its record's, else an Unmatched sender's name, else their address or number. */
+/**
+ * A row's title: its record's, else an Unmatched sender's name, else their address or number.
+ * A record titled by the sender's own address, or a lead by its part before the @ (a lead
+ * made from an email), takes the sender's name instead.
+ */
 export function getRowTitle(row) {
-  if (!isUnmatched(row)) return row.title || row.reference_name
-  return row.sender_name?.trim() || getSenderAddress(row)
+  const name = row.sender_name?.trim()
+  if (isUnmatched(row)) return name || getSenderAddress(row)
+  const title = row.title || row.reference_name
+  const address = isEmailSender(row) ? row.sender.toLowerCase() : ''
+  const key = title?.trim().toLowerCase()
+  const isLocalPart =
+    row.reference_doctype === 'CRM Lead' && key === address.split('@')[0]
+  const isSendersAddress = key === address || isLocalPart
+  return address && isSendersAddress && name ? name : title
 }
 
 /** An Unmatched sender's address, or their number grouped for reading. */

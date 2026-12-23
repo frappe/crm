@@ -112,7 +112,7 @@ def get_row_name(user: str, sender: str) -> str:
 
 def get_rows(user: str, start: int, page_length: int) -> list[dict]:
 	"""The user's Unmatched rows, newest message first; name breaks ties, so pages never skip a row."""
-	return frappe.get_all(
+	rows = frappe.get_all(
 		ITEM,
 		filters=get_unmatched_filters(user),
 		fields=ROW_FIELDS,
@@ -120,6 +120,7 @@ def get_rows(user: str, start: int, page_length: int) -> list[dict]:
 		start=max(start, 0),
 		page_length=page_length,
 	)
+	return [with_no_thread(row) for row in rows]
 
 
 def get_row(user: str, name: str) -> dict | None:
@@ -127,4 +128,10 @@ def get_row(user: str, name: str) -> dict | None:
 	rows = frappe.get_all(
 		ITEM, filters={**get_unmatched_filters(user), "name": name}, fields=ROW_FIELDS, limit=1
 	)
-	return rows[0] if rows else None
+	return with_no_thread(rows[0]) if rows else None
+
+
+def with_no_thread(row: dict) -> dict:
+	"""An Unmatched row shows no thread count: its messages are on no record."""
+	row.email_count = 0
+	return row

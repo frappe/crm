@@ -33,6 +33,7 @@ ITEM_KEYS = {
 	"sender",
 	"sender_name",
 	"title",
+	"email_count",
 }
 
 
