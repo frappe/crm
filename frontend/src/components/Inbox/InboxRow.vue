@@ -19,19 +19,23 @@
     <ListCell class="flex-col items-stretch gap-1 text-base">
       <div class="flex h-5 items-center gap-2">
         <span class="flex min-w-0 flex-1 items-center gap-1.5">
-          <span class="min-w-0 truncate" :class="titleClass">
+          <span
+            class="min-w-0 truncate"
+            :class="unread ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8'"
+          >
             {{ getRowTitle(row) }}
           </span>
-          <template v-if="row.email_count > 1">
-            <span aria-hidden="true" class="shrink-0 text-ink-gray-5">·</span>
-            <Tooltip
-              :text="__('{0} emails in this thread', [row.email_count])"
+          <Tooltip
+            v-if="row.email_count > 1"
+            :text="__('{0} emails in this thread', [row.email_count])"
+          >
+            <span
+              class="flex shrink-0 items-center gap-1 tabular-nums text-ink-gray-6"
             >
-              <span class="shrink-0 tabular-nums" :class="titleClass">
-                {{ row.email_count > 99 ? '99+' : row.email_count }}
-              </span>
-            </Tooltip>
-          </template>
+              <LucideMessagesSquare class="size-3.5" aria-hidden="true" />
+              {{ row.email_count > 99 ? '99+' : row.email_count }}
+            </span>
+          </Tooltip>
         </span>
         <span
           class="shrink-0 whitespace-nowrap text-sm tabular-nums"
@@ -64,6 +68,7 @@ import {
   inboxTime,
 } from '@/utils/inbox'
 import { Tooltip } from 'frappe-ui'
+import LucideMessagesSquare from '~icons/lucide/messages-square'
 import { ListCell, ListRow } from 'frappe-ui/list'
 import { computed } from 'vue'
 
@@ -79,9 +84,6 @@ const props = defineProps({
 })
 
 const unread = computed(() => !props.row.is_read)
-const titleClass = computed(() =>
-  unread.value ? 'font-medium text-ink-gray-9' : 'text-ink-gray-8',
-)
 
 // a missed call has no text of its own
 const senderName = computed(() => getRowSenderName(props.row))
