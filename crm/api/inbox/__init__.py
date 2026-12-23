@@ -32,12 +32,15 @@ def get_items(
 	One item is one lead or deal in one user's Inbox; `user` is empty for Unassigned. Each row has
 	the item fields (`name`, `user`, `reference_doctype`, `reference_name`, `status`,
 	`snoozed_until`, `until_reply`, `is_read`, `last_message_at`, `last_channel`, `last_preview`,
-	`last_source_doctype`, `last_source_name`, `sender`, `sender_name`) and the record's `title`.
-	`sender` is the email address or phone number the latest message came from, `sender_name` the
-	person's name (empty when unknown).
+	`last_source_doctype`, `last_source_name`, `sender`, `sender_name`), the record's `title` and
+	`email_count`. `sender` is the email address or phone number the latest message came from,
+	`sender_name` the person's name (empty when unknown). `email_count` is the emails in the latest
+	email's thread on the record (same subject without Re:/Fwd:, a deal's lead's emails too); 0 when
+	the latest message is no email.
 	The "Unmatched" folder lists the user's own rows for senders that match no lead or deal, from
 	the last 30 days: no reference and no `title`, but `sender` (an email address or an E.164
-	phone number) and `sender_name`; `scope`, `user`, `channel` and `unread` do not apply.
+	phone number), `sender_name` and `email_count` 0; `scope`, `user`, `channel` and `unread` do
+	not apply.
 	folder: "Inbox" (open), "Snoozed", "Done" or "Unmatched".
 	scope: "me" (the default), "unassigned", "all" (every item the user can see) or "user".
 	user: the teammate whose items to list, with scope "user".

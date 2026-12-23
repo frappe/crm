@@ -1,6 +1,8 @@
+import re
+
 import frappe
 from frappe import _
-from frappe.query_builder import Order
+from frappe.query_builder import Criterion, Order
 from frappe.query_builder.functions import Concat, Count
 
 from crm.api.inbox.writers import ITEM, RECORD_DOCTYPES
@@ -24,6 +26,10 @@ ITEM_FIELDS = (
 	"sender_name",
 )
 MAX_PAGE_LENGTH = 100
+# the rule of threadSubject in frontend/src/utils/inbox.js: keep the two in step
+REPLY_PREFIX = re.compile(r"^\s*((re|fwd?|aw|sv)\s*(\[\d+\])?\s*:\s*)+", re.IGNORECASE)
+# the emails a record's timeline shows (Frappe's _get_communications)
+EMAIL_TYPES = ("Communication", "Automated Message")
 
 
 class InboxQuery:
@@ -59,6 +65,7 @@ class InboxQuery:
 		)
 		rows = query.run(as_dict=True)
 		add_titles(rows)
+		add_email_counts(rows)
 		return rows
 
 	def get_row(self, name: str) -> dict:
@@ -67,6 +74,7 @@ class InboxQuery:
 		if not rows:
 			frappe.throw(_("Inbox item {0} not found").format(name), frappe.DoesNotExistError)
 		add_titles(rows)
+		add_email_counts(rows)
 		return rows[0]
 
 	def get_count(self) -> int:
@@ -142,3 +150,91 @@ def get_titles(doctype: str, names: list[str]) -> dict[str, str]:
 	fields = ["name", "lead_name"] if doctype == "CRM Lead" else ["name", "organization", "lead_name"]
 	records = frappe.get_all(doctype, filters={"name": ("in", names)}, fields=fields)
 	return {record.name: record.get("organization") or record.lead_name for record in records}
+
+
+def add_email_counts(rows: list[dict]):
+	"""Each row's `email_count`: the emails in its latest email's thread, as the pane groups them.
+
+	0 when the latest message is a WhatsApp message or a call. A deal's thread takes in the
+	emails of the lead it came from, as its timeline does, when the user can read that lead.
+	"""
+	for row in rows:
+		row.email_count = 0
+	latest = {
+		row.last_source_name: row
+		for row in rows
+		if row.last_channel == "Email" and row.last_source_doctype == "Communication"
+	}
+	if not latest:
+		return
+	subjects = dict(
+		frappe.get_all(
+			"Communication", filters={"name": ("in", list(latest))}, fields=["name", "subject"], as_list=True
+		)
+	)
+	threads = {}
+	for name, row in latest.items():
+		if name in subjects:
+			threads.setdefault(get_record_thread(row, subjects[name]), []).append(row)
+	for thread, count in count_thread_emails(list(threads)).items():
+		for row in threads[thread]:
+			row.email_count = count
+
+
+def get_record_thread(row: dict, subject: str | None) -> tuple[str, str, str]:
+	return (row.reference_doctype, row.reference_name, thread_subject(subject).lower())
+
+
+def count_thread_emails(threads: list[tuple[str, str, str]]) -> dict[tuple, int]:
+	"""Emails per (doctype, name, lowercase thread subject), in one query."""
+	leads = get_source_leads([name for doctype, name, _subject in threads if doctype == "CRM Deal"])
+	table = frappe.qb.DocType("Communication")
+	conditions, owners = [], {}
+	for thread in threads:
+		doctype, name, subject = thread
+		records = [(doctype, name)] + ([("CRM Lead", leads[name])] if name in leads else [])
+		for record in records:
+			owners.setdefault((*record, subject), []).append(thread)
+		on_records = Criterion.any(
+			(table.reference_doctype == record[0]) & (table.reference_name == record[1]) for record in records
+		)
+		conditions.append(on_records & get_subject_condition(table, subject))
+	emails = (
+		frappe.qb.from_(table)
+		.select(table.reference_doctype, table.reference_name, table.subject)
+		.where(table.communication_type.isin(EMAIL_TYPES))
+		.where(Criterion.any(conditions))
+		.run()
+	)
+	counts = dict.fromkeys(threads, 0)
+	for doctype, name, subject in emails:
+		for thread in owners.get((doctype, name, thread_subject(subject).lower()), []):
+			counts[thread] += 1
+	return counts
+
+
+def get_subject_condition(table, subject: str):
+	"""A loose match the exact rule then checks, so a % or _ in a subject needs no escape."""
+	if not subject:
+		# no subject and "Re:" alone are one thread in the pane
+		return table.subject.isnull() | (table.subject == "") | table.subject.like("%:%")
+	return table.subject.like(f"%{subject}%")
+
+
+def get_source_leads(deals: list[str]) -> dict[str, str]:
+	"""The lead each deal came from, for the leads the user can read."""
+	if not deals or not frappe.has_permission("CRM Lead", "read"):
+		return {}
+	deal = frappe.qb.DocType("CRM Deal")
+	query = (
+		frappe.qb.from_(deal)
+		.select(deal.name, deal.lead)
+		.where(deal.name.isin(deals))
+		.where(deal.lead.isin(readable_names("CRM Lead")))
+	)
+	return dict(query.run())
+
+
+def thread_subject(subject: str | None) -> str:
+	"""An email's subject without its Re: and Fwd: prefixes: the thread it belongs to."""
+	return REPLY_PREFIX.sub("", subject or "", count=1).strip()
