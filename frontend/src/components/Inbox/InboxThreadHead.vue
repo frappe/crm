@@ -1,134 +1,118 @@
-<!-- The head of one subject's emails in the Inbox pane. Closed: one line, the subject, "Needs reply" when the other side wrote last, how many emails and when the last one came; a click opens the thread. Open: the subject as a title (a click closes the thread) with Expand all and ⋯ on hover, and under it, for two emails or more, who is on it, how many since when, and the files. Right-click opens the ⋯ menu; a phone long-presses. On a phone the badge ends the second line. -->
+<!-- The head of one subject's emails in the Inbox pane: a line with the subject and "Needs reply" when the other side wrote last, which stay where they are as a click opens or closes the thread. Closed, the line ends with how many emails and when the last one came. Open, it ends with Expand all and ⋯ on hover, and under it, for two emails or more, is who is on it, how many since when, and the files. Right-click opens the ⋯ menu; a phone long-presses. -->
 <template>
   <ActionContextMenu
     v-model:open="menuOpen"
     :groups="menu"
     :title="__('Thread')"
   >
-    <!-- a heading in both states, with its button inside -->
-    <h3 v-if="!open" class="w-full min-w-0">
-      <span
-        ref="toggle"
-        class="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-[10px] hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
-        :class="isPhone ? 'w-full' : '-mx-2 w-[calc(100%+1rem)] px-2'"
-        role="button"
-        tabindex="0"
-        aria-expanded="false"
-        @click="emit('toggle')"
-        @keydown.enter.self="toggleByKey"
-        @keydown.space.self.prevent="toggleByKey"
-      >
-        <Tooltip :text="isCut ? title : ''">
-          <span
-            class="min-w-0 truncate text-lg-medium text-ink-gray-9"
-            @mouseenter="measureTitle"
-          >
-            {{ title }}
-          </span>
-        </Tooltip>
-        <Badge v-if="isWaiting" v-bind="NEEDS_REPLY" class="shrink-0" />
-        <span class="ml-auto shrink-0 text-xs text-ink-gray-5">
-          {{ closedMeta }}
-        </span>
-      </span>
-    </h3>
-
     <div
-      v-else
       ref="head"
-      class="group/thread flex w-full min-w-0 cursor-pointer flex-col"
+      class="group/thread w-full min-w-0 cursor-pointer"
       @click="onHeadClick"
     >
-      <div class="flex min-h-7 items-start gap-2">
-        <Tooltip :text="isCut ? title : ''">
-          <h3
-            class="line-clamp-2 min-w-0 py-[3px] text-lg-medium text-ink-gray-9"
-            @mouseenter="measureTitle"
+      <!-- a long subject takes a second line once open -->
+      <SmoothHeight :follow="open">
+        <div
+          class="flex min-h-10 items-start gap-2 rounded-[10px] has-[h3_:focus-visible]:[outline:var(--focus-outline-default)]"
+          :class="[
+            isPhone ? 'w-full' : '-mx-2 w-[calc(100%+1rem)] px-2',
+            !open && 'hover:bg-surface-gray-1',
+          ]"
+        >
+          <Tooltip :text="isCut ? title : ''">
+            <h3 class="min-w-0 py-[9px] text-lg-medium text-ink-gray-9">
+              <span
+                class="focus:outline-none"
+                :class="open ? 'line-clamp-2' : 'line-clamp-1'"
+                role="button"
+                tabindex="0"
+                :aria-expanded="open"
+                @mouseenter="measureTitle"
+                @keydown.enter="emit('toggle')"
+                @keydown.space.prevent="emit('toggle')"
+              >
+                {{ title }}
+              </span>
+            </h3>
+          </Tooltip>
+          <span v-if="isWaiting" class="flex h-10 shrink-0 items-center">
+            <Badge v-bind="NEEDS_REPLY" />
+          </span>
+          <!-- both ends keep their place, seen or not: the subject has the same room in both states -->
+          <div
+            class="ml-auto grid h-10 shrink-0 items-center justify-items-end"
           >
             <span
-              ref="toggle"
-              class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
-              role="button"
-              tabindex="0"
-              aria-expanded="true"
-              @keydown.enter="toggleByKey"
-              @keydown.space.prevent="toggleByKey"
+              class="text-xs text-ink-gray-5 [grid-area:1/1]"
+              :class="{ invisible: open }"
             >
-              {{ title }}
+              {{ closedMeta }}
             </span>
-          </h3>
-        </Tooltip>
-        <span
-          v-if="isWaiting && !(isPhone && hasFacts)"
-          class="flex h-7 shrink-0 items-center"
-        >
-          <Badge v-bind="NEEDS_REPLY" />
-        </span>
-        <!-- keep their place while hidden: a long subject does not wrap anew on hover -->
-        <div
-          v-if="!isPhone"
-          class="invisible ml-auto flex h-7 shrink-0 items-center gap-1 group-focus-within/thread:visible group-hover/thread:visible group-has-[[data-state=open]]/thread:visible"
-          @click.stop
-        >
-          <Button
-            v-if="hasFacts"
-            variant="ghost"
-            :icon="allOpen ? collapseAll.icon : expandAll.icon"
-            :label="allOpen ? collapseAll.label : expandAll.label"
-            :tooltip="allOpen ? collapseAll.label : expandAll.label"
-            @click="(allOpen ? collapseAll : expandAll).onClick()"
-          />
-          <DropdownSheet
-            :options="menuOptions(menu)"
-            :title="__('Thread')"
-            align="end"
-          >
-            <Button
-              variant="ghost"
-              icon="lucide-ellipsis"
-              :label="__('Thread actions')"
-              :tooltip="__('More')"
-            />
-          </DropdownSheet>
-        </div>
-      </div>
-      <div
-        v-if="hasFacts"
-        class="flex h-6 min-w-0 items-center gap-2 text-base text-ink-gray-6"
-        :class="isPhone ? 'mt-1.5' : 'mt-0.5'"
-      >
-        <Tooltip :text="names">
-          <div
-            class="flex shrink-0 items-center"
-            role="img"
-            :aria-label="names"
-          >
-            <Avatar
-              v-for="person in people.slice(0, MAX_AVATARS)"
-              :key="person.address"
-              size="sm"
-              class="-ml-1 ring-2 ring-[color:var(--surface-base)] first:ml-0"
-              :label="person.label"
-              :image="person.image"
-            />
+            <div
+              v-if="!isPhone"
+              class="invisible flex items-center gap-1 [grid-area:1/1]"
+              :class="
+                open &&
+                'group-focus-within/thread:visible group-hover/thread:visible group-has-[[data-state=open]]/thread:visible'
+              "
+              @click.stop
+            >
+              <Button
+                v-if="hasFacts"
+                variant="ghost"
+                :icon="allOpen ? collapseAll.icon : expandAll.icon"
+                :label="allOpen ? collapseAll.label : expandAll.label"
+                :tooltip="allOpen ? collapseAll.label : expandAll.label"
+                @click="(allOpen ? collapseAll : expandAll).onClick()"
+              />
+              <DropdownSheet
+                :options="menuOptions(menu)"
+                :title="__('Thread')"
+                align="end"
+              >
+                <Button
+                  variant="ghost"
+                  icon="lucide-ellipsis"
+                  :label="__('Thread actions')"
+                  :tooltip="__('More')"
+                />
+              </DropdownSheet>
+            </div>
           </div>
-        </Tooltip>
-        <span class="min-w-0 truncate">
-          {{ getThreadSpan(emails, { hasOlder }) }}
-        </span>
-        <template v-if="files">
-          <span class="text-ink-gray-5" aria-hidden="true">·</span>
-          <span class="inline-flex shrink-0 items-center gap-1">
-            <span class="lucide-paperclip size-3.5" aria-hidden="true" />
-            {{ files === 1 ? __('1 file') : __('{0} files', [files]) }}
+        </div>
+      </SmoothHeight>
+      <SmoothHeight v-if="hasFacts" :open="open">
+        <div
+          class="flex h-5 min-w-0 items-center gap-2 text-base text-ink-gray-6"
+        >
+          <Tooltip :text="names">
+            <div
+              class="flex shrink-0 items-center"
+              role="img"
+              :aria-label="names"
+            >
+              <Avatar
+                v-for="person in people.slice(0, MAX_AVATARS)"
+                :key="person.address"
+                size="sm"
+                class="-ml-1 ring-2 ring-[color:var(--surface-base)] first:ml-0"
+                :label="person.label"
+                :image="person.image"
+              />
+            </div>
+          </Tooltip>
+          <span class="min-w-0 truncate">
+            {{ getThreadSpan(emails, { hasOlder }) }}
           </span>
-        </template>
-        <Badge
-          v-if="isPhone && isWaiting"
-          v-bind="NEEDS_REPLY"
-          class="ml-auto shrink-0"
-        />
-      </div>
+          <template v-if="files">
+            <span class="text-ink-gray-5" aria-hidden="true">·</span>
+            <span class="inline-flex shrink-0 items-center gap-1">
+              <span class="lucide-paperclip size-3.5" aria-hidden="true" />
+              {{ files === 1 ? __('1 file') : __('{0} files', [files]) }}
+            </span>
+          </template>
+        </div>
+      </SmoothHeight>
     </div>
   </ActionContextMenu>
 </template>
@@ -137,6 +121,7 @@
 import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import SmoothHeight from '@/components/SmoothHeight.vue'
 import { isPhone } from '@/composables/phone'
 import { useLongPress } from '@/composables/useLongPress'
 import { usersStore } from '@/stores/users'
@@ -150,13 +135,15 @@ import {
   needsReply,
 } from '@/utils/inboxThread'
 import { Avatar, Badge, Button, Tooltip } from 'frappe-ui'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 
 const props = defineProps({
   /** The thread's subject without its Re: and Fwd:. */
   subject: { type: String, default: '' },
   /** Its loaded emails, oldest first. */
   emails: { type: Array, required: true },
+  /** A reply can be sent from here: says "Needs reply". */
+  canReply: { type: Boolean, default: false },
   /** The server holds older emails of the record, maybe of this thread. */
   hasOlder: { type: Boolean, default: false },
   /** The session user's email address. */
@@ -180,7 +167,7 @@ const NEEDS_REPLY = {
 
 const title = computed(() => props.subject || __('(No subject)'))
 const hasFacts = computed(() => props.emails.length > 1)
-const isWaiting = computed(() => needsReply(props.emails))
+const isWaiting = computed(() => props.canReply && needsReply(props.emails))
 const files = computed(() => countFiles(props.emails))
 
 const users = usersStore()
@@ -250,20 +237,8 @@ const menu = computed(() => [
   },
 ])
 
-// the other state draws its own control: a key keeps the focus on it
-const toggle = useTemplateRef('toggle')
-async function toggleByKey() {
-  emit('toggle')
-  await nextTick()
-  toggle.value?.focus()
-}
-
 const menuOpen = ref(false)
-const head = useTemplateRef('head')
-useLongPress(
-  () => (props.open ? head.value : toggle.value),
-  () => {
-    if (isPhone.value) menuOpen.value = true
-  },
-)
+useLongPress(useTemplateRef('head'), () => {
+  if (isPhone.value) menuOpen.value = true
+})
 </script>

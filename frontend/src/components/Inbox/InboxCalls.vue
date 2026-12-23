@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), a row each on the pane's own surface. A folded row is one line, what happened, "Missed call", then "rang Ana Silva" and when, a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call without a note opens nothing. The ⋯ and right-click offer Call back, Add a note (Edit note), Create a task, Copy number and Open the call log; the note opens in an editor under the row. An Unmatched sender's calls have no record, so no note or task. On a phone a row is two lines, and a long-press on a call's head opens its menu. -->
+<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), a row each on the pane's own surface. A folded row is one line, what happened, "Missed call", then "rang Ana Silva" (on a deal "Mark Lee rang Ana Silva") and when, a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call without a note opens nothing. The ⋯ and right-click offer Call back, Add a note (Edit note), Create a task, Copy number and Open the call log; the note opens in an editor under the row. An Unmatched sender's calls have no record, so no note or task. On a phone a row is two lines, and a long-press on a call's head opens its menu. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
     <!-- what heads the cards and scrolls with them -->
@@ -21,30 +21,22 @@
           :title="__('Call')"
           @update:open="(open) => (pressed = open ? row.name : null)"
         >
-          <div
-            class="min-w-0 rounded-[10px]"
-            :class="[
-              isPhone ? 'w-full' : '-mx-2 w-[calc(100%+1rem)] px-2',
-              !row.isOpen && (isPhone ? 'py-2.5' : 'flex h-10 items-center'),
-              row.isOpen && (isPhone ? 'pb-5 pt-2.5' : 'pb-5 pt-1.5'),
-              row.canOpen &&
-                !row.isOpen &&
-                'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3',
-            ]"
-            :role="row.canOpen && !row.isOpen ? 'button' : null"
-            :tabindex="row.canOpen && !row.isOpen ? 0 : null"
-            @click="row.canOpen && !row.isOpen && opened.add(row.name)"
-            @keydown.enter.self="row.canOpen && opened.add(row.name)"
-          >
+          <div class="w-full min-w-0">
             <div
-              class="flex w-full items-center gap-3"
-              :class="{
-                'h-6': !row.isOpen && !isPhone,
-                'h-7': row.isOpen && !isPhone,
-                'cursor-pointer': row.isOpen,
-              }"
+              class="flex items-center gap-3 rounded-[10px]"
+              :class="[
+                isPhone
+                  ? 'w-full py-2.5'
+                  : '-mx-2 h-10 w-[calc(100%+1rem)] px-2',
+                row.canOpen && 'cursor-pointer',
+                row.canOpen && !row.isOpen && 'hover:bg-surface-gray-1',
+              ]"
+              :role="row.canOpen ? 'button' : null"
+              :tabindex="row.canOpen ? 0 : null"
+              :aria-expanded="row.canOpen ? row.isOpen : null"
               :data-call-head="row.name"
-              @click="row.isOpen && !row.isEditing && fold(row.name, $event)"
+              @click="toggle(row)"
+              @keydown.enter.self="toggle(row)"
             >
               <span
                 class="flex size-6 shrink-0 items-center justify-center rounded-full"
@@ -129,26 +121,31 @@
                 </DropdownSheet>
               </div>
             </div>
-            <div v-if="row.isOpen" class="mt-3 flex flex-col gap-3">
-              <AudioPlayer
-                v-if="row.call.recording_url_path"
-                :src="row.call.recording_url_path"
-              />
-              <InboxCallNote
-                v-if="row.isEditing"
-                :callName="row.name"
-                :note="row.note"
-                @saved="(note) => onSaved(row.name, note)"
-                @close="editing.delete(row.name)"
-              />
-              <!-- eslint-disable vue/no-v-html -->
+            <SmoothHeight :open="row.isOpen" :follow="row.isEditing">
               <div
-                v-else-if="row.note"
-                class="prose-f text-p-base text-ink-gray-8"
-                v-html="sanitizeHTML(row.note.content)"
-              />
-              <!-- eslint-enable vue/no-v-html -->
-            </div>
+                class="flex flex-col gap-3 pb-5"
+                :class="isPhone ? 'pt-0.5' : 'pt-1.5'"
+              >
+                <AudioPlayer
+                  v-if="row.call.recording_url_path"
+                  :src="row.call.recording_url_path"
+                />
+                <InboxCallNote
+                  v-if="row.isEditing"
+                  :callName="row.name"
+                  :note="row.note"
+                  @saved="(note) => onSaved(row.name, note)"
+                  @close="editing.delete(row.name)"
+                />
+                <!-- eslint-disable vue/no-v-html -->
+                <div
+                  v-else-if="row.note"
+                  class="prose-f text-p-base text-ink-gray-8"
+                  v-html="sanitizeHTML(row.note.content)"
+                />
+                <!-- eslint-enable vue/no-v-html -->
+              </div>
+            </SmoothHeight>
           </div>
         </ActionContextMenu>
       </template>
@@ -163,8 +160,10 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import { menuOptions } from '@/components/ContextMenu/actionMenu'
 import { afterMenuCloses } from '@/components/GenericRecord/customize/menuFocus'
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import SmoothHeight from '@/components/SmoothHeight.vue'
 import { isPhone } from '@/composables/phone'
 import { callEnabled } from '@/composables/telephony'
+import { useHeightsAtOnce } from '@/composables/smoothHeight'
 import { useLongPress } from '@/composables/useLongPress'
 import { openActivityForm } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
@@ -198,6 +197,7 @@ const { makeCall } = globalStore()
 // calls the user opened, until the item closes, and those with the note editor open
 const opened = reactive(new Set())
 const editing = reactive(new Set())
+const drawAtOnce = useHeightsAtOnce()
 // a note just saved, shown until the reloaded rows bring it (a reload that started earlier does not)
 const savedNotes = reactive(new Map())
 watch(
@@ -210,10 +210,10 @@ watch(
   },
 )
 
-// the row drawn before the click reaches it would open the call again
-function fold(name, event) {
-  event.stopPropagation()
-  opened.delete(name)
+function toggle({ name, canOpen, isOpen, isEditing }) {
+  if (!canOpen || isEditing) return
+  if (isOpen) opened.delete(name)
+  else opened.add(name)
 }
 
 function onSaved(name, note) {
@@ -249,7 +249,7 @@ function toRow(activity) {
     note,
     name: call.name,
     ...callLook(call),
-    ...getCallLines(call),
+    ...getCallLines(call, props.record?.doctype),
     isMissed,
     time: inboxTime(timestamp),
     shortTime: shortDateTime(timestamp),
@@ -300,6 +300,8 @@ function callMenu(call, note) {
             afterMenuCloses(() => {
               opened.add(call.name)
               editing.add(call.name)
+              // the editor takes the focus, and scrolls into view, at its full height
+              drawAtOnce()
             }),
         },
         props.record && {

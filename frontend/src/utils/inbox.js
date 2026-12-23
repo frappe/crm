@@ -499,27 +499,51 @@ export function getSenderName(email, user) {
 /**
  * A call's line from its CRM Call Log row: `kind`, "Missed call", and
  * `detail`, what our user did and how it ended: "rang Ana Silva", "Ana Silva
- * picked up · 5m 12s", "Ana Silva called · No one picked up". The customer is
- * not named: the pane is theirs.
+ * picked up · 5m 12s", "Ana Silva called · No one picked up". On a deal
+ * (`doctype`), which can have several contacts, it names the customer too:
+ * "Mark Lee rang Ana Silva"; elsewhere the pane's own title does.
  */
-export function getCallLines(call) {
+export function getCallLines(call, doctype) {
   const isIncoming = call.type === 'Incoming'
   const user = (isIncoming ? call._receiver : call._caller)?.label
+  const customer = doctype === 'CRM Deal' ? getCallCustomer(call) : ''
   if (isIncoming && call.status === 'No Answer')
-    return {
-      kind: __('Missed call'),
-      detail: user ? __('rang {0}', [user]) : '',
-    }
+    return { kind: __('Missed call'), detail: getRang(customer, user) }
   const isAnswered = call.status === 'Completed'
   const details = [
-    user && !isIncoming && __('{0} called', [user]),
-    user && isIncoming && isAnswered && __('{0} picked up', [user]),
+    ...(isIncoming
+      ? [
+          customer && __('{0} called', [customer]),
+          user && isAnswered && __('{0} picked up', [user]),
+        ]
+      : [getCalled(user, customer)]),
     isAnswered ? call._duration : getCallOutcome(call.status),
   ]
   return {
     kind: isIncoming ? __('Incoming call') : __('Outgoing call'),
     detail: details.filter(Boolean).join(' · '),
   }
+}
+
+function getRang(customer, user) {
+  if (customer && user) return __('{0} rang {1}', [customer, user])
+  if (customer) return __('{0} called', [customer])
+  return user ? __('rang {0}', [user]) : ''
+}
+
+function getCalled(user, customer) {
+  if (customer && user) return __('{0} called {1}', [user, customer])
+  if (customer) return __('called {0}', [customer])
+  return user ? __('{0} called', [user]) : ''
+}
+
+// the contact the server matched to the number, else the number: it says
+// "Unknown" for none (parse_call_log in crm_call_log.py)
+function getCallCustomer(call) {
+  const isIncoming = call.type === 'Incoming'
+  const label = (isIncoming ? call._caller : call._receiver)?.label
+  if (label && label !== 'Unknown') return label
+  return (isIncoming ? call.from : call.to) || ''
 }
 
 function getCallOutcome(status) {
