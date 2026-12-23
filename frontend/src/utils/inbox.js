@@ -324,7 +324,7 @@ export function getShownTab({ query, fallback, tabs, loaded }) {
 }
 
 const REPLY_PREFIX = /^\s*((re|fwd?|aw|sv)\s*(\[\d+\])?\s*:\s*)+/i
-// more folded emails in a row than this fold behind an "N more" line
+// more emails before the latest than this fold behind an "N more" line
 const MAX_FOLDED = 3
 
 /** An email's subject without its Re: and Fwd: prefixes: the thread it belongs to. */
@@ -353,41 +353,31 @@ export function groupEmailsBySubject(emails) {
 /**
  * A thread's emails as the cards it shows: `open` for the latest email and
  * those in `opened`, unless the user folded them back (`folded`), `folded`
- * (one line) for the rest. More than three folded in a row keep the first and
- * the last two, with a `more` row for the ones between, unless one of the run
- * is in `expanded`. `opened`, `folded` and `expanded` are Sets of email keys.
+ * (one line) for the rest. With more than three before the latest, the first
+ * and the last two show, with a `more` row for the ones between. Which cards
+ * show does not depend on which are open, so a click moves no other card; an
+ * email in `opened`, `folded` or `expanded` always shows. All three are Sets
+ * of email keys.
  */
 export function foldEmails(
   emails,
   { latest, opened, expanded, folded: closed = new Set() },
 ) {
+  const older = emails.filter((email) => email.key !== latest)
+  const between = new Set(
+    older.length > MAX_FOLDED ? older.slice(1, -2).map(({ key }) => key) : [],
+  )
+  const isHidden = ({ key }) =>
+    between.has(key) && ![opened, closed, expanded].some((set) => set.has(key))
   const rows = []
-  let run = []
-  const folded = (email) => ({ kind: 'folded', key: email.key, email })
-  const endRun = () => {
-    const isCollapsed =
-      run.length > MAX_FOLDED && !run.some((email) => expanded.has(email.key))
-    if (isCollapsed) {
-      const hidden = run.slice(1, -2)
-      rows.push(
-        folded(run[0]),
-        { kind: 'more', key: `more-${hidden[0].key}`, emails: hidden },
-        ...run.slice(-2).map(folded),
-      )
-    } else rows.push(...run.map(folded))
-    run = []
-  }
   for (const email of emails) {
-    const isOpen =
-      (email.key === latest || opened.has(email.key)) && !closed.has(email.key)
-    if (!isOpen) {
-      run.push(email)
-      continue
-    }
-    endRun()
-    rows.push({ kind: 'open', key: email.key, email })
+    const { key } = email
+    if (!isHidden(email)) {
+      const isOpen = (key === latest || opened.has(key)) && !closed.has(key)
+      rows.push({ kind: isOpen ? 'open' : 'folded', key, email })
+    } else if (rows.at(-1)?.kind === 'more') rows.at(-1).emails.push(email)
+    else rows.push({ kind: 'more', key: `more-${key}`, emails: [email] })
   }
-  endRun()
   return rows
 }
 
