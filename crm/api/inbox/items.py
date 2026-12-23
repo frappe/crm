@@ -157,14 +157,14 @@ def add_email_counts(rows: list[dict]):
 
 	0 when the latest message is a WhatsApp message or a call. A deal's thread takes in the
 	emails of the lead it came from, as its timeline does, when the user can read that lead.
+	Only emails whose reference is the record count, not ones added through a timeline link.
 	"""
+	latest = {}
 	for row in rows:
 		row.email_count = 0
-	latest = {
-		row.last_source_name: row
-		for row in rows
-		if row.last_channel == "Email" and row.last_source_doctype == "Communication"
-	}
+		# each holder of a record has a row with the same latest message
+		if row.last_channel == "Email" and row.last_source_doctype == "Communication":
+			latest.setdefault(row.last_source_name, []).append(row)
 	if not latest:
 		return
 	table = frappe.qb.DocType("Communication")
@@ -172,9 +172,10 @@ def add_email_counts(rows: list[dict]):
 		frappe.qb.from_(table).select(table.name, table.subject).where(table.name.isin(list(latest))).run()
 	)
 	threads = {}
-	for name, row in latest.items():
+	for name, holder_rows in latest.items():
 		if name in subjects:
-			threads.setdefault(get_record_thread(row, subjects[name]), []).append(row)
+			thread = get_record_thread(holder_rows[0], subjects[name])
+			threads.setdefault(thread, []).extend(holder_rows)
 	for thread, count in count_thread_emails(list(threads)).items():
 		for row in threads[thread]:
 			row.email_count = count
@@ -205,7 +206,11 @@ def count_thread_emails(threads: list[tuple[str, str, str]]) -> dict[tuple, int]
 
 
 def get_subject_counts(records: set[tuple[str, str]]) -> list[tuple[str, str, str | None, int]]:
-	"""(doctype, name, subject, emails) for each subject on each record."""
+	"""(doctype, name, subject, emails) for each subject on each record.
+
+	The database groups by its own collation, so subjects that differ only in accents fall in one
+	group: a rare miscount the thread rule cannot see.
+	"""
 	table = frappe.qb.DocType("Communication")
 	names = {}
 	for doctype, name in records:

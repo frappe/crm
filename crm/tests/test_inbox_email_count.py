@@ -6,7 +6,7 @@ import frappe
 from crm.api.inbox import get_item, get_items
 from crm.api.inbox.items import thread_subject
 from crm.tests import requires_whatsapp
-from crm.tests.test_home import AGENT
+from crm.tests.test_home import AGENT, MANAGER
 from crm.tests.test_inbox_api import InboxApiTestCase
 from crm.tests.test_interactions import at, make_communication, make_deal, make_lead, make_whatsapp_message
 from crm.tests.test_reply_alerts import assign_to
@@ -55,6 +55,20 @@ class TestEmailCount(InboxApiTestCase):
 		deal = self.record("CRM Deal", lead)
 		self.emails(deal, "Re: Pricing", doctype="CRM Deal", start=5)
 		self.assertEqual(self.count(deal), 2)
+
+	def test_a_deal_leaves_out_a_lead_the_user_cannot_read(self):
+		lead = make_lead()
+		self.emails(lead, "Pricing", "Re: Pricing")
+		deal = self.record("CRM Deal", lead)
+		self.emails(deal, "Re: Pricing", doctype="CRM Deal", start=5)
+		self.assertEqual(self.count(deal), 1)
+
+	def test_every_holders_row_has_the_count(self):
+		lead = self.record()
+		assign_to("CRM Lead", lead, MANAGER)
+		self.emails(lead, "Pricing", "Re: Pricing")
+		rows = [row for row in get_items(scope="all") if row["reference_name"] == lead]
+		self.assertEqual([row["email_count"] for row in rows], [2, 2])
 
 	def test_like_wildcards_in_a_subject_match_only_themselves(self):
 		lead = self.record()

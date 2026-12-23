@@ -545,11 +545,24 @@ describe('getRowTitle', () => {
       getRowTitle({ ...lead, title: 'kevin@hill.dev', sender: 'ana@hill.dev' }),
     ).toBe('kevin@hill.dev')
     expect(
-      getRowTitle({ ...lead, title: 'kevin@hill.dev', sender: 'kevin@hill.dev', sender_name: '' }),
+      getRowTitle({
+        ...lead,
+        title: 'kevin@hill.dev',
+        sender: 'kevin@hill.dev',
+        sender_name: '',
+      }),
     ).toBe('kevin@hill.dev')
     expect(
       getRowTitle({ ...lead, title: 'Acme', sender: 'kevin@hill.dev' }),
     ).toBe('Acme')
+    expect(
+      getRowTitle({
+        ...lead,
+        reference_doctype: 'CRM Deal',
+        title: 'acme',
+        sender: 'acme@acme.com',
+      }),
+    ).toBe('acme')
   })
 })
 
