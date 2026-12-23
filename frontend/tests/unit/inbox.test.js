@@ -329,17 +329,34 @@ describe('email threads', () => {
     ])
   })
 
-  it('keeps a clicked email open and folds the rest around it', () => {
+  it('opens and folds back a card without moving the others', () => {
+    expect(fold(['d'])).toEqual([
+      'folded a',
+      '2 more',
+      'open d',
+      'folded e',
+      'open f',
+    ])
+    expect(fold([], [], ['d', 'f'])).toEqual([
+      'folded a',
+      '2 more',
+      'folded d',
+      'folded e',
+      'folded f',
+    ])
+  })
+
+  it('shows an email opened from between, its neighbours still behind "N more"', () => {
     expect(fold(['b'])).toEqual([
       'folded a',
       'open b',
-      'folded c',
+      '1 more',
       'folded d',
       'folded e',
       'open f',
     ])
-    expect(fold(['a'])).toEqual([
-      'open a',
+    expect(fold([], [], ['b'])).toEqual([
+      'folded a',
       'folded b',
       '1 more',
       'folded d',
@@ -348,17 +365,8 @@ describe('email threads', () => {
     ])
   })
 
-  it('folds back an email the user closed, the latest too', () => {
-    expect(fold(['b'], [], ['b', 'f'])).toEqual([
-      'folded a',
-      '3 more',
-      'folded e',
-      'folded f',
-    ])
-  })
-
-  it('shows an expanded run one line per email', () => {
-    expect(fold([], ['c'])).toEqual([
+  it('shows the emails of an expanded "N more" one line each', () => {
+    expect(fold([], ['b', 'c'])).toEqual([
       'folded a',
       'folded b',
       'folded c',

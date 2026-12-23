@@ -1,4 +1,4 @@
-<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three folded in a row keep the first and last two with "N more" between. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. The email the address names (`?email=`) opens, out of an "N more" too, and shows in place of the latest; one not loaded leaves the thread as it is. Older emails than the record's first page load at the top, on a click or when the user scrolls up to it, and show folded in full. -->
+<!-- The Inbox pane's Email tab: the record's emails as threads by subject, each subject once as a label over its cards. The latest email is open, older ones fold to one-line cards, and more than three keep the first and last two with "N more" between; a click on a card moves no other, and a card that showed stays. What the user opens stays open, and what they fold back (the latest too) stays folded, until the item closes. The email the address names (`?email=`) opens, out of an "N more" too, and shows in place of the latest; one not loaded leaves the thread as it is. Older emails than the record's first page load at the top, on a click or when the user scrolls up to it, and show folded in full. -->
 <template>
   <ScrollArea ref="scrollArea" class="min-h-0 flex-1">
     <!-- what heads the thread and scrolls with it -->
@@ -136,6 +136,14 @@ const threads = computed(() =>
       folded,
     }),
   })),
+)
+
+// a card that showed stays out of "N more" when new or older emails join its thread
+watch(threads, (_, shown) =>
+  shown
+    .flatMap((thread) => thread.rows)
+    .filter((row) => row.kind !== 'more')
+    .forEach((row) => expanded.add(row.key)),
 )
 
 function expand(emails) {
