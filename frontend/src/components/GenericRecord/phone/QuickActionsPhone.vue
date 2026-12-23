@@ -84,11 +84,13 @@ import {
 } from '@/utils/recordPagePhone'
 import { FileUploader, toast, useCall } from 'frappe-ui'
 import { useCallPillBand } from '@/composables/callPill'
+import { useToastsAbovePhoneBar } from '@/composables/phoneShell'
 import { computed, ref } from 'vue'
 
-// a minimized call's bar sits above this bar
+// a minimized call's bar and the toasts sit above this bar
 const bar = ref(null)
 useCallPillBand(bar, true)
+useToastsAbovePhoneBar(bar)
 
 const props = defineProps({
   doctype: { type: String, required: true },

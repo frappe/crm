@@ -5,6 +5,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createDialog } from './utils/dialogs'
 import { initSocket } from './socket'
+import { watchForAppUpdate } from './composables/appUpdate'
 import router from './router'
 import translationPlugin from './translation'
 import App from './App.vue'
@@ -73,6 +74,16 @@ if (import.meta.env.DEV) {
   app.config.globalProperties.$socket = socket
   app.use(router)
   app.mount('#app')
+  // after the mount, which loads the translations
+  watchForAppUpdate(socket, {
+    title: __('CRM has been updated'),
+    bootVersion: window.build_version,
+    fetchVersion: () =>
+      frappeRequest({
+        url: 'crm.api.system.get_build_version',
+        method: 'GET',
+      }),
+  })
 }
 
 if (import.meta.env.DEV) {

@@ -316,6 +316,7 @@ import {
 import { provideRecordPeople } from '@/composables/inboxPeople'
 import { useCallPillBand } from '@/composables/callPill'
 import { isPhone } from '@/composables/phone'
+import { useToastsAbovePhoneBar } from '@/composables/phoneShell'
 import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
 import { useRecordMessages } from '@/composables/recordMessages'
 import { useShortcut } from '@/composables/useKeyboardShortcuts'
@@ -408,11 +409,10 @@ const { timeline, olderEmails } = useRecordActivities(
   record.name,
   $socket,
 )
-// on a phone, a minimized call's bar sits above the action bar
-useCallPillBand(
-  useTemplateRef('phoneBar'),
-  () => isPhone.value && hasPhoneBar.value,
-)
+// on a phone, a minimized call's bar and the toasts sit above the action bar
+const phoneBar = useTemplateRef('phoneBar')
+useCallPillBand(phoneBar, () => isPhone.value && hasPhoneBar.value)
+useToastsAbovePhoneBar(phoneBar)
 provideRecordPeople(record, doc)
 
 const recordMessages = useRecordMessages(
