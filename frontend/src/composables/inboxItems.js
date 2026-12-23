@@ -18,9 +18,9 @@ const OTHERS_RELOAD_MAX_MS = 10_000
  * Each list is cached, so reopening it draws at once and then refreshes. The
  * realtime event names the user's own changed items; a change of others' items
  * that a pinned view shows comes with none, and reloads every list but Assigned
- * to me, at most once per 2 s.
+ * to me, at most once per 2 s. While `isLive` is false, no event reloads it.
  */
-export function useInboxItems(filters) {
+export function useInboxItems(filters, { isLive = () => true } = {}) {
   const { user } = sessionStore()
   const inbox = inboxStore()
   const loadingMore = ref(false)
@@ -155,11 +155,13 @@ export function useInboxItems(filters) {
     // a short page is the end; a full one may have more behind it
     ended.value = !full
     dropped.value = 0
+    // a list whose first load failed has loaded now
+    resource.error = null
     resource.setData(fresh)
   }
   const refreshForOthers = useDebounceFn(
     () => {
-      if (filters.value.scope !== 'me') refresh()
+      if (filters.value.scope !== 'me' && isLive()) refresh()
     },
     OTHERS_RELOAD_MS,
     { maxWait: OTHERS_RELOAD_MAX_MS },
@@ -171,7 +173,7 @@ export function useInboxItems(filters) {
       const names = update?.items || []
       const isOwn = names.length && names.every(isOwnWrite)
       names.forEach((name) => ownWrites.delete(name))
-      if (isOwn) return
+      if (isOwn || !isLive()) return
       // a change of others' items (a pinned Everyone, Unassigned or teammate
       // view's) names no items; the user's own list does not show it
       if (!names.length && !update?.reconnected) refreshForOthers()
@@ -225,4 +227,9 @@ export function useInboxItems(filters) {
     /** The users holding a row's record, the session user first. */
     getHolders: (row) => holders.value.get(recordKey(row)) || [],
   }
+}
+
+/** Whether a resource has something to show: its data, from the cache or the server, or its error. */
+export function isSettled(resource) {
+  return Boolean(resource?.data || resource?.fetched || resource?.error)
 }

@@ -7,7 +7,7 @@ export const isWhatsAppInstalled = ref(false)
 // opens (getWhatsAppTab)
 export const focusWhatsAppMessage = ref(false)
 
-createResource({
+const enabledResource = createResource({
   url: 'crm.api.integrations.ui.is_whatsapp_enabled',
   method: 'GET',
   cache: 'Is WhatsApp Enabled',
@@ -16,6 +16,10 @@ createResource({
     whatsappEnabled.value = Boolean(data)
   },
 })
+
+/** Ask again whether WhatsApp is on, such as after Settings. */
+export const reloadWhatsAppEnabled = () =>
+  enabledResource.reload().catch(() => {})
 
 createResource({
   url: 'crm.api.integrations.ui.is_whatsapp_installed',
