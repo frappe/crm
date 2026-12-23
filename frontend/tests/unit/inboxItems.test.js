@@ -40,9 +40,13 @@ vi.mock('@/stores/inbox', () => ({ inboxStore: () => inbox }))
 const { useInboxItems } = await import('@/composables/inboxItems')
 
 let scope
-function setup(rows, filters = ref({ folder: 'Inbox', scope: 'me' })) {
+function setup(
+  rows,
+  filters = ref({ folder: 'Inbox', scope: 'me' }),
+  options = {},
+) {
   scope = effectScope()
-  const list = scope.run(() => useInboxItems(filters))
+  const list = scope.run(() => useInboxItems(filters, options))
   list.items.value.setData(rows)
   return list
 }
@@ -180,5 +184,31 @@ describe('useInboxItems paging during a refresh', () => {
     loadMore()
     await flush()
     expect(requests[0].params).toMatchObject({ unread: true, start: 48 })
+  })
+})
+
+describe('useInboxItems while not live', () => {
+  it('an update reloads nothing until the list is live again', async () => {
+    const isLive = ref(false)
+    setup(makeRows(0, 1), undefined, { isLive: () => isLive.value })
+    inbox.lastUpdate = { items: ['item-0'] }
+    await flush()
+    expect(requests).toHaveLength(0)
+    isLive.value = true
+    inbox.lastUpdate = { items: ['item-0'] }
+    await flush()
+    expect(requests).toHaveLength(1)
+  })
+})
+
+describe('useInboxItems after a failed load', () => {
+  it('a refresh that works clears the error', async () => {
+    const { items, refresh } = setup(null)
+    items.value.error = { message: 'Timeout' }
+    refresh()
+    await flush()
+    await answer(0, [])
+    expect(items.value.error).toBeNull()
+    expect(items.value.data).toEqual([])
   })
 })

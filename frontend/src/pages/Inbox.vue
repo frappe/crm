@@ -6,18 +6,18 @@
     <!-- on a phone an open item is its own screen, with its own header -->
     <InboxHeader v-if="!isPhoneItem" :filters="filters" :toRoute="inboxRoute" />
 
-    <!-- the list pane, under the app header; an empty list takes the whole
-         width, with no pane beside it; a phone keeps it (and its scroll) behind an open item -->
+    <!-- the list pane, under the app header; it keeps its width when it is
+         empty, so nothing in it moves; a phone keeps it (and its scroll) behind an open item -->
     <div
       v-show="!isPhoneItem"
       class="flex min-h-0 flex-col"
       :class="
-        hasPane && !isPhone
-          ? [
+        isPhone
+          ? 'flex-1'
+          : [
               'shrink-0 border-r border-outline-gray-1',
               isDetailsShown ? 'w-[360px]' : 'w-[400px]',
             ]
-          : 'flex-1'
       "
     >
       <div ref="headerHost" class="shrink-0" />
@@ -73,8 +73,7 @@
               v-model:active="openName"
               v-model:selection="selection"
               class="px-3 list-row-px-2"
-              :columns="LIST_COLUMNS"
-              :rowHeight="64"
+              v-bind="INBOX_LIST"
               :selectable="selecting"
             >
               <ListRows v-slot="{ item }" :items="rows">
@@ -101,12 +100,11 @@
           :description="items.error.messages?.[0] || items.error.message"
         />
         <EmptyState
-          v-else-if="items.fetched"
+          v-else-if="isEmptyReady"
           inline
-          centered
-          :icon="emptyState.icon"
-          :title="emptyState.title"
-          :description="emptyState.description"
+          :centered="isPhone"
+          :width="isPhone ? 'md' : 'sm'"
+          v-bind="emptyState"
         />
       </component>
       <PhoneSelectionBar
@@ -120,7 +118,7 @@
       />
     </div>
 
-    <template v-if="isPhone ? isPhoneItem : hasPane">
+    <template v-if="!isPhone || isPhoneItem">
       <InboxUnmatchedPane
         v-if="openRow && isUnmatched(openRow)"
         :key="openRow.name"
@@ -144,19 +142,18 @@
         :title="__('Conversation not found')"
         :description="__('It was deleted, or you cannot see its lead or deal.')"
       />
-      <EmptyState
-        v-else
-        inline
-        centered
-        class="flex-1"
-        icon="lucide-mail-open"
-        :title="__('No conversation open')"
-        :description="
-          filters.folder === 'Unmatched'
-            ? __('Pick one to link it, create a lead or discard it.')
-            : __('Pick one from the list to read and reply.')
+      <InboxUpNext
+        v-else-if="isUpNextShown"
+        :upNext="upNext"
+        :toRowRoute="
+          (row) => ({ ...inboxRoute({ item: row.name }), replace: true })
         "
+        :toListRoute="getListRoute"
+        :getMenuGroups="getRowMenuGroups"
+        @open="openFromUpNext"
       />
+      <!-- the item in the path is still loading -->
+      <div v-else class="flex-1" />
       <!-- after the pane's chain: the details panel narrows the list; none
            for an Unmatched sender -->
       <InboxDetailsPanel
@@ -193,6 +190,7 @@ import InboxPane from '@/components/Inbox/InboxPane.vue'
 import InboxRow from '@/components/Inbox/InboxRow.vue'
 import InboxSnoozePicker from '@/components/Inbox/InboxSnoozePicker.vue'
 import InboxUnmatchedPane from '@/components/Inbox/InboxUnmatchedPane.vue'
+import InboxUpNext from '@/components/Inbox/InboxUpNext.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import PhoneSelectionBar from '@/components/ListViews/phone/PhoneSelectionBar.vue'
 import PullToRefresh from '@/components/PullToRefresh.vue'
@@ -200,8 +198,9 @@ import { useAppHeaderHost } from '@/composables/appHeaderHost'
 import { toSystemTime } from '@/composables/event'
 import { useInboxActions } from '@/composables/inboxActions'
 import { isInboxDetailsOpen, useSidebarFold } from '@/composables/inboxDetails'
-import { useInboxItems } from '@/composables/inboxItems'
+import { isSettled, useInboxItems } from '@/composables/inboxItems'
 import { provideUnmatchedActions } from '@/composables/inboxUnmatched'
+import { useInboxUpNext } from '@/composables/inboxUpNext'
 import { usePhoneSelection } from '@/composables/inboxSelection'
 import { isPhone } from '@/composables/phone'
 import { useHidePhoneBar } from '@/composables/phoneShell'
@@ -210,6 +209,7 @@ import { inboxStore } from '@/stores/inbox'
 import { getSettings } from '@/stores/settings'
 import { copyToClipboard } from '@/utils'
 import {
+  INBOX_LIST,
   getInboxFilters,
   getRowTitle,
   getSnoozeChoices,
@@ -222,7 +222,15 @@ import { SHORTCUTS } from '@/utils/shortcuts'
 import { useInfiniteScroll } from '@vueuse/core'
 import { ScrollArea, TabList, TabTrigger, Tabs, usePageMeta } from 'frappe-ui'
 import { List, ListRows } from 'frappe-ui/list'
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  reactive,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
@@ -254,9 +262,6 @@ const showsHolders = computed(() =>
   ['all', 'user'].includes(filters.value.scope),
 )
 
-// channel icon; record and time over the message and its holders
-const LIST_COLUMNS = ['1rem', 'minmax(0,1fr)']
-
 // the open item, in the path; opening one replaces the history entry, so Back
 // leaves the Inbox instead of walking items
 // the List tracks an active row only with v-model:active; the row's own link opens it
@@ -277,19 +282,25 @@ watch(openRow, (row) => (lastOpen.value = row))
 // an item in the path that the loaded rows lack (a shared link, an item further
 // down, another folder's) loads on its own; a missing one says so
 const missingName = ref(null)
+// one that failed to load for another reason
+const failedName = ref(null)
 // an item this page just took out of the list, while the route moves on from it
 let leavingName = null
 watch(openName, (name) => name !== leavingName && (leavingName = null))
 watch(
-  () => items.value.fetched && !openRow.value && openName.value,
+  () =>
+    (items.value.fetched || items.value.error) &&
+    !openRow.value &&
+    openName.value,
   async (name) => {
     if (!name || name === leavingName) return
     let row = null
     try {
       row = await getItem(name)
     } catch (error) {
-      // any other failure leaves the pane empty until the next list load
-      if (error.exc_type !== 'DoesNotExistError') return
+      // any other failure leaves the pane on Up next
+      if (error.exc_type !== 'DoesNotExistError')
+        return (failedName.value = name)
     }
     if (name !== openName.value || openRow.value) return
     if (row) lastOpen.value = row
@@ -300,9 +311,37 @@ watch(
 const isMissing = computed(
   () => Boolean(openName.value) && missingName.value === openName.value,
 )
-const hasPane = computed(
-  () => rows.value.length > 0 || Boolean(openRow.value) || isMissing.value,
+// with nothing open, a computer's pane lists the conversations outside this list
+const isUpNextShown = computed(
+  () =>
+    !isPhone.value &&
+    !openRow.value &&
+    !isMissing.value &&
+    (!openName.value || failedName.value === openName.value),
 )
+const upNext = reactive(useInboxUpNext(filters, isUpNextShown))
+
+// the row draws at once; a teammate may have taken the conversation since it
+// was listed, so the pane then gets it as it is now
+async function openFromUpNext(row) {
+  lastOpen.value = row
+  try {
+    const fresh = await getItem(row.name)
+    if (lastOpen.value !== row) return
+    if (fresh.user !== row.user || fresh.status !== row.status)
+      lastOpen.value = fresh
+  } catch (error) {
+    if (error.exc_type !== 'DoesNotExistError' || lastOpen.value !== row) return
+    missingName.value = row.name
+    lastOpen.value = null
+  }
+}
+// the empty list's message and the pane beside it draw together: which
+// message fits is known only once the pane has loaded
+const isEmptyReady = computed(
+  () => isSettled(items.value) && (!isUpNextShown.value || upNext.isReady),
+)
+
 // a computer shows the open lead's or deal's details beside it while the
 // user keeps the panel open; the app sidebar folds for it on a narrow window
 const isDetailsShown = computed(
@@ -325,6 +364,7 @@ watch(openRow, (row) => row && setRead(row, true), { immediate: true })
 // (in Everyone I can see, a teammate's row of the same record takes its place)
 function onRemoved(name) {
   leavingName = name
+  if (!isInList(name)) return leaveUnlisted(name)
   // a phone goes back to the list, where the next item waits
   if (isPhone.value) {
     removeRows([name])
@@ -340,6 +380,19 @@ function onRemoved(name) {
     rows.value.slice(Math.max(index, 0)).find(isOther) ||
     rows.value.slice(0, Math.max(index, 0)).findLast(isOther)
   router.replace(inboxRoute({ item: next?.name }))
+}
+
+const isInList = (name) =>
+  Boolean(items.value.data?.some((row) => row.name === name))
+
+// one opened from Up next or a link goes back to Up next. This list takes no
+// note of it, so it reloads when the update comes: an item assigned to the
+// user or moved back to the Inbox is now one of its rows
+function leaveUnlisted(name) {
+  upNext.removeRows([name])
+  lastOpen.value = null
+  if (isPhone.value) return backToList()
+  router.replace(inboxRoute({ item: '' }))
 }
 
 // a reassigned item moves on as a done one does; the update reaches only the
@@ -414,6 +467,17 @@ function inboxRoute({ folder = route.params.folder, item, ...query }) {
   }
 }
 
+// a whole Up next list, as its tab or view would open it
+const getListRoute = ({ folder, scope }) =>
+  inboxRoute({
+    folder: folder === 'Inbox' ? '' : folder.toLowerCase(),
+    scope: scope === 'me' ? null : scope,
+    user: null,
+    channel: null,
+    unread: null,
+    view: null,
+  })
+
 // the phone's back arrow: back to the list it came from, else to the list in its place
 function backToList() {
   const list = inboxRoute({ item: '' })
@@ -455,8 +519,21 @@ const folders = computed(() => {
   }))
 })
 
+const clearFilters = {
+  label: __('Clear filters'),
+  icon: 'lucide-x',
+  onClick: () => router.replace(inboxRoute({ channel: null, unread: null })),
+}
+
 const emptyState = computed(() => {
   const { folder, scope, channel, unread } = filters.value
+  if (channel || unread)
+    return {
+      icon: 'lucide-list-filter',
+      title: __('No matches'),
+      description: __('No conversation here matches the filters.'),
+      actions: [clearFilters],
+    }
   if (folder === 'Snoozed')
     return {
       icon: 'lucide-alarm-clock',
@@ -477,7 +554,16 @@ const emptyState = computed(() => {
       title: __('Nothing done yet'),
       description: __('Items you mark done show up here.'),
     }
-  if (channel || unread || scope !== 'me')
+  if (upNext.isNoneConnected && scope === 'me')
+    return {
+      icon: 'lucide-inbox',
+      title: __('No conversations yet'),
+      description: __(
+        'Replies, WhatsApp messages and missed calls show up here.',
+      ),
+    }
+  // a computer's list is too narrow for the long line
+  if (scope !== 'me' || !isPhone.value)
     return {
       icon: 'lucide-inbox',
       title: __('All caught up'),
@@ -499,8 +585,11 @@ const aim = useMenuAim((target) => {
   return rows.value.find((row) => row.name === name) || null
 })
 // an action on the open row moves to the next one; on another row only drops it
-const dropRow = (name) =>
-  name === openName.value ? onRemoved(name) : removeRows([name])
+function dropRow(name) {
+  if (name === openName.value) return onRemoved(name)
+  upNext.removeRows([name])
+  if (isInList(name)) removeRows([name])
+}
 const rowActions = useInboxActions(dropRow)
 const unmatched = provideUnmatchedActions(dropRow)
 const rowMenuGroups = computed(() =>

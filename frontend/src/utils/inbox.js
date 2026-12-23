@@ -16,6 +16,9 @@ const CHANNEL_ICONS = {
   Call: 'lucide-phone-missed',
 }
 
+/** The conversation lists' `<List>` props: channel icon; record and time over the message and its holders. */
+export const INBOX_LIST = { columns: ['1rem', 'minmax(0,1fr)'], rowHeight: 64 }
+
 /** The list the route asks for: `get_items`' folder, scope, user and channel. */
 export function getInboxFilters(route) {
   const folder = FOLDERS.includes(route.params.folder)
@@ -231,6 +234,14 @@ export function timeFormat() {
 export function getSnoozedTime(row, now = dayjsLocal()) {
   if (row.until_reply) return __('Until reply')
   return __('Until {0}', [inboxTime(row.snoozed_until, now)])
+}
+
+/** Snoozed rows, the next to come back first; those waiting for a reply have no time and come last. */
+export function sortBySnoozeEnd(rows) {
+  const end = (row) => (row.until_reply ? '' : row.snoozed_until) || '~'
+  return [...rows].sort((a, b) =>
+    end(a) < end(b) ? -1 : end(a) > end(b) ? 1 : 0,
+  )
 }
 
 /**
