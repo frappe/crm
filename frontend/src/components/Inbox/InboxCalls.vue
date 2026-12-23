@@ -1,114 +1,112 @@
-<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), as Suite Mail-style cards. A folded card is two lines, who called (our user on an outgoing call) and what happened, "Missed call · rang Ana Silva", a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call without a note opens nothing. The ⋯ and right-click offer Call back, Add a note (Edit note), Create a task, Copy number and Open the call log; the note opens in an editor on the card. An Unmatched sender's calls have no record, so no note or task. A name shows its person's card on hover; an unknown number shows none. On a phone a long-press on a card's head opens its menu. -->
+<!-- The Inbox pane's Calls tab: the record's calls, oldest first, with no heading (the tab holds the count), a row each on the pane's own surface. A folded row is one line, what happened, "Missed call", then "rang Ana Silva" and when, a missed call with Call back; a click opens a call with a recording or a note in place (the player and the note). A missed call without a note opens nothing. The ⋯ and right-click offer Call back, Add a note (Edit note), Create a task, Copy number and Open the call log; the note opens in an editor under the row. An Unmatched sender's calls have no record, so no note or task. On a phone a row is two lines, and a long-press on a call's head opens its menu. -->
 <template>
   <ScrollArea class="min-h-0 flex-1">
     <!-- what heads the cards and scrolls with them -->
     <slot name="top" />
     <div
       ref="cards"
-      class="flex w-full flex-col gap-2 py-5"
-      :class="isPhone ? 'px-3' : 'px-5'"
+      class="flex w-full flex-col pb-5 pt-4"
+      :class="isPhone ? 'px-4' : 'px-5'"
     >
-      <ActionContextMenu
-        v-for="row in rows"
-        :key="row.name"
-        :open="pressed === row.name"
-        :groups="row.menu"
-        :title="__('Call')"
-        @update:open="(open) => (pressed = open ? row.name : null)"
-      >
+      <template v-for="(row, i) in rows" :key="row.name">
+        <!-- between calls, from the kinds on, as between a thread's emails -->
         <div
-          class="w-full min-w-0 rounded-6 border border-outline-gray-2 px-4 py-3"
-          :class="{
-            'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3':
-              row.canOpen && !row.isOpen,
-          }"
-          :role="row.canOpen && !row.isOpen ? 'button' : null"
-          :tabindex="row.canOpen && !row.isOpen ? 0 : null"
-          @click="row.canOpen && !row.isOpen && opened.add(row.name)"
-          @keydown.enter.self="row.canOpen && opened.add(row.name)"
+          v-if="i"
+          class="ml-9 border-t border-outline-gray-1"
+          aria-hidden="true"
+        />
+        <ActionContextMenu
+          :open="pressed === row.name"
+          :groups="row.menu"
+          :title="__('Call')"
+          @update:open="(open) => (pressed = open ? row.name : null)"
         >
-          <div v-if="!row.isOpen" class="flex gap-3" :data-call-head="row.name">
-            <span
-              class="flex size-6 shrink-0 items-center justify-center rounded-full"
-              :class="row.circle"
-              aria-hidden="true"
-            >
-              <span class="size-3.5" :class="row.icon" />
-            </span>
-            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div class="flex h-6 items-center gap-2">
-                <span
-                  class="min-w-0 flex-1 truncate text-md-semibold text-ink-gray-9"
-                >
-                  <PersonHoverCard
-                    v-if="row.who.user || row.who.isKnown"
-                    :user="row.who.user"
-                    :person="row.who"
-                  >
-                    {{ row.who.label }}
-                  </PersonHoverCard>
-                  <template v-else>{{ row.who.label }}</template>
-                </span>
-                <Tooltip :text="row.fullTime">
-                  <span class="shrink-0 text-xs text-ink-gray-5">
-                    {{ row.time }}
-                  </span>
-                </Tooltip>
-              </div>
-              <div class="flex h-5 items-center gap-2">
-                <span class="min-w-0 flex-1 truncate text-base text-ink-gray-7">
-                  {{ row.line }}
-                </span>
-                <Button
-                  v-if="row.isMissed && row.callBack"
-                  variant="ghost"
-                  size="xs"
-                  class="-my-0.5"
-                  icon="lucide-phone"
-                  :label="__('Call back')"
-                  :tooltip="__('Call back')"
-                  @click.stop="row.callBack"
-                />
-              </div>
-            </div>
-          </div>
-
-          <template v-else>
+          <div
+            class="min-w-0 rounded-[10px]"
+            :class="[
+              isPhone ? 'w-full' : '-mx-2 w-[calc(100%+1rem)] px-2',
+              !row.isOpen && (isPhone ? 'py-2.5' : 'flex h-10 items-center'),
+              row.isOpen && (isPhone ? 'pb-5 pt-2.5' : 'pb-5 pt-1.5'),
+              row.canOpen &&
+                !row.isOpen &&
+                'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3',
+            ]"
+            :role="row.canOpen && !row.isOpen ? 'button' : null"
+            :tabindex="row.canOpen && !row.isOpen ? 0 : null"
+            @click="row.canOpen && !row.isOpen && opened.add(row.name)"
+            @keydown.enter.self="row.canOpen && opened.add(row.name)"
+          >
             <div
-              class="flex cursor-pointer items-start gap-3 pb-4"
+              class="flex w-full items-center gap-3"
+              :class="{
+                'h-6': !row.isOpen && !isPhone,
+                'h-7': row.isOpen && !isPhone,
+                'cursor-pointer': row.isOpen,
+              }"
               :data-call-head="row.name"
-              @click="!row.isEditing && opened.delete(row.name)"
+              @click="row.isOpen && !row.isEditing && fold(row.name, $event)"
             >
               <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-full"
-                :class="row.circle"
+                class="flex size-6 shrink-0 items-center justify-center rounded-full"
+                :class="[row.circle, { 'self-start': isPhone }]"
                 aria-hidden="true"
               >
-                <span class="size-5" :class="row.icon" />
+                <span class="size-3.5" :class="row.icon" />
               </span>
-              <div class="min-w-0 flex-1">
-                <div class="flex h-6 items-center">
+              <!-- one line; on a phone what our user did goes under the kind and the time -->
+              <div
+                class="flex min-w-0 flex-1"
+                :class="isPhone ? 'flex-col gap-0.5' : 'items-center gap-3'"
+              >
+                <div
+                  class="flex h-5 shrink-0 items-center gap-2"
+                  :class="{ 'w-32': !row.isOpen && !isPhone }"
+                >
                   <span
-                    class="min-w-0 truncate text-md-semibold text-ink-gray-9"
+                    class="min-w-0 truncate text-ink-gray-9"
+                    :class="row.isOpen ? 'text-base-medium' : 'text-base'"
                   >
-                    <PersonHoverCard
-                      v-if="row.who.user || row.who.isKnown"
-                      :user="row.who.user"
-                      :person="row.who"
-                    >
-                      {{ row.who.label }}
-                    </PersonHoverCard>
-                    <template v-else>{{ row.who.label }}</template>
+                    {{ row.kind }}
+                  </span>
+                  <span
+                    v-if="isPhone"
+                    class="ml-auto shrink-0 text-xs text-ink-gray-5"
+                  >
+                    {{ row.isOpen ? row.shortTime : row.time }}
                   </span>
                 </div>
-                <div class="flex h-5 items-center text-sm text-ink-gray-5">
-                  <span class="truncate">{{ row.line }}</span>
-                </div>
-                <div class="mt-1 text-xs text-ink-gray-5">
-                  {{ row.fullTime }}
-                </div>
+                <span
+                  v-if="row.detail || !isPhone"
+                  class="min-w-0 truncate text-base"
+                  :class="[
+                    row.isOpen ? 'text-ink-gray-5' : 'text-ink-gray-6',
+                    { 'flex-1': !isPhone },
+                  ]"
+                >
+                  {{ row.detail }}
+                </span>
               </div>
-              <div class="flex h-6 shrink-0 items-center gap-1" @click.stop>
+              <Button
+                v-if="!row.isOpen && row.isMissed && row.callBack"
+                variant="ghost"
+                :icon="isPhone ? 'lucide-phone' : undefined"
+                :iconLeft="isPhone ? undefined : 'lucide-phone'"
+                :label="__('Call back')"
+                @click.stop="row.callBack"
+              />
+              <Tooltip v-if="!isPhone" :text="row.fullTime">
+                <span
+                  class="shrink-0 text-right text-xs text-ink-gray-5"
+                  :class="{ 'min-w-15': !row.isOpen }"
+                >
+                  {{ row.isOpen ? row.shortTime : row.time }}
+                </span>
+              </Tooltip>
+              <div
+                v-if="row.isOpen"
+                class="flex shrink-0 items-center gap-1"
+                @click.stop
+              >
                 <Button
                   v-if="row.callBack"
                   variant="ghost"
@@ -131,7 +129,7 @@
                 </DropdownSheet>
               </div>
             </div>
-            <div class="flex flex-col gap-3">
+            <div v-if="row.isOpen" class="mt-3 flex flex-col gap-3">
               <AudioPlayer
                 v-if="row.call.recording_url_path"
                 :src="row.call.recording_url_path"
@@ -151,9 +149,9 @@
               />
               <!-- eslint-enable vue/no-v-html -->
             </div>
-          </template>
-        </div>
-      </ActionContextMenu>
+          </div>
+        </ActionContextMenu>
+      </template>
     </div>
   </ScrollArea>
 </template>
@@ -171,8 +169,12 @@ import { useLongPress } from '@/composables/useLongPress'
 import { openActivityForm } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
 import { copyToClipboard, sanitizeHTML } from '@/utils'
-import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
-import { fullDateTime, getCallLines, inboxTime } from '@/utils/inbox'
+import {
+  fullDateTime,
+  getCallLines,
+  inboxTime,
+  shortDateTime,
+} from '@/utils/inbox'
 import { openRecordDialog } from '@/utils/recordDialogOpen'
 import { Button, ScrollArea, Tooltip } from 'frappe-ui'
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
@@ -207,6 +209,12 @@ watch(
     }
   },
 )
+
+// the row drawn before the click reaches it would open the call again
+function fold(name, event) {
+  event.stopPropagation()
+  opened.delete(name)
+}
 
 function onSaved(name, note) {
   savedNotes.set(name, note)
@@ -244,6 +252,7 @@ function toRow(activity) {
     ...getCallLines(call),
     isMissed,
     time: inboxTime(timestamp),
+    shortTime: shortDateTime(timestamp),
     fullTime: fullDateTime(timestamp),
     canOpen,
     isEditing,

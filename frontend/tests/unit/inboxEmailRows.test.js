@@ -1,6 +1,6 @@
 // A click on a card in the Inbox pane's Email tab
 // (components/Inbox/InboxEmailThread.vue) opens it or folds it back in place:
-// every other row stays, "N more" too, as it does when more emails load.
+// every other row stays, "N earlier emails" too, as it does when more emails load.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
 
@@ -17,6 +17,20 @@ vi.mock('@/components/Inbox/InboxEmail.vue', () => ({
           'data-folded': String(props.folded),
           onClick: () => emit(props.folded ? 'open' : 'fold'),
         }),
+  }),
+}))
+vi.mock('@/components/Inbox/InboxThreadHead.vue', () => ({
+  default: defineComponent({
+    emits: ['toggle', 'expandAll', 'collapseAll'],
+    setup:
+      (_, { emit }) =>
+      () => [
+        h('div', { 'data-expand-all': '', onClick: () => emit('expandAll') }),
+        h('div', {
+          'data-collapse-all': '',
+          onClick: () => emit('collapseAll'),
+        }),
+      ],
   }),
 }))
 vi.mock('@/composables/phone', () => ({ isPhone: { value: false } }))
@@ -53,7 +67,8 @@ afterEach(() => {
 
 const rows = () =>
   [...root.querySelectorAll('section [data-email], section button')].map(
-    (row) => row.dataset.email || row.textContent.trim(),
+    (row) =>
+      row.dataset.email || row.textContent.match(/\d+ earlier emails/)[0],
   )
 const card = (index) => root.querySelector(`[data-email="email-${index}"]`)
 
@@ -62,60 +77,94 @@ async function click(element) {
   await nextTick()
 }
 
-const ROWS = ['email-5', '15 more', 'email-21', 'email-22', 'email-23']
+const ROWS = ['18 earlier emails', 'email-23']
+const keys = (from, to) => emails(from, to).map(({ key }) => key)
+const earlierLine = () => root.querySelector('section button')
+
+async function loadOlder(from, to) {
+  props.older = reactive({ hasMore: true, isLoading: true, fetch: () => {} })
+  await nextTick()
+  props.emails = [...props.emails, ...emails(from, to)]
+  props.older.isLoading = false
+  await nextTick()
+  await nextTick()
+}
 
 describe('InboxEmailThread rows', () => {
-  it('opens each card in place', async () => {
+  it('opens each card in place, and folds it back', async () => {
     expect(rows()).toEqual(ROWS)
-    for (const index of [21, 22, 5]) {
-      await click(card(index))
-      expect(card(index).dataset.folded).toBe('false')
-      expect(rows()).toEqual(ROWS)
-    }
+    await click(earlierLine())
+    expect(rows()).toEqual(keys(5, 23))
+    for (const isFolded of ['false', 'true'])
+      for (const index of [21, 22, 5, 14]) {
+        await click(card(index))
+        expect(card(index).dataset.folded).toBe(isFolded)
+        expect(rows()).toEqual(keys(5, 23))
+      }
   })
 
-  it('folds each card back in place, the latest too', async () => {
-    await click(card(21))
-    for (const index of [23, 21]) {
-      await click(card(index))
-      expect(card(index).dataset.folded).toBe('true')
-      expect(rows()).toEqual(ROWS)
-    }
+  it('folds the latest back in place', async () => {
+    await click(card(23))
+    expect(card(23).dataset.folded).toBe('true')
+    expect(rows()).toEqual(ROWS)
   })
 
-  it('keeps the rows when a new email arrives', async () => {
+  it('keeps the rows when a new email arrives, the one the user reads open', async () => {
     props.emails = [...props.emails, email(24)]
     await nextTick()
     expect(rows()).toEqual([...ROWS, 'email-24'])
+    for (const index of [23, 24])
+      expect(card(index).dataset.folded).toBe('false')
+    await click(card(23))
+    expect(card(23).dataset.folded).toBe('true')
+    expect(rows()).toEqual([...ROWS, 'email-24'])
   })
 
-  it('keeps an expanded "N more" expanded when a new email arrives', async () => {
-    await click(root.querySelector('section button'))
+  it('keeps the latest folded when a new email arrives after the user folded it', async () => {
+    await click(card(23))
     props.emails = [...props.emails, email(24)]
     await nextTick()
-    expect(rows()).toEqual(emails(5, 24).map(({ key }) => key))
+    expect(card(23).dataset.folded).toBe('true')
+    expect(rows()).toEqual([...ROWS, 'email-24'])
   })
 
-  it('keeps the rows when older emails load above them', async () => {
-    props.older = reactive({ hasMore: true, isLoading: false, fetch: () => {} })
+  it('keeps an expanded thread expanded when a new email arrives', async () => {
+    await click(earlierLine())
+    props.emails = [...props.emails, email(24)]
     await nextTick()
-    await click(
-      [...root.querySelectorAll('button')].find((button) =>
-        button.textContent.includes('Older emails'),
-      ),
-    )
-    props.older.isLoading = true
+    expect(rows()).toEqual(keys(5, 24))
+  })
+
+  it('counts older emails that load in the earlier line', async () => {
+    await loadOlder(1, 4)
+    expect(rows()).toEqual(['22 earlier emails', 'email-23'])
+  })
+
+  it('keeps a row of its own when older emails load above it', async () => {
+    props.emails = emails(22, 23)
     await nextTick()
-    props.emails = [...props.emails, ...emails(1, 4)]
-    props.older.isLoading = false
+    await loadOlder(1, 21)
+    expect(rows()).toEqual(['21 earlier emails', 'email-22', 'email-23'])
+  })
+
+  it('shows older emails that load in an expanded thread above the others', async () => {
+    await click(earlierLine())
+    await click(card(5))
+    await loadOlder(1, 4)
+    expect(rows()).toEqual(keys(1, 23))
+    expect(card(5).dataset.folded).toBe('false')
+    // the same rows after the feed reloads
+    props.emails = props.emails.map((one) => ({ ...one }))
     await nextTick()
+    expect(rows()).toEqual(keys(1, 23))
+  })
+
+  it('collapses all to the first look, also after more emails came', async () => {
+    await click(root.querySelector('[data-expand-all]'))
+    props.emails = [...props.emails, email(24)]
     await nextTick()
-    expect(rows()).toEqual([
-      'email-1',
-      'email-2',
-      'email-3',
-      'email-4',
-      ...ROWS,
-    ])
+    await click(root.querySelector('[data-collapse-all]'))
+    expect(rows()).toEqual(['19 earlier emails', 'email-24'])
+    expect(card(24).dataset.folded).toBe('false')
   })
 })

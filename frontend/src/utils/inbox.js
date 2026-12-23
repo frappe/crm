@@ -266,6 +266,13 @@ export function fullDateTime(datetime) {
   return dayjsLocal(datetime).format(`ddd, MMM D, YYYY · ${timeFormat()}`)
 }
 
+/** fullDateTime without the year when it is this year's: "Wed, Dec 16 · 16:40". */
+export function shortDateTime(datetime, now = dayjsLocal()) {
+  const date = dayjsLocal(datetime)
+  if (date.year() !== now.year()) return fullDateTime(datetime)
+  return date.format(`ddd, MMM D · ${timeFormat()}`)
+}
+
 const DATETIME = 'YYYY-MM-DD HH:mm:ss'
 const MORNING = '09:00:00'
 
@@ -324,8 +331,6 @@ export function getShownTab({ query, fallback, tabs, loaded }) {
 }
 
 const REPLY_PREFIX = /^\s*((re|fwd?|aw|sv)\s*(\[\d+\])?\s*:\s*)+/i
-// more emails before the latest than this fold behind an "N more" line
-const MAX_FOLDED = 3
 
 /** An email's subject without its Re: and Fwd: prefixes: the thread it belongs to. */
 export function threadSubject(subject) {
@@ -351,34 +356,43 @@ export function groupEmailsBySubject(emails) {
 }
 
 /**
- * A thread's emails as the cards it shows: `open` for the latest email and
+ * A thread's emails as the rows it shows: `open` for its latest email and
  * those in `opened`, unless the user folded them back (`folded`), `folded`
- * (one line) for the rest. With more than three before the latest, the first
- * and the last two show, with a `more` row for the ones between. Which cards
- * show does not depend on which are open, so a click moves no other card; an
- * email in `opened`, `folded` or `expanded` always shows. All three are Sets
- * of email keys.
+ * (one line) for the rest. Two or more folded in a row are one `more` row;
+ * once the thread is `expanded` every email has its own row, so opening one
+ * moves no other. The latest email and one the user folded back always have
+ * their own. `opened` and `folded` are Sets of email keys.
  */
 export function foldEmails(
   emails,
-  { latest, opened, expanded, folded: closed = new Set() },
+  { opened, folded: closed = new Set(), expanded = false },
 ) {
-  const older = emails.filter((email) => email.key !== latest)
-  const between = new Set(
-    older.length > MAX_FOLDED ? older.slice(1, -2).map(({ key }) => key) : [],
-  )
-  const isHidden = ({ key }) =>
-    between.has(key) && ![opened, closed, expanded].some((set) => set.has(key))
+  const latest = emails.at(-1)
   const rows = []
-  for (const email of emails) {
-    const { key } = email
-    if (!isHidden(email)) {
-      const isOpen = (key === latest || opened.has(key)) && !closed.has(key)
-      rows.push({ kind: isOpen ? 'open' : 'folded', key, email })
-    } else if (rows.at(-1)?.kind === 'more') rows.at(-1).emails.push(email)
-    else rows.push({ kind: 'more', key: `more-${key}`, emails: [email] })
+  let run = []
+  const endRun = () => {
+    if (run.length > 1 && !expanded)
+      // keyed by its last email: older ones that load join at the start
+      rows.push({ kind: 'more', key: `more-${run.at(-1).key}`, emails: run })
+    else rows.push(...run.map((email) => toRow('folded', email)))
+    run = []
   }
+  for (const email of emails) {
+    const isShown = email === latest || opened.has(email.key)
+    const isClosed = closed.has(email.key)
+    if (!isShown && !isClosed) {
+      run.push(email)
+      continue
+    }
+    endRun()
+    rows.push(toRow(isClosed ? 'folded' : 'open', email))
+  }
+  endRun()
   return rows
+}
+
+function toRow(kind, email) {
+  return { kind, key: email.key, email }
 }
 
 /** An email body's first words, for its folded line: text only, quoted replies left out. */
@@ -483,45 +497,35 @@ export function getSenderName(email, user) {
 }
 
 /**
- * A call card's two lines from its CRM Call Log row. `who` is the caller, our
- * user on an outgoing call: `{ label, user }` for a user, `{ label, phone,
- * isKnown }` for the customer, the number as the label when no lead or
- * contact has it. `line` is what happened: "Missed call · rang Ana Silva",
- * "Incoming call · Ana Silva picked up · 5m 12s".
+ * A call's line from its CRM Call Log row: `kind`, "Missed call", and
+ * `detail`, what our user did and how it ended: "rang Ana Silva", "Ana Silva
+ * picked up · 5m 12s", "Ana Silva called · No one picked up". The customer is
+ * not named: the pane is theirs.
  */
 export function getCallLines(call) {
   const isIncoming = call.type === 'Incoming'
-  const ours = (isIncoming ? call._receiver : call._caller)?.label || ''
-  const theirs = isIncoming ? call._caller : call._receiver
-  // the server names an unmatched number "Unknown"
-  const name = theirs?.label !== 'Unknown' ? theirs?.label : ''
-  const phone = isIncoming ? call.from : call.to
-  const customer = {
-    label: name || formatPhone(phone) || phone || __('Unknown'),
-    phone,
-    // the deal contact the server matched by the number: the card is theirs
-    contact: theirs?.contact || undefined,
-    isKnown: Boolean(name),
-  }
-  const user = { label: ours, user: isIncoming ? call.receiver : call.caller }
+  const user = (isIncoming ? call._receiver : call._caller)?.label
+  if (isIncoming && call.status === 'No Answer')
+    return {
+      kind: __('Missed call'),
+      detail: user ? __('rang {0}', [user]) : '',
+    }
+  const isAnswered = call.status === 'Completed'
+  const details = [
+    user && !isIncoming && __('{0} called', [user]),
+    user && isIncoming && isAnswered && __('{0} picked up', [user]),
+    isAnswered ? call._duration : getCallOutcome(call.status),
+  ]
   return {
-    who: isIncoming || !ours ? customer : user,
-    line: getCallLine(call, isIncoming ? ours : customer.label),
+    kind: isIncoming ? __('Incoming call') : __('Outgoing call'),
+    detail: details.filter(Boolean).join(' · '),
   }
 }
 
-// the user a call rang, or the one who picked it up
-function getCallLine(call, picker) {
-  const isIncoming = call.type === 'Incoming'
-  if (isIncoming && call.status === 'No Answer')
-    return picker ? __('Missed call · rang {0}', [picker]) : __('Missed call')
-  const details = {
-    Completed: [picker && __('{0} picked up', [picker]), call._duration],
-    'No Answer': [__('No one picked up')],
-    Busy: [__('Declined')],
-  }[call.status] || [call.status && __(call.status)]
-  const kind = isIncoming ? __('Incoming call') : __('Outgoing call')
-  return [kind, ...details].filter(Boolean).join(' · ')
+function getCallOutcome(status) {
+  if (status === 'No Answer') return __('No one picked up')
+  if (status === 'Busy') return __('Declined')
+  return status && __(status)
 }
 
 /**
