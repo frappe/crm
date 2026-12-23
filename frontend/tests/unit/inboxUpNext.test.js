@@ -108,6 +108,19 @@ describe('useInboxUpNext', () => {
     expect(upNext.channels.value).toEqual([])
   })
 
+  it('says what each list is for when there is no channel to offer either', () => {
+    channels.value = []
+    setup()
+    lists.unassigned.items.value.data = []
+    lists.me.items.value.data = []
+    expect(upNext.sections.value.map((section) => section.empty)).toEqual([
+      'Conversations without an owner show up here for anyone to take.',
+      'Conversations you snooze wait here until they return.',
+    ])
+    lists.unassigned.items.value.data = rows('a')
+    expect(keys()).toEqual(['unassigned'])
+  })
+
   it('does not take a failed load for an empty list', () => {
     setup()
     lists.unassigned.items.value.error = { message: 'Timeout' }

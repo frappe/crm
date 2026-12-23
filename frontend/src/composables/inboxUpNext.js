@@ -10,7 +10,7 @@ const MAX_ROWS = 5
  * What the Inbox's pane lists while no conversation is open: the unassigned
  * conversations and the user's own snoozed ones, but not the ones the list
  * beside it (`filters`) already shows. With neither, a manager gets the
- * channels. It loads and keeps itself fresh only while `isShown`.
+ * channels, and anyone else a line on what each list is for. It loads and keeps itself fresh only while `isShown`.
  */
 export function useInboxUpNext(filters, isShown) {
   const isListed = (folder, scope) =>
@@ -53,24 +53,36 @@ export function useInboxUpNext(filters, isShown) {
     immediate: true,
   })
 
+  // nothing to list and no channel to offer: say what will show up here
+  const isExplained = computed(
+    () => isEmpty.value && areChannelsReady.value && !channels.value.length,
+  )
+
   const sections = computed(() =>
     [
       unassigned.isActive.value &&
         makeSection(unassigned, {
           key: 'unassigned',
           title: __('Unassigned'),
-          empty: __('No conversation is waiting for an owner.'),
+          empty: isExplained.value
+            ? __(
+                'Conversations without an owner show up here for anyone to take.',
+              )
+            : __('No conversation is waiting for an owner.'),
           rows: unassigned.rows.value,
         }),
-      // an empty one shows only when it is all the pane has
+      // an empty one shows only when it is all the pane has, or is explained
       snoozed.isActive.value &&
         (snoozed.rows.value.length ||
           snoozed.items.value?.error ||
+          isExplained.value ||
           !unassigned.isActive.value) &&
         makeSection(snoozed, {
           key: 'snoozed',
           title: __('Coming back'),
-          empty: __('No snoozed conversation is coming back.'),
+          empty: isExplained.value
+            ? __('Conversations you snooze wait here until they return.')
+            : __('No snoozed conversation is coming back.'),
           rows: sortBySnoozeEnd(snoozed.rows.value),
         }),
     ].filter(Boolean),
