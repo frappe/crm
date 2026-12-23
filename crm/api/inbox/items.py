@@ -167,10 +167,9 @@ def add_email_counts(rows: list[dict]):
 	}
 	if not latest:
 		return
+	table = frappe.qb.DocType("Communication")
 	subjects = dict(
-		frappe.get_all(
-			"Communication", filters={"name": ("in", list(latest))}, fields=["name", "subject"], as_list=True
-		)
+		frappe.qb.from_(table).select(table.name, table.subject).where(table.name.isin(list(latest))).run()
 	)
 	threads = {}
 	for name, row in latest.items():
@@ -186,39 +185,42 @@ def get_record_thread(row: dict, subject: str | None) -> tuple[str, str, str]:
 
 
 def count_thread_emails(threads: list[tuple[str, str, str]]) -> dict[tuple, int]:
-	"""Emails per (doctype, name, lowercase thread subject), in one query."""
+	"""Emails per (doctype, name, lowercase thread subject), in one query.
+
+	The query counts each record's emails per stored subject; the thread rule then runs in Python,
+	so a % or _ in a subject needs no escape and a record's distinct subjects bound the rows.
+	"""
 	leads = get_source_leads([name for doctype, name, _subject in threads if doctype == "CRM Deal"])
-	table = frappe.qb.DocType("Communication")
-	conditions, owners = [], {}
+	owners = {}
 	for thread in threads:
 		doctype, name, subject = thread
 		records = [(doctype, name)] + ([("CRM Lead", leads[name])] if name in leads else [])
 		for record in records:
 			owners.setdefault((*record, subject), []).append(thread)
-		on_records = Criterion.any(
-			(table.reference_doctype == record[0]) & (table.reference_name == record[1]) for record in records
-		)
-		conditions.append(on_records & get_subject_condition(table, subject))
-	emails = (
-		frappe.qb.from_(table)
-		.select(table.reference_doctype, table.reference_name, table.subject)
-		.where(table.communication_type.isin(EMAIL_TYPES))
-		.where(Criterion.any(conditions))
-		.run()
-	)
 	counts = dict.fromkeys(threads, 0)
-	for doctype, name, subject in emails:
+	for doctype, name, subject, emails in get_subject_counts({owner[:2] for owner in owners}):
 		for thread in owners.get((doctype, name, thread_subject(subject).lower()), []):
-			counts[thread] += 1
+			counts[thread] += emails
 	return counts
 
 
-def get_subject_condition(table, subject: str):
-	"""A loose match the exact rule then checks, so a % or _ in a subject needs no escape."""
-	if not subject:
-		# no subject and "Re:" alone are one thread in the pane
-		return table.subject.isnull() | (table.subject == "") | table.subject.like("%:%")
-	return table.subject.like(f"%{subject}%")
+def get_subject_counts(records: set[tuple[str, str]]) -> list[tuple[str, str, str | None, int]]:
+	"""(doctype, name, subject, emails) for each subject on each record."""
+	table = frappe.qb.DocType("Communication")
+	names = {}
+	for doctype, name in records:
+		names.setdefault(doctype, []).append(name)
+	# flat, one where(): pypika copies and walks the whole condition tree on each call
+	on_records = Criterion.any(
+		(table.reference_doctype == doctype) & table.reference_name.isin(names[doctype]) for doctype in names
+	)
+	return (
+		frappe.qb.from_(table)
+		.select(table.reference_doctype, table.reference_name, table.subject, Count("*"))
+		.where(table.communication_type.isin(EMAIL_TYPES) & on_records)
+		.groupby(table.reference_doctype, table.reference_name, table.subject)
+		.run()
+	)
 
 
 def get_source_leads(deals: list[str]) -> dict[str, str]:
