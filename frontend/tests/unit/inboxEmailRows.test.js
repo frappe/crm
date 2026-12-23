@@ -30,6 +30,7 @@ vi.mock('@/components/Inbox/InboxThreadHead.vue', () => ({
           'data-collapse-all': '',
           onClick: () => emit('collapseAll'),
         }),
+        h('div', { 'data-toggle': '', onClick: () => emit('toggle') }),
       ],
   }),
 }))
@@ -66,11 +67,14 @@ afterEach(() => {
 })
 
 const rows = () =>
-  [...root.querySelectorAll('section [data-email], section button')].map(
+  shown('section [data-email], section button').map(
     (row) =>
       row.dataset.email || row.textContent.match(/\d+ earlier emails/)[0],
   )
-const card = (index) => root.querySelector(`[data-email="email-${index}"]`)
+// what is closed stays in the DOM, inert
+const shown = (selector) =>
+  [...root.querySelectorAll(selector)].filter((row) => !row.closest('[inert]'))
+const card = (index) => shown(`[data-email="email-${index}"]`)[0]
 
 async function click(element) {
   element.click()
@@ -79,7 +83,7 @@ async function click(element) {
 
 const ROWS = ['18 earlier emails', 'email-23']
 const keys = (from, to) => emails(from, to).map(({ key }) => key)
-const earlierLine = () => root.querySelector('section button')
+const earlierLine = () => shown('section button')[0]
 
 async function loadOlder(from, to) {
   props.older = reactive({ hasMore: true, isLoading: true, fetch: () => {} })
@@ -133,6 +137,28 @@ describe('InboxEmailThread rows', () => {
     props.emails = [...props.emails, email(24)]
     await nextTick()
     expect(rows()).toEqual(keys(5, 24))
+  })
+
+  it('counts a reload with the same emails as no change', async () => {
+    props.emails = props.emails.map((one) => ({ ...one }))
+    await nextTick()
+    // closed, a new email, and opened again: as the thread first opens
+    await click(root.querySelector('[data-toggle]'))
+    props.emails = [...props.emails, email(24)]
+    await nextTick()
+    await click(root.querySelector('[data-toggle]'))
+    expect(rows()).toEqual(['19 earlier emails', 'email-24'])
+  })
+
+  it('moves the rows for a click, not for emails that arrive', async () => {
+    const isMoving = () => Boolean(root.querySelector('.is-moving'))
+    await click(card(23))
+    props.emails = [...props.emails, email(24)]
+    await nextTick()
+    expect(card(24).closest('.is-moving')).toBeNull()
+    expect(isMoving()).toBe(false)
+    await click(earlierLine())
+    expect(isMoving()).toBe(true)
   })
 
   it('counts older emails that load in the earlier line', async () => {

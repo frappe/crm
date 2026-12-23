@@ -5,101 +5,88 @@
     :groups="menu"
     :title="__('Email')"
   >
-    <div
-      class="group/card min-w-0 rounded-[10px]"
-      :class="[
-        isPhone ? 'w-full' : '-mx-2 w-[calc(100%+1rem)] px-2',
-        folded
-          ? 'cursor-pointer hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3'
-          : isPhone
-            ? 'pb-5 pt-2.5'
-            : 'pb-5 pt-1.5',
-        folded && (isPhone ? 'py-2.5' : 'flex h-10 items-center'),
-      ]"
-      :data-email="email.key"
-      :role="folded ? 'button' : null"
-      :tabindex="folded ? 0 : null"
-      @click="folded && emit('open')"
-      @keydown.enter.self="folded && emit('open')"
-    >
-      <div v-if="folded && isPhone" ref="head" class="flex gap-3">
+    <div class="w-full min-w-0" :data-email="email.key">
+      <!-- the same place, height and avatar folded and open; a click or Enter changes it -->
+      <div
+        ref="head"
+        class="group/card flex cursor-pointer gap-3 rounded-[10px]"
+        :class="[
+          isPhone
+            ? 'w-full items-start py-2.5'
+            : '-mx-2 h-10 w-[calc(100%+1rem)] items-center px-2',
+          folded && 'hover:bg-surface-gray-1',
+        ]"
+        role="button"
+        tabindex="0"
+        :aria-expanded="!folded"
+        :aria-label="folded ? null : __('Fold the email')"
+        data-email-head
+        @click="onHeadClick"
+        @keydown.enter.self="toggle"
+        @keydown.space.self.prevent="toggle"
+      >
         <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
-        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div
+          v-if="folded && isPhone"
+          class="flex min-w-0 flex-1 flex-col gap-0.5"
+        >
           <div class="flex h-5 items-center gap-2">
             <span class="min-w-0 flex-1 truncate text-base text-ink-gray-9">
               {{ senderName }}
             </span>
             <span class="shrink-0 text-xs text-ink-gray-5">{{ time }}</span>
           </div>
-          <span class="truncate text-base text-ink-gray-6">{{ snippet }}</span>
+          <span class="h-5 truncate text-base leading-5 text-ink-gray-6">
+            {{ snippet }}
+          </span>
         </div>
-      </div>
-      <div v-else-if="folded" class="flex h-6 w-full items-center gap-3">
-        <Avatar size="md" :label="avatarLabel" :image="email.author?.image" />
-        <span class="w-32 shrink-0 truncate text-base text-ink-gray-9">
-          {{ senderName }}
-        </span>
-        <span class="min-w-0 flex-1 truncate text-base text-ink-gray-6">
-          {{ snippet }}
-        </span>
-        <!-- the actions take the date's place on hover and focus -->
-        <div
-          class="relative flex h-6 min-w-15 shrink-0 items-center justify-end"
-        >
-          <Tooltip :text="fullTime">
-            <span
-              class="text-xs text-ink-gray-5 group-focus-within/card:invisible group-hover/card:invisible group-has-[[data-state=open]]/card:invisible"
-            >
-              {{ time }}
-            </span>
-          </Tooltip>
+        <template v-else-if="folded">
+          <span class="w-32 shrink-0 truncate text-base text-ink-gray-9">
+            {{ senderName }}
+          </span>
+          <span class="min-w-0 flex-1 truncate text-base text-ink-gray-6">
+            {{ snippet }}
+          </span>
+          <!-- the actions take the date's place on hover and focus -->
           <div
-            class="absolute right-0 top-1/2 hidden -translate-y-1/2 items-center gap-1 group-focus-within/card:flex group-hover/card:flex group-has-[[data-state=open]]/card:flex"
-            @click.stop
+            class="relative flex h-6 min-w-15 shrink-0 items-center justify-end"
           >
-            <Button
-              v-if="record && actions.replyable"
-              variant="ghost"
-              :icon="replyAction.icon"
-              :label="replyAction.label"
-              :tooltip="replyAction.label"
-              @click="replyAction.onClick"
-            />
-            <DropdownSheet
-              :options="menuOptions(menu)"
-              :title="__('Email')"
-              align="end"
+            <Tooltip :text="fullTime">
+              <span
+                class="text-xs text-ink-gray-5 group-focus-within/card:invisible group-hover/card:invisible group-has-[[data-state=open]]/card:invisible"
+              >
+                {{ time }}
+              </span>
+            </Tooltip>
+            <div
+              class="absolute right-0 top-1/2 hidden -translate-y-1/2 items-center gap-1 group-focus-within/card:flex group-hover/card:flex group-has-[[data-state=open]]/card:flex"
+              @click.stop
             >
               <Button
+                v-if="record && actions.replyable"
                 variant="ghost"
-                icon="lucide-ellipsis"
-                :label="__('Email actions')"
-                :tooltip="__('More')"
-                :loading="actions.busy || actions.forwarding"
+                :icon="replyAction.icon"
+                :label="replyAction.label"
+                :tooltip="replyAction.label"
+                @click="replyAction.onClick"
               />
-            </DropdownSheet>
+              <DropdownSheet
+                :options="menuOptions(menu)"
+                :title="__('Email')"
+                align="end"
+              >
+                <Button
+                  variant="ghost"
+                  icon="lucide-ellipsis"
+                  :label="__('Email actions')"
+                  :tooltip="__('More')"
+                  :loading="actions.busy || actions.forwarding"
+                />
+              </DropdownSheet>
+            </div>
           </div>
-        </div>
-      </div>
-
-      <template v-else>
-        <!-- a click or Enter on the header folds the email back -->
-        <div
-          ref="head"
-          class="flex cursor-pointer items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
-          :class="{ 'h-7': !isPhone }"
-          role="button"
-          tabindex="0"
-          :aria-label="__('Fold the email')"
-          @click="onHeaderClick"
-          @keydown.enter.self.stop="emit('fold')"
-          @keydown.space.self.prevent.stop="emit('fold')"
-        >
-          <Avatar
-            :size="isPhone ? 'xl' : 'md'"
-            :label="avatarLabel"
-            :image="email.author?.image"
-          />
+        </template>
+        <template v-else>
           <!-- one line; on a phone the recipients go under the name and the time -->
           <div
             class="flex min-w-0 flex-1"
@@ -213,25 +200,30 @@
               />
             </DropdownSheet>
           </div>
+        </template>
+      </div>
+      <!-- kept folded too: opened again, the body is there at its full height -->
+      <SmoothHeight :open="!folded" keep>
+        <div ref="body" class="pb-5">
+          <!-- the body brings 12px of its own -->
+          <div
+            class="text-p-base text-ink-gray-8"
+            :class="{ 'opacity-60': email.pending }"
+          >
+            <EmailContent :content="data.content || ''" />
+          </div>
+          <div
+            v-if="data.attachments?.length"
+            class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(0,18rem))] gap-2"
+          >
+            <InboxAttachment
+              v-for="file in data.attachments"
+              :key="file.file_url"
+              :file="file"
+            />
+          </div>
         </div>
-        <!-- the body brings 12px of its own -->
-        <div
-          class="pt-1 text-p-base text-ink-gray-8"
-          :class="{ 'opacity-60': email.pending }"
-        >
-          <EmailContent :content="data.content || ''" />
-        </div>
-        <div
-          v-if="data.attachments?.length"
-          class="mt-6 grid grid-cols-[repeat(auto-fill,minmax(0,18rem))] gap-2"
-        >
-          <InboxAttachment
-            v-for="file in data.attachments"
-            :key="file.file_url"
-            :file="file"
-          />
-        </div>
-      </template>
+      </SmoothHeight>
     </div>
   </ActionContextMenu>
 </template>
@@ -244,7 +236,9 @@ import { useEmailActions } from '@/components/GenericRecord/timeline/emailAction
 import { useEmailFollowUps } from '@/components/GenericRecord/timeline/emailFollowUps'
 import InboxAttachment from '@/components/Inbox/InboxAttachment.vue'
 import PersonHoverCard from '@/components/Inbox/PersonHoverCard.vue'
+import SmoothHeight from '@/components/SmoothHeight.vue'
 import { isPhone, useBackClose } from '@/composables/phone'
+import { useEmailWidth } from '@/composables/emailWidth'
 import { useLongPress } from '@/composables/useLongPress'
 import { usersStore } from '@/stores/users'
 import { copyToClipboard, htmlToText } from '@/utils'
@@ -274,17 +268,21 @@ const props = defineProps({
   folded: { type: Boolean, default: false },
 })
 
-/** `open`: the folded card was clicked; `fold`: the open card's header was; `changed`: an action changed the record's feed. */
+/** `open`, `fold`: the head was clicked; `changed`: an action changed the record's feed. */
 const emit = defineEmits(['open', 'fold', 'changed'])
 
-// not a click on the header's buttons, links or names, nor the end of a text
-// selection; the folded card drawn before the click reaches the card would open it again
-function onHeaderClick(event) {
-  if (event.target.closest('button, a, [data-person]')) return
-  if (window.getSelection()?.toString()) return
-  event.stopPropagation()
-  emit('fold')
+function toggle() {
+  emit(props.folded ? 'open' : 'fold')
 }
+
+// not a click on the head's buttons, links or names, nor the end of a text selection
+function onHeadClick(event) {
+  if (event.target.closest('button, a, [data-person]')) return
+  if (!props.folded && window.getSelection()?.toString()) return
+  toggle()
+}
+
+useEmailWidth(useTemplateRef('body'))
 
 // a phone opens the menu with a long-press on the card's head (the body keeps text selection)
 const menuOpen = ref(false)

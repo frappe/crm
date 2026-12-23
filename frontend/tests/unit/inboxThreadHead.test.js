@@ -47,6 +47,7 @@ function mount(options) {
     subject: 'Pricing',
     emails: [email('a', 'Sent'), email('b', 'Received')],
     user: 'me@example.com',
+    canReply: true,
     onToggle: () => {
       events.push('toggle')
       props.open = !props.open
@@ -80,11 +81,14 @@ describe('InboxThreadHead', () => {
     'opens and closes with the key "%s", the focus on its title',
     async (key) => {
       mount({ open: false })
+      const getButton = () => root.querySelector('h3 [role="button"]')
+      getButton().focus()
+      // the tooltip draws its trigger anew on the first focus
+      await nextTick()
+      const button = getButton()
       for (const isOpen of [true, false]) {
         press(key)
         await nextTick()
-        await nextTick()
-        const button = root.querySelector('h3 [role="button"]')
         expect(button.getAttribute('aria-expanded')).toBe(String(isOpen))
         expect(document.activeElement).toBe(button)
       }
@@ -103,21 +107,27 @@ describe('InboxThreadHead', () => {
     expect(root.textContent).not.toContain('Needs reply')
   })
 
-  it('puts "Needs reply" by the title, and after the facts on a phone', () => {
-    const isAfterFacts = () => {
-      const { textContent } = root.querySelector('.group\\/thread')
-      return (
-        textContent.indexOf('Needs reply') > textContent.indexOf('2 emails')
-      )
-    }
-    mount({ open: true })
-    expect(isAfterFacts()).toBe(false)
-    app.unmount()
-    phone.isPhone.value = true
-    mount({ open: true })
-    expect(isAfterFacts()).toBe(true)
-    expect(root.textContent.match(/Needs reply/g)).toHaveLength(1)
+  it('says no "Needs reply" where no reply can be sent', () => {
+    mount({ canReply: false })
+    expect(root.textContent).not.toContain('Needs reply')
   })
+
+  it.each([false, true])(
+    'draws the same line open and closed, "Needs reply" in it (phone: %s)',
+    async (isPhone) => {
+      phone.isPhone.value = isPhone
+      mount({ open: false })
+      const title = root.querySelector('h3')
+      const line = title.parentElement
+      const parts = [...line.children]
+      expect(line.textContent).toContain('Needs reply')
+      props.open = true
+      await nextTick()
+      expect(root.querySelector('h3')).toBe(title)
+      expect([...line.children]).toEqual(parts)
+      expect(root.textContent.match(/Needs reply/g)).toHaveLength(1)
+    },
+  )
 
   it('offers what changes something', () => {
     mount({ open: false })

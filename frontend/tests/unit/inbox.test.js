@@ -484,6 +484,58 @@ describe('call lines', () => {
     expect(detail({ ...incoming, status: 'Failed' })).toBe('Failed')
     expect(detail({ type: 'Incoming' })).toBe('')
   })
+
+  describe('on a deal', () => {
+    const mark = { label: 'Mark Lee', contact: 'Mark Lee' }
+    const none = { label: 'Unknown' }
+    const from = { ...incoming, _caller: mark, from: '+919820041123' }
+    const to = { ...outgoing, _receiver: mark, to: '+919820041123' }
+    const answered = { status: 'Completed', _duration: '5m 12s' }
+    const missed = { status: 'No Answer' }
+    const detail = (call) => getCallLines(call, 'CRM Deal').detail
+
+    it('names the contact on the other end', () => {
+      expect(getCallLines({ ...from, ...missed }, 'CRM Deal')).toEqual({
+        kind: 'Missed call',
+        detail: 'Mark Lee rang Ana Silva',
+      })
+      expect(detail({ ...from, ...answered })).toBe(
+        'Mark Lee called · Ana Silva picked up · 5m 12s',
+      )
+      expect(detail({ ...to, ...answered })).toBe(
+        'Ana Silva called Mark Lee · 5m 12s',
+      )
+      expect(detail({ ...to, ...missed })).toBe(
+        'Ana Silva called Mark Lee · No one picked up',
+      )
+    })
+
+    it('shows the number when no contact has it, and leaves out what is not known', () => {
+      expect(detail({ ...from, ...missed, _caller: none })).toBe(
+        '+919820041123 rang Ana Silva',
+      )
+      expect(detail({ ...to, ...answered, _receiver: none })).toBe(
+        'Ana Silva called +919820041123 · 5m 12s',
+      )
+      expect(detail({ ...from, ...missed, _receiver: { label: null } })).toBe(
+        'Mark Lee called',
+      )
+      expect(detail({ ...to, ...answered, _caller: { label: null } })).toBe(
+        'called Mark Lee · 5m 12s',
+      )
+      expect(detail({ ...from, ...missed, _caller: none, from: null })).toBe(
+        'rang Ana Silva',
+      )
+    })
+
+    it('leaves the customer out on a lead and for an Unmatched sender', () => {
+      for (const doctype of ['CRM Lead', undefined]) {
+        const lines = (call) => getCallLines(call, doctype).detail
+        expect(lines({ ...from, ...missed })).toBe('rang Ana Silva')
+        expect(lines({ ...to, ...answered })).toBe('Ana Silva called · 5m 12s')
+      }
+    })
+  })
 })
 
 describe('people', () => {

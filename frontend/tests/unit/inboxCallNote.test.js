@@ -281,4 +281,28 @@ describe('InboxCalls call note', () => {
     expect(menuItem('Add a note')).toBeUndefined()
     expect(menuItem('Create a task')).toBeUndefined()
   })
+
+  it('opens the editor at once, so it scrolls into view as it takes the focus', async () => {
+    mount({ calls: [callRow('CALL-1'), callRow('CALL-2', { note: NOTE })] })
+    await pick('Add a note')
+    const row = root.querySelector('[data-editor]').closest('.smooth-height')
+    expect(row.classList.contains('is-moving')).toBe(false)
+    expect(row.style.height).toBe('')
+  })
+
+  it('opens a call with a note on a click, and names the customer only on a deal', async () => {
+    const calls = [callRow('CALL-1', { note: NOTE })]
+    const notes = [{ data: NOTE }]
+    mount({ calls, notes })
+    const head = root.querySelector('[data-call-head="CALL-1"]')
+    expect(head.getAttribute('aria-expanded')).toBe('false')
+    head.click()
+    await settle()
+    expect(head.getAttribute('aria-expanded')).toBe('true')
+    expect(root.textContent).toContain('Wants a demo')
+    expect(root.textContent).not.toContain('+911234')
+    app.unmount()
+    mount({ calls, notes, record: { doctype: 'CRM Deal', name: 'D-1' } })
+    expect(root.textContent).toContain('+911234 called')
+  })
 })
