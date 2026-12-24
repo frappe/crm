@@ -4,10 +4,10 @@
 from unittest.mock import patch
 
 import frappe
-from crm.tests import CRMTestCase as FrappeTestCase
 
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.page_scripts.test_checker import require_node
+from crm.tests import CRMTestCase as FrappeTestCase
 
 CLASS_SCRIPT = "class CRMDeal {\n  onRender() {}\n}"
 SETUP_LIST = "function setupList() {\n  return { actions: [] }\n}"

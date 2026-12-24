@@ -656,7 +656,7 @@ class TestCRMCallLog(FrappeTestCase):
 		self.assertIsNone(_proxy_recording_auth(call.name))
 
 
-class TestCallLogApi(IntegrationTestCase):
+class TestCallLogApi(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
@@ -708,7 +708,7 @@ class TestCallLogApi(IntegrationTestCase):
 		self.assertIn("get_recording_url?call_log_name=", get_call_log(remote.name)["recording_url_path"])
 
 
-class TestCallLogApiRules(AgentApiRules, IntegrationTestCase):
+class TestCallLogApiRules(AgentApiRules, FrappeTestCase):
 	api_module = crm_call_log
 	methods = frozenset({"get_call_log", "create_lead_from_call_log"})
 	reads = frozenset({"get_call_log"})

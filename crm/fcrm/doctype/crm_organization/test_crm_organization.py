@@ -1,10 +1,10 @@
 # Copyright (c) 2023, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
-# import frappe
-from crm.tests import CRMTestCase as FrappeTestCase
+import frappe
 
 from crm.fcrm.doctype.crm_deal.test_crm_deal import create_test_deal
+from crm.tests import CRMTestCase as FrappeTestCase
 
 
 class TestCRMOrganization(FrappeTestCase):

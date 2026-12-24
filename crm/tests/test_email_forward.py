@@ -81,9 +81,7 @@ class TestCopyEmailAttachments(CRMTestCase):
 
 	def test_an_email_without_attachments_gives_none(self):
 		frappe.delete_doc("File", self.file.name)
-		self.assertEqual(
-			email.copy_email_attachments(self.email.name), {"attachments": [], "left_out": []}
-		)
+		self.assertEqual(email.copy_email_attachments(self.email.name), {"attachments": [], "left_out": []})
 
 	def test_a_sales_user_can_take_a_copy_off_the_draft(self):
 		frappe.set_user(self.make_sales_manager())
