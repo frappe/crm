@@ -21,7 +21,7 @@
         :description="field.description"
         :error="error"
         :display="title"
-        :placeholder="field.placeholder"
+        :placeholder="missingType || field.placeholder"
         :disabled="!doctype"
         :expanded="open"
         @open="togglePopover"
@@ -50,7 +50,7 @@ import {
   LinkTitlesKey,
   RecordLinkKey,
 } from '@framework/ui/FormLayout'
-import { DocKey } from '@framework/ui/fields'
+import * as fields from '@framework/ui/fields'
 import { Button } from 'frappe-ui'
 import { computed, inject, shallowRef } from 'vue'
 import PhonePickerBox from './PhonePickerBox.vue'
@@ -63,17 +63,21 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
-const doc = inject(DocKey, null)
+const doc = inject(fields.DocKey, null)
 const titles = inject(LinkTitlesKey, null)
 const records = inject(RecordLinkKey, null)
 const createRecord = inject(CreateRecordKey, null)
 
-// a Dynamic Link's doctype is the value of the field its options name
-const doctype = computed(() =>
-  props.field.fieldtype === 'Dynamic Link'
-    ? doc?.value?.[props.field.options] || ''
-    : props.field.options || '',
-)
+// a Dynamic Link's doctype is the value of the field its options name; until that is set the
+// box says so, since a phone has no hover for a tooltip
+// TODO: drop the fallback once CRM's frappe pin has useDynamicLinkType
+const dynamicLink = fields.useDynamicLinkType?.(() => props.field)
+const missingType = computed(() => dynamicLink?.missingType.value)
+const doctype = computed(() => {
+  const { fieldtype, options } = props.field
+  if (fieldtype !== 'Dynamic Link') return options || ''
+  return dynamicLink?.doctype.value ?? (doc?.value?.[options] || '')
+})
 
 // the option last picked here labels its value until the host has a title for it
 const picked = shallowRef(null)

@@ -269,6 +269,7 @@ vi.mock('@/stores/meta', () => ({
 }))
 
 const { Button } = await import('frappe-ui')
+const fields = await import('@framework/ui/fields')
 // the kit's Text Editor loads its editor on first draw; loaded here, no load outlives the file
 await import('../../../../frappe/ui/src/components/Fields/TextEditorInput.vue')
 const { useDocument } = await import('@/data/document')
@@ -415,6 +416,18 @@ describe('the phone picker shim', () => {
     expect(record.document.doc.next_step).toBe('Picked IND-7')
     // the picked option labels its value
     expect(phoneBox('industry').textContent).toContain('Banking')
+  })
+
+  it('names the field to set in a Dynamic Link with no type, and opens once it is set', async () => {
+    // TODO: always expect the reason once CRM's frappe pin has useDynamicLinkType
+    const reason = fields.useDynamicLinkType ? 'Set Link Type first' : 'Select'
+    const record = await openForm(null)
+    expect(phoneBox('linked').disabled).toBe(true)
+    expect(phoneBox('linked').textContent).toContain(reason)
+    record.document.doc.link_doctype = 'CRM Deal'
+    await settle()
+    expect(phoneBox('linked').disabled).toBe(false)
+    expect(phoneBox('linked').textContent).toContain('Select')
   })
 
   it('takes a typed Autocomplete value and a Datetime with its time', async () => {
