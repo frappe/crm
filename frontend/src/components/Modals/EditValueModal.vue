@@ -69,6 +69,7 @@ import Link from '@/components/Controls/Link.vue'
 import { statusesStore } from '@/stores/statuses'
 import { createDocument } from '@/composables/document'
 import { getLostReasonError } from '@/utils/lostReason'
+import TextEditorControl from '@/components/Controls/TextEditorControl.vue'
 import { useTelemetry } from '@framework/ui/telemetry'
 import {
   Combobox,
