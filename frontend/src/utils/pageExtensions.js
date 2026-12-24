@@ -186,7 +186,9 @@ export function addScriptQuickActions(actions, scriptActions = []) {
   const builtIn = actions
     .map((action) => patchQuickAction(action, patches))
     .filter(Boolean)
-  const shown = all.filter((action) => !action.patch && isConditionMet(action))
+  const shown = all
+    .filter((action) => !action.patch && isConditionMet(action))
+    .map((action) => ({ ...action, icon: spriteIcon(action.icon) }))
   const comment = builtIn.findIndex((action) => action.key === 'comment')
   const at = comment === -1 ? builtIn.length : comment
   return [...builtIn.slice(0, at), ...shown, ...builtIn.slice(at)]
@@ -198,8 +200,8 @@ function patchQuickAction(action, patches) {
   const patch = patches.find((item) => item.key === action.key)
   if (!patch) return action
   if (!isConditionMet(patch)) return null
-  const { label = action.label, icon = action.icon } = patch
-  return { ...action, label, icon }
+  const { label = action.label, icon } = patch
+  return { ...action, label, icon: spriteIcon(icon) ?? action.icon }
 }
 
 /** Run the script quick action of `key`; false when no script action has it. */

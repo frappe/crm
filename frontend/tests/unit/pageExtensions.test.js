@@ -559,8 +559,17 @@ describe('script quick actions', () => {
     ])
     expect(actions).toEqual([
       { key: 'comment', label: 'Comment' },
-      { key: 'attach', label: 'Upload', icon: 'upload' },
+      { key: 'attach', label: 'Upload', icon: expect.any(Function) },
     ])
+    expect(actions[1].icon().props.icon).toBe('upload')
+  })
+
+  it('draw an icon name known only at runtime from the sprite', () => {
+    const [, call] = addScriptQuickActions(
+      [{ key: 'email' }],
+      [{ key: 'call', icon: 'lucide-rocket' }],
+    )
+    expect(call.icon().props.icon).toBe('lucide-rocket')
   })
 
   it("run a script action's run, and leave other keys to the page", () => {

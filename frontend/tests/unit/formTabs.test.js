@@ -127,10 +127,10 @@ describe('mergeFormTabs', () => {
       { name: 'Activity', icon: 'lucide-zap' },
     ])
     const summary = tabs.find((tab) => tab.name === 'Summary')
-    expect(summary.iconLeft).toBe('lucide-sparkles')
+    expect(summary.iconLeft().props.icon).toBe('lucide-sparkles')
     expect(summary).not.toHaveProperty('icon')
     const activity = tabs.find((tab) => tab.name === 'Activity')
-    expect(activity.iconLeft).toBe('lucide-zap')
+    expect(activity.iconLeft().props.icon).toBe('lucide-zap')
     expect(activity).not.toHaveProperty('icon')
   })
 

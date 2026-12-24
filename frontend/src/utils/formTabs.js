@@ -1,3 +1,4 @@
+import { spriteIcon } from '@/utils/spriteIcon'
 import { markRaw, toRaw } from 'vue'
 
 /**
@@ -20,8 +21,9 @@ export function mergeFormTabs(baseTabs, scriptTabs = []) {
     }
 
     const patch = { ...tab }
-    // a script names its icon `icon`, which frappe-ui draws with no label
-    if (patch.icon && !patch.iconLeft) patch.iconLeft = patch.icon
+    // a script names its icon `icon`, which frappe-ui draws with no label;
+    // a name known only at runtime draws from the sprite
+    if (patch.icon && !patch.iconLeft) patch.iconLeft = spriteIcon(patch.icon)
     delete patch.icon
     // keep a reactive document.tabs from proxying components
     for (const prop of ['component', 'iconLeft']) {
