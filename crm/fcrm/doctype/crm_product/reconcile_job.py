@@ -15,6 +15,8 @@ def enqueue_reconciliation():
 		timeout=1200,
 		job_id="crm_product_item_reconciliation",
 		deduplicate=True,
+		# the job reads the settings that the current request is still saving
+		enqueue_after_commit=True,
 	)
 
 

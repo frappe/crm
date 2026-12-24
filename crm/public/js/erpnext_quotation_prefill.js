@@ -24,17 +24,38 @@ frappe.ui.form.on('Quotation', {
 					await frm.set_value('price_list_currency', frm.doc.currency)
 				}
 				frm.clear_table('items')
+				const rows = []
 				for (const item of r.message) {
-					const row = frm.add_child('items')
+					// qty goes in with the row: its change handler would fetch the price list again
+					const row = frm.add_child('items', { qty: item.qty })
 					await frappe.model.set_value(row.doctype, row.name, 'item_code', item.item_code)
-					await frappe.model.set_value(row.doctype, row.name, 'qty', item.qty)
+					await frappe.after_ajax()
+					rows.push({ doctype: row.doctype, name: row.name, item })
+				}
+				// ERPNext prices the rows from its price list in the background, so
+				// the deal's prices go in last or they are overwritten
+				await wait_until_idle()
+				for (const { doctype, name, item } of rows) {
+					if (!locals[doctype]?.[name]) continue
 					// price_list_rate must be set before discount_percentage: ERPNext
 					// resets the discount to 0 when price_list_rate is falsy.
-					await frappe.model.set_value(row.doctype, row.name, 'price_list_rate', item.price_list_rate)
-					await frappe.model.set_value(row.doctype, row.name, 'discount_percentage', item.discount_percentage)
+					// A product without a price in the deal keeps ERPNext's.
+					if (item.price_list_rate) {
+						await frappe.model.set_value(doctype, name, 'price_list_rate', item.price_list_rate)
+					}
+					await frappe.model.set_value(doctype, name, 'discount_percentage', item.discount_percentage)
 				}
 				frm.refresh_field('items')
 			},
 		})
 	},
-})
+});
+
+// Resolves once no request has run for 300 ms, or after 10 s.
+async function wait_until_idle() {
+	let idle = 0
+	for (let tick = 0; tick < 100 && idle < 3; tick++) {
+		await frappe.timeout(0.1)
+		idle = frappe.request.ajax_count ? 0 : idle + 1
+	}
+}
