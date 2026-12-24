@@ -63,7 +63,6 @@ vi.mock('@/utils', () => ({
   sanitizeHTML: (html) => html,
   timeAgo: () => '2 hours ago',
 }))
-vi.mock('@/utils/recordDialogOpen', () => ({ openRecordDialog: vi.fn() }))
 vi.mock('@/composables/phone', async () => {
   const { ref } = await import('vue')
   return { isPhone: ref(false) }

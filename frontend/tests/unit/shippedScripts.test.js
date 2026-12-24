@@ -80,7 +80,6 @@ vi.mock('@/components/Modals/DealModal.vue', () => ({ default: {} }))
 vi.mock('@/components/Modals/ContactModal.vue', () => ({ default: {} }))
 // CRM Lead's record.js draws these; their imports are too slow for a test's 5s
 vi.mock('@/components/Modals/ConvertToDealModal.vue', () => ({ default: {} }))
-vi.mock('@/components/Activities/EventsTab.vue', () => ({ default: {} }))
 vi.mock('@/components/FollowUp/FollowUpQuickAction.vue', () => ({
   default: {},
 }))
@@ -97,7 +96,6 @@ vi.mock('@/components/Contacts/DealContactsSection.vue', () => ({
   default: {},
 }))
 vi.mock('@/components/Modals/ConvertToDealSheet.vue', () => ({ default: {} }))
-vi.mock('@/components/Modals/EventModal.vue', () => ({ default: {} }))
 vi.mock('@/composables/dealContacts', () => ({
   getDealContactCommands: () => [],
   useDealContacts: () => ({}),
@@ -447,7 +445,7 @@ describe('bundled record scripts', () => {
     expect(lead.document.activityTabs).toEqual(['calls', 'tasks', 'notes'])
     const deal = await openRecord('CRM Deal', 'D-bundled')
     expect(deal.document.tabs.map((t) => t.name)).toEqual(
-      expect.arrayContaining(['events', 'whatsapp', 'quotations']),
+      expect.arrayContaining(['whatsapp', 'quotations']),
     )
     expect(deal.document.panelSections.map((s) => s.name)).toContain(
       'contacts_section',

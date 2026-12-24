@@ -54,12 +54,6 @@ vi.mock('@/components/Activities/whatsAppTab', () => ({
     hidden: (page) => page.isNew,
   }),
 }))
-vi.mock('@/components/Activities/EventsTab.vue', () => ({
-  default: { name: 'Activities/EventsTab.vue' },
-}))
-vi.mock('@/components/Modals/EventModal.vue', () => ({
-  default: { name: 'Modals/EventModal.vue' },
-}))
 vi.mock('@/components/FollowUp/FollowUpQuickAction.vue', () => ({
   default: { name: 'FollowUp/FollowUpQuickAction.vue' },
 }))
@@ -232,39 +226,22 @@ describe('CRM Lead record script', () => {
   it('offers Call with calling set up and a number, Website when set', () => {
     const shown = (doc) => shownKeys(open(doc).stores.value.quickActions)
 
-    expect(shown({})).toEqual(['followUp', 'scheduleEvent'])
+    expect(shown({})).toEqual(['followUp'])
     expect(shown({ mobile_no: '+91 1', website: 'a.in' })).toEqual([
       'call',
       'website',
       'followUp',
-      'scheduleEvent',
     ])
     callEnabled.value = false
-    expect(shown({ mobile_no: '+91 1' })).toEqual(['followUp', 'scheduleEvent'])
+    expect(shown({ mobile_no: '+91 1' })).toEqual(['followUp'])
     callEnabled.value = true
   })
 
-  it("schedules an event in the Events tab's form, linked to the lead", async () => {
-    const { quickActions } = open().stores.value
-    const schedule = itemNamed(quickActions, 'scheduleEvent')
-    // the phone's bar has room for one line
-    expect(schedule).toMatchObject({
-      label: 'Schedule event',
-      shortLabel: 'Schedule',
-      icon: 'lucide-calendar-plus',
-    })
-    await schedule.run()
-    expect(showComponentDialog).toHaveBeenLastCalledWith(
-      { name: 'Modals/EventModal.vue' },
-      { doctype: 'CRM Lead', docname: 'LEAD-1' },
-    )
-  })
-
-  it('opens on Activity, with Events and WhatsApp tabs', () => {
+  it('opens on Activity, with a WhatsApp tab', () => {
     const { tabs, tabOrder } = open().stores.value
     expect(tabOrder[0]).toBe('activity')
-    expect(tabs.map((tab) => tab.name)).toEqual(['events', 'whatsapp'])
-    expect(tabs.map((tab) => tab.label)).toEqual(['Events', 'WhatsApp'])
+    expect(tabs.map((tab) => tab.name)).toEqual(['whatsapp'])
+    expect(tabs.map((tab) => tab.label)).toEqual(['WhatsApp'])
   })
 
   it('shows its Calls, Tasks and Notes tabs before they have rows', () => {
@@ -273,19 +250,6 @@ describe('CRM Lead record script', () => {
       'tasks',
       'notes',
     ])
-  })
-
-  it("puts Schedule event at the end of the Events tab's bar", () => {
-    const [events] = open().stores.value.tabs
-    expect(events.action).toMatchObject({
-      label: 'Schedule event',
-      icon: 'lucide-calendar-plus',
-    })
-    events.action.run()
-    expect(showComponentDialog).toHaveBeenCalledWith(
-      { name: 'Modals/EventModal.vue' },
-      { doctype: 'CRM Lead', docname: 'LEAD-1' },
-    )
   })
 
   it('shows the next step on a desktop only while there is one', () => {

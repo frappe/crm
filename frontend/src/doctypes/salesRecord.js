@@ -1,10 +1,8 @@
-import EventsTab from '@/components/Activities/EventsTab.vue'
 import FollowUpQuickAction from '@/components/FollowUp/FollowUpQuickAction.vue'
 import { openFollowUpSheet } from '@/components/FollowUp/followUpSheet'
 import NextStepGlance from '@/components/FollowUp/NextStepGlance.vue'
 import NextStepSection from '@/components/FollowUp/NextStepSection.vue'
 import { getNextStepCommands } from '@/components/FollowUp/nextStepCommands'
-import EventModal from '@/components/Modals/EventModal.vue'
 import { openFollowUpForm, useAddFollowUp } from '@/composables/followUp'
 import { askLostReason } from '@/composables/lostReason'
 import { callEnabled } from '@/composables/telephony'
@@ -12,7 +10,6 @@ import { useDocument } from '@/data/document'
 import { getRecordTasks, reloadRecordActivities } from '@/data/recordActivities'
 import { globalStore } from '@/stores/global'
 import { openWebsite } from '@/utils'
-import { showComponentDialog } from '@/utils/componentDialogs'
 import { hasLostReason } from '@/utils/lostReason'
 import { nextFollowUp } from '@/utils/task'
 import { getCachedResource } from 'frappe-ui'
@@ -30,7 +27,6 @@ import { markRaw } from 'vue'
 export function getSalesRecordScript(record) {
   return {
     quickActions: getQuickActions(record),
-    eventsTab: getEventsTab(record),
     nextStepSection: getNextStepSection(record),
     fields: {
       status: { onChange: (page, value) => changeStatus(record, page, value) },
@@ -130,7 +126,6 @@ function reloadAfterSave(record, page, changed) {
 }
 
 // after Email, as Contact's Call; Follow up draws its own popover on a desktop.
-// Schedule event opens the form the Events tab's rows open.
 function getQuickActions(record) {
   return {
     call: {
@@ -154,37 +149,7 @@ function getQuickActions(record) {
       props: (page) => ({ title: record.getFollowUpTitle(page.doc) }),
       run: (page) => followUp(record, page),
     },
-    scheduleEvent: {
-      label: 'Schedule event',
-      shortLabel: 'Schedule',
-      icon: 'lucide-calendar-plus',
-      hidden: isNew,
-      run: (page) => scheduleEvent(record, page),
-    },
   }
-}
-
-// its + schedules one, as the Schedule event quick action does; the palette
-// shows the two once, as their labels match
-function getEventsTab(record) {
-  return {
-    label: 'Events',
-    icon: 'lucide-calendar',
-    hidden: isNew,
-    component: markRaw(EventsTab),
-    action: (page) => ({
-      label: 'Schedule event',
-      icon: 'lucide-calendar-plus',
-      run: () => scheduleEvent(record, page),
-    }),
-  }
-}
-
-function scheduleEvent(record, page) {
-  showComponentDialog(EventModal, {
-    doctype: record.doctype,
-    docname: page.doc.name,
-  })
 }
 
 function getNextStepSection(record) {

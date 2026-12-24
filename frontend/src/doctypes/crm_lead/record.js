@@ -17,7 +17,6 @@ const TAB_ORDER = [
   'tasks',
   'notes',
   'attachments',
-  'events',
   'whatsapp',
 ]
 
@@ -75,7 +74,7 @@ export default {
     },
   },
   quickActions: sales.quickActions,
-  tabs: { events: sales.eventsTab, whatsapp: getWhatsAppTab() },
+  tabs: { whatsapp: getWhatsAppTab() },
   activityTabs: ACTIVITY_TABS,
   panelSections: { next_step: sales.nextStepSection },
   order: {

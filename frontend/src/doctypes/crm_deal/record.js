@@ -28,7 +28,6 @@ const TAB_ORDER = [
   'tasks',
   'notes',
   'attachments',
-  'events',
   'whatsapp',
   'quotations',
 ]
@@ -71,7 +70,6 @@ export default {
   },
   quickActions: sales.quickActions,
   tabs: {
-    events: sales.eventsTab,
     whatsapp: getWhatsAppTab(),
     // ERPNext's quotations made from the deal, for users who may read them
     quotations: {

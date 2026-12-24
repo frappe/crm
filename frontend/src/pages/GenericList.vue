@@ -273,7 +273,6 @@ import {
   getAllowedViews,
   getEmptyState,
   getGroupedRows,
-  getSplitFields,
   getViewSplitFields,
   withStandardUserFields,
 } from '@/utils/genericList'
@@ -633,7 +632,7 @@ function getPaletteSplit() {
   const isKanban = viewType === 'kanban'
   return {
     title: isKanban ? 'Kanban columns by' : 'Group by',
-    options: getSplitFields(fields.value).map((field) => ({
+    options: splitFields.value.map((field) => ({
       fieldname: field.fieldname,
       label: __(field.label),
     })),

@@ -1,11 +1,7 @@
 // The Breakdown dialog's pure parts: its ⋯ menu item, its title, its Show menu, its
 // phone summary and column widths, the list filters a clicked group row turns into,
 // and its export link.
-import {
-  columnId,
-  groupsByAssignee,
-  serializeGroupBy,
-} from '@framework/ui/components/GroupBy'
+import { columnId, serializeGroupBy } from '@framework/ui/components/GroupBy'
 
 /** The ⋯ menu item that opens the Breakdown dialog, the same on every list menu. */
 export function getBreakdownOption(onClick) {
@@ -118,7 +114,8 @@ function getGroupFilter(fieldname, value) {
  * come from their own API, and a report export would group the raw assignee lists.
  */
 export function canExportGroups(settings) {
-  return Boolean(settings?.fields?.length) && !groupsByAssignee(settings)
+  const fields = settings?.fields || []
+  return Boolean(fields.length) && !fields.includes('_assign')
 }
 
 /**

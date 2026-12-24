@@ -68,12 +68,10 @@ vi.mock('@/components/Activities/whatsAppTab', () => ({
   getWhatsAppTab: () => ({ label: 'WhatsApp', component: {} }),
 }))
 for (const file of [
-  'Activities/EventsTab.vue',
   'Activities/QuotationsList.vue',
   'Contacts/AddContactSheet.vue',
   'Contacts/DealContactsPhone.vue',
   'Contacts/DealContactsSection.vue',
-  'Modals/EventModal.vue',
   'FollowUp/FollowUpQuickAction.vue',
   'FollowUp/NextStepGlance.vue',
   'FollowUp/NextStepSection.vue',
@@ -222,10 +220,9 @@ describe('CRM Deal record script', () => {
     expect(dealContacts.create).toHaveBeenCalledWith('Neha', 'Acme')
   })
 
-  it('has Events, WhatsApp and, for ERPNext users, Quotations tabs', () => {
+  it('has WhatsApp and, for ERPNext users, Quotations tabs', () => {
     const { stores } = open()
     expect(stores.value.tabs.map((tab) => tab.name)).toEqual([
-      'events',
       'whatsapp',
       'quotations',
     ])
