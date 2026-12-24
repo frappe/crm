@@ -7,7 +7,7 @@
       <button
         :id="id"
         type="button"
-        class="flex min-h-7 w-full min-w-0 items-center gap-2 rounded-4 bg-surface-gray-2 px-2 py-1 text-left text-base hover:bg-surface-gray-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 disabled:cursor-not-allowed disabled:opacity-50"
+        class="flex min-h-7 w-full min-w-0 items-center gap-2 rounded-4 bg-surface-gray-2 px-2 py-1 text-left text-base hover:bg-surface-gray-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 disabled:cursor-not-allowed disabled:bg-surface-gray-1"
         :class="{ 'ring-1 ring-outline-red-3': errorText }"
         :disabled="disabled"
         aria-haspopup="dialog"
@@ -18,12 +18,13 @@
         <slot name="prefix" />
         <span
           class="min-w-0 flex-1 truncate"
-          :class="display ? 'text-ink-gray-8' : 'text-ink-gray-4'"
+          :class="display && !disabled ? 'text-ink-gray-8' : 'text-ink-gray-4'"
         >
           {{ display || placeholder || __('Select') }}
         </span>
         <span
-          class="lucide-chevron-down size-4 shrink-0 text-ink-gray-5"
+          class="lucide-chevron-down size-4 shrink-0"
+          :class="disabled ? 'text-ink-gray-4' : 'text-ink-gray-5'"
           aria-hidden="true"
         />
       </button>
