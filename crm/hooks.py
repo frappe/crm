@@ -410,6 +410,8 @@ scheduler_events = {
 # -------
 
 before_tests = "crm.tests.before_tests"
+# CRM tests still find users by email; Frappe 17 gives new users random IDs
+email_as_user_id_in_tests = True
 
 # Overriding Methods
 # ------------------------------
@@ -483,7 +485,6 @@ after_migrate = [
 	"crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
 	"crm.api.connector.ensure_gateway_client",
 	"crm.api.whatsapp.add_roles",
-	"crm.install.add_default_scripts",
 	"crm.install.add_web_form_custom_fields",
 	"crm.domain_enrichment.install.seed_default_rules_and_mappings",
 	"crm.install.add_assignment_index",

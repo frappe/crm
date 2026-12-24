@@ -1,3 +1,4 @@
+import { setRecordValue } from '@/data/recordValue'
 import {
   getKanbanSettingsColumns,
   mergeKanbanColumns,
@@ -27,19 +28,20 @@ export function useGenericKanbanActions(view) {
     )
   }
 
+  // the record's own hook for the field runs first: a drop on Lost asks why,
+  // and Cancel puts the card back
   async function moveCard({ item, to, kanban_columns }) {
     try {
-      await call('frappe.client.set_value', {
-        doctype,
-        name: item,
-        fieldname: { [settings.columnField]: to },
-      })
-      setColumns(kanban_columns)
-      view.load()
-    } catch {
-      toast.error(__('Could not move the card. Reverting.'))
-      view.load()
+      const field = settings.columnField
+      if (await setRecordValue(doctype, item, field, to)) {
+        setColumns(kanban_columns)
+      }
+    } catch (error) {
+      toast.error(
+        error?.messages?.[0] || __('Could not move the card. Reverting.'),
+      )
     }
+    view.load()
   }
 
   // the server lists every column when sent none; add the ones the view lacks
@@ -52,6 +54,7 @@ export function useGenericKanbanActions(view) {
     settings.kanbanColumns = mergeKanbanColumns(
       settings.kanbanColumns || [],
       names,
+      data.hidden_columns,
     )
   }
 

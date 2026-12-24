@@ -6,6 +6,8 @@ import MissedCallIcon from '@/components/Icons/MissedCallIcon.vue'
 import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import OutboundCallIcon from '@/components/Icons/OutboundCallIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
+import CommentRow from '@/components/GenericRecord/timeline/CommentRow.vue'
+import EmailRow from '@/components/GenericRecord/timeline/EmailRow.vue'
 import NoteRow from '@/components/GenericRecord/timeline/NoteRow.vue'
 import RecordEventRow from '@/components/GenericRecord/timeline/RecordEventRow.vue'
 import SlaRow from '@/components/GenericRecord/timeline/SlaRow.vue'
@@ -51,6 +53,17 @@ const SlaIcon = markRaw(({ activity }) =>
 )
 SlaIcon.props = ['activity']
 
+const NotePinIcon = markRaw(({ activity }) =>
+  h('span', {
+    class: [
+      activity.data.pinned ? 'lucide-pin' : 'lucide-pin-off',
+      'size-4 text-ink-gray-5',
+    ],
+    'aria-hidden': 'true',
+  }),
+)
+NotePinIcon.props = ['activity']
+
 const ConvertedIcon = markRaw(() =>
   h('span', {
     class: 'lucide-zap size-4 text-ink-gray-5',
@@ -72,8 +85,13 @@ function iconOf(Icon) {
 
 /** The CRM renderers of the timeline's row types: `{ row, icon? }` per type. */
 export const TIMELINE_ROWS = {
+  // ActivityTimeline draws the author's avatar on the axis for these two
+  email: { row: markRaw(EmailRow) },
+  comment: { row: markRaw(CommentRow) },
   call: { row: CallRow, icon: CallIcon },
   note: { row: markRaw(NoteRow), icon: iconOf(NoteIcon) },
+  // a note pinned or unpinned: one line, which the Notes tab leaves out
+  note_pin: { row: markRaw(NoteRow), icon: NotePinIcon },
   task: { row: markRaw(TaskRow), icon: iconOf(TaskIcon) },
   sla: { row: markRaw(SlaRow), icon: SlaIcon },
   converted: { row: markRaw(RecordEventRow), icon: ConvertedIcon },

@@ -139,7 +139,8 @@ export function getObjectKeys(node) {
   return { names, complete }
 }
 
-// a `run` path gets { doctype, name, ...input values } (toAction in ../items.js)
+// a record's `run` path gets { doctype, name, ...input values } (toAction in
+// ../items.js); a list key's `runSends` replaces engine (check.js)
 function getRunArguments(input) {
   const engine = ['doctype', 'name']
   if (input === undefined) return { names: [], complete: true, engine }

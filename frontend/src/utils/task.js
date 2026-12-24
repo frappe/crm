@@ -7,6 +7,7 @@ const CLOSED_STATUSES = ['Done', 'Canceled']
 const DAY = 'YYYY-MM-DD'
 
 const FORMATS = {
+  day: { allDay: 'D MMM', timed: 'D MMM' },
   short: { allDay: 'D MMM', timed: 'D MMM, hh:mm a' },
   long: { allDay: 'ddd, MMM D, YYYY', timed: 'ddd, MMM D, YYYY | hh:mm a' },
 }

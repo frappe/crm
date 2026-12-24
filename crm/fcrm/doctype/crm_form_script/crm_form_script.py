@@ -26,9 +26,10 @@ class CRMFormScript(Document):
 		dt: DF.Link
 		enabled: DF.Check
 		is_standard: DF.Check
+		priority: DF.Int
 		script: DF.Code | None
 		summary: DF.SmallText | None
-		view: DF.Literal["Form", "List"]
+		view: DF.Literal["Form", "List", "Kanban"]
 	# end: auto-generated types
 
 	def validate(self):
@@ -50,12 +51,16 @@ class CRMFormScript(Document):
 
 	def check_page_script(self):
 		"""Run the checker on a new or changed page script; an old-format script never reaches it."""
+		is_changed = self.is_new() or any(self.has_value_changed(f) for f in ("script", "dt", "view"))
+		is_system_write = any(frappe.flags.get(flag) for flag in SYSTEM_WRITE_FLAGS)
 		if not is_page_script(self.script):
 			self.summary = None
+			if self.view == "Kanban" and is_changed and not is_system_write:
+				frappe.throw(_("A Kanban script must be a page script: export default { ... }"))
 			return
-		if not (self.is_new() or any(self.has_value_changed(f) for f in ("script", "dt", "view"))):
+		if not is_changed:
 			return
-		if any(frappe.flags.get(flag) for flag in SYSTEM_WRITE_FLAGS):
+		if is_system_write:
 			# the summary would describe the old script
 			self.summary = None
 			return
@@ -75,6 +80,8 @@ def get_form_script(dt, view="Form"):
 		.where(FormScript.dt == dt)
 		.where(FormScript.view == view)
 		.where(FormScript.enabled == 1)
+		.orderby(FormScript.priority)
+		.orderby(FormScript.creation)
 	)
 
 	doc = query.run(as_dict=True)

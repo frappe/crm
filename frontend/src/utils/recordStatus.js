@@ -50,17 +50,25 @@ export function getStatusOptions(meta, { records, statuses = [], translate }) {
 
 /**
  * Run a status change through `runHook` (the scripts' `status` hook, which
- * also sets the value). The hook may stop the change, as a Lost status asking
- * for a reason does: by setting the status back, or by throwing, which puts
- * it back here. True when the record should be saved with the new status.
+ * also sets the value). True when the record should be saved with the new status.
  */
-export async function applyStatusChange(doc, status, runHook) {
-  const previous = doc.status
+export function applyStatusChange(doc, status, runHook) {
+  return applyFieldChange(doc, 'status', status, runHook)
+}
+
+/**
+ * Run a change of `fieldname` through `runHook` (the scripts' hook for the
+ * field, which also sets the value). The hook may stop the change, as a Lost
+ * status asking for a reason does: by setting the value back, or by throwing,
+ * which puts it back here. True when the record should be saved with `value`.
+ */
+export async function applyFieldChange(doc, fieldname, value, runHook) {
+  const previous = doc[fieldname]
   try {
-    await runHook(status)
+    await runHook(value)
   } catch {
-    doc.status = previous
+    doc[fieldname] = previous
     return false
   }
-  return doc.status === status
+  return doc[fieldname] === value
 }

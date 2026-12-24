@@ -27,8 +27,8 @@
 </template>
 <script setup>
 import FollowUpDates from '@/components/FollowUp/FollowUpDates.vue'
-import { rescheduleFollowUp } from '@/composables/followUp'
-import { Popover, call, toast } from 'frappe-ui'
+import { useFollowUpChange } from '@/composables/followUp'
+import { Popover } from 'frappe-ui'
 import { ref } from 'vue'
 
 const props = defineProps({
@@ -37,34 +37,19 @@ const props = defineProps({
 
 const emit = defineEmits(['change'])
 
-const saving = ref(false)
 const rescheduling = ref(false)
+const {
+  saving,
+  markDone: complete,
+  reschedule: moveDate,
+} = useFollowUpChange(() => emit('change'))
 
 function markDone() {
-  save(
-    call('frappe.client.set_value', {
-      doctype: 'CRM Task',
-      name: props.task.name,
-      fieldname: 'status',
-      value: 'Done',
-    }),
-  )
+  complete(props.task)
 }
 
 function reschedule(dueDate) {
-  save(rescheduleFollowUp(props.task, dueDate))
+  moveDate(props.task, dueDate)
   rescheduling.value = false
-}
-
-async function save(request) {
-  saving.value = true
-  try {
-    await request
-    emit('change')
-  } catch (error) {
-    toast.error(error.messages?.[0] || __('Could not update the follow-up'))
-  } finally {
-    saving.value = false
-  }
 }
 </script>

@@ -1,10 +1,5 @@
-import { website } from '@/utils'
+import { WEBSITE_COLUMN } from '@/doctypes/listColumns'
 
-export class CRMOrganization {
-  onRender() {
-    // the host only, as the Organizations page showed it
-    this.columns = [
-      { fieldname: 'website', format: (value) => website(value) || '' },
-    ]
-  }
+export default {
+  columns: { website: WEBSITE_COLUMN },
 }

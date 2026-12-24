@@ -9,11 +9,13 @@ export const visible = ref(false)
 // its own count, refreshed whenever the list is.
 const unreadCount = createResource({
   url: 'crm.api.notifications.get_unread_count',
+  method: 'GET',
   initialData: 0,
 })
 
 export const notifications = createResource({
   url: 'crm.api.notifications.get_notifications',
+  method: 'GET',
   initialData: [],
   auto: true,
   onSuccess: () => unreadCount.reload(),

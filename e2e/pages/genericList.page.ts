@@ -50,7 +50,7 @@ export class GenericListPage {
 		await dialog.getByRole('textbox', { name: 'Title' }).fill(values.title)
 		if (values.city) await dialog.getByRole('textbox', { name: 'City' }).fill(values.city)
 		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
-		await this.page.waitForURL(new RegExp(`/crm/${this.doctype.slug}/[^/?]+$`))
+		await this.page.waitForURL(new RegExp(`/crm/${this.doctype.slug}/[^/?]+(\\?|$)`))
 	}
 
 	/** Save the current view (with its filters) as a new saved view. */

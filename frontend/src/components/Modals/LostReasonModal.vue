@@ -1,13 +1,6 @@
 <template>
-  <Dialog v-model:open="show" :title="__('Lost Reason')" @close="cancel">
+  <Dialog v-model:open="show" :title="__('Why was it lost?')" @close="cancel">
     <template #default>
-      <div class="-mt-3 mb-4 text-p-base text-ink-gray-7">
-        {{
-          __('Please provide a reason for marking this {0} as lost', [
-            doctype.toLowerCase().replace('crm ', ''),
-          ])
-        }}
-      </div>
       <div class="flex flex-col gap-3">
         <div>
           <div class="mb-2 text-sm text-ink-gray-5">
@@ -51,11 +44,11 @@
 <script setup>
 import Link from '@/components/Controls/Link.vue'
 import { createDocument } from '@/composables/document'
+import { getLostReasonError } from '@/utils/lostReason'
 import { Dialog } from 'frappe-ui'
 import { ref } from 'vue'
 
 const props = defineProps({
-  doctype: { type: String, default: 'CRM Lead' },
   document: { type: Object, default: null },
 })
 
@@ -81,16 +74,8 @@ function cancel() {
 }
 
 function save() {
-  if (!lostReason.value) {
-    error.value = __('Lost Reason is required')
-    return
-  }
-  if (lostReason.value === 'Other' && !lostNotes.value) {
-    error.value = __('Lost Notes are required when Lost Reason is "Other"')
-    return
-  }
-
-  error.value = ''
+  error.value = getLostReasonError(lostReason.value, lostNotes.value)
+  if (error.value) return
   show.value = false
 
   if (doc) {

@@ -1,4 +1,9 @@
-import { formatDate, formatDuration } from '@/utils'
+import { formatDate, formatDuration, website } from '@/utils'
+import {
+  SLA_RESPONSE_TIMES,
+  SLA_TIMESTAMP_KEYS,
+  hasSla,
+} from '@/utils/slaClock'
 import { standardFieldsMeta } from '@/utils/model'
 import { getListStatusTheme, getStatusMeta } from '@/utils/statusTheme'
 import { isEmailField, isPhoneField } from '@framework/ui/components/Fields'
@@ -15,6 +20,9 @@ const STANDARD_USER_FIELDS = ['owner', 'modified_by'].map((fieldname) =>
   standardFieldsMeta.find((field) => field.fieldname === fieldname),
 )
 const COMMENTS_SHOWN = 99
+// a header label's 13px text, and the room around it for the padding and sort arrow
+const REM_PER_CHAR = 0.45
+const HEADER_ROOM_REM = 2.5
 
 /**
  * The field that names a record in a list: the title field, else the field its
@@ -35,6 +43,10 @@ export function getCell(column, record, options = {}) {
   const { linkTitles = {}, meta = null, formatters = {} } = options
   const value = record[column.key]
   const cell = { kind: 'text', value, label: value ?? '' }
+  const statusCell = getStatusColorCell(column, value, options)
+  if (statusCell) return { ...cell, ...statusCell }
+  const slaCell = hasSla(meta) && getSlaCell(column, record)
+  if (slaCell) return { ...cell, ...slaCell }
 
   if (column.key === getTitleKey(meta)) {
     const image = meta?.image_field ? record[meta.image_field] : null
@@ -88,13 +100,43 @@ function getMetaCell(column, record, meta) {
   return kind ? { kind, field } : null
 }
 
+/**
+ * A Link status whose doctype gives each status a colour (`statusColors`,
+ * value to colour) draws as the record page does: a dot and the label.
+ */
+function getStatusColorCell(column, value, { statusColors, linkTitles }) {
+  if (column.key !== 'status' || !statusColors || !value) return null
+  return {
+    kind: 'statusDot',
+    color: statusColors[value] || null,
+    label: getLinkTitle(column.options, value, linkTitles),
+  }
+}
+
+/** A doctype's SLA fields: the clock's words, its times as time ago, a response time with when it was given. */
+function getSlaCell(column, record) {
+  const value = record[column.key]
+  if (column.key === 'sla_status') return value ? { kind: 'sla' } : null
+  if (SLA_TIMESTAMP_KEYS.includes(column.key)) return { kind: 'timestamp' }
+  const givenAt = SLA_RESPONSE_TIMES[column.key]
+  if (!givenAt || value == null || value === '') return null
+  return {
+    label: formatDuration(value),
+    tooltip: record[givenAt] ? formatDate(record[givenAt]) : '',
+  }
+}
+
 function getTypedCell(column, value, linkTitles) {
   switch (column.type) {
     case 'Link':
       return {
-        kind: 'text',
+        kind: column.options === 'User' && value ? 'user' : 'text',
         label: getLinkTitle(column.options, value, linkTitles),
       }
+    case 'Data':
+      return column.options === 'URL' && value
+        ? { kind: 'url', label: website(value) }
+        : {}
     case 'Check':
       return { kind: 'check' }
     case 'Rating':
@@ -105,9 +147,18 @@ function getTypedCell(column, value, linkTitles) {
       return { kind: 'text', label: formatDate(value) }
     case 'Duration':
       return { kind: 'text', label: formatDuration(value) }
+    case 'Text Editor':
+    case 'HTML Editor':
+      return { kind: 'text', label: getPlainText(value) }
     default:
       return {}
   }
+}
+
+// a parsed document runs no script and loads no image
+function getPlainText(html) {
+  if (!html) return ''
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent
 }
 
 export function getDocstatus(docstatus) {
@@ -180,6 +231,8 @@ export function getGroupedRows(records, groupByField, options = {}) {
     return {
       label: groupByField.label,
       group: label || ' ',
+      fieldname,
+      value: option,
       collapsed: false,
       rows: groupRecords,
     }
@@ -233,17 +286,47 @@ export function getBulkActionOptions(permissions = {}) {
   }
 }
 
+// the Like header is the "liked by me" filter, never a sort; one fixed width
+const LIKE_COLUMN = { sortable: false, resizable: false, width: '32px' }
+
 /**
  * CRM's columns ({key, label, width}) as the shared List's columns ({fieldname, label, width}).
  * A column with no width shares the list's width, as desk v2's do.
  */
 export function getListColumns(columns = []) {
-  return columns.map((column, index) => ({
-    fieldname: column.key,
-    label: __(column.label),
-    width: column.width || undefined,
-    align: index === columns.length - 1 ? 'right' : 'left',
-  }))
+  return columns.map((column, index) => {
+    const label = __(column.label)
+    return {
+      fieldname: column.key,
+      label,
+      width: getColumnWidth(column.width, label),
+      align: index === columns.length - 1 ? 'right' : 'left',
+      ...(column.key === '_liked_by' && LIKE_COLUMN),
+    }
+  })
+}
+
+/**
+ * A view's columns, where one with no width takes the doctype's default
+ * (`default_column_widths`), as in a view saved before columns had widths.
+ */
+export function getColumnsWithDefaultWidths(columns = [], defaultWidths = {}) {
+  return columns.map((column) =>
+    column.width || !defaultWidths[column.key]
+      ? column
+      : { ...column, width: defaultWidths[column.key] },
+  )
+}
+
+/**
+ * A view's or a doctype's width (in rem) is never narrower than the header's
+ * label and sort arrow; a width the user dragged (in px) stays as it is.
+ */
+export function getColumnWidth(width, label = '') {
+  if (!width || !String(width).endsWith('rem')) return width || undefined
+  const labelWidth =
+    Math.ceil((label.length * REM_PER_CHAR + HEADER_ROOM_REM) * 2) / 2
+  return parseFloat(width) < labelWidth ? `${labelWidth}rem` : width
 }
 
 /** An order_by such as "modified desc" as the shared List's sort, [{fieldname, direction}]. */
@@ -262,4 +345,18 @@ export function getOrderBy(sort = []) {
   return sort
     .map(({ fieldname, direction }) => `${fieldname} ${direction}`)
     .join(', ')
+}
+
+/**
+ * The empty list's title, description, docs link and icon: the list script's
+ * `emptyState`, else the doctype's own.
+ */
+export function getEmptyState(doctype, meta, emptyState = null) {
+  const own = emptyState || {}
+  return {
+    title: own.title || __('No {0} yet', [__(doctype)]),
+    description: own.description || meta?.description || '',
+    docsLink: own.docsLink || '',
+    icon: own.icon || 'file-text',
+  }
 }

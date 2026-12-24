@@ -8,6 +8,7 @@
         :text="person.name"
       >
         <UserAvatar
+          :data-user="person.id"
           class="ring-2 ring-outline-base transition hover:!z-10 hover:scale-110"
           :style="{ zIndex: visible.length - index }"
           :user="person.id"

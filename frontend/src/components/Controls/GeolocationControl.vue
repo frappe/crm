@@ -125,7 +125,7 @@ const coordinateSummary = computed(() => {
   }
 })
 
-// ─── Size / variant classes (mirrors AttachControl / frappe-ui TextInput) ──
+// ─── Size / variant classes (mirrors frappe-ui TextInput) ──
 
 const sizeClasses = computed(
   () =>

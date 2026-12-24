@@ -1,10 +1,28 @@
 import { createResource } from 'frappe-ui'
+import { inject, provide } from 'vue'
+
+const LINK_TITLES = Symbol('linkTitles')
 
 /**
  * Titles of the records a record's Link fields point to, keyed "<doctype>::<name>".
- * One request per record: every side panel on the page shares the cached resource.
+ * Under a page that shares them (shareLinkTitles), its side panel and Details
+ * form use one request; elsewhere the cached resource refreshes once per use.
  */
 export function useLinkTitles(doctype, name) {
+  const shared = inject(LINK_TITLES, null)
+  if (shared?.doctype !== doctype || shared.name !== String(name)) {
+    return createLinkTitles(doctype, name)
+  }
+  shared.resource ??= createLinkTitles(doctype, name)
+  return shared.resource
+}
+
+/** One link titles request for the record page under this; made by its first user. */
+export function shareLinkTitles(doctype, name) {
+  provide(LINK_TITLES, { doctype, name: String(name), resource: null })
+}
+
+function createLinkTitles(doctype, name) {
   return createResource({
     url: 'crm.api.record.get_link_titles',
     method: 'GET',

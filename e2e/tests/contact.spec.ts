@@ -163,7 +163,7 @@ test.describe.serial('Contact on the generic pages', () => {
 
 		const header = page.getByRole('banner')
 		await expect(header.getByRole('button', { name: 'Old contact script button' })).toBeVisible()
-		// Call is a quick action, after Email, not a header button
+		// Call is a quick action, not a header button
 		await expect(header.getByRole('button', { name: /Call/ })).toHaveCount(0)
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toBeVisible()
 
@@ -171,7 +171,8 @@ test.describe.serial('Contact on the generic pages', () => {
 		await expect(page.getByRole('button', { name: /^Connections/ })).toBeVisible()
 		await expect(page.getByRole('button', { name: /^Deals/ })).toHaveCount(0)
 
-		await header.getByRole('button', { name: 'New Deal' }).click()
+		// the tab's action is at the end of the tab bar
+		await page.getByRole('button', { name: 'New Deal' }).click()
 		const dialog = page.getByRole('dialog')
 		await expect(dialog.getByRole('heading', { name: 'Create Deal' })).toBeVisible()
 		await expect(dialog.getByLabel('Organization', { exact: true })).toHaveValue(organization)
@@ -182,13 +183,13 @@ test.describe.serial('Contact on the generic pages', () => {
 		await setCalling(page, false)
 		await page.goto(path())
 		await expect(page.getByRole('tab', { name: /^Deals/ })).toBeVisible()
-		await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Comment', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toHaveCount(0)
 
 		await page.unroute('**/crm.integrations.api.is_call_integration_enabled*')
 		await setCalling(page, true)
 		await page.goto(`/crm/contacts/${encodeURIComponent(looseContact)}`)
-		await expect(page.getByLabel('Email', { exact: true })).toBeVisible()
+		await expect(page.getByRole('button', { name: 'Comment', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toHaveCount(0)
 
 		// a mobile no added from the field brings Call back

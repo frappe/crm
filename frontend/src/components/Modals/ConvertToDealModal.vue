@@ -86,18 +86,11 @@ import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import Link from '@/components/Controls/Link.vue'
-import { useDocument } from '@/data/document'
+import { useConvertToDeal } from '@/composables/convertToDeal'
 import { usersStore } from '@/stores/users'
-import { sessionStore } from '@/stores/session'
-import { statusesStore } from '@/stores/statuses'
-import { getMeta } from '@/stores/meta'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
-import { useTelemetry } from '@framework/ui/telemetry'
-import { useCrmOnboarding } from '@/composables/onboarding'
-import { Switch, Dialog, createResource, call } from 'frappe-ui'
-import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { Switch, Dialog } from 'frappe-ui'
 
 const props = defineProps({
   lead: { type: Object, required: true },
@@ -105,198 +98,18 @@ const props = defineProps({
 
 const show = defineModel({ type: Boolean })
 
-const router = useRouter()
-
-const { statusOptions, getDealStatus } = statusesStore()
 const { isManager } = usersStore()
-const { user } = sessionStore()
-const { completeStep } = useCrmOnboarding()
-const { doctypeMeta: leadMeta } = getMeta('CRM Lead')
 
-const existingContactChecked = ref(false)
-const existingOrganizationChecked = ref(false)
-
-const existingContact = ref('')
-const existingOrganization = ref('')
-const error = ref('')
-const { capture } = useTelemetry()
-
-const { triggerConvertToDeal } = useDocument('CRM Lead', props.lead.name)
-const { document: deal } = useDocument('CRM Deal')
-
-async function convertToDeal() {
-  error.value = ''
-
-  if (existingContactChecked.value && !existingContact.value) {
-    error.value = __('Please select an existing contact')
-    return
-  }
-
-  if (existingOrganizationChecked.value && !existingOrganization.value) {
-    error.value = __('Please select an existing organization')
-    return
-  }
-
-  if (!existingContactChecked.value && existingContact.value) {
-    existingContact.value = ''
-  }
-
-  if (!existingOrganizationChecked.value && existingOrganization.value) {
-    existingOrganization.value = ''
-  }
-
-  await triggerConvertToDeal?.(props.lead, deal.doc, () => (show.value = false))
-
-  let _deal = await call('crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal', {
-    lead: props.lead.name,
-    deal: deal.doc,
-    existing_contact: existingContact.value,
-    existing_organization: existingOrganization.value,
-  }).catch((err) => {
-    if (err.exc_type == 'MandatoryError') {
-      const errorMessage = err.messages
-        .map((msg) => {
-          let arr = msg.split(': ')
-          return arr[arr.length - 1].trim()
-        })
-        .join(', ')
-
-      if (errorMessage.toLowerCase().includes('required')) {
-        error.value = __(errorMessage)
-      } else {
-        error.value = __('{0} is required', [errorMessage])
-      }
-      return
-    }
-    error.value = __('Error converting to deal: {0}', [err.messages?.[0]])
-  })
-  if (_deal) {
-    show.value = false
-    existingContactChecked.value = false
-    existingOrganizationChecked.value = false
-    existingContact.value = ''
-    existingOrganization.value = ''
-    error.value = ''
-    completeStep('convert_lead_to_deal', () => {
-      localStorage.setItem('firstDeal' + user, _deal)
-    })
-    capture('convert_lead_to_deal')
-    router.push({ name: 'Deal', params: { dealId: _deal } })
-  }
-}
-
-const dealStatuses = computed(() => statusOptions('deal'))
-
-const dealTabs = createResource({
-  url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-  cache: ['RequiredFields', 'CRM Deal'],
-  params: { doctype: 'CRM Deal', type: 'Required Fields' },
-  auto: true,
-  transform: (_tabs) => {
-    let hasFields = false
-    _tabs?.forEach((tab) => {
-      tab.sections?.forEach((section) => {
-        section.columns?.forEach((column) => {
-          column.fields?.forEach((field) => {
-            hasFields = true
-            if (field.fieldname == 'status') {
-              field.fieldtype = 'Select'
-              field.options = dealStatuses.value
-              field.prefix = getDealStatus(deal.doc.status).color
-            }
-          })
-        })
-      })
-    })
-    return hasFields ? _tabs : []
-  },
-})
-
-const leadDealFieldMap = { deal_owner: 'lead_owner' }
-const skipPrefillFields = ['organization', 'status']
-const leadFields = computed(() => leadMeta.value?.fields || [])
-
-watch(
-  () => dealTabs.data,
-  (tabs) => resetDealDoc(tabs),
-  { immediate: true },
-)
-
-watch(leadFields, () => prefillFields(dealTabs.data))
-
-function resetDealDoc(tabs) {
-  deal.doc = { __newDocument: true, doctype: 'CRM Deal' }
-  prefillFields(tabs)
-}
-
-function prefillFields(tabs) {
-  tabs?.forEach((tab) =>
-    tab.sections?.forEach((section) =>
-      section.columns?.forEach((column) =>
-        column.fields?.forEach((field) => prefillField(field)),
-      ),
-    ),
-  )
-}
-
-function prefillField(field) {
-  if (field.fieldtype === 'Table') {
-    deal.doc[field.fieldname] = []
-    return
-  }
-  prefillFromLead(field)
-}
-
-function prefillFromLead(field) {
-  if (skipPrefillFields.includes(field.fieldname)) return
-  if (hasValue(deal.doc[field.fieldname])) return
-
-  const leadFieldname = getLeadFieldname(field)
-  if (!leadFieldname) return
-
-  const value = props.lead[leadFieldname]
-  if (value != null && value !== '') {
-    deal.doc[field.fieldname] = value
-  }
-}
-
-function getLeadFieldname(field) {
-  const mappedFieldname = leadDealFieldMap[field.fieldname]
-  if (mappedFieldname) return mappedFieldname
-  if (Object.hasOwn(props.lead, field.fieldname)) return field.fieldname
-
-  return getMatchingCustomLeadField(field)?.fieldname
-}
-
-function getMatchingCustomLeadField(field) {
-  if (!isCustomField(field)) return
-
-  const matches = leadFields.value.filter((leadField) =>
-    isMatchingCustomField(leadField, field),
-  )
-  return matches.length === 1 ? matches[0] : null
-}
-
-function isMatchingCustomField(leadField, dealField) {
-  return (
-    isCustomField(leadField) &&
-    leadField.label === dealField.label &&
-    leadField.fieldtype === dealField.fieldtype
-  )
-}
-
-function isCustomField(field) {
-  return Boolean(
-    field?.is_custom_field ||
-      field?.custom ||
-      field?.fieldname?.startsWith('custom_') ||
-      field?.name === `${field?.parent}-${field?.fieldname}`,
-  )
-}
-
-function hasValue(value) {
-  return value != null && value !== ''
-}
+const {
+  existingContactChecked,
+  existingOrganizationChecked,
+  existingContact,
+  existingOrganization,
+  error,
+  deal,
+  dealTabs,
+  convertToDeal,
+} = useConvertToDeal(props.lead, () => (show.value = false))
 
 function openQuickEntryModal() {
   showQuickEntryModal.value = true

@@ -63,21 +63,6 @@ describe('useScriptsReady', () => {
 })
 
 describe('record pages hold what scripts change until the scripts ran', () => {
-  it.each(['Deal.vue', 'Lead.vue', 'MobileDeal.vue', 'MobileLead.vue'])(
-    '%s draws its tabs only when areScriptsReady, waiting for page scripts',
-    (file) => {
-      const source = fs.readFileSync(path.join(SRC, 'pages', file), 'utf8')
-      const tabs = source.indexOf('<Tabs')
-      const holder = source.lastIndexOf('<div', tabs)
-      expect(source.slice(holder, tabs)).toMatch(
-        /v-if="doc\.name && areScriptsReady"/,
-      )
-      expect(source).toMatch(
-        /const areScriptsReady = useScriptsReady\(document, hasNoPageScripts\)/,
-      )
-    },
-  )
-
   it('RecordPage.vue draws its tabs only when areTabsReady', () => {
     const file = path.join(SRC, 'components/GenericRecord/RecordPage.vue')
     const source = fs.readFileSync(file, 'utf8')

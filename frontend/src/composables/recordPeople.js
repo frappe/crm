@@ -229,7 +229,7 @@ export function useUserSearch(pinned, { offerMe = false } = {}) {
 function matchesQuery(user, query) {
   const text = query.trim().toLowerCase()
   if (!text) return true
-  return [user.full_name, user.name].some((value) =>
+  return [user.full_name, user.email, user.name].some((value) =>
     value?.toLowerCase().includes(text),
   )
 }
@@ -240,7 +240,7 @@ function getUserOption(user, searchLabel) {
     value: user.name,
     label,
     avatarLabel: label,
-    description: user.name,
+    description: user.email || user.name,
     image: user.user_image,
   }
 }

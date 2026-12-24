@@ -91,6 +91,34 @@ describe('phone row values', () => {
     expect(getStatusTheme('Open')).toBe('blue')
     expect(getStatusTheme('Something else')).toBe('gray')
   })
+
+  it('reads an SLA status as its clock’s words', () => {
+    const meta = {
+      fields: [{ fieldname: 'sla_status' }, { fieldname: 'response_by' }],
+    }
+    const sla = { key: 'sla_status', type: 'Select' }
+    const met = {
+      sla_status: 'Fulfilled',
+      sla_creation: '2026-12-07 09:00:00',
+      response_by: '2026-12-07 11:00:00',
+      first_responded_on: '2026-12-07 09:25:00',
+      first_response_time: 1500,
+    }
+    expect(getPhoneLine(met, [sla], { meta })).toBe('Met in 25m')
+    // a status with no deadline keeps its word
+    expect(getPhoneLine({ sla_status: 'Failed' }, [sla], { meta })).toBe(
+      'Failed',
+    )
+  })
+
+  it('keeps a coloured Link status’s colour', () => {
+    const options = { statusColors: { Converted: 'green' } }
+    expect(getPhoneStatus(record, leadColumns[2], options)).toEqual({
+      label: 'Converted',
+      theme: 'gray',
+      color: 'green',
+    })
+  })
 })
 
 function fail() {
@@ -115,6 +143,11 @@ describe('list script columns on a phone row', () => {
 
   it('formats the title, the line and the status label', () => {
     expect(getPhoneTitle(record, parts, scriptColumns)).toBe('ACME')
+    // a list script's rowTitle wins; an empty one leaves the title field's
+    expect(
+      getPhoneTitle(record, parts, scriptColumns, (row) => `#${row.name}`),
+    ).toBe(`#${record.name}`)
+    expect(getPhoneTitle(record, parts, scriptColumns, () => '')).toBe('ACME')
     expect(getPhoneLine(record, columns, {}, scriptColumns)).toBe(
       'O-1: a@acme.in',
     )
@@ -126,6 +159,25 @@ describe('list script columns on a phone row', () => {
         scriptColumns,
       ),
     ).toEqual({ label: '● Open', theme: 'blue' })
+  })
+
+  it("puts the status column's icon in the badge", () => {
+    const icons = [{ fieldname: 'status', icon: { Open: 'crm-task-todo' } }]
+    expect(
+      getPhoneStatus(record, { key: 'status', type: 'Select' }, {}, icons),
+    ).toEqual({ label: 'Open', theme: 'blue', icon: 'crm-task-todo' })
+  })
+
+  it("colours the badge as the status column's badge does", () => {
+    const badges = [{ fieldname: 'status', badge: { 'No Answer': 'red' } }]
+    expect(
+      getPhoneStatus(
+        { status: 'No Answer' },
+        { key: 'status', type: 'Select' },
+        {},
+        badges,
+      ),
+    ).toEqual({ label: 'No Answer', theme: 'red' })
   })
 
   it('shows the plain value for a component column or a failing format', () => {

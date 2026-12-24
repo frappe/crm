@@ -20,14 +20,14 @@ def notes_and_tasks(doc):
 class TestRecordActivities(IntegrationTestCase):
 	"""crm.api.record.get_activities wraps Frappe's timeline and adds the controller's rows."""
 
-	def test_without_a_controller_method_returns_frappes_timeline_unchanged(self):
+	def test_without_a_controller_method_returns_frappes_timeline_with_no_lent_emails(self):
 		todo = create_todo()
 		todo.add_comment("Comment", "Spoke to them")
 		add_reference("FCRM Note", todo)
 
 		result = record.get_activities("ToDo", todo.name)
 
-		self.assertEqual(result, get_activity_timeline("ToDo", todo.name))
+		self.assertEqual(result, {**get_activity_timeline("ToDo", todo.name), "more_emails_from": []})
 		self.assertNotIn("note", [row["type"] for row in result["activities"]])
 
 	@patch.object(ToDo, "get_additional_activities", notes_and_tasks, create=True)
@@ -42,6 +42,8 @@ class TestRecordActivities(IntegrationTestCase):
 		self.assertEqual(by_key[f"note:{note.name}"]["data"]["title"], note.title)
 		self.assertEqual(by_key[f"task:{task.name}"]["type"], "task")
 		self.assertEqual(by_key[f"task:{task.name}"]["author"], by_key["creation"]["author"])
+		# the next step reads a task's due day by all_day
+		self.assertIn("all_day", by_key[f"task:{task.name}"]["data"])
 		self.assertEqual(rows, sorted(rows, key=lambda row: (row["timestamp"], row["key"])))
 
 	@patch.object(ToDo, "get_additional_activities", notes_and_tasks, create=True)

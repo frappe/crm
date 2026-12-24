@@ -5,6 +5,7 @@ import frappe
 from frappe.model.document import Document
 
 from crm.api.exchange_rate import get_exchange_rate
+from crm.utils.fetched_values import update_fetched_copies
 
 
 class CRMOrganization(Document):
@@ -30,6 +31,9 @@ class CRMOrganization(Document):
 
 	def validate(self):
 		self.update_exchange_rate()
+
+	def on_update(self):
+		update_fetched_copies(self, ["organization_logo"])
 
 	def after_insert(self):
 		# Auto-enrich a new Organization from its website (best-effort, background job).

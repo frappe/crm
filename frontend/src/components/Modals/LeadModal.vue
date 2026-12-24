@@ -1,5 +1,15 @@
 <template>
-  <Dialog v-model:open="show" :size="'3xl'" bare>
+  <FormSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="__('Create Lead')"
+    :loading="isLeadCreating"
+    @submit="createNewLead"
+  >
+    <FieldLayout v-if="tabs.data" :tabs="tabs.data" :data="lead.doc" />
+    <ErrorMessage v-if="error" :message="__(error)" />
+  </FormSheet>
+  <Dialog v-else v-model:open="show" :size="'3xl'" bare>
     <template #default>
       <div class="flex max-h-[calc(100dvh-6rem)] flex-col">
         <div class="flex min-h-0 flex-1 flex-col bg-surface-elevation-2 pt-5">
@@ -30,10 +40,15 @@
               </Dialog.Close>
             </div>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6">
+          <!-- the modal only has a max height, so the viewport's h-full would not
+               resolve: the root lays it out as a flex item instead -->
+          <ScrollArea
+            class="flex min-h-0 flex-1 flex-col"
+            viewportClass="min-h-0 flex-1 px-4 pb-6 sm:px-6"
+          >
             <FieldLayout v-if="tabs.data" :tabs="tabs.data" :data="lead.doc" />
             <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
-          </div>
+          </ScrollArea>
         </div>
         <div class="px-4 pb-7 pt-4 sm:px-6">
           <div class="flex flex-row-reverse gap-2">
@@ -60,7 +75,9 @@ import { isMobileView } from '@/composables/settings'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { useTelemetry } from '@framework/ui/telemetry'
 import { useCrmOnboarding } from '@/composables/onboarding'
-import { Dialog, createResource } from 'frappe-ui'
+import FormSheet from '@/components/FormSheet.vue'
+import { isPhone } from '@/composables/phone'
+import { Dialog, createResource, ScrollArea } from 'frappe-ui'
 import { useDocument } from '@/data/document'
 import { computed, onMounted, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'

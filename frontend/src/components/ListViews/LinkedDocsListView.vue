@@ -109,11 +109,11 @@ const viewLinkedDoc = (doc) => {
       break
     case 'CRM Call Log':
       page = 'call-logs'
-      id = `view?open=${doc.reference_docname}`
+      id = doc.reference_docname
       break
     case 'CRM Task':
       page = 'tasks'
-      id = `view?open=${doc.reference_docname}`
+      id = doc.reference_docname
       break
     case 'Contact':
       page = 'contacts'
@@ -130,7 +130,7 @@ const viewLinkedDoc = (doc) => {
       break
     case 'FCRM Note':
       page = 'notes'
-      id = `view?open=${doc.reference_docname}`
+      id = doc.reference_docname
       break
     default:
       break

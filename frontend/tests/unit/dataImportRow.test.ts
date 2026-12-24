@@ -4,6 +4,10 @@ vi.mock('@/composables/useTimelinePreferences', () => ({
   timestampCell: (date: string) => ({ label: date, timeAgo: 'just now' }),
 }))
 
+vi.mock('@/utils', () => ({
+  getUserCell: (user: string) => ({ name: user, label: `Name of ${user}` }),
+}))
+
 import { getDataImportRow } from '@/utils/dataImport'
 
 describe('getDataImportRow', () => {
@@ -49,5 +53,13 @@ describe('getDataImportRow', () => {
     expect(getDataImportRow('import_type', { import_type: 'Insert' })).toBe(
       'Insert',
     )
+  })
+
+  it('shows who made or changed the import by name, filtering on the ID', () => {
+    expect(getDataImportRow('owner', { owner: 'u1a2b3c4' })).toEqual({
+      name: 'u1a2b3c4',
+      label: 'Name of u1a2b3c4',
+    })
+    expect(getDataImportRow('modified_by', {})).toBeUndefined()
   })
 })

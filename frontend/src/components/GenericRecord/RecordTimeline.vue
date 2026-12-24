@@ -1,9 +1,30 @@
 <template>
   <div class="flex h-full min-h-0 flex-1 flex-col">
+    <!-- empty, it pads as Attachments does, outside the feed's own padding,
+         so the empty state stays put across tabs -->
+    <div v-if="isEmpty" class="flex flex-1 flex-col pb-5">
+      <EmptyState
+        inline
+        :name="__(label)"
+        :title="emptyState.title"
+        :description="emptyState.description"
+        :icon="icon"
+      >
+        <template v-if="action?.label && !action.items" #actions>
+          <Button
+            variant="outline"
+            :label="__(action.label)"
+            iconLeft="lucide-plus"
+            @click="emit('runAction', action)"
+          />
+        </template>
+      </EmptyState>
+    </div>
     <!-- on a phone the feed keeps the page's 16px margin (the rows' own px-6 dropped);
          wider, it keeps to the Details form's column, and 13px puts the 30px icon
          gutter's centre under the tab icons (20px + 8px) -->
     <TimelineContainer
+      v-else
       class="px-4 sm:px-0 [&_.activity>div]:px-0 sm:[&_.activity-timeline>div]:mx-auto sm:[&_.activity-timeline>div]:w-full sm:[&_.activity-timeline>div]:max-w-3xl sm:[&_.activity-timeline>div]:pl-[13px] sm:[&_.activity-timeline>div]:pr-5"
     >
       <ActivityTimeline
@@ -49,23 +70,6 @@
         <template v-for="type in plainTypes" :key="type" #[`icon-${type}`]>
           <DotIcon class="text-ink-gray-3" />
         </template>
-        <template #empty>
-          <EmptyState
-            inline
-            :name="__(label)"
-            :title="emptyState.title"
-            :description="emptyState.description"
-            :icon="icon"
-          >
-            <template v-if="emptyState.action" #actions>
-              <Button
-                :label="emptyState.action.label"
-                :iconLeft="icon"
-                @click="emit('action', emptyState.action.key)"
-              />
-            </template>
-          </EmptyState>
-        </template>
       </ActivityTimeline>
     </TimelineContainer>
   </div>
@@ -85,8 +89,9 @@ import {
 } from '@/components/GenericRecord/timeline/rows'
 import TimelineLine from '@/components/GenericRecord/timeline/TimelineLine.vue'
 import { reloadRecordActivities } from '@/data/recordActivities'
+import { movePinnedToEnd } from '@/utils/recordPage'
 import { Button } from 'frappe-ui'
-import { computed } from 'vue'
+import { computed, provide } from 'vue'
 
 const props = defineProps({
   /** The record whose feed this is. */
@@ -97,28 +102,41 @@ const props = defineProps({
   allActivities: { type: Array, default: null },
   loading: { type: Boolean, default: false },
   paginate: { type: Object, default: null },
-  // the tab this feed fills: its value picks the empty state's words and action
+  // the tab this feed fills: its value picks the empty state's words
   tab: { type: String, default: 'activity' },
   label: { type: String, default: 'Activity' },
   icon: { type: String, default: 'lucide-activity' },
+  /** The tab's action, which its empty state offers. */
+  action: { type: Object, default: null },
   /** Room kept clear at the feed's foot for the page's composer band. */
   bottomInset: { type: Number, default: 0 },
+  /** Pinned rows sit at the feed's newest end, where it opens (the Notes tab). */
+  pinnedLast: { type: Boolean, default: false },
   /** A doctype script's `timelineRows`: renderers by row type over CRM's. */
   timelineRows: { type: Object, default: null },
 })
 
-const emit = defineEmits(['action'])
+const emit = defineEmits(['runAction'])
 
-const feed = computed(() =>
-  getFromRecordRows(props.activities, props.allActivities || props.activities, {
-    doctype: props.doctype,
-    name: props.name,
-  }),
+// pinned rows move after the other record's rows are put in their block
+const feed = computed(() => {
+  const rows = getFromRecordRows(
+    props.activities,
+    props.allActivities || props.activities,
+    { doctype: props.doctype, name: props.name },
+  )
+  return props.pinnedLast ? movePinnedToEnd(rows) : rows
+})
+// the email row's reply and follow-ups act on this record
+provide(
+  'timelineRecord',
+  computed(() => ({ doctype: props.doctype, name: props.name })),
 )
 const rows = computed(() => getTimelineRows(props.timelineRows))
 const rowIcons = computed(() =>
   Object.fromEntries(Object.entries(rows.value).filter(([, r]) => r.icon)),
 )
+const isEmpty = computed(() => !props.loading && !feed.value.length)
 const plainTypes = computed(() => getPlainRowTypes(feed.value, rows.value))
 
 const emptyState = computed(
@@ -133,12 +151,22 @@ const emptyState = computed(
       emails: {
         title: __('No emails yet'),
         description: __('Emails sent to or from this record show up here.'),
-        action: { key: 'email', label: __('New email') },
       },
       comments: {
         title: __('No comments yet'),
-        description: __('Comment to discuss this record with your team.'),
-        action: { key: 'comment', label: __('Comment') },
+        description: __('Comments on this record show up here.'),
+      },
+      calls: {
+        title: __('No calls yet'),
+        description: __('Calls with this record show up here.'),
+      },
+      tasks: {
+        title: __('No tasks yet'),
+        description: __('Tasks for this record show up here.'),
+      },
+      notes: {
+        title: __('No notes yet'),
+        description: __('Notes on this record show up here.'),
       },
     })[props.tab] || {
       title: __('No {0} yet', [__(props.label)]),
