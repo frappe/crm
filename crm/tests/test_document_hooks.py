@@ -1,6 +1,7 @@
 import frappe
 from frappe.desk.form.assign_to import add as assign_add
 from frappe.desk.form.assign_to import remove as assign_remove
+from frappe.desk.form.utils import update_comment
 from frappe.tests import IntegrationTestCase
 
 from crm.api.activity import add_comment
@@ -11,6 +12,7 @@ from crm.permissions.test_org_hierarchy import make_user
 
 NOTE_OWNER = "crm.hooks.owner@example.com"
 OTHER_USER = "crm.hooks.other@example.com"
+THIRD_USER = "crm.hooks.third@example.com"
 
 
 def mention(user: str) -> str:
@@ -176,3 +178,55 @@ class TestLeadHooksUnchanged(IntegrationTestCase):
 			'<span>assigned a deal <span class="font-medium text-ink-gray-9">Hooks Deal Org</span> to you</span>',
 			notification.notification_text,
 		)
+
+
+class TestCommentMentionEdits(IntegrationTestCase):
+	"""Editing a comment notifies only the people it newly mentions."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		for user in (NOTE_OWNER, OTHER_USER, THIRD_USER):
+			make_user(user, roles=["Sales User"])
+
+	def setUp(self):
+		frappe.set_user(NOTE_OWNER)
+		self.lead = frappe.get_doc(
+			{
+				"doctype": "CRM Lead",
+				"first_name": "Mention",
+				"last_name": "Edits",
+				"lead_owner": NOTE_OWNER,
+			}
+		).insert()
+		self.comment = add_comment("CRM Lead", self.lead.name, mention(OTHER_USER))
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def test_new_comment_notifies_the_mentioned_user(self):
+		self.assertEqual(len(get_notifications(OTHER_USER, "Mention", self.lead.name)), 1)
+
+	def test_edit_keeping_the_mention_does_not_notify_again(self):
+		update_comment(self.comment["name"], mention(OTHER_USER).replace("Look", "Look again"))
+
+		self.assertEqual(len(get_notifications(OTHER_USER, "Mention", self.lead.name)), 1)
+
+	def test_edit_after_the_notification_is_deleted_does_not_notify_again(self):
+		frappe.db.delete("CRM Notification", {"to_user": OTHER_USER, "reference_name": self.lead.name})
+
+		update_comment(self.comment["name"], mention(OTHER_USER).replace("Look", "Look again"))
+
+		self.assertEqual(get_notifications(OTHER_USER, "Mention", self.lead.name), [])
+
+	def test_mention_removed_and_added_back_does_not_notify_again(self):
+		update_comment(self.comment["name"], "<p>Never mind</p>")
+		update_comment(self.comment["name"], mention(OTHER_USER).replace("Look", "Look again"))
+
+		self.assertEqual(len(get_notifications(OTHER_USER, "Mention", self.lead.name)), 1)
+
+	def test_edit_adding_a_mention_notifies_only_the_new_user(self):
+		update_comment(self.comment["name"], mention(OTHER_USER) + mention(THIRD_USER))
+
+		self.assertEqual(len(get_notifications(OTHER_USER, "Mention", self.lead.name)), 1)
+		self.assertEqual(len(get_notifications(THIRD_USER, "Mention", self.lead.name)), 1)
