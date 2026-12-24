@@ -124,10 +124,13 @@ describe('NoteRow pin', () => {
     menuItem(host).click()
     await nextTick()
     await nextTick()
-    expect(call).toHaveBeenCalledWith('crm.fcrm.doctype.fcrm_note.fcrm_note.set_pinned', {
-      name: 'n1',
-      pinned: true,
-    })
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.fcrm_note.fcrm_note.set_pinned',
+      {
+        name: 'n1',
+        pinned: true,
+      },
+    )
     expect(changed).toHaveBeenCalled()
   })
 
@@ -144,10 +147,13 @@ describe('NoteRow pin', () => {
     )
     expect(menuItem(host).textContent).toBe('Unpin')
     menuItem(host).click()
-    expect(call).toHaveBeenCalledWith('crm.fcrm.doctype.fcrm_note.fcrm_note.set_pinned', {
-      name: 'n1',
-      pinned: false,
-    })
+    expect(call).toHaveBeenCalledWith(
+      'crm.fcrm.doctype.fcrm_note.fcrm_note.set_pinned',
+      {
+        name: 'n1',
+        pinned: false,
+      },
+    )
   })
 
   it('shows the error and keeps the timeline when the pin fails', async () => {

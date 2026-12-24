@@ -146,10 +146,9 @@ describe('RecordEmailItem (CRM copy)', () => {
     const host = await render(RecordEmailItem, { email: withFile, ...record })
     host.querySelector('[data-email-forward]').click()
     await vi.waitFor(() => expect(openEmail).toHaveBeenCalled())
-    expect(call).toHaveBeenCalledWith(
-      'crm.api.email.copy_email_attachments',
-      { name: 'e1' },
-    )
+    expect(call).toHaveBeenCalledWith('crm.api.email.copy_email_attachments', {
+      name: 'e1',
+    })
     expect(openEmail.mock.calls[0][2].attachments).toEqual([copy])
   })
 
