@@ -19,7 +19,7 @@ describe('interpolateTemplate', () => {
   })
 
   it('leaves anything else as it is', () => {
-    const template = '{{ doc.owner.name }} {% if doc.first_name %}'
+    const template = '{{ doc.first_name + 1 }} {% if doc.first_name %}'
     expect(interpolateTemplate(template, doc)).toBe(template)
   })
 })
