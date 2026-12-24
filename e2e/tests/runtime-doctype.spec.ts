@@ -62,7 +62,7 @@ test.describe.serial('Doctype added at runtime', () => {
 		for (const status of STATUSES) await expect(list.row(`${status} gadget`)).toBeVisible()
 
 		await list.create({ title: 'Quick gadget', city: 'Pune' })
-		const name = decodeURIComponent(page.url().split('/').pop()!)
+		const name = decodeURIComponent(new URL(page.url()).pathname.split('/').pop()!)
 		const doc = await getDoc<{ title: string; city: string; status: string }>(
 			request,
 			doctype.name,
@@ -79,8 +79,8 @@ test.describe.serial('Doctype added at runtime', () => {
 		await expect(list.header.getByRole('button', { name: 'Group By' })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Group by: Status' })).toBeVisible()
 		for (const status of STATUSES) {
-			// the label's parts are separate spans: "Status:", the value, the count
-			const label = new RegExp(`Status:\\s*${status}\\s*\\d`)
+			// the title's parts are separate spans: the value, the count
+			const label = new RegExp(`^\\s*${status}\\s*\\d`)
 			const group = page.getByRole('rowgroup').filter({ hasText: label })
 			await expect(group.getByRole('row')).toHaveCount(1)
 			await expect(group.getByRole('row')).toContainText(`${status} gadget`)
