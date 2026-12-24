@@ -815,6 +815,27 @@ class TestCRMServiceLevelAgreement(IntegrationTestCase):
 		self.assertIsNotNone(doc.response_by)
 		self.assertIsNotNone(doc.sla_status)
 
+	def test_get_sla_prefers_matching_sla_over_default(self):
+		"""The default SLA is only the fallback; a matching conditional SLA wins"""
+		from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
+
+		# Named so the default SLA comes back from the database first
+		create_test_sla(sla_name="A Default SLA", apply_on="CRM Lead", default=True)
+		create_test_sla(
+			sla_name="Z Website SLA",
+			apply_on="CRM Lead",
+			condition="doc.first_name == 'Website Visitor'",
+		)
+
+		lead = frappe.new_doc("CRM Lead")
+		lead.communication_status = "Medium"
+
+		lead.first_name = "Website Visitor"
+		self.assertEqual(get_sla(lead).name, "Z Website SLA")
+
+		lead.first_name = "Someone Else"
+		self.assertEqual(get_sla(lead).name, "A Default SLA")
+
 
 def create_test_sla(**kwargs):
 	"""Helper function to create a CRM Service Level Agreement for testing"""
