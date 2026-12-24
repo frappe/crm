@@ -71,8 +71,10 @@ def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[
 	doctype: the record's DocType.
 	name: the record's name.
 	"""
-	if not name:
-		frappe.throw(_("Select a record"), frappe.PermissionError)
+	from crm.api.generic_pages import doctype_opens_in_crm
+
+	if not name or not doctype_opens_in_crm(doctype):
+		frappe.throw(_("Select a record that opens in CRM"), frappe.PermissionError)
 	# the opt-outs of a record outside the pipeline are for those who may email from it
 	ptype = "read" if doctype in ("CRM Lead", "CRM Deal") else "email"
 	frappe.has_permission(doctype, ptype, name, throw=True)
