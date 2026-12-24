@@ -102,11 +102,9 @@
         @open="(task) => activities.modalRef.showTask(task)"
         @change="reloadActivities"
       />
-      <SLASection
-        v-if="doc.sla_status"
-        v-model="doc"
-        @updateField="updateField"
-      />
+      <div v-if="doc.sla_status" class="border-b px-6 py-3">
+        <SLASection v-model="doc" @updateField="updateField" />
+      </div>
       <div
         v-if="sections.data"
         class="flex flex-1 flex-col justify-between overflow-hidden"

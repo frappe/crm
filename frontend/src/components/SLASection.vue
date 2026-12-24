@@ -1,42 +1,48 @@
 <template>
-  <div class="flex flex-col gap-2 border-b px-4 pb-4 pt-3 sm:px-6 sm:pb-3.5">
-    <div
-      class="flex min-h-9 items-center justify-between gap-3 max-sm:min-h-11"
-    >
-      <Tooltip :text="statusTooltip" :disabled="isPhone">
-        <div class="flex -ml-2">
-          <DropdownSheet :options="statusOptions" :title="__('Status')">
-            <template #default="{ open }">
-              <Button
-                variant="ghost"
-                class="data-[state=open]:bg-surface-gray-3"
-                :label="data.communication_status"
-                :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-              >
-                <template v-if="sla.source" #prefix>
-                  <SLASourceMark :source="sla.source" />
-                </template>
-              </Button>
-            </template>
-          </DropdownSheet>
-        </div>
-      </Tooltip>
-      <Tooltip v-if="sla.clock" :text="sla.dueText">
+  <!-- the SLA as two people-panel rows: its clock, then its status menu -->
+  <div class="flex flex-col gap-2">
+    <PeopleRow v-if="sla.clock" :label="sla.label">
+      <template #icon>
+        <SLAIcon :state="sla.clock.state" :fraction="sla.clock.fraction" />
+      </template>
+      <Tooltip :text="clockTooltip">
         <span
-          class="cursor-default whitespace-nowrap text-base font-medium"
+          class="cursor-default justify-self-start whitespace-nowrap px-1.5 py-1 text-base font-medium"
           :class="sla.tone.text"
         >
           {{ sla.timeText }}
         </span>
       </Tooltip>
-    </div>
-    <SLATimeBar v-if="sla.clock" :sla="sla" />
+    </PeopleRow>
+    <PeopleRow :label="__('Status')" icon="lucide-message-square">
+      <Tooltip :text="statusTooltip" :disabled="isPhone">
+        <div class="flex min-w-0 justify-self-start">
+          <DropdownSheet :options="statusOptions" :title="__('Status')">
+            <template #default="{ open }">
+              <button
+                type="button"
+                class="flex w-fit min-w-0 items-center gap-1.5 rounded-4 px-1.5 py-1 text-base text-ink-gray-8 transition hover:bg-surface-gray-2 focus-visible:focus-ring"
+              >
+                <SLASourceMark v-if="sla.source" :source="sla.source" />
+                <span class="truncate">{{ data.communication_status }}</span>
+                <span
+                  class="size-4 shrink-0 text-ink-gray-5"
+                  :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+                  aria-hidden="true"
+                />
+              </button>
+            </template>
+          </DropdownSheet>
+        </div>
+      </Tooltip>
+    </PeopleRow>
   </div>
 </template>
 <script setup>
 import DropdownSheet from '@/components/DropdownSheet.vue'
+import PeopleRow from '@/components/GenericRecord/people/PeopleRow.vue'
+import SLAIcon from '@/components/SLAIcon.vue'
 import SLASourceMark from '@/components/SLASourceMark.vue'
-import SLATimeBar from '@/components/SLATimeBar.vue'
 import { isPhone } from '@/composables/phone'
 import { useSlaStatus } from '@/composables/slaStatus'
 import { Tooltip } from 'frappe-ui'
@@ -48,6 +54,9 @@ const emit = defineEmits(['updateField'])
 const sla = useSlaStatus(data, (status) =>
   emit('updateField', 'communication_status', status),
 )
+
+/** What the bar's captions said: what started the clock, then its deadline or reply. */
+const clockTooltip = computed(() => `${sla.startText} · ${sla.endText}`)
 
 const statusTooltip = computed(() =>
   sla.setLine ? `${sla.setLine.title}: ${sla.setLine.detail}` : '',
@@ -77,7 +86,7 @@ const statusOptions = computed(() => {
     setLine &&
       textRow(setLine.title, () =>
         h('div', { class: 'flex items-start gap-2 px-2 py-1.5 text-p-base' }, [
-          h(SLASourceMark, { source: sla.source, class: 'mt-0.5' }),
+          h(SLASourceMark, { source: sla.source, class: 'mt-[3px]' }),
           h('div', { class: 'flex min-w-0 flex-col' }, [
             h('span', { class: 'text-ink-gray-8' }, setLine.title),
             h('span', { class: 'text-ink-gray-5' }, setLine.detail),
@@ -85,13 +94,6 @@ const statusOptions = computed(() => {
         ]),
       ),
     { group: 'status', hideLabel: true, options: statuses },
-    textRow(sla.footerText, () =>
-      h(
-        'p',
-        { class: 'w-72 px-2 py-1.5 text-p-base text-ink-gray-5' },
-        sla.footerText,
-      ),
-    ),
   ].filter(Boolean)
 })
 </script>

@@ -4,7 +4,43 @@ const MINUTE = 60 * 1000
 const START_TOLERANCE = 5 * MINUTE
 const DUE_STATUSES = ['First Response Due', 'Rolling Response Due']
 
+// what a list fetches to draw the SLA cell: the fields getSlaClock reads
+const SLA_FIELDS = [
+  'sla_status',
+  'response_by',
+  'sla_creation',
+  'first_responded_on',
+  'first_response_time',
+  'last_responded_on',
+  'last_response_time',
+  'last_inbound_at',
+  'awaiting_reply_since',
+]
+// a response time and the time it was given
+export const SLA_RESPONSE_TIMES = {
+  first_response_time: 'first_responded_on',
+  last_response_time: 'last_responded_on',
+}
+export const SLA_TIMESTAMP_KEYS = [
+  'response_by',
+  'first_responded_on',
+  'last_responded_on',
+]
+
 const parseServerDate = (value) => new Date(String(value).replace(' ', 'T'))
+
+/** Whether a doctype has an SLA clock: an `sla_status` and a `response_by` field. */
+export function hasSla(meta) {
+  const names = new Set((meta?.fields || []).map((field) => field.fieldname))
+  return names.has('sla_status') && names.has('response_by')
+}
+
+/** The SLA fields a doctype has, for a list to fetch; none without an SLA clock. */
+export function getSlaFields(meta) {
+  if (!hasSla(meta)) return []
+  const names = new Set(meta.fields.map((field) => field.fieldname))
+  return SLA_FIELDS.filter((fieldname) => names.has(fieldname))
+}
 
 /**
  * The SLA clock of a lead or deal: when it started, its deadline, and where it stands at `now`.
@@ -78,6 +114,14 @@ export function getClockStart(doc, clock, parse = parseServerDate) {
     Math.abs(parse(setOn) - clock.startAt) <= START_TOLERANCE
   if (isStartMessage) return source
   return clock.isRolling ? 'Message' : 'Created'
+}
+
+/** Where a clock stands in words: "1h 50m left", "Met in 25m" or "20m late". */
+export function getSlaTimeText({ state, minutes }) {
+  const duration = formatShortDuration(minutes)
+  if (state === 'waiting') return __('{0} left', [duration])
+  if (state === 'met') return __('Met in {0}', [duration])
+  return __('{0} late', [duration])
 }
 
 /** "20m", "1h 50m", "1d 2h": the two largest units. */
