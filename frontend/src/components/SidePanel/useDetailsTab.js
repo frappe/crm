@@ -10,14 +10,17 @@ import { useRoute, useRouter } from 'vue-router'
 export function useDetailsTab(doctype, tab) {
   const route = useRoute()
   const router = useRouter()
-  // the same cached resource the Details tab reads its layout from
-  const layout = createResource({
-    url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
-    cache: ['DataFields', doctype],
-    params: { doctype, type: 'Data Fields' },
-    auto: Boolean(tab),
-  })
-  const fieldnames = computed(() => new Set(layoutFieldnames(layout.data)))
+  // the same cached resource the Details tab reads its layout from; made only with
+  // a tab, as one that never loads would leave the Details tab empty
+  const layout = tab
+    ? createResource({
+        url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
+        cache: ['DataFields', doctype],
+        params: { doctype, type: 'Data Fields' },
+        auto: true,
+      })
+    : null
+  const fieldnames = computed(() => new Set(layoutFieldnames(layout?.data)))
 
   return {
     opens: (fieldname) => Boolean(tab) && fieldnames.value.has(fieldname),

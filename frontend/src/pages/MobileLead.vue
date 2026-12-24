@@ -87,6 +87,7 @@
               :sections="sections.data"
               doctype="CRM Lead"
               :docname="leadId"
+              detailsTab="data"
               @reload="sections.reload"
               @beforeFieldChange="beforeStatusChange"
               @afterFieldChange="reloadAssignees"
