@@ -275,6 +275,7 @@ doc_events = {
 		"on_trash": ["crm.api.booking.sync_booking_from_event"],
 	},
 	"Contact": {
+		"before_validate": ["crm.extends.contact.add_rows_for_primary_fields"],
 		"validate": ["crm.api.contact.deal_sync.validate"],
 		"after_rename": ["crm.record_search.on_rename"],
 	},
