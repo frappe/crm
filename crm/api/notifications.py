@@ -92,12 +92,12 @@ def get_readable_records(notifications) -> set[tuple[str, str]]:
 	"""The (doctype, name) records the notifications point at that the user can read."""
 	names = defaultdict(set)
 	for n in notifications:
-		if n.reference_doctype in ("CRM Lead", "CRM Deal") and n.reference_name:
+		if n.reference_doctype and n.reference_name:
 			names[n.reference_doctype].add(n.reference_name)
 
 	readable = set()
 	for doctype, doctype_names in names.items():
-		if not frappe.has_permission(doctype, "read"):
+		if not frappe.db.exists("DocType", doctype, cache=True) or not frappe.has_permission(doctype, "read"):
 			continue
 		readable.update(
 			(doctype, name)
