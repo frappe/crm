@@ -63,7 +63,10 @@ export function useAppMenu(getItems) {
       label: __(item.label),
       onClick: () => {
         const route = safeRoute(item.route)
-        if (route) window.open(route, item.open_in_new_window ? '_blank' : '')
+        if (!route) return
+        // an empty window.open target still opens a new tab, so navigate in place
+        if (item.open_in_new_window) window.open(route, '_blank')
+        else window.location.assign(route)
       },
     }
   }
