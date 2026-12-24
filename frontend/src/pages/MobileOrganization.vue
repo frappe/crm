@@ -116,17 +116,31 @@
         </div>
         <DealsListView
           v-if="tab.label === 'Deals' && rows.length"
+          v-model="pageLength"
           class="mt-4"
           :rows="rows"
           :columns="columns"
-          :options="{ selectable: false, showTooltip: false }"
+          :options="{
+            selectable: false,
+            showTooltip: false,
+            rowCount: rows.length,
+            totalCount: dealsCount.data,
+          }"
+          @loadMore="deals.next()"
         />
         <ContactsListView
           v-if="tab.label === 'Contacts' && rows.length"
+          v-model="pageLength"
           class="mt-4"
           :rows="rows"
           :columns="columns"
-          :options="{ selectable: false, showTooltip: false }"
+          :options="{
+            selectable: false,
+            showTooltip: false,
+            rowCount: rows.length,
+            totalCount: contactsCount.data,
+          }"
+          @loadMore="contacts.next()"
         />
         <div
           v-if="!rows.length && tab.name !== 'Details'"
@@ -178,7 +192,7 @@ import {
 } from 'frappe-ui'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { useTelemetry } from '@framework/ui/telemetry'
-import { h, computed, ref, onMounted } from 'vue'
+import { h, computed, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -337,21 +351,22 @@ const tabs = [
     value: 'deals',
     label: __('Deals'),
     iconLeft: h(DealsIcon, { class: 'h-4 w-4' }),
-    count: computed(() => deals.data?.length),
+    count: computed(() => dealsCount.data),
   },
   {
     name: 'Contacts',
     value: 'contacts',
     label: __('Contacts'),
     iconLeft: h(ContactsIcon, { class: 'h-4 w-4' }),
-    count: computed(() => contacts.data?.length),
+    count: computed(() => contactsCount.data),
   },
 ]
 
+// deals and contacts are not cached: a cached list keeps the page length of the
+// previous visit, while the footer starts again from 20
 const deals = createListResource({
   type: 'list',
   doctype: 'CRM Deal',
-  cache: ['deals', props.organizationId],
   fields: [
     'name',
     'organization',
@@ -374,7 +389,6 @@ const deals = createListResource({
 const contacts = createListResource({
   type: 'list',
   doctype: 'Contact',
-  cache: ['contacts', props.organizationId],
   fields: [
     'name',
     'full_name',
@@ -390,6 +404,33 @@ const contacts = createListResource({
   orderBy: 'modified desc',
   pageLength: 20,
   auto: true,
+})
+
+const dealsCount = createResource({
+  url: 'frappe.client.get_count',
+  params: {
+    doctype: 'CRM Deal',
+    filters: { organization: props.organizationId },
+  },
+  auto: true,
+})
+
+const contactsCount = createResource({
+  url: 'frappe.client.get_count',
+  params: {
+    doctype: 'Contact',
+    filters: { company_name: props.organizationId },
+  },
+  auto: true,
+})
+
+// the footer's page length switch refetches both lists from the first page
+const pageLength = ref(20)
+watch(pageLength, (count) => {
+  for (const list of [deals, contacts]) {
+    list.update({ start: 0, pageLength: count })
+    list.reload()
+  }
 })
 
 const rows = computed(() => {
