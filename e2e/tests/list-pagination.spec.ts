@@ -3,28 +3,28 @@ import { LeadsPage } from '../pages'
 import { cleanupE2ERecords, seedLead } from '../helpers'
 
 const DEFAULT_PAGE_LENGTH = 20
-const GET_DATA = 'crm.api.doc.get_data'
+const GET_LIST = 'crm.api.list_view.get_list_view'
 
-interface GetDataPayload {
+interface ListPayload {
 	page_length: number | null
 }
 
-interface GetDataResponse {
-	message: { row_count: number; total_count: number; page_length: number }
+interface ListResponse {
+	message: { records: unknown[]; total: number }
 }
 
 /** The next list fetch, as the JSON body the client sent and the message the server returned. */
 async function nextListFetch(page: Page, trigger: () => Promise<void>) {
 	const requestPromise = page.waitForRequest(
-		(req: Request) => req.url().includes(GET_DATA) && req.method() === 'POST',
+		(req: Request) => req.url().includes(GET_LIST) && req.method() === 'POST',
 	)
 	await trigger()
 	const request = await requestPromise
 	const response = await request.response()
 	return {
-		payload: request.postDataJSON() as GetDataPayload,
+		payload: request.postDataJSON() as ListPayload,
 		status: response?.status(),
-		message: ((await response?.json()) as GetDataResponse | undefined)?.message,
+		message: ((await response?.json()) as ListResponse | undefined)?.message,
 	}
 }
 
@@ -59,7 +59,7 @@ test.describe('List view pagination', () => {
 		const initial = await nextListFetch(page, () => leads.goto())
 		expect(initial.payload.page_length).toBe(DEFAULT_PAGE_LENGTH)
 		expect(initial.status).toBe(200)
-		expect(initial.message?.row_count).toBe(DEFAULT_PAGE_LENGTH)
+		expect(initial.message?.records.length).toBe(DEFAULT_PAGE_LENGTH)
 
 		await dismissHelpPanel(page)
 
@@ -71,9 +71,9 @@ test.describe('List view pagination', () => {
 		const next = await nextListFetch(page, () => loadMore.click())
 		expect(next.payload.page_length).toBe(DEFAULT_PAGE_LENGTH * 2)
 		expect(next.status).toBe(200)
-		expect(next.message?.row_count).toBeGreaterThan(DEFAULT_PAGE_LENGTH)
-		expect(next.message?.row_count).toBe(
-			Math.min(DEFAULT_PAGE_LENGTH * 2, next.message?.total_count ?? 0),
+		expect(next.message?.records.length).toBeGreaterThan(DEFAULT_PAGE_LENGTH)
+		expect(next.message?.records.length).toBe(
+			Math.min(DEFAULT_PAGE_LENGTH * 2, next.message?.total ?? 0),
 		)
 	})
 })
