@@ -56,14 +56,14 @@
 							"layouts": { "details": "Data Fields" }
 						},
 						"lead": {
-							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp"],
+							"builtin": ["details", "activity", "emails", "comments", "data", "calls", "tasks", "notes", "attachments", "whatsapp"],
 							"builtinWhen": { "details": "phone only", "whatsapp": "WhatsApp enabled" },
 							"patchable": ["hidden", "label"],
 							"layouts": { "data": "Data Fields", "details": "Side Panel" },
 							"skipProperties": ["linkedList"]
 						},
 						"deal": {
-							"builtin": ["details", "activity", "emails", "comments", "data", "events", "calls", "tasks", "notes", "attachments", "whatsapp", "quotations"],
+							"builtin": ["details", "activity", "emails", "comments", "data", "calls", "tasks", "notes", "attachments", "whatsapp", "quotations"],
 							"builtinWhen": {
 								"details": "phone only",
 								"whatsapp": "WhatsApp enabled",

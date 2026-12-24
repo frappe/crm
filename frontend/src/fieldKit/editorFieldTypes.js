@@ -7,7 +7,8 @@ const BREAKS = ['Section Break', 'Column Break', 'Tab Break']
 const LEFT_OUT = {
   details: [],
   sidePanel: ['Table', 'Table MultiSelect', 'Image'],
-  gridColumns: ['Table', 'Table MultiSelect', 'Image'],
+  // a gallery holds no value of the row's own
+  gridColumns: ['Table', 'Table MultiSelect', 'Image', 'Attachment Gallery'],
 }
 
 /**
