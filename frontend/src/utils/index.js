@@ -624,6 +624,14 @@ export function copy(obj) {
   return JSON.parse(JSON.stringify(obj))
 }
 
+// The date range picker gives [start, end], older saved rows "start,end".
+// Returns null unless both ends are set.
+const getRangeBounds = (value) => {
+  const bounds = Array.isArray(value) ? value : String(value ?? '').split(',')
+  const [start, end] = bounds.map((v) => String(v ?? '').trim())
+  return start && end ? [start, end] : null
+}
+
 export const convertToConditions = ({ conditions, fieldPrefix }) => {
   if (!conditions || conditions.length === 0) {
     return ''
@@ -698,13 +706,12 @@ export const convertToConditions = ({ conditions, fieldPrefix }) => {
         return `(${fieldAccess} and "${value}" not in ${fieldAccess})`
       }
 
-      if (
-        op === 'between' &&
-        typeof value === 'string' &&
-        value.includes(',')
-      ) {
-        const [start, end] = value.split(',').map((v) => v.trim())
-        return `(${fieldAccess} >= "${start}" and ${fieldAccess} <= "${end}")`
+      const range = op === 'between' && getRangeBounds(value)
+      if (range) {
+        const [start, end] = range
+        // The server holds a date as text when it was just set and as a date
+        // object when loaded, so compare its YYYY-MM-DD text
+        return `(${fieldAccess} and "${start}" <= ("%s" % ${fieldAccess})[:10] <= "${end}")`
       }
 
       let valueStr
@@ -751,6 +758,9 @@ export function validateConditions(conditions) {
     typeof conditions[0] === 'string' &&
     typeof conditions[1] === 'string'
   ) {
+    if (conditions[1].toLowerCase() === 'between') {
+      return conditions[0] !== '' && getRangeBounds(conditions[2]) !== null
+    }
     return conditions[0] !== '' && conditions[1] !== '' && conditions[2] !== ''
   }
 

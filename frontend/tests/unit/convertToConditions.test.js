@@ -54,14 +54,33 @@ describe('convertToConditions', () => {
     )
   })
 
-  it('splits a between range into both bounds', () => {
+  // The server compares text: a date reads '2026-01-31', a datetime
+  // '2026-01-31 18:30:00', and [:10] keeps the last day inside the range
+  const january =
+    '(doc.expected_closure_date and "2026-01-01" <= ("%s" % doc.expected_closure_date)[:10] <= "2026-01-31")'
+
+  it('turns the [start, end] of the date range picker into both bounds', () => {
     expect(
       toPython([
-        ['expected_closure_date', 'between', '2026-01-01, 2026-03-31'],
+        ['expected_closure_date', 'between', ['2026-01-01', '2026-01-31']],
       ]),
-    ).toBe(
-      '(doc.expected_closure_date >= "2026-01-01" and doc.expected_closure_date <= "2026-03-31")',
-    )
+    ).toBe(january)
+  })
+
+  it('reads a between range saved as text the same way', () => {
+    expect(
+      toPython([
+        ['expected_closure_date', 'between', '2026-01-01, 2026-01-31'],
+      ]),
+    ).toBe(january)
+  })
+
+  it('keeps a between range that was saved and loaded back', () => {
+    const saved = JSON.stringify([
+      ['expected_closure_date', 'between', ['2026-01-01', '2026-01-31']],
+    ])
+    expect(validateConditions(JSON.parse(saved))).toBe(true)
+    expect(toPython(JSON.parse(saved))).toBe(january)
   })
 
   it('treats an empty value as an unset field', () => {
@@ -103,6 +122,28 @@ describe('validateConditions', () => {
   it('rejects a row with a missing part', () => {
     expect(validateConditions(['status', '=', ''])).toBe(false)
     expect(validateConditions([['status', '', 'New']])).toBe(false)
+  })
+
+  describe('a between row', () => {
+    const between = (value) =>
+      validateConditions([['expected_closure_date', 'between', value]])
+
+    it('is accepted with both dates', () => {
+      expect(between(['2026-01-01', '2026-01-31'])).toBe(true)
+      expect(between('2026-01-01,2026-01-31')).toBe(true)
+    })
+
+    it('is rejected when the picker was cleared', () => {
+      expect(between([])).toBe(false)
+      expect(between('')).toBe(false)
+    })
+
+    it('is rejected with only one date', () => {
+      expect(between(['2026-01-01', ''])).toBe(false)
+      expect(between(['2026-01-01', undefined])).toBe(false)
+      expect(between([null, '2026-01-31'])).toBe(false)
+      expect(between('2026-01-01')).toBe(false)
+    })
   })
 
   it('rejects an operator at either end or two in a row', () => {
