@@ -7,10 +7,7 @@
   >
     <div class="flex flex-col gap-4 px-4 pb-8">
       <div v-if="headerItems.length" class="flex justify-end gap-2">
-        <CustomActions
-          :actions="headerItems"
-          :close="() => (show = false)"
-        />
+        <CustomActions :actions="headerItems" :close="() => (show = false)" />
       </div>
       <FieldLayout
         v-if="layout.data"
