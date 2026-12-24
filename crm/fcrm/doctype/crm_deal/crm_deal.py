@@ -145,6 +145,9 @@ class CRMDeal(Document):
 			self.copy_enrichment_from_organization()
 
 	def after_insert(self):
+		from crm.api.settings.web_forms import link_after_submission
+
+		link_after_submission(self)
 		if self.deal_owner:
 			if self.deal_owner != frappe.session.user:
 				self.share_with_agent(self.deal_owner)

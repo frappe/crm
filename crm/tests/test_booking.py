@@ -9,6 +9,7 @@ from crm.api.booking import (
 	SlotUnavailableError,
 	book,
 	cancel_booking,
+	cancel_by_host,
 	custom_link,
 	get_slots,
 	reschedule_booking,
@@ -523,6 +524,50 @@ class TestBooking(IntegrationTestCase):
 		self.assertTrue(any("&lt;form action=https://evil.example&gt;" in h for h in html))
 		# the plain-text copy shows the answer as typed, which is harmless there
 		self.assertFalse(any("<form action" in h for h in html))
+
+	def booking_emails(self, token):
+		"""HTML of each queued email for the booking, by recipient."""
+		import email
+
+		name = frappe.db.get_value("CRM Booking", {"token": token})
+		out = {}
+		for queue in frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": "CRM Booking", "reference_name": name},
+			fields=["name", "message"],
+		):
+			html = "".join(
+				part.get_payload(decode=True).decode()
+				for part in email.message_from_string(queue.message).walk()
+				if part.get_content_type() == "text/html"
+			)
+			for recipient in frappe.get_all(
+				"Email Queue Recipient", filters={"parent": queue.name}, pluck="recipient"
+			):
+				out.setdefault(recipient, []).append(html)
+		return out
+
+	def test_the_guest_cancel_reason_goes_only_to_the_host(self):
+		result = self.book_as_guest(self.at(9), email="someone-else@example.com")
+		frappe.set_user("Guest")
+		cancel_booking(result["token"], "Note-7Q2 see https://example.invalid/x")
+		frappe.set_user("Administrator")
+
+		booking = frappe.get_doc("CRM Booking", {"token": result["token"]})
+		self.assertEqual(booking.cancel_reason, "Note-7Q2 see https://example.invalid/x")
+		emails = self.booking_emails(result["token"])
+		self.assertTrue(any("Your meeting was cancelled" in h for h in emails["someone-else@example.com"]))
+		self.assertFalse(any("Note-7Q2" in h for h in emails["someone-else@example.com"]))
+		self.assertTrue(any("Note-7Q2" in h for h in emails[HOSTS[0]]))
+
+	def test_the_guest_hears_the_host_cancel_reason(self):
+		result = self.book_as_guest(self.at(9))
+		booking = frappe.get_doc("CRM Booking", {"token": result["token"]})
+		cancel_by_host(booking, self.page)
+
+		host_name = frappe.db.get_value("User", HOSTS[0], "full_name")
+		emails = self.booking_emails(result["token"])
+		self.assertTrue(any(f"Cancelled by {host_name}" in h for h in emails["visitor@example.com"]))
 
 	def test_one_email_cannot_fill_the_calendar(self):
 		self.book_as_guest(self.at(9))

@@ -1057,7 +1057,8 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 			"link": link,
 			"manage_url": manage_url if action != "cancelled" else "",
 			"message": page.confirmation_message if action == "confirmed" else "",
-			"reason": booking.cancel_reason if action == "cancelled" else "",
+			# The guest's own reason is for the host; the guest sees only the host's reason.
+			"reason": booking.cancel_reason if action == "cancelled" and not to_host else "",
 		},
 		attachments=attachments,
 		reference_doctype="CRM Booking",
