@@ -61,16 +61,25 @@ HOST_LOCK_SECONDS = 30
 # Public page: free slots of a live page, rate limited
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
 @rate_limit(limit=300, seconds=60 * 60)
-def get_slots(route: str, start: str, end: str, token: str | None = None) -> list[str]:
+def get_slots(
+	route: str, start: str, end: str, token: str | None = None, invite: str | None = None
+) -> list[str]:
 	"""Open slot start times between `start` and `end`, as UTC ISO strings.
 
-	With a booking `token` the slots are the booking host's, for rescheduling."""
-	page = get_page(route)
+	With a booking `token` the slots are the booking host's, for rescheduling. With an
+	`invite` they are the host's who sent the link."""
+	if invite:
+		from crm.api.booking_invites.booking import invited_page_and_host
+
+		page, host = invited_page_and_host(invite, route)
+		hosts, booking = [host], None
+	else:
+		page = get_page(route)
+		booking = get_booking_by_token(token) if token else None
+		hosts = [booking.host] if booking else page_hosts(page)
 	start_utc, end_utc = parse_utc(start), parse_utc(end)
 	if end_utc <= start_utc or end_utc - start_utc > MAX_RANGE:
 		frappe.throw(_("Pick a range of up to six weeks"))
-	booking = get_booking_by_token(token) if token else None
-	hosts = [booking.host] if booking else page_hosts(page)
 	return [to_iso(s) for s in available_slots(page, start_utc, end_utc, hosts, booking)]
 
 
@@ -82,16 +91,20 @@ def book(
 	start: str,
 	values: dict | str | None = None,
 	timezone: str | None = None,
+	invite: str | None = None,
 ) -> dict:
-	"""Book `start` with the answers to the page's form, which include name and email."""
+	"""Book `start` with the answers to the page's form, which include name and email.
+
+	With an `invite` the booking goes onto the invite's lead or deal, with its host."""
+	if invite:
+		from crm.api.booking_invites.booking import book_invite
+
+		return book_invite(route, invite, start, frappe.parse_json(values) or {}, timezone)
 	page = get_page(route, enabled_only=True)
 	doc_values, answers = clean_form_values(page, frappe.parse_json(values) or {})
 	email = guest_email(doc_values.get("email"))
 	doc_values["email"] = email
-	full_name = (
-		" ".join(str(doc_values.get(f) or "") for f in ("first_name", "last_name")).strip()
-		or email.split("@")[0]
-	)[:140]
+	full_name = guest_full_name(doc_values, email)
 	phone = doc_values.get("mobile_no") or doc_values.get("phone")
 
 	start_utc = parse_utc(start)
@@ -114,8 +127,12 @@ def book(
 	return public_booking(booking, page, frappe.get_doc("Event", booking.event))
 
 
-def make_booking(page, host, start_utc, guest, reference, answers=None, timezone=None, values=None):
-	"""The booking and its meeting, with the emails and the host's notification."""
+def make_booking(
+	page, host, start_utc, guest, reference, answers=None, timezone=None, values=None, attendees=None
+):
+	"""The booking and its meeting, with the emails and the host's notification.
+
+	`attendees` are more participant rows for the meeting, after the guest."""
 	booking = frappe.get_doc(
 		{
 			"doctype": "CRM Booking",
@@ -134,7 +151,7 @@ def make_booking(page, host, start_utc, guest, reference, answers=None, timezone
 		}
 	).insert(ignore_permissions=True)
 
-	event = create_event(page, booking, values)
+	event = create_event(page, booking, values, attendees)
 	booking.db_set("event", event.name, update_modified=False)
 	send_booking_emails(page, booking, event, "confirmed")
 	notify_host(page, booking, "confirmed")
@@ -296,6 +313,11 @@ def ensure_upcoming(booking):
 		frappe.throw(_("This meeting has already started"))
 
 
+def guest_full_name(values: dict, email: str) -> str:
+	name = " ".join(str(values.get(f) or "") for f in ("first_name", "last_name")).strip()
+	return (name or email.split("@")[0])[:140]
+
+
 def guest_email(value) -> str:
 	"""One bare address, lowercased, so the per-email limits and lead matching see one guest."""
 	email = validate_email_address(str(value or "").strip())
@@ -343,14 +365,15 @@ def booking_form(page):
 	return form if form.doc_type in ("CRM Lead", "CRM Deal") else None
 
 
-def clean_form_values(page, values: dict) -> tuple[dict, dict]:
+def clean_form_values(page, values: dict, fixed: dict | None = None) -> tuple[dict, dict]:
 	"""The visitor's answers to the page's form, as field values for the lead or deal,
 	and as label → answer (name and contact details left out) for the booking
 	and its emails.
 
 	Only the form's own fields are taken, and only those the form shows for these
 	answers. Required fields, including "required if" ones, are enforced here with
-	the same conditions the page evaluates."""
+	the same conditions the page evaluates. `fixed` values replace the visitor's and are
+	not theirs to fill in."""
 	from crm.utils.form_conditions import check_form_values, field_visible
 
 	form = booking_form(page)
@@ -363,7 +386,9 @@ def clean_form_values(page, values: dict) -> tuple[dict, dict]:
 		answered[f.fieldname] = (
 			cint(value) if f.fieldtype == "Check" else ("" if value is None else str(value).strip()[:2000])
 		)
-	check_form_values(fields, answered)
+	fixed = fixed or {}
+	answered.update({k: v for k, v in fixed.items() if k in answered})
+	check_form_values([f for f in fields if f.fieldname not in fixed], answered)
 
 	doc_values, answers = {}, {}
 	for f in fields:
@@ -819,7 +844,7 @@ def plain(value) -> str:
 	return re.sub(r"\s+", " ", text).strip()[:60]
 
 
-def create_event(page, booking, values: dict | None = None):
+def create_event(page, booking, values: dict | None = None, attendees: list[dict] | None = None):
 	def build():
 		event = frappe.new_doc("Event")
 		event.update(
@@ -839,7 +864,7 @@ def create_event(page, booking, values: dict | None = None):
 		if booking.reference_doctype:
 			event.reference_doctype = booking.reference_doctype
 			event.reference_docname = booking.reference_docname
-		event.set("event_participants", guest_attendee(booking))
+		event.set("event_participants", guest_attendee(booking) + (attendees or []))
 		return event
 
 	calendar = frappe.db.get_value(

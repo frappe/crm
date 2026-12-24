@@ -20,6 +20,12 @@ class CRMBooking(Document):
 			# a new time gets its own reminder, unless it's already too close
 			self.reminder_sent = int(reminder_already_due(self))
 
+	def on_update(self):
+		if self.status == "Cancelled" and self.has_value_changed("status"):
+			from crm.api.booking_invites.invites import reopen_invite_of
+
+			reopen_invite_of(self.name)
+
 
 def sees_all_bookings(user: str) -> bool:
 	"""As for leads: a Sales Manager inside the sales hierarchy sees only their subtree."""
@@ -32,16 +38,20 @@ def sees_all_bookings(user: str) -> bool:
 
 
 def get_permission_query_conditions(user=None):
-	"""A Sales User sees the bookings they host, and those on leads and deals they can see."""
+	return hosted_or_on_readable_record("CRM Booking", user)
+
+
+def hosted_or_on_readable_record(doctype: str, user=None) -> str:
+	"""A Sales User sees the rows they host, and those on leads and deals they can see."""
 	user = user or frappe.session.user
 	if sees_all_bookings(user):
 		return ""
 	lead = get_lead_permission_query_conditions(user) or "1=1"
 	deal = get_deal_permission_query_conditions(user) or "1=1"
-	return f"""(`tabCRM Booking`.host = {frappe.db.escape(user)}
-		or (`tabCRM Booking`.reference_doctype = 'CRM Lead' and `tabCRM Booking`.reference_docname in
+	return f"""(`tab{doctype}`.host = {frappe.db.escape(user)}
+		or (`tab{doctype}`.reference_doctype = 'CRM Lead' and `tab{doctype}`.reference_docname in
 			(select `tabCRM Lead`.name from `tabCRM Lead` where {lead}))
-		or (`tabCRM Booking`.reference_doctype = 'CRM Deal' and `tabCRM Booking`.reference_docname in
+		or (`tab{doctype}`.reference_doctype = 'CRM Deal' and `tab{doctype}`.reference_docname in
 			(select `tabCRM Deal`.name from `tabCRM Deal` where {deal})))"""
 
 

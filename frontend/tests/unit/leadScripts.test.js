@@ -426,8 +426,17 @@ describe('CRM Lead record script', () => {
     await schedule.run()
     expect(showComponentDialog).toHaveBeenLastCalledWith(
       { name: 'Modals/EventModal.vue' },
-      { doctype: 'CRM Lead', docname: 'LEAD-1' },
+      expect.objectContaining({ doctype: 'CRM Lead', docname: 'LEAD-1' }),
     )
+  })
+
+  it('offers the booking link of the lead, and shows Activity for its email', async () => {
+    const lead = open()
+    await itemNamed(lead.stores.value.quickActions, 'scheduleEvent').run()
+    const [, props] = showComponentDialog.mock.calls.at(-1)
+    expect(props.record).toMatchObject({ name: 'LEAD-1', lead_name: 'Priya' })
+    props.onEmailOpened()
+    expect(lead.host.tabs.activate).toHaveBeenCalledWith('activity')
   })
 
   it('opens on Activity, with Events and WhatsApp tabs', () => {
@@ -454,7 +463,7 @@ describe('CRM Lead record script', () => {
     events.action.run()
     expect(showComponentDialog).toHaveBeenCalledWith(
       { name: 'Modals/EventModal.vue' },
-      { doctype: 'CRM Lead', docname: 'LEAD-1' },
+      expect.objectContaining({ doctype: 'CRM Lead', docname: 'LEAD-1' }),
     )
   })
 

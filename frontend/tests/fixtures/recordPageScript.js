@@ -33,6 +33,7 @@ export function runRecordScript(definition, options) {
     open: vi.fn(),
     openUrl: vi.fn(),
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    tabs: { activate: vi.fn() },
   }
   const schema = getPageSchema(doctype)
   const page = createPage(host, schema, report)
