@@ -28,7 +28,7 @@
               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
             >
               <template #prefix>
-                <IndicatorIcon :class="getDealStatus(doc.status).color" />
+                <IndicatorIcon :class="getDealStatus(doc.status)?.color" />
               </template>
             </Button>
           </template>
@@ -47,8 +47,8 @@
         :actions="document._actions"
       />
       <CustomActions
-        v-if="document.actions?.length"
-        :actions="document.actions"
+        v-if="getHeaderItems(document).length"
+        :actions="getHeaderItems(document)"
       />
     </div>
   </div>
@@ -198,7 +198,7 @@
                     v-else
                     class="flex h-20 items-center justify-center text-base text-ink-gray-5"
                   >
-                    {{ __('No Contacts Added') }}
+                    {{ __('No contacts yet') }}
                   </div>
                 </div>
               </template>
@@ -294,11 +294,13 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { isMobileView } from '@/composables/settings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { canViewQuotations } from '@/composables/erpnext'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useStorage } from '@vueuse/core'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import {
   createResource,
@@ -501,7 +503,7 @@ const tabs = computed(() => {
   ]
   return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
 })
-const { activeTab } = useActiveTabManager(tabs, 'lastDealTab')
+const { activeTab } = useActiveTabManager(tabs, useStorage('lastDealTab', ''))
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',

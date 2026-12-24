@@ -14,6 +14,11 @@ NOTIFICATIONS_PAGE_LENGTH = 50
 
 @frappe.whitelist()
 def get_notifications():
+	"""The user's latest CRM notifications, newest first.
+
+	Each row opens `document_type` / `document_name` in CRM; `reference_doctype`
+	("deal" or "lead") and `route_name` are deprecated.
+	"""
 	Notification = frappe.qb.DocType("CRM Notification")
 	notifications = (
 		frappe.qb.from_(Notification)
@@ -75,6 +80,8 @@ def get_notifications():
 				or None,
 				"preview": get_preview(notification),
 				"route_name": ("Deal" if notification.reference_doctype == "CRM Deal" else "Lead"),
+				"document_type": notification.reference_doctype,
+				"document_name": notification.reference_name,
 			}
 		)
 
@@ -85,12 +92,12 @@ def get_readable_records(notifications) -> set[tuple[str, str]]:
 	"""The (doctype, name) records the notifications point at that the user can read."""
 	names = defaultdict(set)
 	for n in notifications:
-		if n.reference_doctype in ("CRM Lead", "CRM Deal") and n.reference_name:
+		if n.reference_doctype and n.reference_name:
 			names[n.reference_doctype].add(n.reference_name)
 
 	readable = set()
 	for doctype, doctype_names in names.items():
-		if not frappe.has_permission(doctype, "read"):
+		if not frappe.db.exists("DocType", doctype, cache=True) or not frappe.has_permission(doctype, "read"):
 			continue
 		readable.update(
 			(doctype, name)

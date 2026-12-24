@@ -12,7 +12,8 @@
         data-resizable-editor
         :class="[
           'prose-sm max-w-none',
-          editable && 'mx-4 min-h-[7rem] overflow-y-auto border-t py-3',
+          editable && 'mx-4 min-h-[7rem] overflow-y-auto',
+          editable && (compact ? 'py-2' : 'border-t py-3'),
           editable && !height && 'max-h-[50vh]',
         ]"
         :style="editable && height ? { height: `${height}px` } : null"
@@ -35,7 +36,8 @@
           </AttachmentItem>
         </div>
         <div
-          class="flex justify-between gap-2 overflow-hidden border-t px-4 py-2.5"
+          class="flex justify-between gap-2 overflow-hidden"
+          :class="compact ? 'px-2.5 pb-3' : 'border-t px-4 py-2.5'"
         >
           <div class="flex gap-1 items-center overflow-x-auto">
             <FileUploader
@@ -53,7 +55,11 @@
                 />
               </template>
             </FileUploader>
-            <EditorFixedMenu :items="fullToolbar" />
+            <TextToolsToggle v-if="compact" v-model="showTextTools" />
+            <EditorFixedMenu
+              v-if="!compact || showTextTools"
+              :items="fullToolbar"
+            />
             <IconPicker
               v-model="emoji"
               @update:modelValue="() => appendEmoji()"
@@ -83,6 +89,7 @@ import IconPicker from '@/components/IconPicker.vue'
 import SmileIcon from '@/components/Icons/SmileIcon.vue'
 import AttachmentIcon from '@/components/Icons/AttachmentIcon.vue'
 import AttachmentItem from '@/components/AttachmentItem.vue'
+import TextToolsToggle from '@/components/TextToolsToggle.vue'
 import {
   buildEditorExtensions,
   fullToolbar,
@@ -108,6 +115,8 @@ defineProps({
   submitButtonProps: { type: Object, default: () => ({}) },
   discardButtonProps: { type: Object, default: () => ({}) },
   height: { type: Number, default: 0 },
+  /** A writer in a card: no rules, and the formatting buttons behind Text tools. */
+  compact: { type: Boolean, default: false },
 })
 
 const modelValue = defineModel({ type: Object })
@@ -122,6 +131,7 @@ const { capture } = useTelemetry()
 
 const commentEditor = ref(null)
 const emoji = ref('')
+const showTextTools = ref(false)
 
 const editor = computed(() => commentEditor.value?.editor)
 

@@ -1,5 +1,18 @@
 <template>
-  <div class="flex flex-col flex-1 text-base">
+  <GridCardsPhone
+    v-if="isPhone"
+    v-model="rows"
+    :label="label"
+    :columns="fields"
+    :doctype="doctype"
+    :parentDoctype="parentDoctype"
+    :parentFieldname="parentFieldname"
+    :parentDoc="parentDoc"
+    :readOnly="readOnly"
+    @add="addRow"
+    @delete="deleteRow"
+  />
+  <div v-else class="flex flex-col flex-1 text-base">
     <div v-if="label" class="mb-1.5 text-sm text-ink-gray-5">
       {{ __(label) }}
     </div>
@@ -449,7 +462,7 @@
       </div>
     </div>
 
-    <div v-if="fields?.length" class="mt-2 flex flex-row gap-2">
+    <div v-if="fields?.length && !readOnly" class="mt-2 flex flex-row gap-2">
       <Button
         v-if="showDeleteBtn"
         :label="__('Delete')"
@@ -490,6 +503,8 @@ import FormattedInput from '@/components/Controls/FormattedInput.vue'
 import GridFieldsEditorModal from '@/components/Controls/GridFieldsEditorModal.vue'
 import GridRowFieldsModal from '@/components/Controls/GridRowFieldsModal.vue'
 import GridRowModal from '@/components/Controls/GridRowModal.vue'
+import GridCardsPhone from '@/components/Controls/GridCardsPhone.vue'
+import { isPhone } from '@/composables/phone'
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import Link from '@/components/Controls/Link.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -524,6 +539,7 @@ const props = defineProps({
   parentDoctype: { type: String, required: true },
   parentFieldname: { type: String, required: true },
   overrides: { type: Object, default: () => ({}) },
+  readOnly: { type: Boolean, default: false },
 })
 
 const restrictedFieldTypes = [
@@ -561,6 +577,11 @@ const parentDoc = defineModel('parent', { type: Object, default: () => ({}) })
 provide('parentDoc', parentDoc)
 provide('fieldPropertyOverrides', parentFieldPropertyOverrides)
 provide('parentFieldname', props.parentFieldname)
+// the row dialog's fields follow a read-only table
+provide(
+  'gridReadOnly',
+  computed(() => props.readOnly),
+)
 
 /**
  * Resolve field overrides for a specific row.
@@ -577,7 +598,9 @@ function getRowFieldObj(field, row) {
   if (colOverrides) Object.assign(merged, colOverrides)
   if (rowOverrides) Object.assign(merged, rowOverrides)
 
-  merged.disabled = Boolean(merged.read_only || isFetchedFromLink(merged, row))
+  merged.disabled = Boolean(
+    props.readOnly || merged.read_only || isFetchedFromLink(merged, row),
+  )
   return merged
 }
 
@@ -725,6 +748,12 @@ const deleteRows = () => {
 
   showRowList.value.pop()
   selectedRows.clear()
+}
+
+function deleteRow(row) {
+  selectedRows.clear()
+  selectedRows.add(row.name)
+  deleteRows()
 }
 
 const reorder = () => {

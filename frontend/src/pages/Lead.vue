@@ -13,8 +13,8 @@
         :actions="document._actions"
       />
       <CustomActions
-        v-if="document.actions?.length"
-        :actions="document.actions"
+        v-if="getHeaderItems(document).length"
+        :actions="getHeaderItems(document)"
       />
       <EnrichFromWebsite
         doctype="CRM Lead"
@@ -31,7 +31,7 @@
             :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
           >
             <template #prefix>
-              <IndicatorIcon :class="getLeadStatus(doc.status).color" />
+              <IndicatorIcon :class="getLeadStatus(doc.status)?.color" />
             </template>
           </Button>
         </template>
@@ -298,6 +298,7 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { useCommandPaletteContext } from '@/composables/useCommandPalette'
@@ -319,6 +320,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
 import { showActivitiesTab } from '@/utils/activitiesTab'
+import { useStorage } from '@vueuse/core'
 import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 
@@ -553,7 +555,7 @@ function communicationCommands() {
 function scriptCommands() {
   return flattenCommandActions([
     ...(document._actions || []),
-    ...(document.actions || []),
+    ...getHeaderItems(document),
   ])
     .filter(
       (action) =>
@@ -645,7 +647,10 @@ const tabs = computed(() => {
   return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
 })
 
-const { activeTab, changeTabTo } = useActiveTabManager(tabs, 'lastLeadTab')
+const { activeTab, changeTabTo } = useActiveTabManager(
+  tabs,
+  useStorage('lastLeadTab', ''),
+)
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',

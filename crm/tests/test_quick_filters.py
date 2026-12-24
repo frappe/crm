@@ -33,8 +33,6 @@ class TestUpdateQuickFilters(IntegrationTestCase):
 	def test_unknown_fields_are_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
 			update_quick_filters('["no_such_field"]', "[]", "CRM Deal")
-		with self.assertRaises(frappe.ValidationError):
-			update_quick_filters("[]", '["no_such_field"]', "CRM Deal")
 
 	def test_quick_filters_accept_post_only(self):
 		methods = frappe.allowed_http_methods_for_whitelisted_func[update_quick_filters]

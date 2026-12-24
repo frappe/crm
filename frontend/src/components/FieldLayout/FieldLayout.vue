@@ -2,8 +2,8 @@
   <div
     class="flex flex-col"
     :class="{
-      'border border-outline-gray-1 rounded-6': hasTabs,
-      'border-outline-elevation-2': hasTabs,
+      'border border-outline-gray-1 rounded-6': isCard,
+      'border-outline-elevation-2': isCard,
     }"
   >
     <Tabs
@@ -12,11 +12,21 @@
       :tabs="processedTabs"
       :class="[
         !hasTabs ? `[&_[role='tablist']]:hidden` : '',
+        flat ? FLAT_TAB_ROW : '',
         `[&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tab']]:shrink-0 [&_[role='tabpanel']]:overflow-visible !overflow-visible`,
       ]"
     >
+      <template #tab-label="{ tab }">
+        {{ tab.label ? __(tab.label) : '' }}
+      </template>
       <template #tab-panel="{ tab }">
-        <div class="sections" :class="{ 'my-4 sm:my-5': hasTabs }">
+        <div
+          class="sections"
+          :class="{
+            'my-4 sm:my-5': isCard,
+            'mx-auto w-full max-w-3xl px-5 py-6': flat,
+          }"
+        >
           <template v-for="section in tab.sections" :key="section.name">
             <Section :section="section" :data-name="section.name" />
           </template>
@@ -40,7 +50,13 @@ const props = defineProps({
   isGridRow: { type: Boolean, default: false },
   preview: { type: Boolean, default: false },
   context: { type: Object, default: null },
+  /** No card: the doctype's tabs are a full-width row, sections are split by lines only. */
+  flat: { type: Boolean, default: false },
 })
+
+// a second row under the record page's own tabs, pinned while the form scrolls
+const FLAT_TAB_ROW =
+  "[&_[role='tablist']]:sticky [&_[role='tablist']]:top-0 [&_[role='tablist']]:z-10 [&_[role='tablist']]:bg-surface-base [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-7.5 [&_[role='tablist']]:px-5 [&_[role='tablist']]:border-b"
 
 const tabIndex = defineModel('tabIndex', { type: Number, default: 0 })
 const tabName = defineModel('tabName', { type: String, default: '' })
@@ -89,6 +105,8 @@ const hasTabs = computed(() => {
   )
 })
 
+const isCard = computed(() => hasTabs.value && !props.flat)
+
 const selectedTab = computed({
   get() {
     const tabs = processedTabs.value
@@ -127,7 +145,7 @@ provide(
   'data',
   computed(() => props.data),
 )
-provide('hasTabs', hasTabs)
+provide('hasTabs', isCard)
 provide('doctype', props.doctype)
 provide('docname', resolvedDocname)
 provide('preview', props.preview)

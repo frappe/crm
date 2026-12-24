@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-center">
     <router-link
-      :to="{ name: routeName }"
+      :to="route || { name: routeName }"
       class="px-0.5 py-1 text-lg-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3"
       :class="[
         viewControls && viewControls.viewsDropdownOptions
@@ -9,7 +9,7 @@
           : 'text-ink-gray-7',
       ]"
     >
-      {{ __(routeName) }}
+      {{ label || __(routeName) }}
     </router-link>
     <span
       v-if="viewControls && viewControls.viewsDropdownOptions"
@@ -31,6 +31,18 @@
         >
           <template #prefix>
             <Icon :icon="viewControls.currentView?.icon" class="h-4" />
+          </template>
+          <!-- a saved view with unsaved changes -->
+          <template v-if="viewControls.modified" #suffix>
+            <span
+              class="size-1.5 rounded-full bg-surface-gray-7"
+              :aria-label="__('Unsaved changes')"
+            />
+            <span
+              :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+              class="size-4"
+              aria-hidden="true"
+            />
           </template>
         </Button>
       </template>
@@ -68,7 +80,10 @@ import Icon from '@/components/Icon.vue'
 import { Dropdown } from 'frappe-ui'
 
 defineProps({
-  routeName: { type: String, required: true },
+  routeName: { type: String, default: '' },
+  // a generic page names its doctype and links to its list instead
+  label: { type: String, default: '' },
+  route: { type: Object, default: null },
 })
 
 const viewControls = defineModel({ type: Object, default: () => ({}) })

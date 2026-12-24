@@ -8,6 +8,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import random_string
 
+from crm.fcrm.doctype.crm_fields_layout.quick_entry_layout import get_quick_entry_layout
+from crm.fcrm.doctype.crm_fields_layout.side_panel import get_default_side_panel, get_side_panel_layout
+
 
 class CRMFieldsLayout(Document):
 	# begin: auto-generated types
@@ -37,7 +40,12 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 	if layout and layout.layout:
 		tabs = json.loads(layout.layout)
 
-	if not tabs and type != "Required Fields":
+	if not tabs and type == "Quick Entry":
+		tabs = get_quick_entry_layout(doctype)
+
+	if not tabs and type == "Side Panel":
+		tabs = get_default_side_panel(doctype)
+	elif not tabs and type != "Required Fields":
 		tabs = get_default_layout(doctype)
 
 	has_tabs = False
@@ -58,7 +66,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 				allowed_fields.extend(column.get("fields"))
 
 	fields = frappe.get_meta(doctype).fields
-	fields = [field for field in fields if field.fieldname in allowed_fields]
+	fields = {field.fieldname: field for field in fields if field.fieldname in allowed_fields}
 
 	required_fields = []
 
@@ -72,23 +80,26 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 			if section.get("columns"):
 				section["columns"] = [column for column in section.get("columns") if column]
 			for column in section.get("columns") if section.get("columns") else []:
-				column["fields"] = [field for field in column.get("fields") if field]
-				for field in column.get("fields") if column.get("fields") else []:
-					field = next((f for f in fields if f.fieldname == field), None)
-					if field:
-						field = field.as_dict()
-						handle_perm_level_restrictions(field, doctype, parent_doctype)
-						column["fields"][column.get("fields").index(field["fieldname"])] = field
+				resolved_fields = []
+				for fieldname in column.get("fields") or []:
+					field = fields.get(fieldname)
+					if not field:
+						continue
 
-						# remove field from required_fields if it is already present
-						if (
-							type == "Required Fields"
-							and field.reqd
-							and any(f.get("fieldname") == field.get("fieldname") for f in required_fields)
-						):
-							required_fields = [
-								f for f in required_fields if f.get("fieldname") != field.get("fieldname")
-							]
+					field = field.as_dict()
+					handle_perm_level_restrictions(field, doctype, parent_doctype)
+					resolved_fields.append(field)
+
+					# remove field from required_fields if it is already present
+					if (
+						type == "Required Fields"
+						and field.reqd
+						and any(f.get("fieldname") == field.get("fieldname") for f in required_fields)
+					):
+						required_fields = [
+							f for f in required_fields if f.get("fieldname") != field.get("fieldname")
+						]
+				column["fields"] = resolved_fields
 
 	if type == "Required Fields" and required_fields and tabs:
 		tabs[-1].get("sections").append(
@@ -111,14 +122,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
-	if not frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}):
-		return []
-	layout = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}).layout
-
-	if not layout:
-		return []
-
-	layout = json.loads(layout)
+	layout = get_side_panel_layout(doctype)
 
 	not_allowed_fieldtypes = [
 		"Tab Break",
@@ -127,21 +131,21 @@ def get_sidepanel_sections(doctype: str):
 	]
 
 	fields = frappe.get_meta(doctype).fields
-	fields = [field for field in fields if field.fieldtype not in not_allowed_fieldtypes]
+	fields = {field.fieldname: field for field in fields if field.fieldtype not in not_allowed_fieldtypes}
 
 	for section in layout:
 		section["name"] = section.get("name") or section.get("label")
 		for column in section.get("columns") if section.get("columns") else []:
-			for field in column.get("fields") if column.get("fields") else []:
-				field_obj = next((f for f in fields if f.fieldname == field), None)
-				if field_obj:
-					field_obj = field_obj.as_dict()
-					handle_perm_level_restrictions(field_obj, doctype)
-					column["fields"][column.get("fields").index(field)] = get_field_obj(field_obj)
+			resolved_fields = []
+			for fieldname in column.get("fields") or []:
+				field_obj = fields.get(fieldname)
+				if not field_obj:
+					continue
 
-	fields_meta = {}
-	for field in fields:
-		fields_meta[field.fieldname] = field
+				field_obj = field_obj.as_dict()
+				handle_perm_level_restrictions(field_obj, doctype)
+				resolved_fields.append(get_field_obj(field_obj))
+			column["fields"] = resolved_fields
 
 	return layout
 
@@ -234,6 +238,7 @@ def get_default_layout(doctype: str):
 			tabs.append(
 				{
 					"name": "tab_" + str(random_string(4)),
+					"label": get_tab_label(field),
 					"sections": [
 						{
 							"name": "section_" + str(random_string(4)),
@@ -256,4 +261,23 @@ def get_default_layout(doctype: str):
 		else:
 			tabs[-1]["sections"][-1]["columns"][-1]["fields"].append(field.fieldname)
 
+	return label_default_tabs(tabs)
+
+
+def get_tab_label(field) -> str:
+	"""A Tab Break's label, else one made from its fieldname, else "Details". Untranslated: the page translates it."""
+	from_fieldname = (field.fieldname or "").replace("_", " ").strip().title()
+	return field.label or from_fieldname or "Details"
+
+
+def label_default_tabs(tabs: list[dict]) -> list[dict]:
+	"""Name each tab after its Tab Break, and the leading tab without one "Details", as Desk does.
+
+	Labels are untranslated: the page translates them. A lone tab stays unnamed, so a record page
+	draws no tab row for it.
+	"""
+	if len(tabs) == 1:
+		tabs[0].pop("label", None)
+	elif tabs and not tabs[0].get("label"):
+		tabs[0]["label"] = "Details"
 	return tabs

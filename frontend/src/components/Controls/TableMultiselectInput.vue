@@ -1,7 +1,18 @@
 <template>
-  <div>
+  <TableMultiSelectSheet
+    v-if="usesSheet && linkField"
+    v-model="values"
+    :linkField="linkField"
+    @change="(rows) => emit('change', rows)"
+  />
+  <div v-else>
     <div
-      class="group flex flex-wrap gap-1 min-h-20 p-1.5 rounded-4 text-base bg-surface-gray-2 hover:bg-surface-gray-3 focus:border-outline-gray-4 focus:ring-0 focus-visible:ring-2 focus-visible:ring-outline-gray-3 text-ink-gray-8 transition-colors w-full"
+      class="group flex flex-wrap gap-1 text-base text-ink-gray-8 w-full"
+      :class="
+        variant === 'ghost'
+          ? 'min-h-7 px-1 py-0.5'
+          : 'min-h-20 p-1.5 rounded-4 bg-surface-gray-2 hover:bg-surface-gray-3 focus:border-outline-gray-4 focus:ring-0 focus-visible:ring-2 focus-visible:ring-outline-gray-3 transition-colors'
+      "
     >
       <Button
         v-for="value in parsedValues"
@@ -11,6 +22,7 @@
         theme="gray"
         variant="subtle"
         class="rounded-4 bg-surface-base hover:!bg-surface-gray-1 focus-visible:ring-outline-gray-4"
+        :class="{ 'border border-outline-gray-2': variant === 'ghost' }"
         @keydown.delete.capture.stop="removeLastValue"
       >
         <template #suffix>
@@ -21,7 +33,7 @@
           />
         </template>
       </Button>
-      <div class="w-full">
+      <div :class="variant === 'ghost' ? 'min-w-16 flex-1' : 'w-full'">
         <Link
           v-if="linkField"
           class="form-control flex-1 truncate cursor-text"
@@ -34,9 +46,11 @@
         >
           <template #target="{ togglePopover }">
             <button
-              class="w-full h-7 cursor-text"
+              class="w-full h-7 cursor-text truncate px-1 text-left text-ink-gray-4"
               @click.stop="togglePopover"
-            />
+            >
+              {{ parsedValues.length ? '' : placeholder }}
+            </button>
           </template>
         </Link>
       </div>
@@ -47,12 +61,17 @@
 
 <script setup>
 import Link from '@/components/Controls/Link.vue'
+import TableMultiSelectSheet from '@/components/Controls/TableMultiSelectSheet.vue'
+import { usePhonePickers } from '@/composables/phone'
 import { createDocument } from '@/composables/document'
 import { getMeta } from '@/stores/meta'
 import { ref, computed, nextTick } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
+  /** `ghost` draws no box of its own, for a side panel row whose box owns hover and focus. */
+  variant: { type: String, default: 'subtle' },
+  placeholder: { type: String, default: '' },
   errorMessage: {
     type: Function,
     default: (value) => `${value} is an Invalid value`,
@@ -60,6 +79,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['change'])
+
+const usesSheet = usePhonePickers()
 
 const { getFields } = getMeta(props.doctype)
 

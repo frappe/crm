@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTelemetry } from '@framework/ui/telemetry'
 import router from '@/router'
-import { activeSettingsPage, showSettings } from '@/composables/settings'
+import { openSettings } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isWhatsAppInstalled } from '@/composables/whatsapp'
@@ -14,14 +14,12 @@ import {
   getCommandPaletteContext,
   setCommandPaletteProvider,
 } from '@/composables/useCommandPalette'
-import { getNavigationItems } from '@/utils/navigation'
+import { getDoctypeIcon, getSidebarSections } from '@/utils/navigation'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { activityHashFor } from '@/utils/activityHash'
 import { activityCommand } from './activityCommands'
+import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
-import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
-import DealsIcon from '@/components/Icons/DealsIcon.vue'
-import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
-import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import { prettyDate } from '@/utils'
 import {
@@ -32,6 +30,8 @@ import {
 } from '@/utils/recentRecords'
 import { formatTaskDue, isTaskOverdue } from '@/utils/task'
 import { sessionStore } from '@/stores/session'
+import { sidebarItems } from '@/stores/sidebar'
+import { viewsStore } from '@/stores/views'
 import { usersStore } from '@/stores/users'
 
 // Contextual groups are named after the page ('Lead', 'List'), not listed below.
@@ -42,13 +42,6 @@ const GROUP_ORDER = {
   Create: 250,
   Navigate: 200,
   Account: 150,
-}
-
-const RECORD_ICONS = {
-  'CRM Lead': LeadsIcon,
-  'CRM Deal': DealsIcon,
-  Contact: ContactsIcon,
-  'CRM Organization': OrganizationsIcon,
 }
 
 const SETTINGS_SECTIONS = [
@@ -110,6 +103,7 @@ export function useCRMCommands() {
     showModal,
     user,
     isManager,
+    views: viewsStore(),
     whatsappInstalled: isWhatsAppInstalled,
     state,
     route: useRoute(),
@@ -121,6 +115,7 @@ export function useCRMCommands() {
 function createSearchState() {
   return {
     records: ref([]),
+    doctypes: ref([]),
     activity: ref([]),
     recent: ref([]),
     upcoming: ref([]),
@@ -131,15 +126,22 @@ function createSearchState() {
 }
 
 function buildCommands(context) {
-  const { capture, emit, showModal, isManager, whatsappInstalled, state } =
-    context
+  const {
+    capture,
+    emit,
+    showModal,
+    isManager,
+    whatsappInstalled,
+    state,
+    views,
+  } = context
   const tracked = trackWith(capture)
   return ordered([
     ...(commandPaletteQuery.value.trim()
       ? []
       : upcomingCommands(state.upcoming.value, tracked)),
     ...contextualCommands(tracked),
-    ...navigationCommands(tracked),
+    ...navigationCommands(tracked, views, state.doctypes.value),
     ...createCommands(tracked, emit, showModal),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
     ...(state.error.value ? [searchErrorCommand()] : []),
@@ -211,6 +213,7 @@ async function fetchRecords(query, context) {
     commandPaletteSearching.value = false
     context.state.error.value = false
     context.state.records.value = data.matches || []
+    context.state.doctypes.value = data.doctypes || []
     context.state.activity.value = data.activity || []
     context.state.recent.value = sortByRecency(data.recent || [], recent)
     context.state.upcoming.value = data.upcoming || []
@@ -225,6 +228,7 @@ async function fetchRecords(query, context) {
 
 function clearMatches(state) {
   state.records.value = []
+  state.doctypes.value = []
   state.activity.value = []
 }
 
@@ -251,7 +255,10 @@ function upcomingCommands(items, tracked) {
         subtitle: __(item.label),
         badge: dueBadge(item),
         badgeClass: isOverdue(item) ? 'text-ink-red-7' : 'text-ink-gray-5',
-        perform: () => router.push(upcomingRoute(item)),
+        perform: () =>
+          router.push(
+            getDoctypeRoute(item.reference_doctype, item.reference_name),
+          ),
       },
       'upcoming',
     ),
@@ -270,13 +277,8 @@ function dueBadge(item) {
 }
 
 function openActivity(hit) {
-  router.push({ ...upcomingRoute(hit), hash: activityHashFor(hit) })
-}
-
-function upcomingRoute(item) {
-  if (!item.route_name) return { name: item.route }
-  const param = `${item.route.toLowerCase()}Id`
-  return { name: item.route, params: { [param]: item.route_name } }
+  const route = getDoctypeRoute(hit.parent_doctype, hit.parent_name)
+  router.push({ ...route, hash: activityHashFor(hit) })
 }
 
 // Context outranks the generic list, but weight never excludes a real match.
@@ -292,19 +294,13 @@ function contextualCommands(tracked) {
   )
 }
 
-function navigationCommands(tracked) {
-  return getNavigationItems().map((item) =>
+function navigationCommands(tracked, views, doctypes) {
+  const sections = getSidebarSections(sidebarItems.value, views)
+  const resolve = (to) => router.resolve(to).fullPath
+  return navigateCommands(sections, doctypes, resolve).map((command) =>
     tracked(
-      {
-        id: `navigate-${item.route}`,
-        title: item.label,
-        group: 'Navigate',
-        icon: item.icon,
-        weight: 0.7,
-        keywords: `go open ${item.label}`,
-        perform: () => router.push({ name: item.route }),
-      },
-      'navigation',
+      { ...command, perform: () => router.push(command.to) },
+      command.id.startsWith('navigate-doctype-') ? 'doctype' : 'navigation',
     ),
   )
 }
@@ -353,14 +349,28 @@ function settingsCommands(tracked, isManager, whatsappInstalled) {
         title: 'Settings',
         group: 'Account',
         icon: 'settings',
-        keywords:
-          'configure preferences profile users brand telephony erpnext automations app menu',
+        keywords: 'configure preferences',
         children: () =>
           settingsChildren(tracked, isManager(), whatsappInstalled),
       },
       'settings',
     ),
+    ...flatSettingsCommands(tracked, isManager(), whatsappInstalled),
   ]
+}
+
+// One row per settings page, so typing "brand" opens it in one Enter.
+function flatSettingsCommands(tracked, isManager, whatsappInstalled) {
+  return settingsChildren(tracked, isManager, whatsappInstalled).map(
+    (command) => ({
+      ...command,
+      id: `${command.id}-flat`,
+      subtitle: __(command.group),
+      group: 'Settings',
+      hideWhenEmpty: true,
+      weight: 0.7,
+    }),
+  )
 }
 
 function settingsChildren(tracked, isManager, whatsappInstalled) {
@@ -389,11 +399,6 @@ function settingsChild(page, icon, group, keywords = '') {
   }
 }
 
-function openSettings(page) {
-  activeSettingsPage.value = page
-  showSettings.value = true
-}
-
 function recordCommand(record, group, tracked) {
   return tracked(
     {
@@ -407,14 +412,9 @@ function recordCommand(record, group, tracked) {
       icon:
         group === 'Recent'
           ? 'clock'
-          : RECORD_ICONS[record.doctype] || 'file-text',
-      perform: () => router.push(recordRoute(record)),
+          : getDoctypeIcon(record.doctype) || 'file-text',
+      perform: () => router.push(getDoctypeRoute(record.doctype, record.name)),
     },
     'record',
   )
-}
-
-function recordRoute(record) {
-  const param = `${record.route.toLowerCase()}Id`
-  return { name: record.route, params: { [param]: record.name } }
 }

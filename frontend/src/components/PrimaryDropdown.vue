@@ -1,56 +1,77 @@
+<!-- A field of several values with one primary, as a contact's emails: pick the primary, add,
+     edit and remove. A popover on a computer, a bottom sheet on a phone. -->
 <template>
-  <Popover bare>
-    <template #trigger="{ open }">
-      <Button
-        :label="value"
-        class="dropdown-button flex w-full min-w-0 items-center !justify-between bg-surface-base !px-2.5 py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 transition-colors hover:bg-surface-base focus:bg-surface-base focus:outline-none focus:ring-0"
+  <DefineTrigger v-slot="{ open }">
+    <Button
+      :label="value"
+      class="dropdown-button flex w-full min-w-0 items-center !justify-between bg-surface-base !px-2.5 py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 transition-colors hover:bg-surface-base focus:bg-surface-base focus:outline-none focus:ring-0"
+    >
+      <div v-if="value" class="truncate text-left">{{ value }}</div>
+      <div
+        v-else
+        class="truncate text-left text-base leading-5 text-ink-gray-4"
       >
-        <div v-if="value" class="truncate">{{ value }}</div>
-        <div v-else class="text-base leading-5 text-ink-gray-4 truncate">
-          {{ placeholder }}
+        {{ placeholder }}
+      </div>
+      <template #suffix>
+        <span
+          :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+          class="h-4 text-ink-gray-5"
+          aria-hidden="true"
+        />
+      </template>
+    </Button>
+  </DefineTrigger>
+  <DefineOptions>
+    <div class="space-y-1">
+      <PrimaryDropdownItem
+        v-for="option in options"
+        :key="option.name || option.value"
+        :option="option"
+        :placeholder="itemPlaceholder"
+        :validate="validate"
+      />
+      <PrimaryDropdownItem
+        v-if="draft"
+        :option="draft"
+        :placeholder="itemPlaceholder"
+        :validate="validate"
+      />
+      <div v-if="!options.length && !draft">
+        <div class="p-1.5 pl-3 pr-4 text-base text-ink-gray-4">
+          {{ __('No {0} available', [label]) }}
         </div>
-        <template #suffix>
-          <span
-            :class="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-            class="h-4 text-ink-gray-5"
-            aria-hidden="true"
-          />
-        </template>
-      </Button>
+      </div>
+    </div>
+    <div v-if="!draft" class="pt-1.5">
+      <Button
+        variant="ghost"
+        class="w-full !justify-start"
+        :label="__('Create New')"
+        iconLeft="lucide-plus"
+        @click="addDraft"
+      />
+    </div>
+  </DefineOptions>
+  <template v-if="isPhone">
+    <span class="contents" @click="sheetOpen = true">
+      <ReuseTrigger :open="sheetOpen" />
+    </span>
+    <BottomSheet v-model:open="sheetOpen" :title="label">
+      <div class="space-y-1.5 divide-y divide-outline-gray-1 px-2 pb-8">
+        <ReuseOptions />
+      </div>
+    </BottomSheet>
+  </template>
+  <Popover v-else bare>
+    <template #trigger="{ open }">
+      <ReuseTrigger :open="open" />
     </template>
     <template #default>
       <div
         class="my-2 p-1.5 w-72 space-y-1.5 divide-y divide-outline-gray-1 rounded-6 bg-surface-elevation-2 shadow-2xl ring-1 ring-black ring-opacity-5 focus:outline-none"
       >
-        <div class="space-y-1">
-          <PrimaryDropdownItem
-            v-for="option in options"
-            :key="option.name || option.value"
-            :option="option"
-            :placeholder="itemPlaceholder"
-            :validate="validate"
-          />
-          <PrimaryDropdownItem
-            v-if="draft"
-            :option="draft"
-            :placeholder="itemPlaceholder"
-            :validate="validate"
-          />
-          <div v-if="!options.length && !draft">
-            <div class="p-1.5 pl-3 pr-4 text-base text-ink-gray-4">
-              {{ __('No {0} available', [label]) }}
-            </div>
-          </div>
-        </div>
-        <div v-if="!draft" class="pt-1.5">
-          <Button
-            variant="ghost"
-            class="w-full !justify-start"
-            :label="__('Create New')"
-            iconLeft="lucide-plus"
-            @click="addDraft"
-          />
-        </div>
+        <ReuseOptions />
       </div>
     </template>
   </Popover>
@@ -58,7 +79,9 @@
 
 <script setup>
 import PrimaryDropdownItem from '@/components/PrimaryDropdownItem.vue'
-import { Popover } from 'frappe-ui'
+import { isPhone, useBackClose } from '@/composables/phone'
+import { createReusableTemplate } from '@vueuse/core'
+import { BottomSheet, Popover } from 'frappe-ui'
 import { ref } from 'vue'
 
 const props = defineProps({
@@ -70,6 +93,15 @@ const props = defineProps({
   onCreate: { type: Function, default: null },
   label: { type: String, default: '' },
 })
+
+const [DefineTrigger, ReuseTrigger] = createReusableTemplate()
+const [DefineOptions, ReuseOptions] = createReusableTemplate()
+
+const sheetOpen = ref(false)
+useBackClose(
+  () => sheetOpen.value,
+  () => (sheetOpen.value = false),
+)
 
 // Drafted here, never in the parent's doc, so an incomplete value can't leak
 // into an auto-save

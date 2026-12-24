@@ -1,5 +1,42 @@
 <template>
+  <BottomSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="heading"
+    :dismissible="doctype !== 'FCRM Note'"
+  >
+    <div class="flex flex-col gap-4 px-4 pb-8">
+      <div v-if="headerItems.length" class="flex justify-end gap-2">
+        <CustomActions :actions="headerItems" :close="() => (show = false)" />
+      </div>
+      <FieldLayout
+        v-if="layout.data"
+        :tabs="layout.data"
+        :data="doc"
+        :doctype="doctype"
+        :docname="docname"
+      />
+      <ErrorMessage v-if="error" :message="__(error)" />
+      <div class="flex gap-2 pt-2">
+        <Button
+          class="flex-1"
+          size="lg"
+          :label="__('Cancel')"
+          @click="show = false"
+        />
+        <Button
+          class="flex-1"
+          size="lg"
+          variant="solid"
+          :label="editMode ? __('Update') : __('Create')"
+          :loading="editMode ? document.save.loading : _create.loading"
+          @click="submit"
+        />
+      </div>
+    </div>
+  </BottomSheet>
   <Dialog
+    v-else
     v-model:open="show"
     :size="doctype === 'FCRM Note' ? '2xl' : 'xl'"
     :dismissible="doctype !== 'FCRM Note'"
@@ -25,8 +62,8 @@
           </div>
           <div class="flex items-center gap-1">
             <CustomActions
-              v-if="document.actions?.length"
-              :actions="document.actions"
+              v-if="headerItems.length"
+              :actions="headerItems"
               :close="() => (show = false)"
             />
             <Button
@@ -77,13 +114,14 @@ import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
+import { isPhone, providePhonePickers, useBackClose } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
-
-import { Dialog, call, createResource, toast } from 'frappe-ui'
+import { BottomSheet, Dialog, call, createResource, toast } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -96,6 +134,12 @@ const props = defineProps({
 
 const show = defineModel({ type: Boolean })
 
+providePhonePickers()
+useBackClose(
+  () => isPhone.value && show.value,
+  () => (show.value = false),
+)
+
 const emit = defineEmits(['afterInsert', 'afterUpdate'])
 
 const router = useRouter()
@@ -107,6 +151,7 @@ const { document, scripts, triggerOnRender, triggerOnBeforeCreate } =
   useDocument(props.doctype, props.docname || null)
 
 const doc = computed(() => document.doc || {})
+const headerItems = computed(() => getHeaderItems(document))
 
 const layout = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
@@ -117,6 +162,10 @@ const layout = createResource({
 
 const error = ref(null)
 const editMode = computed(() => Boolean(document.doc?.name))
+const heading = computed(() => {
+  const title = __(props.doctypeTitle || props.doctype)
+  return editMode.value ? __('Edit {0}', [title]) : __('Create {0}', [title])
+})
 
 const _create = createResource({
   url: 'frappe.client.insert',
