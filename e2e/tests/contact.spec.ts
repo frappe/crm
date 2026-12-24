@@ -174,8 +174,8 @@ test.describe.serial('Contact on the generic pages', () => {
 		await header.getByRole('button', { name: 'New Deal' }).click()
 		const dialog = page.getByRole('dialog')
 		await expect(dialog.getByRole('heading', { name: 'Create Deal' })).toBeVisible()
-		await expect(dialog.getByText(organization)).toBeVisible()
-		await expect(dialog.getByText(`E2E Contact ${id}`)).toBeVisible()
+		await expect(dialog.getByLabel('Organization', { exact: true })).toHaveValue(organization)
+		await expect(dialog.getByLabel('Contact', { exact: true })).toHaveValue(`E2E Contact ${id}`)
 	})
 
 	test('Call hides with calling off, and without a mobile no', async ({ page }) => {
@@ -204,8 +204,8 @@ test.describe.serial('Contact on the generic pages', () => {
 		await page.getByRole('banner').getByRole('button', { name: 'Create' }).click()
 		const dialog = page.getByRole('dialog')
 		await expect(dialog.getByRole('heading', { name: 'New Contact' })).toBeVisible()
-		await dialog.getByPlaceholder('First Name', { exact: true }).fill(`E2E New ${id} List`)
-		await dialog.getByPlaceholder('Email Address', { exact: true }).fill(`e2e-new-${id}@example.com`)
+		await dialog.getByRole('textbox', { name: /^First Name/ }).fill(`E2E New ${id} List`)
+		await dialog.getByLabel('Email Address', { exact: true }).fill(`e2e-new-${id}@example.com`)
 		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
 		// a contact's insert runs its hooks (search index, sync) and can be slow
 		await expect(page).toHaveURL(/\/crm\/contacts\/[^/]+$/, { timeout: 30000 })
@@ -221,8 +221,8 @@ test.describe.serial('Contact on the generic pages', () => {
 		await page.getByRole('menuitem', { name: 'New Contact' }).click()
 		const dialog = page.getByRole('dialog')
 		await expect(dialog.getByRole('heading', { name: 'New Contact' })).toBeVisible()
-		await expect(dialog.getByPlaceholder('Company Name', { exact: true })).toHaveValue(organization)
-		await dialog.getByPlaceholder('First Name', { exact: true }).fill(`E2E New ${id} Org`)
+		await expect(dialog.getByLabel('Company Name', { exact: true })).toHaveValue(organization)
+		await dialog.getByRole('textbox', { name: /^First Name/ }).fill(`E2E New ${id} Org`)
 		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
 		await expect(contacts.getByText(`E2E New ${id} Org`)).toBeVisible()
 		await expect(page).toHaveURL(url)

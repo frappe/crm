@@ -1,6 +1,13 @@
 import { Locator, Page, expect } from '@playwright/test'
 import { RuntimeDoctype } from '../helpers/doctype'
 
+/** Open a side panel field, which shows its value until clicked, and return its input. */
+export async function openSidePanelField(page: Page, label: string): Promise<Locator> {
+	const row = page.locator(`[data-label="${label}"]`)
+	await row.locator('[data-fieldname]').click()
+	return row.getByRole('textbox')
+}
+
 /**
  * The generic record page (/crm/<slug>/<name>): side panel, Details tab,
  * comments and the stale-save banner.
@@ -18,14 +25,9 @@ export class GenericRecordPage {
 		await this.page.waitForLoadState('networkidle')
 	}
 
-	/** A side panel field; its placeholder is "Add <label>...". */
-	sidePanelField(label: string): Locator {
-		return this.page.getByPlaceholder(`Add ${label}...`)
-	}
-
 	/** Type into a side panel field and leave it, which saves the record. */
 	async setSidePanelField(label: string, value: string) {
-		const field = this.sidePanelField(label)
+		const field = await openSidePanelField(this.page, label)
 		await field.fill(value)
 		await expect(field).toHaveValue(value)
 		await field.blur()

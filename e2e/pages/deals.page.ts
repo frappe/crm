@@ -29,7 +29,7 @@ export class DealsPage {
 	 */
 	async createDeal(email: string) {
 		const dialog = this.page.getByRole('dialog')
-		await dialog.getByPlaceholder('Primary email', { exact: true }).fill(email)
+		await dialog.getByLabel('Primary email', { exact: true }).fill(email)
 		await this.fillIfPresent(dialog, 'Expected Deal Value', '1000')
 		await this.fillIfPresent(dialog, 'Expected Closure Date', '2026-12-31', true)
 
@@ -41,11 +41,11 @@ export class DealsPage {
 
 	private async fillIfPresent(
 		scope: ReturnType<Page['getByRole']>,
-		placeholder: string,
+		label: string,
 		value: string,
 		isDate = false,
 	) {
-		const field = scope.getByPlaceholder(placeholder, { exact: true })
+		const field = scope.getByLabel(label, { exact: true })
 		if (!(await field.count())) return
 		await field.fill(value)
 		if (isDate) await field.press('Enter')

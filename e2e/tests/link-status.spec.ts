@@ -105,7 +105,7 @@ test.describe.serial('Link status on the generic record page', () => {
 		await open(page, name)
 
 		await page.keyboard.press('ControlOrMeta+k')
-		const search = page.getByPlaceholder(/Search/)
+		const search = page.getByPlaceholder(/Search records/)
 		await search.fill('Set status: won')
 		await page.keyboard.press('Enter')
 		await expect.poll(() => statusOf(request, name)).toBe('Won')
