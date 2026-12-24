@@ -6,6 +6,7 @@ import {
   LinkTitlesKey,
   RecordLinkKey,
 } from '@framework/ui/FormLayout'
+import * as fields from '@framework/ui/fields'
 import {
   DocKey,
   FieldActionsKey,
@@ -31,7 +32,8 @@ import './fieldTypes'
  * runs even when the cell's old value looks the same: the kit's cells commit
  * only on a change. A row a Table's grid adds (`tableOf` gives a fieldname's
  * docfield) gets CRM's row fields before `onRowAdd`; the rows a delete took out
- * go to `onRowRemove` together. `formDoc` is the record for a `FormLayout`.
+ * go to `onRowRemove` together. `fieldsOf` gives the doctype's docfields, whose labels a
+ * Dynamic Link names its type field by. `formDoc` is the record for a `FormLayout`.
  */
 export function provideFieldKit({
   document,
@@ -41,6 +43,7 @@ export function provideFieldKit({
   onRowAdd,
   onRowRemove,
   tableOf,
+  fieldsOf,
 }) {
   const doc = computed(() => document.doc || {})
   const isTable = (fieldname) => tableOf?.(fieldname)?.fieldtype === 'Table'
@@ -79,6 +82,13 @@ export function provideFieldKit({
       ...scriptErrors(document.fieldPropertyOverrides),
     })),
   )
+  // TODO: provide it always once CRM's frappe pin has FieldLabelKey
+  if (fields.FieldLabelKey)
+    provide(
+      fields.FieldLabelKey,
+      (fieldname) =>
+        fieldsOf?.()?.find((field) => field.fieldname === fieldname)?.label,
+    )
   provide(CreateRecordKey, quickEntry)
   provide(RecordLinkKey, useRecordPages())
   provide(FieldActionsKey, useFieldActions())

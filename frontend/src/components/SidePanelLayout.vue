@@ -135,6 +135,7 @@ const { doc } = provideFieldKit({
   onChange: (fieldname, value, row) =>
     props.preview ? undefined : triggerOnChange(fieldname, value, row),
   afterCommit: save,
+  fieldsOf: () => doctypesMeta[props.doctype]?.fields,
 })
 
 const details = useDetailsTab(props.doctype, props.detailsTab)
