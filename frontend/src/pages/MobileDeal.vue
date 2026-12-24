@@ -52,7 +52,12 @@
       />
     </div>
   </div>
-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+  <SLAGlanceRow
+    v-if="doc.name && doc.sla_status"
+    v-model="doc"
+    @updateField="updateField"
+  />
+  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
     <Tabs
       v-model="activeTab"
       as="div"
@@ -60,12 +65,7 @@
       class="flex flex-1 overflow-auto flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-3 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
     >
       <template #tab-panel="{ tab }">
-        <div v-if="tab.name == 'Details'">
-          <SLASection
-            v-if="doc.sla_status"
-            v-model="doc"
-            @updateField="updateField"
-          />
+        <div v-if="tab.name == 'Details' && !tab.component">
           <div
             v-if="sections.data"
             class="flex flex-1 flex-col justify-between overflow-hidden"
@@ -74,6 +74,7 @@
               :sections="sections.data"
               doctype="CRM Deal"
               :docname="dealId"
+              detailsTab="data"
               @reload="sections.reload"
               @beforeFieldChange="beforeStatusChange"
               @afterFieldChange="reloadAssignees"
@@ -83,6 +84,7 @@
                   <Link
                     value=""
                     doctype="Contact"
+                    :groups="dealContactGroups(doc.organization)"
                     :onCreate="
                       (value, close) => {
                         _contact = {
@@ -283,8 +285,9 @@ import AssignTo from '@/components/AssignTo.vue'
 import ContactModal from '@/components/Modals/ContactModal.vue'
 import Section from '@/components/CollapsibleSection.vue'
 import Link from '@/components/Controls/Link.vue'
+import { dealContactGroups } from '@/utils/fieldTransforms'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
-import SLASection from '@/components/SLASection.vue'
+import SLAGlanceRow from '@/components/SLAGlanceRow.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import { setupCustomizations, isTranslatable } from '@/utils'
 import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
@@ -295,6 +298,8 @@ import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
 import { getHeaderItems } from '@/data/scriptSettings'
+import { useScriptsReady } from '@/composables/useScriptsReady'
+import { mergeFormTabs } from '@/utils/formTabs'
 import { isMobileView } from '@/composables/settings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
@@ -337,8 +342,11 @@ const {
   assignees,
   document,
   scripts,
+  hasNoPageScripts,
   error,
 } = useDocument('CRM Deal', props.dealId)
+// held until the page scripts ran, so a tab or field one hides never shows first
+const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
 
 const doc = computed(() => document.doc || {})
 
@@ -501,7 +509,7 @@ const tabs = computed(() => {
       condition: () => canViewQuotations.value,
     },
   ]
-  return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+  return mergeFormTabs(tabOptions, document.tabs)
 })
 const { activeTab } = useActiveTabManager(tabs, useStorage('lastDealTab', ''))
 

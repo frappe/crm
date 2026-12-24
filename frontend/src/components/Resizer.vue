@@ -7,12 +7,13 @@
     :style="{ width: `${collapsed ? collapsedWidth : sidebarWidth}px` }"
   >
     <slot v-bind="{ sidebarResizing, sidebarWidth, collapsed, toggle }" />
+    <!-- an 8px grab area centred on the edge, as the sidebar's; the bar shows only while dragging -->
     <div
-      class="peer absolute z-10 h-full w-1 cursor-col-resize bg-surface-gray-4 opacity-0 transition-opacity hover:opacity-100"
+      class="peer absolute z-10 h-full w-2 cursor-col-resize before:absolute before:inset-y-0 before:w-1 before:bg-surface-gray-4"
       :class="{
-        'opacity-100': sidebarResizing,
-        'left-0': side == 'right',
-        'right-0': side == 'left',
+        'before:hidden': !sidebarResizing,
+        '-left-1 before:right-0': side == 'right',
+        '-right-1 before:left-0': side == 'left',
       }"
       @mousedown="startResize"
       @click="onEdgeClick"

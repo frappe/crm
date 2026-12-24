@@ -114,7 +114,7 @@
           />
         </div>
       </div>
-      <div class="h-px border-t mx-2 border-outline-gray-modals" />
+      <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <div
         class="flex gap-4 items-center justify-between py-3 px-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
       >
@@ -141,7 +141,7 @@
           />
         </div>
       </div>
-      <div class="h-px border-t mx-2 border-outline-gray-modals" />
+      <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <div
         class="flex gap-4 items-center justify-between py-3 px-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
       >

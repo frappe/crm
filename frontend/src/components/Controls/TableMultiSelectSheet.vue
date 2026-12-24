@@ -1,14 +1,6 @@
-<!-- A Table MultiSelect field on a phone: the picked values, which open a searchable bottom sheet; each tap adds or removes one. -->
+<!-- A Table MultiSelect field's picker on a phone: a searchable bottom sheet; each tap adds or removes one value. -->
 <template>
-  <PickerTrigger
-    :display="display"
-    :placeholder="placeholder"
-    :disabled="disabled"
-    :aria-label="sheetTitle"
-    :aria-expanded="open"
-    @click="open = true"
-  />
-  <BottomSheet v-model:open="open" :title="sheetTitle">
+  <BottomSheet v-model:open="open" :title="title">
     <div class="flex flex-col px-2 pb-8">
       <div class="px-2 pb-2">
         <TextInput
@@ -77,7 +69,6 @@
 </template>
 
 <script setup>
-import PickerTrigger from '@/components/Controls/PickerTrigger.vue'
 import { useBackClose } from '@/composables/phone'
 import { watchDebounced } from '@vueuse/core'
 import { BottomSheet, Button, TextInput, createResource } from 'frappe-ui'
@@ -88,14 +79,14 @@ const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   /** The child table's Link field: the rows hold its value. */
   linkField: { type: Object, required: true },
-  sheetTitle: { type: String, default: '' },
-  placeholder: { type: String, default: '' },
-  disabled: { type: Boolean, default: false },
+  title: { type: String, default: '' },
+  /** Search filters on the Link field's doctype. */
+  filters: { type: [Array, Object, String], default: () => [] },
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
-const open = ref(false)
+const open = defineModel('open', { type: Boolean, default: false })
 const query = ref('')
 
 useBackClose(
@@ -106,12 +97,6 @@ useBackClose(
 const picked = computed(() =>
   (props.modelValue || []).map((row) => row[props.linkField.fieldname]),
 )
-const display = computed(() => {
-  const values = picked.value
-  if (values.length <= 2) return values.join(', ')
-  return `${values.slice(0, 2).join(', ')} +${values.length - 2}`
-})
-
 const search = createResource({
   url: 'frappe.desk.search.search_link',
   method: 'GET',
@@ -124,7 +109,14 @@ const search = createResource({
 })
 
 function runSearch(text) {
-  search.submit({ txt: text, doctype: props.linkField.options })
+  search.submit({
+    txt: text,
+    doctype: props.linkField.options,
+    filters:
+      typeof props.filters === 'string'
+        ? props.filters
+        : JSON.stringify(props.filters),
+  })
 }
 
 watch(open, (isOpen) => {

@@ -13,11 +13,13 @@ export interface RuntimeDoctype {
 /**
  * Create a plain custom doctype that CRM has no code for: not single, not a
  * child table. Title is its title field, Status a Select for Group by and
- * Kanban, City and Remarks plain fields for the record page, then `extraFields`.
+ * Kanban (or `status`, a field that replaces it), City and Remarks plain
+ * fields for the record page, then `extraFields`.
  */
 export async function createRuntimeDoctype(
 	request: APIRequestContext,
 	extraFields: Record<string, unknown>[] = [],
+	{ status }: { status?: Record<string, unknown> } = {},
 ): Promise<RuntimeDoctype> {
 	const name = `E2E Gadget ${uniqueSuffix().replace('-', ' ')}`
 	await createDoc(request, 'DocType', {
@@ -29,7 +31,7 @@ export async function createRuntimeDoctype(
 		show_title_field_in_link: 1,
 		fields: [
 			{ fieldname: 'title', label: 'Title', fieldtype: 'Data', reqd: 1, in_list_view: 1 },
-			{
+			status ?? {
 				fieldname: 'status',
 				label: 'Status',
 				fieldtype: 'Select',
@@ -115,4 +117,40 @@ async function deleteAll(
 		limit: 500,
 	})
 	for (const row of rows) await deleteDoc(request, doctype, row.name)
+}
+
+/**
+ * A status doctype like CRM Deal Status: each status has a colour and a
+ * position, and `statuses` ({ name, color }) are created in position order.
+ */
+export async function createStatusDoctype(
+	request: APIRequestContext,
+	statuses: { name: string; color: string }[],
+): Promise<string> {
+	const name = `E2E Stage ${uniqueSuffix().replace('-', ' ')}`
+	await createDoc(request, 'DocType', {
+		name,
+		module: 'Custom',
+		custom: 1,
+		autoname: 'field:stage_name',
+		fields: [
+			{ fieldname: 'stage_name', label: 'Stage Name', fieldtype: 'Data', reqd: 1, unique: 1 },
+			{ fieldname: 'color', label: 'Color', fieldtype: 'Select', options: 'gray\nblue\ngreen\nred' },
+			{ fieldname: 'position', label: 'Position', fieldtype: 'Int' },
+		],
+		permissions: [{ role: 'System Manager', read: 1, write: 1, create: 1, delete: 1 }],
+	})
+	for (const [index, status] of statuses.entries()) {
+		await createDoc(request, name, { stage_name: status.name, color: status.color, position: index + 1 })
+	}
+	return name
+}
+
+/** Delete a status doctype from createStatusDoctype, its statuses first. */
+export async function deleteStatusDoctype(request: APIRequestContext, doctype: string): Promise<void> {
+	try {
+		await deleteAll(request, doctype)
+	} finally {
+		await deleteDoc(request, 'DocType', doctype)
+	}
 }

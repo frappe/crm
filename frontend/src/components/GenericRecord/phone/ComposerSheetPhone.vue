@@ -1,32 +1,31 @@
-<!-- A phone record's Email and Comment composer: CRM's CommunicationArea in a bottom sheet. -->
+<!-- A phone record's Comment writer in a bottom sheet; Email opens the record email writer, a bottom sheet of its own. -->
 <template>
-  <BottomSheet
-    v-model:open="isOpen"
-    :title="kind === 'email' ? __('Email') : __('Comment')"
-  >
-    <!-- the sheet's title names the composer, so the Reply / Comment switch row is left out -->
-    <div class="pb-4 [&>div:first-child]:hidden">
-      <CommunicationArea
+  <!-- empty on a phone; it tells the writer that the record's page is open -->
+  <RecordEmailDock class="hidden" :doctype="doctype" :name="doc.name" />
+  <BottomSheet v-model:open="isOpen" :title="__('Comment')">
+    <div class="pb-4">
+      <CommentWriter
         v-if="isOpen"
         ref="area"
         v-model="doc"
-        v-model:reload="sent"
         :doctype="doctype"
-        :canEmail="canEmail"
+        :compact="false"
+        @sent="emit('sent')"
       />
     </div>
   </BottomSheet>
 </template>
 
 <script setup>
-import CommunicationArea from '@/components/CommunicationArea.vue'
+import CommentWriter from '@/components/CommentWriter.vue'
 import { useBackClose } from '@/composables/phone'
+import { onRecordEmailSent, openRecordEmail } from '@/composables/recordEmail'
+import { RecordEmailDock } from '@framework/ui/components/Composer'
 import { BottomSheet } from 'frappe-ui'
 import { ref, watch } from 'vue'
 
-defineProps({
+const props = defineProps({
   doctype: { type: String, required: true },
-  canEmail: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['sent'])
@@ -34,41 +33,28 @@ const emit = defineEmits(['sent'])
 const doc = defineModel('doc', { type: Object, required: true })
 
 const isOpen = ref(false)
-const kind = ref('comment')
 const area = ref(null)
-const sent = ref(false)
-let address = ''
+
+onRecordEmailSent(props.doctype, doc.value.name, () => emit('sent'))
 
 useBackClose(
   () => isOpen.value,
   () => (isOpen.value = false),
 )
 
-/** Opens the Email or Comment composer; an email can start with a recipient. */
-function open(composer, to = '') {
-  kind.value = composer
-  address = to
+/** Opens the Email or Comment writer; an email can start with a recipient. */
+function open(writer, to = '') {
+  if (writer === 'email') return openRecordEmail(props.doctype, doc.value, to)
   isOpen.value = true
 }
 
-watch(area, (composer) => {
-  if (!composer) return
-  if (kind.value === 'comment') return composer.openCommentBox()
-  composer.openEmailBox()
-  if (address) composer.editor.toEmails = [address]
-})
+watch(area, (writer) => writer?.open())
 
-// the composer hides its box once it sends or discards: the sheet goes with it
+// the writer hides once it sends or discards: the sheet goes with it
 watch(
-  () => area.value && !area.value.show && !area.value.showComment,
+  () => area.value && !area.value.show,
   (closed) => closed && (isOpen.value = false),
 )
-
-watch(sent, (value) => {
-  if (!value) return
-  sent.value = false
-  emit('sent')
-})
 
 defineExpose({ open })
 </script>

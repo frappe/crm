@@ -15,6 +15,7 @@
       <nav
         class="grid shrink-0 auto-cols-fr grid-flow-col border-t border-outline-gray-2 bg-surface-base pb-[env(safe-area-inset-bottom)]"
         :aria-label="__('Quick actions')"
+        data-quick-actions-phone
       >
         <button
           v-for="action in shown"
@@ -24,7 +25,18 @@
           :disabled="action.key === 'attach' && uploading"
           @click="run(action.key, openFileSelector)"
         >
-          <span :class="action.icon" class="size-5" aria-hidden="true" />
+          <span
+            v-if="typeof action.icon === 'string'"
+            :class="action.icon"
+            class="size-5"
+            aria-hidden="true"
+          />
+          <component
+            :is="action.icon"
+            v-else-if="action.icon"
+            class="size-5"
+            aria-hidden="true"
+          />
           <span class="text-xs-medium">
             {{
               action.key === 'attach' && uploading
@@ -147,3 +159,10 @@ async function copyLink() {
   toast.success(__('Link copied'))
 }
 </script>
+
+<style>
+/* the minimized email writer's pill sits above this bar, with the pill's own gap */
+body:has([data-quick-actions-phone]) {
+  --email-pill-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+</style>

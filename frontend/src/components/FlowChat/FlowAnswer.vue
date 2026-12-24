@@ -31,8 +31,7 @@ function onClick(event) {
   event.preventDefault()
   const href = link.getAttribute('href')
   if (href.startsWith('/crm/')) {
-    closeCommandPalette()
-    router.push(href.slice('/crm'.length))
+    closeCommandPalette().then(() => router.push(href.slice('/crm'.length)))
   } else {
     window.open(href, '_blank', 'noopener')
   }

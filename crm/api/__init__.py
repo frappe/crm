@@ -54,17 +54,37 @@ def get_user_signature():
 	return content
 
 
-@frappe.whitelist()
+MAX_UNSUBSCRIBED_CHECK = 200
+
+
+@frappe.whitelist(methods=["GET", "POST"])
+@frappe.read_only()
 @sales_user_only
 def get_unsubscribed_emails(emails: list[str], doctype: str, name: str) -> list[str]:
-	"""Mirror the filter in frappe's QueueBuilder, which drops these recipients without an error."""
-	if doctype not in ("CRM Lead", "CRM Deal") or not name:
-		frappe.throw(_("Select a CRM lead or deal"), frappe.PermissionError)
-	frappe.has_permission(doctype, "read", name, throw=True)
-	if len(emails) > 200:
-		frappe.throw(_("Check at most 200 email addresses at a time"))
+	"""The given addresses that opted out of the record's emails.
+
+	Mirrors the filter in frappe's QueueBuilder, which drops these recipients without an error.
+	The answer holds only addresses from `emails`, so it is never longer than the input.
+	A read, it also takes POST, because a list of addresses does not fit a query string.
+
+	emails: the email's To, Cc and Bcc addresses, at most 200.
+	doctype: the record's DocType.
+	name: the record's name.
+	"""
+	from crm.api.generic_pages import doctype_opens_in_crm
+
+	if not name or not doctype_opens_in_crm(doctype):
+		frappe.throw(_("Select a record that opens in CRM"), frappe.PermissionError)
+	# the opt-outs of a record outside the pipeline are for those who may email from it
+	ptype = "read" if doctype in ("CRM Lead", "CRM Deal") else "email"
+	frappe.has_permission(doctype, ptype, name, throw=True)
 	if not emails:
 		return []
+	if len(emails) > MAX_UNSUBSCRIBED_CHECK:
+		frappe.throw(
+			_("Check at most {0} addresses at a time").format(MAX_UNSUBSCRIBED_CHECK),
+			frappe.ValidationError,
+		)
 
 	EmailUnsubscribe = frappe.qb.DocType("Email Unsubscribe")
 	return (

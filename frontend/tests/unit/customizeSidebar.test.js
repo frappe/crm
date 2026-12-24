@@ -268,7 +268,7 @@ describe('Sidebar layout', () => {
     viewSection('pinned_views'),
   ]
 
-  it('draws the built-in pages that have a route, and desktop-only ones only on desktop', () => {
+  it('draws the built-in pages that have a route, on desktop and phone', () => {
     const { main, sections } = getSidebarLayout(today)
     expect(main.map((entry) => entry.key)).toEqual([
       'Home',
@@ -286,7 +286,7 @@ describe('Sidebar layout', () => {
       ['pinned_views', 'pinned_views'],
     ])
     const mobile = getSidebarLayout(today, { mobile: true }).main
-    expect(mobile.map((entry) => entry.key)).not.toContain('Home')
+    expect(mobile.map((entry) => entry.key)).toContain('Home')
   })
 
   it('gives a built-in page the icon its row sets', () => {

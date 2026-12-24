@@ -1,6 +1,12 @@
 // Rules the generic record page builds itself from: a doctype's meta, the
 // record, and what the user may do with it.
 
+import {
+  getStatusField,
+  getStatusLinkDoctype,
+  hasStatusColors,
+} from '@/utils/recordStatus'
+
 const BREAK_TYPES = ['Section Break', 'Column Break', 'Tab Break']
 const NO_VALUE_TYPES = [
   ...BREAK_TYPES,
@@ -39,12 +45,19 @@ export function getWorkflow(meta) {
   )
 }
 
-/** What the header status shows: 'workflow', 'docstatus', 'status' (a Select field) or null. */
-export function getStatusKind(meta) {
+/**
+ * What the header status shows: 'workflow', 'docstatus', 'status' or null.
+ * 'status' is a Select field, or a Link to a doctype whose meta
+ * (`statusMeta`) gives each status a colour.
+ */
+export function getStatusKind(meta, statusMeta = null) {
   if (getWorkflow(meta)) return 'workflow'
   if (meta?.is_submittable) return 'docstatus'
-  const status = meta?.fields?.find((field) => field.fieldname === 'status')
-  return status?.fieldtype === 'Select' ? 'status' : null
+  const status = getStatusField(meta)
+  if (status?.fieldtype === 'Select') return 'status'
+  const isColoredLink =
+    getStatusLinkDoctype(meta) && statusMeta?.name === status.options
+  return isColoredLink && hasStatusColors(statusMeta) ? 'status' : null
 }
 
 const DOCSTATUS_BADGES = [
@@ -75,10 +88,9 @@ export function getWorkflowStateTheme(meta, state) {
   return STATE_THEMES[style] || 'gray'
 }
 
-/** Whether the header may change the record's status Select. */
+/** Whether the header may change the record's status. */
 export function canSetStatus(meta, isLocked) {
-  const field = meta?.fields?.find((row) => row.fieldname === 'status')
-  return !isLocked && !field?.read_only
+  return !isLocked && !getStatusField(meta)?.read_only
 }
 
 /**
@@ -86,8 +98,12 @@ export function canSetStatus(meta, isLocked) {
  * status the header cannot change (one it can change keeps its picker). Null
  * when there is nothing to show. Labels are untranslated.
  */
-export function getStatusBadge(meta, doc, { isLocked = false } = {}) {
-  const kind = getStatusKind(meta)
+export function getStatusBadge(
+  meta,
+  doc,
+  { isLocked = false, statusMeta = null } = {},
+) {
+  const kind = getStatusKind(meta, statusMeta)
   if (kind === 'docstatus') return getDocstatusBadge(doc?.docstatus)
   if (kind === 'workflow') {
     const state = doc?.[getWorkflow(meta).workflow_state_field]
@@ -115,10 +131,10 @@ export function hasEmail(meta) {
 /**
  * The record page's tabs. Details leads on a desktop, where Activity also
  * holds the comments; a phone opens Details as a sheet and keeps its Comments
- * tab. Emails only for a doctype that takes email; Tasks and Notes only when
- * the doctype's controller adds those rows to its timeline; Connections only
- * when records that open in CRM link here and the side panel has no
- * Connections section.
+ * tab. Emails only for a doctype that takes email; Calls, Tasks and Notes
+ * only when the doctype's controller adds those rows to its timeline
+ * (Activity leaves tasks out); Connections only when records that open in
+ * CRM link here and the side panel has no Connections section.
  */
 export function getRecordTabs({
   meta,
@@ -135,7 +151,12 @@ export function getRecordTabs({
   }
   return [
     !isPhone && details,
-    { value: 'activity', label: 'Activity', iconLeft: 'lucide-activity' },
+    {
+      value: 'activity',
+      label: 'Activity',
+      iconLeft: 'lucide-activity',
+      hiddenTypes: ['task'],
+    },
     hasEmail(meta) && {
       value: 'emails',
       label: 'Emails',
@@ -149,6 +170,12 @@ export function getRecordTabs({
       type: 'comment',
     },
     isPhone && details,
+    has('call') && {
+      value: 'calls',
+      label: 'Calls',
+      iconLeft: 'lucide-phone',
+      type: 'call',
+    },
     has('task') && {
       value: 'tasks',
       label: 'Tasks',
@@ -173,6 +200,16 @@ export function getRecordTabs({
         iconLeft: 'lucide-link',
       },
   ].filter(Boolean)
+}
+
+/**
+ * The rows a timeline tab shows: those of its `type`, else all but its
+ * `hiddenTypes` (Activity leaves tasks to the Tasks tab).
+ */
+export function getTabActivities(activities, tab) {
+  if (tab.type) return activities.filter((row) => row.type === tab.type)
+  const hidden = tab.hiddenTypes || []
+  return activities.filter((row) => !hidden.includes(row.type))
 }
 
 /**

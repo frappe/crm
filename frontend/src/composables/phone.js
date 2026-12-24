@@ -7,7 +7,7 @@ export const isPhone = useMediaQuery('(max-width: 639.98px)')
 
 const phonePickersKey = Symbol('phonePickers')
 
-/** Select and Link controls below this component pick from a bottom sheet on a phone. */
+/** CRM's own Select and Link controls (`Controls/`) below this component pick from a bottom sheet on a phone; the field kit's pickers do so by width (see fieldKit/phone). */
 export function providePhonePickers() {
   provide(phonePickersKey, true)
 }

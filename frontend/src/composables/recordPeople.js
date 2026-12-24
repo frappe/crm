@@ -7,6 +7,7 @@ import {
 } from '@/utils/recordPeople'
 import { sessionStore } from '@/stores/session'
 import { usersStore } from '@/stores/users'
+import { copyToClipboard } from '@/utils'
 import { watchDebounced } from '@vueuse/core'
 import { call, createResource, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
@@ -111,6 +112,48 @@ export function useRecordPeople(doctype, name, { onChange } = {}) {
         const changes = to ? getLevelChanges(from, to) : [['read', 0]]
         return setPermissions(doctype, name, null, changes)
       }, shares),
+  }
+}
+
+/**
+ * A record's people as its controls show them (`{ id, name, image, icon }`), with what the
+ * user may change: assigning needs write permission, sharing needs share permission.
+ */
+export function useRecordPeopleView(doctype, name, options) {
+  const { getUser } = usersStore()
+  const people = useRecordPeople(doctype, name, options)
+  const { permissions: permissionsResource } = useDocument(doctype, name)
+  const permissions = computed(
+    () => permissionsResource.data?.permissions || {},
+  )
+
+  const assignees = computed(() =>
+    (people.assignees.data || []).map((assignee) => ({
+      id: assignee.name,
+      name: assignee.label || assignee.name,
+      image: assignee.image,
+    })),
+  )
+
+  const shared = computed(() => [
+    ...(people.everyoneLevel.value
+      ? [{ id: 'everyone', name: __('Everyone'), icon: 'lucide-globe' }]
+      : []),
+    ...people.sharedPeople.value.map(({ user }) => ({
+      id: user,
+      name: getUser(user).full_name,
+      image: getUser(user).user_image,
+    })),
+  ])
+
+  return {
+    people,
+    permissions,
+    assignees,
+    shared,
+    canAssign: computed(() => Boolean(permissions.value.write)),
+    canShare: computed(() => Boolean(permissions.value.share)),
+    copyLink: () => copyToClipboard(window.location.href.split('#')[0]),
   }
 }
 

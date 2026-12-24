@@ -1,5 +1,6 @@
 import { test, expect, APIRequestContext, Page } from '@playwright/test'
 import { callMethod, createDoc, deleteDoc, getDoc, uniqueSuffix } from '../helpers'
+import { openSidePanelField } from '../pages'
 
 const VIEWS = 'crm.fcrm.doctype.crm_view_settings.crm_view_settings'
 const LANDING = 'crm.api.home'
@@ -216,7 +217,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await page.setViewportSize(PHONE)
 		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
 		await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('button', { name: 'Details' }).click()
-		await page.getByRole('button', { name: /Add Address/ }).click()
+		await page.getByRole('dialog').locator('[data-fieldname="address"]').click()
 		await page.getByRole('button', { name: /Create New/ }).click()
 		await expect(page.getByRole('dialog', { name: 'Create Address' })).toBeVisible()
 	})
@@ -225,7 +226,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
 		await page.waitForLoadState('networkidle')
 		const renamed = `${organization} Renamed`
-		const field = page.getByPlaceholder('Add Organization Name...')
+		const field = await openSidePanelField(page, 'Organization Name')
 		await field.fill(renamed)
 		await field.blur()
 
@@ -239,7 +240,7 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		await page.goto(`/crm/organizations/${encodeURIComponent(organization)}`)
 		await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('button', { name: 'Details' }).click()
 		const renamed = `${organization} Phone`
-		const field = page.getByRole('dialog').getByPlaceholder('Add Organization Name...')
+		const field = page.getByRole('dialog').getByLabel('Organization Name', { exact: true })
 		await field.fill(renamed)
 		await field.blur()
 

@@ -10,6 +10,9 @@
       />
     </template>
     <template v-if="state === 'loaded'" #right-header>
+      <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own.
+           It takes the header's free space, so components after it stay on the right -->
+      <CustomActions :actions="headerButtons" :menuActions="moreActions" />
       <component
         :is="item.component"
         v-for="item in headerComponents"
@@ -28,15 +31,11 @@
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
       />
-      <CustomActions v-if="headerButtons.length" :actions="headerButtons" />
-      <Dropdown :options="moreActions" align="end">
-        <Button icon="lucide-ellipsis" :label="__('More actions')" />
-      </Dropdown>
       <!-- the status picker sits at Save's left hand -->
       <RecordStatus
         v-bind="statusProps"
         part="picker"
-        @setStatus="(status) => saveField('status', status)"
+        @setStatus="setStatus"
         @changed="document.reload()"
       />
       <!-- always here, as in desk v2; Submit waits for it -->
@@ -112,13 +111,8 @@
   >
     <template #status>
       <RecordStatus
-        :meta="meta"
-        :doc="document.doc"
-        :permissions="permissions.data?.permissions || {}"
-        :isDirty="document.isDirty"
-        :isLocked="Boolean(lockReason)"
-        :statuses="statuses"
-        @setStatus="(status) => saveField('status', status)"
+        v-bind="statusProps"
+        @setStatus="setStatus"
         @changed="document.reload()"
       />
     </template>
@@ -191,7 +185,11 @@
             />
             <RecordTimeline
               v-else
+              :doctype="doctype"
+              :name="name"
+              :timelineRows="document.timelineRows"
               :activities="getTabActivities(tab)"
+              :allActivities="sortedActivities"
               :loading="timeline.loading"
               :paginate="tab.value === 'activity' ? paginate : null"
               :tab="tab.value"
@@ -272,6 +270,7 @@
 </template>
 
 <script setup>
+import { genericRecordCommands } from '@/components/CommandPalette/genericRecordCommands'
 import CustomActions from '@/components/CustomActions.vue'
 import DataFields from '@/components/Activities/DataFields.vue'
 import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
@@ -302,6 +301,10 @@ import { useRecordSave } from '@/composables/recordSave'
 import { useRecordView } from '@/composables/recordView'
 import { useSetupFormScripts } from '@/composables/setupFormScripts'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useScriptsReady } from '@/composables/useScriptsReady'
+import { useCommandPaletteContext } from '@/composables/useCommandPalette'
+import { useRecordStatus } from '@/composables/useRecordStatus'
+import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import { deleteDocument, isDocumentDeleted, useDocument } from '@/data/document'
 import { useLinkedLists } from '@/data/linkedList'
 import { subscribeToDoc } from '@framework/ui/socket'
@@ -329,20 +332,22 @@ import {
   toLinkedListTab,
 } from '@/utils/pageExtensions'
 import {
+  canSetStatus as getCanSetStatus,
   createUpdateField,
   getPanelQuickActions,
   getPrintViewUrl,
   getRecordTabs,
+  getTabActivities as getRecordTabActivities,
   getRecordTitle,
   getStatusBadge,
   groupConnections,
   hasEmail,
 } from '@/utils/recordPage'
 import { getDuplicateValues } from '@/utils/recordPagePhone'
+import { applyStatusChange } from '@/utils/recordStatus'
 import {
   Badge,
   Breadcrumbs,
-  Dropdown,
   Skeleton,
   Tabs,
   call,
@@ -360,7 +365,6 @@ import {
   ref,
   useTemplateRef,
   watch,
-  watchEffect,
 } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -374,14 +378,17 @@ const { doctype, name } = props
 
 const { doctypeMeta: meta } = getMeta(doctype)
 // the error page says what went wrong; a toast would repeat it
-const { document, permissions, scripts, hasNoScripts } = useDocument(
-  doctype,
-  name,
-  {
-    checkModified: true,
-    toastLoadErrors: false,
-  },
-)
+const {
+  document,
+  assignees,
+  permissions,
+  scripts,
+  hasNoScripts,
+  triggerOnChange,
+} = useDocument(doctype, name, {
+  checkModified: true,
+  toastLoadErrors: false,
+})
 // a record cached from an earlier visit missed saves made since
 if (document.doc && !document.isDirty) document.reload()
 const { lockReason } = useRecordLocks(document, meta, permissions)
@@ -447,24 +454,8 @@ const hasConnectionsSection = computed(
     isConnectionsSectionShown(connectionGroups.value),
 )
 
-// a script that never finishes gets the old jump, not a page without tabs
-const SCRIPTS_WAIT_MS = 3000
-const hasWaitedForScripts = ref(false)
-const scriptsWait = setTimeout(
-  () => (hasWaitedForScripts.value = true),
-  SCRIPTS_WAIT_MS,
-)
-onBeforeUnmount(() => clearTimeout(scriptsWait))
-// with no script to add or move a tab, a cached record opens its tabs at once;
-// once shown they stay, even if a script turns up in the refreshed list
-const areTabsReady = ref(false)
-watchEffect(() => {
-  const isReady =
-    Boolean(document.scriptsLoaded) ||
-    hasNoScripts.value ||
-    hasWaitedForScripts.value
-  if (isReady) areTabsReady.value = true
-})
+// with no script to add or move a tab, a cached record opens its tabs at once
+const areTabsReady = useScriptsReady(document, hasNoScripts)
 // the first tab, Details on a desktop unless a script's tabOrder moved another
 // ahead, until the user picks one; a desktop comes back to the tab it left
 const tabsRef = useTemplateRef('tabsRef')
@@ -494,7 +485,7 @@ const tabs = computed(() => {
     ? getPanelLinkedListTabs(document.panelSections, document.tabs)
     : []
   const scriptTabs = [...(document.tabs || []), ...panelTabs].map((tab) =>
-    withIconLeft(toLinkedListTab(tab, LinkedListTab, name)),
+    toLinkedListTab(tab, LinkedListTab, name),
   )
   const merged = mergeFormTabs(builtIn, scriptTabs)
   return orderByName(merged, document.tabOrder).map((tab) => ({
@@ -502,11 +493,6 @@ const tabs = computed(() => {
     count: getTabCount(tab),
   }))
 })
-
-// script tabs name their icon `icon`, as on the built-in pages
-function withIconLeft(tab) {
-  return tab?.icon && !tab.iconLeft ? { ...tab, iconLeft: tab.icon } : tab
-}
 
 // the open tab when it is a linkedList tab: its New and Add existing join the header
 const openLinkedTab = computed(() => {
@@ -561,6 +547,7 @@ const headerButtons = computed(() => header.value.buttons)
 const statuses = computed(() =>
   document.statuses?.length ? document.statuses : document._statuses || [],
 )
+const recordStatus = useRecordStatus(meta, statuses)
 // a phone shows a script's linkedList sections as tabs instead
 const panelSections = computed(() =>
   mergePanelSections(
@@ -626,20 +613,21 @@ const statusProps = computed(() => ({
   permissions: permissions.data?.permissions || {},
   isDirty: Boolean(document.isDirty),
   isLocked: Boolean(lockReason.value),
-  statuses: statuses.value,
+  statusKind: recordStatus.kind.value,
+  statusOptions: recordStatus.options.value,
 }))
 
 const statusBadge = computed(() =>
   state.value === 'loaded'
     ? getStatusBadge(meta.value, document.doc, {
         isLocked: Boolean(lockReason.value),
+        statusMeta: recordStatus.statusMeta.value,
       })
     : null,
 )
 
 function getTabActivities(tab) {
-  if (!tab.type) return sortedActivities.value
-  return sortedActivities.value.filter((row) => row.type === tab.type)
+  return getRecordTabActivities(sortedActivities.value, tab)
 }
 
 // The document does not reload itself (see useDocument's checkModified):
@@ -851,6 +839,59 @@ const { save } = useRecordSave(document, {
 function saveField(fieldname, value) {
   document.doc[fieldname] = value
   document.save.submit()
+}
+
+// a script's status hook runs first, as on a Details change, and may stop it
+async function setStatus(status) {
+  const runHook = (value) => triggerOnChange('status', value)
+  if (await applyStatusChange(document.doc, status, runHook)) {
+    document.save.submit()
+  }
+}
+
+// as the Lead and Deal pages do: the list shows the record as read
+const { markVisited } = useVisitedRecords(doctype)
+const isLoaded = computed(() => state.value === 'loaded')
+watch(
+  isLoaded,
+  (loaded) => {
+    const { track_seen, track_views } = meta.value || {}
+    if (loaded && (track_seen || track_views)) markVisited(name)
+  },
+  { immediate: true },
+)
+
+// the palette names a tab by `name` and shows its label as is
+const paletteTabs = computed(() =>
+  tabs.value.map((tab) => ({ ...tab, name: tab.value, label: __(tab.label) })),
+)
+
+useCommandPaletteContext(() =>
+  state.value === 'loaded' ? genericRecordCommands(paletteContext()) : [],
+)
+
+function paletteContext() {
+  return {
+    group: __(doctype),
+    doctype,
+    docname: name,
+    assignees,
+    canAssign: Boolean(permissions.data?.permissions?.write),
+    status: {
+      options: recordStatus.options.value,
+      current: document.doc.status,
+      canSet:
+        recordStatus.kind.value === 'status' &&
+        getCanSetStatus(meta.value, Boolean(lockReason.value)),
+      set: setStatus,
+    },
+    tabs: paletteTabs,
+    changeTabTo: (tab) => (activeTab.value = tab),
+    quickActions: quickActions.value,
+    runQuickAction,
+    headerButtons: headerButtons.value,
+    menuActions: moreActions.value,
+  }
 }
 
 const router = useRouter()

@@ -33,7 +33,7 @@
           />
           <span
             v-if="unreadNotificationsCount"
-            class="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-red-7 px-1 text-2xs font-medium tabular-nums text-ink-white"
+            class="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-red-7 px-1 text-2xs font-medium tabular-nums text-ink-base"
             :aria-label="__('{0} unread', [unreadNotificationsCount])"
           >
             {{ unreadNotificationsCount }}
@@ -50,12 +50,7 @@
 
 <script setup>
 import NotificationsIcon from '@/components/Icons/NotificationsIcon.vue'
-import {
-  closeCommandPalette,
-  commandPaletteOpen,
-  openCommandPalette,
-} from '@/composables/useCommandPalette'
-import { useBackClose } from '@/composables/phone'
+import { openCommandPalette } from '@/composables/useCommandPalette'
 import { isPhoneBarHidden, useHidePhoneBar } from '@/composables/phoneShell'
 import { showSettings } from '@/composables/settings'
 import { globalStore } from '@/stores/global'
@@ -68,8 +63,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const menuOpen = ref(false)
 const notificationsOpen = ref(false)
-
-useBackClose(commandPaletteOpen, closeCommandPalette)
 
 // Settings covers the screen on a phone, as a record page does.
 useHidePhoneBar(() => showSettings.value)

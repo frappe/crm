@@ -15,7 +15,10 @@
       v-if="command.icon"
       :icon="command.icon"
       class="me-2.5 size-3.5 shrink-0"
-      :class="active ? 'text-ink-gray-7' : 'text-ink-gray-5'"
+      :class="[
+        active ? 'text-ink-gray-7' : 'text-ink-gray-5',
+        { 'animate-spin': command.spin },
+      ]"
     />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <span class="overflow-hidden text-ellipsis whitespace-nowrap">

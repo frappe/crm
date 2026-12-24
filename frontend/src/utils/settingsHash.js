@@ -14,10 +14,3 @@ export function isSettingsHash(hash) {
 export function getSettingsHash(page = '') {
   return page ? `#settings/${page}` : '#settings'
 }
-
-/** A guard's redirect keeps the settings hash, so Settings opens on the page it lands on. */
-export function withSettingsHash(to, redirect) {
-  if (!redirect || typeof redirect !== 'object' || redirect.hash)
-    return redirect
-  return isSettingsHash(to.hash) ? { ...redirect, hash: to.hash } : redirect
-}

@@ -8,6 +8,7 @@ import {
   getPrintViewUrl,
   getRecordTabs,
   getRecordTitle,
+  getTabActivities,
   getStatusBadge,
   getStatusKind,
   getWritableChanges,
@@ -60,6 +61,23 @@ describe('getStatusKind', () => {
     expect(getStatusKind(vendor)).toBe('status')
     expect(getStatusKind({ fields: [] })).toBe(null)
   })
+
+  it('takes a Link status whose doctype gives each status a colour', () => {
+    const deal = {
+      fields: [
+        { fieldname: 'status', fieldtype: 'Link', options: 'CRM Deal Status' },
+      ],
+    }
+    const colored = {
+      name: 'CRM Deal Status',
+      fields: [{ fieldname: 'color' }],
+    }
+    expect(getStatusKind(deal, colored)).toBe('status')
+    // no colours, a meta not loaded yet, or another doctype's meta
+    expect(getStatusKind(deal, { ...colored, fields: [] })).toBe(null)
+    expect(getStatusKind(deal)).toBe(null)
+    expect(getStatusKind(deal, { ...colored, name: 'Other' })).toBe(null)
+  })
 })
 
 describe('getRecordTitle', () => {
@@ -109,6 +127,19 @@ describe('getRecordTabs', () => {
     expect(tabs).not.toContain('tasks')
   })
 
+  it('adds Calls, before Tasks, only when the timeline has calls', () => {
+    const activities = [{ type: 'task' }, { type: 'call' }, { type: 'note' }]
+    expect(names(getRecordTabs({ meta: vendor, activities }))).toEqual([
+      'details',
+      'activity',
+      'calls',
+      'tasks',
+      'notes',
+      'attachments',
+    ])
+    expect(names(getRecordTabs({ meta: vendor }))).not.toContain('calls')
+  })
+
   it('adds Connections only when records link here', () => {
     const connections = [{ doctype: 'Contract', records: [] }]
     expect(names(getRecordTabs({ meta: vendor, connections }))).toContain(
@@ -124,6 +155,39 @@ describe('getRecordTabs', () => {
       hasConnectionsSection: true,
     })
     expect(names(tabs)).not.toContain('connections')
+  })
+})
+
+describe('getTabActivities', () => {
+  const activities = [
+    { type: 'call' },
+    { type: 'task' },
+    { type: 'note' },
+    { type: 'comment' },
+  ]
+  const types = (rows) => rows.map((row) => row.type)
+
+  it('leaves tasks out of Activity, for the Tasks tab', () => {
+    const [, activity] = getRecordTabs({ meta: vendor, activities })
+    expect(types(getTabActivities(activities, activity))).toEqual([
+      'call',
+      'note',
+      'comment',
+    ])
+  })
+
+  it("gives a typed tab only its type's rows", () => {
+    const tabs = getRecordTabs({ meta: vendor, activities })
+    const tasks = tabs.find((tab) => tab.value === 'tasks')
+    const calls = tabs.find((tab) => tab.value === 'calls')
+    expect(types(getTabActivities(activities, tasks))).toEqual(['task'])
+    expect(types(getTabActivities(activities, calls))).toEqual(['call'])
+  })
+
+  it('shows every row in a tab with no type or hidden types', () => {
+    expect(getTabActivities(activities, { value: 'custom' })).toEqual(
+      activities,
+    )
   })
 })
 
@@ -362,6 +426,19 @@ describe('getStatusBadge', () => {
       theme: 'gray',
     })
     expect(getStatusBadge({ fields: [] }, doc)).toBe(null)
+  })
+
+  it('shows a locked Link status once its doctype says it has colours', () => {
+    const meta = {
+      fields: [{ fieldname: 'status', fieldtype: 'Link', options: 'Stage' }],
+    }
+    const statusMeta = { name: 'Stage', fields: [{ fieldname: 'color' }] }
+    const doc = { status: 'Won' }
+    expect(getStatusBadge(meta, doc, { isLocked: true })).toBe(null)
+    expect(getStatusBadge(meta, doc, { isLocked: true, statusMeta })).toEqual({
+      label: 'Won',
+      theme: 'gray',
+    })
   })
 })
 
