@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="root"
     class="generic-list relative flex min-h-0 flex-1 flex-col"
     :data-room="hasRoom || undefined"
     :data-row-actions-column="hasRowActions || undefined"
@@ -291,6 +292,7 @@ watch(selection, (value, previous) => {
   emit('selectionsChanged', new Set(value))
 })
 
+const root = ref(null)
 const cursor = createRowCursor()
 
 const KEY_ACTIONS = {
@@ -380,6 +382,16 @@ useResizeObserver(
   () => [pinnedViewport.value, pinnedViewport.value?.firstElementChild],
   measurePinned,
 )
+
+// frappe-ui's Dropdown opens on pointerdown and stops the press's click on
+// window before it reaches the trigger, so the row link under ⋯ would still
+// open the record: on window too, a click on a menu trigger never follows the row
+useEventListener(window, 'click', keepMenuClickOffRow, { capture: true })
+
+function keepMenuClickOffRow(event) {
+  const trigger = event.target.closest?.('[aria-haspopup="menu"]')
+  if (trigger && root.value?.contains(trigger)) event.preventDefault()
+}
 
 function rowLink(row) {
   return getDoctypeRoute(props.doctype, row.name)
