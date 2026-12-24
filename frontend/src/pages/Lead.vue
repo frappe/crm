@@ -31,7 +31,7 @@
             :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
           >
             <template #prefix>
-              <IndicatorIcon :class="getLeadStatus(doc.status).color" />
+              <IndicatorIcon :class="getLeadStatus(doc.status)?.color" />
             </template>
           </Button>
         </template>

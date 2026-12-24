@@ -28,7 +28,7 @@
               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
             >
               <template #prefix>
-                <IndicatorIcon :class="getDealStatus(doc.status).color" />
+                <IndicatorIcon :class="getDealStatus(doc.status)?.color" />
               </template>
             </Button>
           </template>
