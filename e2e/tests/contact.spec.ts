@@ -192,7 +192,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		await expect(page.getByRole('button', { name: 'Call', exact: true })).toHaveCount(0)
 
 		// a mobile no added from the field brings Call back
-		await page.getByRole('button', { name: 'Add Mobile Number...' }).first().click()
+		await page.locator('[data-label="Mobile Number"] [data-fieldname]').click()
 		await page.getByRole('button', { name: 'Create New' }).click()
 		await page.keyboard.type('+91 90000 22222')
 		await page.keyboard.press('Enter')
@@ -230,12 +230,13 @@ test.describe.serial('Contact on the generic pages', () => {
 
 	test('setting the primary email updates the contact', async ({ page, request }) => {
 		await page.goto(path())
-		await page.getByRole('button', { name: email, exact: true }).first().click()
+		const field = page.locator('[data-label="Email Address"]')
+		await field.locator('[data-fieldname]').click()
 		await page.getByText(otherEmail, { exact: true }).click()
 		await expect
 			.poll(async () => (await getDoc<{ email_id: string }>(request, 'Contact', contact)).email_id)
 			.toBe(otherEmail)
-		await expect(page.getByRole('button', { name: otherEmail, exact: true }).first()).toBeVisible()
+		await expect(field.getByText(otherEmail, { exact: true })).toBeVisible()
 	})
 
 	test('phone: the generic record page with Call, the deals and New Deal', async ({ page }) => {
@@ -255,7 +256,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		await page.goto(path())
 		await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('button', { name: 'Details' }).click()
 		const details = page.getByRole('dialog', { name: 'Details' })
-		await details.getByRole('button', { name: '+91 90000 11111', exact: true }).click()
+		await details.locator('[data-fieldname="mobile_no"]').click()
 		const sheet = page.getByRole('dialog', { name: 'Mobile Number' })
 		await expect(sheet.getByText('+91 90000 11111')).toBeVisible()
 		await expect(sheet.getByRole('button', { name: 'Create New' })).toBeVisible()
