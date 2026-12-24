@@ -32,7 +32,12 @@ from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import (
 	add_status_change_log,
 )
-from crm.integrations.sla import STATUS_SOURCE_FIELDS, set_status_source_by_hand
+from crm.integrations.sla import (
+	STATUS_SOURCE_FIELDS,
+	keep_server_set_fields,
+	set_status_source_by_hand,
+	without_server_set_fields,
+)
 
 LEAD_DEAL_FIELD_MAP = {"lead_owner": "deal_owner"}
 
@@ -119,6 +124,7 @@ class CRMLead(Document):
 		enrich_form_submission(self)
 
 	def before_validate(self):
+		keep_server_set_fields(self)
 		self.set_sla()
 
 	def validate(self):
@@ -454,8 +460,9 @@ class CRMLead(Document):
 			)
 
 		if deal:
-			new_deal.update(deal)
+			new_deal.update(without_server_set_fields(deal))
 
+		new_deal.flags.copies_lead_sla = True
 		new_deal.insert(ignore_permissions=True)
 
 		if tags := DocTags(self.doctype).get_tags(self.name):
