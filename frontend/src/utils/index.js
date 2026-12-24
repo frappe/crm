@@ -520,9 +520,10 @@ export function convertArrayToString(array) {
   return array.map((item) => item).join(',')
 }
 
+/** Fill `{{ fieldname }}`, or desk's `{{ doc.fieldname }}`, from the record. */
 export function interpolateTemplate(template, doc) {
   if (!template) return ''
-  return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => {
+  return template.replace(/\{\{\s*(?:doc\.)?(\w+)\s*\}\}/g, (_, key) => {
     const val = doc?.[key]
     return val !== undefined && val !== null ? val : ''
   })
