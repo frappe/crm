@@ -113,6 +113,8 @@ def update_record(doctype: str, name: str | int, values: dict, original: dict) -
 	if missing := sorted(set(values) - set(original)):
 		frappe.throw(_("Send the value you read for each field you change: {0}").format(", ".join(missing)))
 	doc = frappe.get_doc(doctype, name, for_update=True)
+	# before the comparison, whose answer would tell the saved values
+	doc.check_permission("write")
 	if changed := get_fields_changed_since(doc, original, values):
 		frappe.throw(
 			_("These fields changed after you opened the record: {0}").format(", ".join(changed)),

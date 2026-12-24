@@ -113,6 +113,13 @@ class TestUpdateRecord(IntegrationTestCase):
 				"ToDo", todo.name, {"description": "Mine"}, {"description": todo.description}
 			)
 
+	def test_refusal_does_not_tell_the_saved_value(self):
+		todo = create_todo()
+
+		# a wrong guess gets the same answer as a right one
+		with self.set_user(OTHER_USER), self.assertRaises(frappe.PermissionError):
+			record.update_record("ToDo", todo.name, {"description": "Mine"}, {"description": "A guess"})
+
 
 def create_todo(**values):
 	return frappe.get_doc(doctype="ToDo", description="Record update test", **values).insert()
