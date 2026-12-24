@@ -8,7 +8,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import UnitTestCase
 
-from crm.www.crm import get_boot, get_state_options
+from crm.www.crm import get_boot, get_currency_info, get_state_options
 
 
 def _fake_india_compliance(states: dict) -> dict:
@@ -88,3 +88,46 @@ class TestGetBoot(UnitTestCase):
 		with patch("crm.www.crm.get_installed_apps", side_effect=Exception("boot context")):
 			boot = get_boot()
 		self.assertFalse(boot["is_insights_installed"])
+
+
+class TestGetCurrencyInfo(UnitTestCase):
+	def test_maps_symbol_side_and_number_format(self):
+		rows = [
+			frappe._dict(name="PLN", symbol="zł", symbol_on_right=1, number_format="# ###,##"),
+			frappe._dict(name="USD", symbol="$", symbol_on_right=0, number_format=None),
+			frappe._dict(name="XXX", symbol=None, symbol_on_right=None, number_format=None),
+		]
+		with (
+			patch("crm.www.crm.frappe.get_system_settings", return_value=1),
+			patch("crm.www.crm.frappe.get_all", return_value=rows) as get_all,
+		):
+			info = get_currency_info()
+		self.assertEqual(
+			info,
+			{
+				"PLN": {"symbol": "zł", "symbol_on_right": 1, "number_format": "# ###,##"},
+				"USD": {"symbol": "$", "symbol_on_right": 0, "number_format": ""},
+				"XXX": {"symbol": "", "symbol_on_right": 0, "number_format": ""},
+			},
+		)
+		# only enabled currencies are sent with the page
+		self.assertEqual(get_all.call_args.kwargs["filters"], {"enabled": 1})
+
+	def test_number_format_is_not_sent_unless_the_site_uses_it(self):
+		# Like the desk: the Currency's number format only applies with the system setting.
+		rows = [frappe._dict(name="PLN", symbol="zł", symbol_on_right=1, number_format="# ###,##")]
+		with (
+			patch("crm.www.crm.frappe.get_system_settings", return_value=0),
+			patch("crm.www.crm.frappe.get_all", return_value=rows),
+		):
+			info = get_currency_info()
+		self.assertEqual(info["PLN"], {"symbol": "zł", "symbol_on_right": 1, "number_format": ""})
+
+	def test_boot_carries_currency_info(self):
+		with patch("crm.www.crm.get_currency_info", return_value={"PLN": {}}):
+			self.assertEqual(get_boot()["currency_info"], {"PLN": {}})
+
+	def test_resilient_when_the_lookup_raises(self):
+		# It runs inside get_boot: a failure must degrade to "no info", never break the page.
+		with patch("crm.www.crm.frappe.get_all", side_effect=Exception("db gone")):
+			self.assertEqual(get_currency_info(), {})

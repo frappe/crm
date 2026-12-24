@@ -187,13 +187,20 @@ export function formatCurrency(value, format, currency = 'USD', precision = 2) {
   //   }
   // }
 
-  format = getNumberFormat(format)
+  // Like the desk's fmt_money: an explicit format wins, then the Currency's own
+  // number format (sent only when the site uses it, see get_currency_info), then the
+  // site default.
+  const info = getCurrencyInfo(currency)
+  format = getNumberFormat(format || info?.number_format)
 
   if (currency) {
     let symbol = getCurrencySymbol(currency)
 
     if (symbol) {
-      return __(symbol) + ' ' + formatNumber(value, format, precision)
+      const amount = formatNumber(value, format, precision)
+      return info?.symbol_on_right
+        ? amount + ' ' + __(symbol)
+        : __(symbol) + ' ' + amount
     }
   }
 
@@ -204,7 +211,18 @@ function getNumberFormat(format = null) {
   return format || window.sysdefaults.number_format || '#,###.##'
 }
 
+// Symbol, symbol placement and number format of a Currency record. They are sent with
+// the page boot (see get_currency_info) because this runs synchronously in render.
+function getCurrencyInfo(currencyCode) {
+  return window.currency_info?.[currencyCode]
+}
+
 function getCurrencySymbol(currencyCode) {
+  // The Currency record is the source of truth, same as in the desk. A record without
+  // a symbol keeps the browser lookup below, as before.
+  const symbol = getCurrencyInfo(currencyCode)?.symbol
+  if (symbol) return symbol
+
   try {
     const formatter = new Intl.NumberFormat('en-US', {
       style: 'currency',
