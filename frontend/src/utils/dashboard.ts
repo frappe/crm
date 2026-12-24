@@ -24,7 +24,8 @@ export function formatter(range: DashboardDateRange) {
 }
 
 export function formatRange(date: string) {
-  const dateObj = new Date(date)
+  // dayjs reads YYYY-MM-DD as a local day; new Date() reads it as UTC midnight
+  const dateObj = dayjs(date).toDate()
   return dateObj.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
