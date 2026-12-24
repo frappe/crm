@@ -33,6 +33,7 @@ test.describe.serial('Contact on the generic pages', () => {
 	let contact: string
 	let looseContact: string
 	let deal: string
+	let event: string
 	let view: string
 	const script = `E2E Contact ${id}`
 	const path = () => `/crm/contacts/${encodeURIComponent(contact)}`
@@ -59,6 +60,14 @@ test.describe.serial('Contact on the generic pages', () => {
 			await createDoc<{ name: string }>(request, 'CRM Deal', {
 				organization,
 				contacts: [{ contact }, { contact }],
+			})
+		).name
+		// Connections shows only once a doctype that no tab lists links here
+		event = (
+			await createDoc<{ name: string }>(request, 'Event', {
+				subject: `E2E Contact Event ${id}`,
+				starts_on: '2030-01-01 10:00:00',
+				event_participants: [{ reference_doctype: 'Contact', reference_docname: contact }],
 			})
 		).name
 		// as the old Contacts page saved it, with its route name
@@ -91,6 +100,7 @@ test.describe.serial('Contact on the generic pages', () => {
 		}
 		await remove('CRM Form Script', script)
 		await remove('CRM View Settings', view)
+		await remove('Event', event)
 		await remove('CRM Deal', deal)
 		await remove('Contact', contact)
 		await remove('Contact', looseContact)
