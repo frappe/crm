@@ -42,7 +42,11 @@ class FCRMSettings(Document):
 		favicon: DF.Attach | None
 		insights_dashboards: DF.Table[CRMInsightsDashboard]
 		service_provider: DF.Literal[
-			"frankfurter.app", "fawazahmed-exchange-api", "exchangerate.host", "exchangerate-api"
+			"frankfurter.app",
+			"fawazahmed-exchange-api",
+			"exchangerate.host",
+			"exchangerate-api",
+			"allratestoday",
 		]
 		setup_completed: DF.Check
 		setup_draft: DF.JSON | None
