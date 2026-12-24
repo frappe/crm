@@ -175,7 +175,8 @@ class TestNotificationsAPI(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("CRM Notification", doc.name, "reference_name"), mine.name)
 
 	def test_row_names_its_record_for_any_doctype(self):
-		todo = frappe.get_doc({"doctype": "ToDo", "description": "Call Ada"}).insert()
+		# a row names its record only for a user who can read it
+		todo = frappe.get_doc(doctype="ToDo", description="Call Ada", allocated_to=USER1).insert()
 		make_notification(USER1, reference_doctype="ToDo", reference_name=todo.name)
 
 		frappe.set_user(USER1)
