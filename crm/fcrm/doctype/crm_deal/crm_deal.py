@@ -160,6 +160,20 @@ class CRMDeal(Document):
 
 	def on_update(self):
 		apply_number_change(self)
+		self.link_contacts()
+
+	def on_trash(self):
+		unlink_contacts(self.name, get_linked_contacts(self.name))
+
+	def link_contacts(self):
+		"""Link each contact to the deal, as ERPNext finds a party's contacts by their links."""
+		contacts = {row.contact for row in self.contacts if row.contact}
+		linked = get_linked_contacts(self.name)
+		for name in contacts - linked:
+			contact = frappe.get_doc("Contact", name)
+			contact.append("links", {"link_doctype": "CRM Deal", "link_name": self.name})
+			contact.save(ignore_permissions=True)
+		unlink_contacts(self.name, linked - contacts)
 
 	def validate_status(self):
 		if self.is_new() and not self.status:
@@ -348,6 +362,25 @@ class CRMDeal(Document):
 			"title_field": "organization",
 			"kanban_fields": '["deal_value", "email", "mobile_no", "_assign", "modified"]',
 		}
+
+
+def get_linked_contacts(deal: str) -> set[str]:
+	Link = frappe.qb.DocType("Dynamic Link")
+	query = (
+		frappe.qb.from_(Link)
+		.select(Link.parent)
+		.where((Link.parenttype == "Contact") & (Link.link_doctype == "CRM Deal") & (Link.link_name == deal))
+	)
+	return set(query.run(pluck=True))
+
+
+def unlink_contacts(deal: str, names: set[str]) -> None:
+	for name in names:
+		contact = frappe.get_doc("Contact", name)
+		contact.links = [
+			link for link in contact.links if (link.link_doctype, link.link_name) != ("CRM Deal", deal)
+		]
+		contact.save(ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])
