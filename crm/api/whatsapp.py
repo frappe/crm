@@ -243,7 +243,7 @@ def count_conversation(doctype: str, docname: str, phone_number: str) -> int:
 	app's get_messages shows: a Deal also shows the messages of the Lead it was converted from, and a
 	linked conversation adds its messages filed under nothing or under a document the user can read."""
 	target = normalize_phone(phone_number)
-	if not target:
+	if not target or not frappe.db.exists("DocType", "WA Message"):
 		return 0
 
 	references = [(doctype, docname)]
