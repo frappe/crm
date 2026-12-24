@@ -203,7 +203,7 @@ export function getScript(doctype, view = 'Form') {
     // a page script never runs as a class, nor a class as a page script
     const { classScripts, pageScripts } = splitScripts(fileModule, scriptDefs)
     const controllers = setupMultipleFormControllers(
-      fileModule,
+      isPageScriptModule(fileModule) ? null : fileModule,
       classScripts,
       document,
       helpers,

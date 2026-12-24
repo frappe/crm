@@ -99,7 +99,8 @@ class TestCopyEmailAttachments(CRMTestCase):
 			result = email.copy_email_attachments(self.email.name)
 		finally:
 			frappe.set_user("Administrator")
-		self.assertEqual(result, {"attachments": [], "left_out": ["quote.txt"]})
+		file_name = frappe.db.get_value("File", {"attached_to_name": self.email.name}, "file_name")
+		self.assertEqual(result, {"attachments": [], "left_out": [file_name]})
 
 	def make_sales_manager(self):
 		user = make_user("forward-sales@example.com")
@@ -109,12 +110,14 @@ class TestCopyEmailAttachments(CRMTestCase):
 	def test_leaves_out_a_file_whose_bytes_are_gone(self):
 		frappe.db.set_value("File", self.file.name, "file_url", "/private/files/gone-quote.txt")
 		result = email.copy_email_attachments(self.email.name)
-		self.assertEqual(result, {"attachments": [], "left_out": ["quote.txt"]})
+		file_name = frappe.db.get_value("File", {"attached_to_name": self.email.name}, "file_name")
+		self.assertEqual(result, {"attachments": [], "left_out": [file_name]})
 
 	def test_leaves_out_files_past_the_limit(self):
 		with patch.object(email, "MAX_FORWARD_ATTACHMENTS", 0):
 			result = email.copy_email_attachments(self.email.name)
-		self.assertEqual(result, {"attachments": [], "left_out": ["quote.txt"]})
+		file_name = frappe.db.get_value("File", {"attached_to_name": self.email.name}, "file_name")
+		self.assertEqual(result, {"attachments": [], "left_out": [file_name]})
 
 	def test_an_email_on_no_record_raises(self):
 		frappe.db.set_value(
