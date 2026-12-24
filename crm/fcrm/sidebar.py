@@ -53,7 +53,8 @@ def get_items_for_boot() -> list[dict] | None:
 def get_site_doctypes() -> list[str]:
 	"""The DocTypes the sidebar opens before any user's own layer: shipped rows and the site's layer,
 	hidden rows included (a user may show them again). A built-in page opens the DocType it lists."""
-	if not frappe.db.exists("Sidebar", SIDEBAR):
+	# Before sync, Custom Sidebar may lack `sidebar` or not exist, and `has_column` raises if it does not exist.
+	if not frappe.db.exists("Sidebar", SIDEBAR) or not frappe.db.has_column("Custom Sidebar", "sidebar"):
 		return []
 	page_doctypes = {page: doctype for doctype, page in BUILT_IN_DOCTYPES.items()}
 	doctypes = []

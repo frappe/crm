@@ -139,6 +139,10 @@ class TestCRMSearch(IntegrationTestCase):
 			self.assertIn(doctype, parents)
 		self.assertNotIn("User", parents)
 
+	def test_parents_are_lead_and_deal_until_migrate_adds_the_sidebar_column(self):
+		with patch.object(frappe.db, "has_column", return_value=False):
+			self.assertEqual(find_parent_doctypes(), ["CRM Deal", "CRM Lead"])
+
 	def test_a_site_layer_change_syncs_the_index_and_a_user_layer_change_does_not(self):
 		frappe.set_user("Administrator")
 		with patch("crm.search_sqlite.frappe.enqueue") as enqueue:
