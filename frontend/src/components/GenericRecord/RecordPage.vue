@@ -10,6 +10,9 @@
       />
     </template>
     <template v-if="state === 'loaded'" #right-header>
+      <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own.
+           It takes the header's free space, so components after it stay on the right -->
+      <CustomActions :actions="headerButtons" :menuActions="moreActions" />
       <component
         :is="item.component"
         v-for="item in headerComponents"
@@ -28,8 +31,6 @@
         :linkedList="getLinkedList(openLinkedTab.linkedList, name)"
         @linked="refreshRelated"
       />
-      <!-- one ⋯: a script's menus and buttons that do not fit, then the page's own -->
-      <CustomActions :actions="headerButtons" :menuActions="moreActions" />
       <!-- the status picker sits at Save's left hand -->
       <RecordStatus
         v-bind="statusProps"

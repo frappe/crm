@@ -5,6 +5,8 @@ import {
   CreateRecordKey,
   LinkTitlesKey,
   RecordLinkKey,
+  getFormatDefaults,
+  setFormatDefaults,
 } from '@framework/ui/FormLayout'
 import {
   DocKey,
@@ -42,6 +44,7 @@ export function provideFieldKit({
   onRowRemove,
   tableOf,
 }) {
+  setDefaultCurrency()
   const doc = computed(() => document.doc || {})
   const isTable = (fieldname) => tableOf?.(fieldname)?.fieldtype === 'Table'
   const edits = useEdits(document, isTable)
@@ -253,4 +256,9 @@ function useRecordPages() {
       if (route) router.push(route)
     },
   }
+}
+
+// a site without a default currency reads as USD, as CRM's lists format it
+function setDefaultCurrency() {
+  if (!getFormatDefaults().currency) setFormatDefaults({ currency: 'USD' })
 }
