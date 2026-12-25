@@ -67,6 +67,7 @@ def create_lead_from_call_log(call_log: str, lead_details: dict | None = None) -
 	lead.insert()
 
 	call_doc.link_with_reference_doc("CRM Lead", lead.name)
-	call_doc.save()
+	# write on the call is checked above; a lead made for another owner is not the user's to edit
+	call_doc.save(ignore_permissions=True)
 
 	return lead.name
