@@ -1,4 +1,5 @@
 import ipaddress
+import re
 import socket
 from urllib.parse import urlparse, urlunparse
 
@@ -12,7 +13,7 @@ from werkzeug.wrappers import Response
 def stream_recording(call_log_name: str) -> Response:
 	"""Stream a call log's recording from its provider, so it plays in the browser.
 
-	Authenticates with the provider when the recording is on its own domain.
+	Authenticates with the provider when the URL is one of its recordings.
 	Forwards the browser's Range request to the provider and passes the response back with
 	Accept-Ranges/Content-Length set. Without range support the HTML <audio> element can't
 	read the recording's duration (shows 0:00) or seek within it.
@@ -27,7 +28,7 @@ def stream_recording(call_log_name: str) -> Response:
 		frappe.throw(_("Recording URL not found"), frappe.DoesNotExistError)
 
 	auth = None
-	if _is_provider_url(log.telephony_medium, log.recording_url):
+	if _is_provider_recording(log.telephony_medium, log.recording_url):
 		auth = _get_recording_credentials(log.telephony_medium)
 	# forward the browser's Range header so the provider (Twilio/Exotel CDN) can return
 	# just the requested bytes; falls back to the full file if it doesn't support ranges
@@ -116,15 +117,25 @@ def _get_recording_credentials(telephony_medium: str) -> tuple | None:
 	return None
 
 
-_PROVIDER_DOMAINS = {"Twilio": ("twilio.com",), "Exotel": ("exotel.com", "exotel.in")}
+# Users can edit the URL, and the credentials open the provider's whole API, so only a
+# recording's own address gets them. Regional hosts have the region inside the name.
+_PROVIDER_RECORDINGS = {
+	"Twilio": re.compile(
+		r"https://api(\.[a-z0-9-]+){0,2}\.twilio\.com"
+		r"/2010-04-01/Accounts/AC\w+/Recordings/RE\w+(\.(mp3|wav))?",
+		re.ASCII,
+	),
+	"Exotel": re.compile(
+		r"https://recordings(\.[a-z0-9-]+){0,2}\.exotel\.(com|in)/([\w-]+/)*[\w-]+(\.[\w-]+)?",
+		re.ASCII,
+	),
+}
 
 
-def _is_provider_url(telephony_medium: str, url: str) -> bool:
-	"""Whether url is an https URL on the telephony provider's own domain."""
-	parsed = urlparse(url)
-	host = (parsed.hostname or "").lower()
-	domains = _PROVIDER_DOMAINS.get(telephony_medium, ())
-	return parsed.scheme == "https" and any(host == d or host.endswith(f".{d}") for d in domains)
+def _is_provider_recording(telephony_medium: str, url: str) -> bool:
+	"""Whether url is a recording on the telephony provider's own https host."""
+	pattern = _PROVIDER_RECORDINGS.get(telephony_medium)
+	return bool(pattern and pattern.fullmatch(url))
 
 
 def _resolve_validated_ip(hostname: str, port: int) -> str:
