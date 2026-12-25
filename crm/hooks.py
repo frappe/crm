@@ -152,7 +152,11 @@ permission_query_conditions = {
 	"File": "crm.permissions.files.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
 	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
+<<<<<<< HEAD
 >>>>>>> 4d6c8aa (fix(permissions): list files by access to their record)
+=======
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
+>>>>>>> a729f71 (fix(telephony): keep a telephony agent row to its own user)
 }
 
 has_permission = {
@@ -162,6 +166,15 @@ has_permission = {
 	"CRM Task": "crm.permissions.reference_records.has_task_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
+<<<<<<< HEAD
+=======
+	"Data Import": "crm.permissions.data_import.has_permission",
+	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
+	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
+	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
+	"CRM View Settings": "crm.permissions.view_settings.has_permission",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.has_permission",
+>>>>>>> a729f71 (fix(telephony): keep a telephony agent row to its own user)
 }
 
 # Automation Engine
