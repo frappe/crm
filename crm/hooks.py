@@ -149,6 +149,7 @@ permission_query_conditions = {
 	"File": "crm.permissions.files.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
 	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
 }
 
 has_permission = {
@@ -165,6 +166,7 @@ has_permission = {
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
 	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
 	"CRM View Settings": "crm.permissions.view_settings.has_permission",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.has_permission",
 }
 
 # Automation Engine
