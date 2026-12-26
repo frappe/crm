@@ -40,7 +40,7 @@ jobs:
     migrate:
         name: Upgrade base branch -> PR (frappe ${{ matrix.frappe-branch }})
         needs: setup
-        runs-on: frappe-arc
+        runs-on: ubuntu-latest
         timeout-minutes: 60
         strategy:
             fail-fast: false
@@ -76,7 +76,7 @@ jobs:
               with:
                   node-version: "24"
 
-            # frappe-arc runs a bare image: install the build packages of the frappe/suite runner image.
+            # Install the build packages of the frappe/suite runner image.
             - name: Install system packages
               uses: ./pr-crm/.github/actions/apt-install
               with:
@@ -87,7 +87,7 @@ jobs:
               id: bench-key
               run: |
                   echo "127.0.0.1 test_site" | sudo tee -a /etc/hosts
-                  echo "key=${{ runner.os }}-pilot-bench-crm-migrate-${{ steps.frappe.outputs.branch }}-py3.14-withbase-extdb2-arc" >> "$GITHUB_OUTPUT"
+                  echo "key=${{ runner.os }}-pilot-bench-crm-migrate-${{ steps.frappe.outputs.branch }}-py3.14-withbase-extdb2-gh" >> "$GITHUB_OUTPUT"
 
             - name: Restore Pilot bench
               id: bench-cache
