@@ -124,6 +124,7 @@ class CRMDeal(Document):
 		self.set_sla()
 
 	def validate(self):
+		self.validate_lead()
 		self.validate_status()
 		self.set_primary_contact()
 		self.set_primary_email_mobile_no()
@@ -142,6 +143,11 @@ class CRMDeal(Document):
 		self.update_exchange_rate()
 		if self.organization and (self.is_new() or self.has_value_changed("organization")):
 			self.copy_enrichment_from_organization()
+
+	def validate_lead(self):
+		"""The lead's conversion and replies follow its deal, so linking one needs write access to it."""
+		if self.lead and self.has_value_changed("lead") and not self.flags.ignore_permissions:
+			frappe.has_permission("CRM Lead", "write", self.lead, throw=True)
 
 	def after_insert(self):
 		from crm.api.settings.web_forms import link_after_submission
