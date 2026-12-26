@@ -390,7 +390,7 @@ class CRMLead(Document):
 
 		return contact
 
-	def create_deal(self, contact, organization, deal=None):
+	def create_deal(self, contact, organization, deal=None, check=None):
 		new_deal = frappe.new_doc("CRM Deal")
 
 		restricted_fieldtypes = [
@@ -459,10 +459,15 @@ class CRMLead(Document):
 				}
 			)
 
+		if check:
+			# the lead took values from this contact and organization, also when `deal` replaces them
+			check(new_deal)
 		if deal:
 			new_deal.update(without_server_set_fields(deal))
 
 		new_deal.flags.copies_lead_sla = True
+		if check:
+			check(new_deal)
 		new_deal.insert(ignore_permissions=True)
 
 		if tags := DocTags(self.doctype).get_tags(self.name):
