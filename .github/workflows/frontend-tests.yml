@@ -23,7 +23,7 @@ concurrency:
 jobs:
     frontend:
         name: Lint, Build & Test
-        runs-on: frappe-arc
+        runs-on: ubuntu-latest
         timeout-minutes: 15
 
         steps:
@@ -53,9 +53,9 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: frontend/node_modules
-                  key: node-modules-${{ runner.os }}-node24-arc-${{ hashFiles('frontend/yarn.lock') }}
+                  key: node-modules-${{ runner.os }}-node24-gh-${{ hashFiles('frontend/yarn.lock') }}
                   restore-keys: |
-                      node-modules-${{ runner.os }}-node24-arc-
+                      node-modules-${{ runner.os }}-node24-gh-
 
             # No whatsapp checkout beside CRM: the build uses the pinned release in
             # frontend/whatsapp-ui.js, as the prebuilt assets do.

@@ -24,11 +24,11 @@ env:
 
 jobs:
   ui-tests:
-    runs-on: frappe-arc
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     name: Playwright E2E Tests
 
-    # Pilot's own MariaDB is a systemd user unit, and frappe-arc pods have no systemd.
+    # Pilot's own MariaDB is a systemd user unit, so use a service container instead.
     services:
       mariadb:
         image: mariadb:11.8
@@ -99,7 +99,7 @@ jobs:
           path: |
             ~/pilot/benches
             ~/.local/share/uv/python
-          key: ${{ runner.os }}-pilot-bench-${{ env.FRAPPE_BRANCH }}-py${{ steps.setup-python.outputs.python-version }}-${{ steps.week.outputs.week }}-arc
+          key: ${{ runner.os }}-pilot-bench-${{ env.FRAPPE_BRANCH }}-py${{ steps.setup-python.outputs.python-version }}-${{ steps.week.outputs.week }}-gh
 
       - name: Setup Pilot bench
         run: |

@@ -60,7 +60,7 @@ jobs:
     test:
         name: Tests (frappe ${{ matrix.frappe-branch }})
         needs: setup
-        runs-on: frappe-arc
+        runs-on: ubuntu-latest
         timeout-minutes: 60
         strategy:
             fail-fast: false
