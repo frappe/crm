@@ -63,6 +63,8 @@ def add_insights_roles() -> None:
 			continue
 		role = "Insights Admin" if name in admins else "Insights User"
 		if role not in [row.role for row in user.roles]:
+			# A removed app can leave its deleted roles on a user, which would fail the save and the migrate
+			user.flags.ignore_links = True
 			user.add_roles(role)
 
 
