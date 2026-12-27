@@ -3,7 +3,6 @@ import json
 
 import frappe
 from frappe import _
-from frappe.core.doctype.data_import.importer import Importer
 from frappe.utils import escape_html
 
 # imports with more leads than this add their notes in a background job
@@ -70,7 +69,7 @@ def get_pending_notes(doc, column: str) -> list[tuple[str, str]]:
 
 def get_column_values(doc, column: str) -> dict[int, str]:
 	"""{row number: text} of the column in the import's file, as the import log counts rows."""
-	import_file = Importer(doc.reference_doctype, data_import=doc).import_file
+	import_file = doc.get_importer().import_file
 	titles = [col.header_title for col in import_file.columns]
 	if column not in titles:
 		frappe.throw(_("The file has no column {0}").format(frappe.bold(column)))

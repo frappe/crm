@@ -249,6 +249,7 @@ automation_events = [
 
 extend_doctype_class = {
 	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
+	"Data Import": ["crm.extends.data_import.CRMDataImport"],
 	"File": ["crm.extends.file.CRMFile"],
 }
 
