@@ -446,9 +446,12 @@ email_as_user_id_in_tests = True
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# "frappe.desk.doctype.event.event.get_events": "crm.event.get_events"
-# }
+override_whitelisted_methods = {
+	"frappe.desk.form.assign_to.add": "crm.api.record.assignment.add",
+	"frappe.desk.form.assign_to.add_multiple": "crm.api.record.assignment.add_multiple",
+	"frappe.desk.form.assign_to.remove": "crm.api.record.assignment.remove",
+	"frappe.desk.form.assign_to.remove_multiple": "crm.api.record.assignment.remove_multiple",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
