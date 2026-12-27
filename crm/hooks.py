@@ -238,9 +238,16 @@ automation_events = [
 # ---------------
 # Override standard doctype classes
 
+<<<<<<< HEAD
 override_doctype_class = {
 	"Contact": "crm.overrides.contact.CustomContact",
 	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
+=======
+extend_doctype_class = {
+	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
+	"Data Import": ["crm.extends.data_import.CRMDataImport"],
+	"File": ["crm.extends.file.CRMFile"],
+>>>>>>> a71b49b (fix(data-import): open only files the user can access)
 }
 
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
