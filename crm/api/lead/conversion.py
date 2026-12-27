@@ -31,8 +31,9 @@ def convert(
 	if frappe.get_cached_value("CRM Lead Status", lead.status, "type") == "Lost":
 		frappe.throw(_("Cannot convert a lead with status {0}").format(lead.status))
 
-	contact = lead.create_contact(existing_contact, False)
 	organization = lead.create_organization(existing_organization)
+	contact = lead.create_contact(existing_contact, False)
+	link_contact_to_organization(contact, organization)
 	new_deal = lead.create_deal(contact, organization, deal)
 	mark_converted(lead)
 	move_to_deal(lead.name, new_deal)
@@ -64,6 +65,12 @@ def settle_converted(lead, deal: str, if_converted: str) -> str:
 	if if_converted == "Fail":
 		frappe.throw(_("Lead {0} is already converted to Deal {1}").format(lead.name, deal))
 	return deal
+
+
+def link_contact_to_organization(contact: str, organization: str | None):
+	"""List the contact under the organization, unless it already belongs to a company."""
+	if organization and not frappe.db.get_value("Contact", contact, "company_name"):
+		frappe.db.set_value("Contact", contact, "company_name", organization)
 
 
 def mark_converted(lead):
