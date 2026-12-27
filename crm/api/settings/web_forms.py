@@ -16,9 +16,11 @@ import re
 import frappe
 from frappe import _
 from frappe.utils import escape_html, get_url
+from frappe.utils.html_utils import sanitize_html
 from frappe.utils.telemetry import capture
 
 from crm.fcrm.doctype.crm_lead.crm_lead import get_default_lead_status
+from crm.utils.form_conditions import is_plain_condition
 
 ALLOWED_DOCTYPES = ("CRM Lead", "CRM Deal")
 FORM_SOURCE = "Web Form"
@@ -78,6 +80,9 @@ DENIED_FIELDNAMES = (
 LAYOUT_BREAKS = ("Section Break", "Column Break")
 CONDITION_KEYS = ("depends_on", "mandatory_depends_on", "read_only_depends_on")
 FIELD_NAME = re.compile(r"[a-z0-9_]+")
+FORM_TEXT_KEYS = ("title", "introduction_text", "button_label", "success_message")
+FIELD_TEXT_KEYS = ("label", "placeholder", "description")
+HTML_TAG = re.compile(r"<[a-z/!?]", re.IGNORECASE)
 
 # Starting layout of a brand-new form, per target doctype: labelled sections,
 # each a list of columns, each column a list of fieldnames. A sensible
@@ -499,6 +504,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	if fields is not None:
 		fields = _validated_visible_fields(form["document_type"], fields)
 		_check_host_conditions(doc, fields)
+		_check_conditions(fields)
 		doc.set("web_form_fields", [])
 		for i, f in enumerate(fields):
 			doc.append(
@@ -519,6 +525,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 					"idx": i + 1,
 				},
 			)
+	_clean_texts(doc)
 
 	# hidden required fields: mandatory fields kept out of the visible form, with
 	# the default value applied on submission (see enrich_form_submission). Seeded
@@ -549,9 +556,35 @@ def get_embed_code(public_url: str, title: str | None) -> str:
 	return f'<iframe src="{escape_html(public_url)}?embed=1" width="100%" height="640" style="border:0" title="{title}"></iframe>'
 
 
+def clean_text(text: str | None) -> str | None:
+	"""Text for a form without scripts. Frappe's own page of a published form prints it as HTML,
+	and saving a Web Form leaves its description and unfinished tags as written."""
+	if isinstance(text, str) and HTML_TAG.search(text):
+		return sanitize_html(text, always_sanitize=True)
+	return text
+
+
+def _clean_texts(doc):
+	for row, keys in [(doc, FORM_TEXT_KEYS), *((f, FIELD_TEXT_KEYS) for f in doc.web_form_fields)]:
+		for key in keys:
+			row.set(key, clean_text(row.get(key)))
+
+
+def _check_conditions(fields: list[dict]):
+	for f in fields:
+		if all(is_plain_condition(f.get(key)) for key in CONDITION_KEYS):
+			continue
+		frappe.throw(
+			_("The condition on {0} is not supported. Use a field name, or a comparison such as {1}.").format(
+				frappe.bold(escape_html(f.get("label") or f.get("fieldname"))),
+				'<code>eval:doc.country == "India"</code>',
+			)
+		)
+
+
 def _check_host_conditions(doc, fields: list[dict]):
 	"""A booking page's host sets a condition as a field name only. Sales Managers and
-	System Managers set any condition. Conditions the form already has stay as they are."""
+	System Managers also set expressions. Conditions the form already has stay as they are."""
 	if set(frappe.get_roles()) & {"System Manager", "Sales Manager"}:
 		return
 	saved = {

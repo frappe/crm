@@ -7,6 +7,8 @@ from frappe.tests import IntegrationTestCase
 from crm.api import form
 from crm.api import settings as F
 from crm.api.settings import ui as settings_ui
+from crm.api.settings.web_forms import FIELD_TEXT_KEYS, FORM_TEXT_KEYS
+from crm.patches.v1_0 import clean_saved_web_forms
 
 
 def make_form(route, document_type="CRM Lead", **kw):
@@ -427,15 +429,68 @@ class TestFormAPI(IntegrationTestCase):
 		fields = [
 			{"fieldname": "first_name"},
 			{"fieldname": "website", "depends_on": "eval:doc.first_name"},
-			{"fieldname": "organization", "mandatory_depends_on": "eval:in_list(['A'], doc.website)"},
+			{"fieldname": "organization", "mandatory_depends_on": 'eval:doc.website == "A"'},
 			{"fieldname": "last_name", "read_only_depends_on": "website"},
 		]
 		self.save_as(manager, name, fields)
 
 		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
 		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
-		self.assertEqual(by["organization"].mandatory_depends_on, "eval:in_list(['A'], doc.website)")
+		self.assertEqual(by["organization"].mandatory_depends_on, 'eval:doc.website == "A"')
 		self.assertEqual(by["last_name"].read_only_depends_on, "website")
+
+	def test_no_role_saves_a_condition_that_runs_code(self):
+		name = make_form("cond-roles", fields=[{"fieldname": "first_name"}])
+		users = [make_user("form-sales-manager@example.com", "Sales Manager"), "Administrator"]
+		for user in users:
+			for key in ("depends_on", "mandatory_depends_on", "read_only_depends_on"):
+				for condition in ("eval:alert(1)", "eval:doc.x = 1", "fn:run", ["eval:alert(1)"]):
+					with self.subTest(user=user, key=key, condition=condition):
+						with self.assertRaises(frappe.ValidationError):
+							self.save_as(user, name, [{"fieldname": "first_name", key: condition}])
+
+	def test_a_form_keeps_no_script_in_its_text(self):
+		for script in (
+			"Hi <img src=x onerror=alert(1)>",
+			"Hi <img src=x onerror=alert(1) ",
+			"Hi <script>alert(1)</script>",
+		):
+			texts = {
+				key: script for key in ("title", "description", "submit_button_label", "success_message")
+			}
+			field = {key: script for key in ("label", "placeholder", "field_description")}
+			name = make_form("text-scripts", fields=[{"fieldname": "first_name", **field}], **texts)
+			form = frappe.get_doc("Web Form", name)
+			saved = [form.get(key) for key in FORM_TEXT_KEYS]
+			saved += [form.web_form_fields[0].get(key) for key in FIELD_TEXT_KEYS]
+			for text in saved:
+				self.assertNotRegex(text or "", r"<script|<[^>]*onerror")
+			frappe.delete_doc("Web Form", name)
+
+	def test_plain_form_text_stays_as_written(self):
+		text = 'Q&A for teams < 5 & > 2, "free"'
+		name = make_form("text-plain", description=text, success_message=text)
+		form = frappe.get_doc("Web Form", name)
+		self.assertEqual([form.introduction_text, form.success_message], [text, text])
+
+	def test_migrate_cleans_saved_forms(self):
+		rows = [{"fieldname": "first_name"}, {"fieldname": "website", "depends_on": "eval:doc.first_name"}]
+		name = make_form("cond-migrate", fields=rows)
+		row = frappe.get_doc("Web Form", name).web_form_fields[0].name
+		code = "eval:alert('<b>1</b>')"
+		frappe.db.set_value("Web Form Field", row, "mandatory_depends_on", code)
+		frappe.db.set_value("Web Form", name, "introduction_text", "<img src=x onerror=alert(2)>Hello")
+
+		clean_saved_web_forms.execute()
+		clean_saved_web_forms.execute()
+
+		first_name, website = frappe.get_doc("Web Form", name).web_form_fields
+		self.assertFalse(first_name.mandatory_depends_on)
+		self.assertEqual(frappe.db.get_value("Web Form", name, "introduction_text"), '<img src="x">Hello')
+		self.assertEqual(website.depends_on, "eval:doc.first_name")
+		comments = {"reference_doctype": "Web Form", "reference_name": name, "comment_type": "Comment"}
+		[comment] = frappe.get_all("Comment", comments, pluck="content")
+		self.assertIn("alert('&lt;b&gt;1&lt;/b&gt;')", comment)
 
 	def test_a_field_name_condition_applies_on_submit(self):
 		name = make_form(
