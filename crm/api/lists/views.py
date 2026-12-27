@@ -25,7 +25,7 @@ def get_views(doctype: str | None) -> list[dict]:
 	no doctype, views of doctypes the user cannot read are left out.
 	"""
 	frappe.has_permission("CRM View Settings", "read", throw=True)
-	if doctype:
+	if doctype and doctype not in PAGE_ROUTE_NAMES:
 		check_doctype_opens(doctype)
 	query = frappe.qb.get_query(
 		"CRM View Settings",
@@ -44,6 +44,9 @@ def get_views(doctype: str | None) -> list[dict]:
 
 
 def is_readable_doctype(doctype: str) -> bool:
+	# such a page checks access itself, its doctype is closed to CRM users
+	if doctype in PAGE_ROUTE_NAMES:
+		return True
 	return bool(frappe.db.exists("DocType", doctype, cache=True)) and frappe.has_permission(doctype, "read")
 
 
