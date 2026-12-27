@@ -219,6 +219,17 @@ class TestCRMInvitation(FrappeTestCase):
 		with self.assertRaises(frappe.CannotChangeConstantError):
 			invitation.save()
 
+	def test_a_closed_invitation_cannot_be_reopened(self):
+		invitation = self.make_invitation(role="System Manager")
+		self.set_sales_manager()
+		for status in ("Expired", "Accepted"):
+			with self.subTest(status=status):
+				invitation.db_set("status", status)
+				doc = frappe.get_doc("CRM Invitation", invitation.name)
+				doc.status = "Pending"
+				with self.assertRaises(frappe.ValidationError):
+					doc.save()
+
 	def test_key_is_only_exposed_through_the_invite(self):
 		from frappe.client import get as client_get
 
