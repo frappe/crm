@@ -20,7 +20,8 @@ def create_deal(doc: dict) -> str:
 	`contact` or the person's `first_name`, `last_name`, `email`, `mobile_no`, `salutation` and
 	`gender`, and `status`, `deal_owner`, `deal_value`, `probability`, `expected_closure_date`.
 	A contact with the same email or mobile number, and an organization with the same name,
-	are linked instead of made again. Needs create access to CRM Deal.
+	are linked instead of made again. Needs create access to CRM Deal, and the user's User
+	Permissions must allow the records the deal links to.
 	doc: the new deal's fields, as above.
 	"""
 	frappe.has_permission("CRM Deal", "create", throw=True)
@@ -36,7 +37,7 @@ def create_deal(doc: dict) -> str:
 		}
 	)
 	deal.update(values)
-	deal.insert(ignore_permissions=True)
+	deal.insert()
 	return deal.name
 
 
