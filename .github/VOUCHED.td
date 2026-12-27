@@ -12,6 +12,7 @@
 #   - Optional details after a space following the handle.
 AdnanQuazi
 frappe-pr-bot
+gajjug004
 Hemil-Sangani
 kalungia
 Kie70
