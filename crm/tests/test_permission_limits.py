@@ -119,3 +119,24 @@ class TestPermissionLimits(IntegrationTestCase):
 			self.assertIn(organization.name, [row.name for row in get_organizations()])
 			statuses = get_link_column_names("CRM Lead", "CRM Lead Status", "status")
 		self.assertEqual(len(statuses), frappe.db.count("CRM Lead Status"))
+
+	def test_only_managers_change_statuses(self):
+		for doctype, field in (("CRM Deal Status", "deal_status"), ("CRM Lead Status", "lead_status")):
+			status = frappe.get_doc({"doctype": doctype, field: "Limits Status", "type": "Open"}).insert()
+			with self.set_user(MANAGER):
+				status.reload()
+				status.color = "blue"
+				status.save()
+			self.assertEqual(frappe.db.get_value(doctype, status.name, "color"), "blue")
+			with self.set_user(AGENT):
+				self.assertTrue(frappe.has_permission(doctype, "read"))
+				self.assertIn(status.name, frappe.get_list(doctype, pluck="name", limit=0))
+				for ptype in ("create", "write", "delete"):
+					self.assertFalse(frappe.has_permission(doctype, ptype), f"{doctype} {ptype}")
+
+	def test_agent_moves_their_lead_to_another_status(self):
+		with self.set_user(AGENT):
+			self.lead.reload()
+			self.lead.status = "Contacted"
+			self.lead.save()
+		self.assertEqual(frappe.db.get_value("CRM Lead", self.lead.name, "status"), "Contacted")
