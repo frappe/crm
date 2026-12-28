@@ -9,8 +9,16 @@ from frappe.query_builder.functions import Coalesce, Max
 
 
 def set_reply_channels(rows: list):
+	# a deal's owner cannot always read its lead, and the row must not tell about its messages
+	leads = {row["lead"] for row in rows if row.get("lead")}
+	readable = set()
+	if leads and frappe.has_permission("CRM Lead", "read"):
+		filters = {"name": ("in", list(leads))}
+		readable.update(frappe.get_list("CRM Lead", filters=filters, pluck="name", limit=0))
 	references = {}
 	for row in rows:
+		if row.get("lead") and row["lead"] not in readable:
+			row["lead"] = None
 		for doctype, name in _references(row):
 			references.setdefault(doctype, set()).add(name)
 

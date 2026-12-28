@@ -150,6 +150,7 @@ def get_enriched_fields(reference_doctype: str, reference_name: str) -> list[dic
 	reference_name: the record's name.
 	"""
 	# imported here: the ERPNext and WhatsApp hooks load this module, and need no crawler
+	from crm.api.activity.activities import get_readable_fields
 	from crm.api.integrations.enrichment import get_completed_runs, get_run_changes
 	from crm.domain_enrichment.config import get_config
 	from crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run import restore_value
@@ -167,6 +168,7 @@ def get_enriched_fields(reference_doctype: str, reference_name: str) -> list[dic
 		for mapping in get_config().mappings_by_doctype.get(reference_doctype, [])
 		if mapping.write_policy == POLICY_ALWAYS_REFRESH
 	}
+	readable = get_readable_fields(reference_doctype)
 	changes_by_run = get_run_changes(runs)
 	out, seen = [], set()
 	for run in runs:
@@ -176,7 +178,7 @@ def get_enriched_fields(reference_doctype: str, reference_name: str) -> list[dic
 				continue
 			seen.add(change.fieldname)
 			df = doc.meta.get_field(change.fieldname)
-			if not df:
+			if not df or change.fieldname not in readable:
 				continue
 			value = restore_value(df, change.new_value)
 			out.append(
