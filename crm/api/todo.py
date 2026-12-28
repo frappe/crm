@@ -11,15 +11,44 @@ from crm.fcrm.doctype.crm_notification.crm_notification import (
 
 
 def validate(doc, method):
-	"""Require write access when a ToDo starts to assign a CRM lead or deal."""
+	"""Require write access when a ToDo starts to assign a CRM lead or deal, or takes another user off it."""
 	# assign_to and assignment rules save with ignore_permissions after their own permission check.
+	if doc.is_new() or assignment_changed(doc) or removes_another_user(doc):
+		check_can_assign(doc)
+	before = doc.get_doc_before_save()
+	if before and reference_changed(doc) and before.allocated_to != frappe.session.user:
+		check_can_assign(before, ignore_permissions=doc.flags.ignore_permissions)
+
+
+def on_trash(doc, method):
+	if doc.status != "Cancelled" and doc.allocated_to != frappe.session.user:
+		check_can_assign(doc)
+
+
+def check_can_assign(doc, ignore_permissions=False):
+	if doc.reference_type not in ["CRM Lead", "CRM Deal"] or not doc.reference_name:
+		return
+	# the record can be gone when its ToDos follow it
 	if (
-		doc.reference_type in ["CRM Lead", "CRM Deal"]
-		and doc.reference_name
-		and not doc.flags.ignore_permissions
-		and (doc.is_new() or assignment_changed(doc))
+		ignore_permissions
+		or doc.flags.ignore_permissions
+		or not frappe.db.exists(doc.reference_type, doc.reference_name)
 	):
-		frappe.get_doc(doc.reference_type, doc.reference_name).check_permission("write")
+		return
+	frappe.get_doc(doc.reference_type, doc.reference_name).check_permission("write")
+
+
+def reference_changed(doc) -> bool:
+	return doc.has_value_changed("reference_type") or doc.has_value_changed("reference_name")
+
+
+def removes_another_user(doc) -> bool:
+	"""Cancelling an assignment takes the user's access and ownership away."""
+	return (
+		doc.has_value_changed("status")
+		and doc.status == "Cancelled"
+		and doc.allocated_to != frappe.session.user
+	)
 
 
 def assignment_changed(doc):
@@ -68,6 +97,17 @@ def clear_owner_on_unassign(doc):
 
 
 def notify_assigned_user(doc, is_cancelled=False):
+<<<<<<< HEAD:crm/api/todo.py
+=======
+	# a booking assigns its lead or deal as Guest; it sends the host its own notification
+	if frappe.flags.in_crm_booking:
+		return
+	# the notification names the record, so its sender must be able to read it
+	if not doc.flags.ignore_permissions and not frappe.has_permission(
+		doc.reference_type, "read", doc.reference_name
+	):
+		return
+>>>>>>> 748e4ec (fix(assignment): check write access when a ToDo removes an assignee):crm/api/activity/todo.py
 	owner = frappe.get_cached_value("User", frappe.session.user, "full_name") or frappe.session.user
 	notification_text = get_notification_text(owner, doc, is_cancelled)
 

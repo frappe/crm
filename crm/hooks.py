@@ -295,9 +295,19 @@ doc_events = {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
 	"ToDo": {
+<<<<<<< HEAD
 		"validate": ["crm.api.todo.validate"],
 		"after_insert": ["crm.api.todo.after_insert"],
 		"on_update": ["crm.api.todo.on_update"],
+=======
+		"validate": ["crm.api.activity.todo.validate"],
+		"after_insert": ["crm.api.activity.todo.after_insert"],
+		"on_trash": ["crm.api.activity.todo.on_trash"],
+		"on_update": [
+			"crm.api.activity.todo.on_update",
+			"crm.api.inbox.writers.on_assignment_change",
+		],
+>>>>>>> 748e4ec (fix(assignment): check write access when a ToDo removes an assignee)
 	},
 	"Communication": {
 		"after_insert": [
