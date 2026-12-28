@@ -486,9 +486,15 @@ def link_record(page, email, host, values) -> tuple[str | None, str | None]:
 	defaults, as if it came in through the form."""
 	doctype = page.document_type or "CRM Lead"
 	lead = frappe.db.get_value("CRM Lead", {"email": email, "converted": 0}, "name", order_by="modified desc")
-	contact = frappe.db.get_value("Contact Email", {"email_id": email, "parenttype": "Contact"}, "parent")
-	deal = contact and frappe.db.get_value(
-		"CRM Contacts", {"contact": contact, "parenttype": "CRM Deal"}, "parent", order_by="modified desc"
+	# an event attendee can have a second contact with the same email
+	contacts = frappe.get_all(
+		"Contact Email", filters={"email_id": email, "parenttype": "Contact"}, pluck="parent"
+	)
+	deal = contacts and frappe.db.get_value(
+		"CRM Contacts",
+		{"contact": ("in", contacts), "parenttype": "CRM Deal"},
+		"parent",
+		order_by="modified desc",
 	)
 	if not (lead or deal):
 		lead, deal = phone_match(values.get("mobile_no") or values.get("phone"))
