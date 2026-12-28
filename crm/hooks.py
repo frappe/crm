@@ -288,6 +288,7 @@ doc_events = {
 	"ToDo": {
 		"validate": ["crm.api.activity.todo.validate"],
 		"after_insert": ["crm.api.activity.todo.after_insert"],
+		"on_trash": ["crm.api.activity.todo.on_trash"],
 		"on_update": [
 			"crm.api.activity.todo.on_update",
 			"crm.api.inbox.writers.on_assignment_change",
