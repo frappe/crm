@@ -129,15 +129,17 @@ def _validated_ips(url: str, cfg) -> list:
 	if allowed and not _domain_in_list(host, allowed):
 		raise SSRFError(f"host is not on the allowed-domains list: {host}")
 
+	# users read this text, so it does not tell which internal names exist or where they point
+	unreachable = f"host has no public address: {host}"
 	try:
 		ips = _resolve_ips(host)
 	except socket.gaierror as exc:
-		raise SSRFError(f"could not resolve host {host}: {exc}") from exc
+		raise SSRFError(unreachable) from exc
 	if not ips:
-		raise SSRFError(f"could not resolve host {host}")
+		raise SSRFError(unreachable)
 	for ip in ips:
 		if _is_blocked_ip(ip):
-			raise SSRFError(f"host {host} resolves to a non-public address: {ip}")
+			raise SSRFError(unreachable)
 
 	# Deterministic order, IPv4 first: the caller pins the first entry, and unlike
 	# requests' resolver it won't fall back across address families, so an IPv6

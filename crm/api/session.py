@@ -168,6 +168,7 @@ def get_organizations():
 		fields=["*"],
 		order_by="name asc",
 		distinct=True,
+		ignore_permissions=False,
 	).run(as_dict=1)
 
 	return organizations
