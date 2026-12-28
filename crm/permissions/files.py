@@ -24,7 +24,11 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 	not the doctype's `permission_query_conditions`.
 	"""
 	user = user or frappe.session.user
-	conditions = {doctype: get_record_conditions(doctype, user) for doctype in RECORD_DOCTYPES}
+	conditions = {
+		doctype: get_record_conditions(doctype, user)
+		for doctype in RECORD_DOCTYPES
+		if frappe.db.exists("DocType", doctype, cache=True)
+	}
 	restricted = {doctype: condition for doctype, condition in conditions.items() if condition}
 	if not restricted:
 		return ""
