@@ -520,6 +520,8 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	doc.published = doc.crm_published
 	# CRM forms are public, single-purpose lead/deal capture
 	doc.login_required = 0
+	# else whoever created a lead or deal could read all of it through the form
+	doc.apply_document_permissions = 1
 	doc.allow_multiple = 1
 	doc.is_standard = 0
 	doc.module = FORM_MODULE
