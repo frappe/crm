@@ -34,19 +34,46 @@ class TestProductShares(UnitTestCase):
 		self.assertFalse(self.may_mirror({"share", "read"}, write=1))
 		self.assertFalse(self.may_mirror({"read", "write"}))
 
-	def test_a_right_taken_away_is_taken_away_on_the_item_too(self):
-		mirror = frappe._dict(share_doctype="Item", flags=frappe._dict(), read=1, write=1, save=MagicMock())
+	def change(self, handler, mirror, before=None, may_mirror=True, **rights):
+		"""The rights left on the Item's share, None when it is deleted."""
+		mirror = frappe._dict(share_doctype="Item", flags=frappe._dict(), save=MagicMock(), **mirror)
+		mirror.delete = MagicMock()
 		doc = frappe._dict(
 			doctype="DocShare",
+			share_doctype="CRM Product",
 			flags=frappe._dict(),
-			read=1,
-			write=0,
-			get_doc_before_save=lambda: frappe._dict(read=1, write=1),
+			get_doc_before_save=lambda: before and frappe._dict(before, share_doctype="CRM Product"),
+			**rights,
 		)
-		with patch.object(doc_share.MirrorSync, "find_mirror", return_value=mirror):
-			doc_share._copy_removed_rights(doc_share._sync(doc))
-		self.assertEqual((mirror.read, mirror.write), (1, 0))
-		mirror.save.assert_called_once()
+		sync = doc_share.MirrorSync
+		with (
+			patch.object(sync, "find_mirror", return_value=mirror),
+			patch.object(sync, "should_mirror", return_value=True),
+			patch.object(sync, "sync_active", return_value=True),
+			patch.object(sync, "create_mirror"),
+			patch.object(doc_share, "_may_mirror", return_value=may_mirror),
+		):
+			handler(doc)
+		return None if mirror.delete.called else {r for r in doc_share.RIGHTS if mirror.get(r)}
+
+	def test_a_right_taken_away_is_taken_away_on_the_item_too(self):
+		full = {"read": 1, "write": 1}
+		self.assertEqual(
+			self.change(doc_share.on_update, full, before=full, may_mirror=False, read=1, write=0), {"read"}
+		)
+		self.assertIsNone(self.change(doc_share.on_trash, full, **full))
+
+	def test_a_share_for_another_user_leaves_the_first_user_without_it(self):
+		full = {"read": 1, "write": 1}
+		before = {**full, "user": "first@example.com"}
+		self.assertIsNone(
+			self.change(doc_share.before_validate, full, before=before, user="second@example.com", **full)
+		)
+
+	def test_rights_from_a_share_of_the_item_stay(self):
+		full = {"read": 1, "write": 1}
+		self.assertEqual(self.change(doc_share.after_insert, full, read=1), {"read", "write"})
+		self.assertEqual(self.change(doc_share.on_trash, full, read=1), {"write"})
 
 
 class TestQuotationDeal(IntegrationTestCase):
@@ -76,6 +103,7 @@ class TestQuotationDeal(IntegrationTestCase):
 			)
 			with (
 				patch.object(frappe.db, "exists", return_value=True),
+				patch.object(frappe, "get_meta"),
 				patch.object(frappe.db, "get_value", return_value=frappe._dict(crm_deal=self.deal.name)),
 				patch.object(
 					frappe,
@@ -85,6 +113,12 @@ class TestQuotationDeal(IntegrationTestCase):
 			):
 				deal_outcomes.validate_quotation_deal(quotation)
 			self.assertEqual(quotation.crm_deal, expected)
+
+	def test_a_quotation_without_a_deal_needs_no_deal_fields(self):
+		quotation = frappe._dict(flags=frappe._dict(), quotation_to="Customer", amended_from="QTN-1")
+		with patch.object(deal_outcomes, "get_previous_link") as previous:
+			deal_outcomes.validate_quotation_deal(quotation)
+		previous.assert_not_called()
 
 	def test_a_deal_is_the_party_for_a_user_who_can_read_it(self):
 		party = {"quotation_to": "CRM Deal", "party_name": self.deal.name}
