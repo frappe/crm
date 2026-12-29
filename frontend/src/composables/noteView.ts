@@ -1,5 +1,5 @@
 import { call } from 'frappe-ui'
-import { reactive, ref } from 'vue'
+import { reactive } from 'vue'
 
 export interface NoteRef {
   name: string
@@ -19,10 +19,6 @@ interface LinkedDoc {
   param: string
   titleField: string
 }
-
-const show = ref(false)
-const note = ref<NoteRef | null>(null)
-const onEdit = ref<(() => void) | null>(null)
 
 const linkedDocs: Record<LinkedDoctype, LinkedDoc> = {
   'CRM Lead': {
@@ -46,17 +42,8 @@ function linkedDoc(note?: NoteRef | null): LinkedDoc | undefined {
   return linkedDocs[note?.reference_doctype as LinkedDoctype]
 }
 
-function openNote(
-  _note: NoteRef,
-  { edit = null }: { edit?: (() => void) | null } = {},
-) {
-  note.value = _note
-  onEdit.value = edit
-  show.value = true
-}
-
 function noteLink(name: string): string {
-  return `${window.location.origin}/crm/notes/view/list?open=${name}`
+  return `${window.location.origin}/crm/notes/${encodeURIComponent(name)}`
 }
 
 async function loadLinkedTitles(notes?: NoteRef[] | null) {
@@ -101,10 +88,6 @@ function linkedLabel(note: NoteRef): string {
 
 export function useNoteView() {
   return {
-    show,
-    note,
-    onEdit,
-    openNote,
     noteLink,
     loadLinkedTitles,
     linkedRoute,

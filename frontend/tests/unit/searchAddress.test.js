@@ -17,9 +17,8 @@ vi.mock('@/stores/views', () => ({
   }),
 }))
 const page = { default: { render: () => null } }
-vi.mock('@/pages/Leads.vue', () => page)
-vi.mock('@/pages/Lead.vue', () => page)
 vi.mock('@/pages/GenericPageShell.vue', () => page)
+vi.mock('@/pages/GenericRecord.vue', () => page)
 vi.mock('@/pages/GenericList.vue', () => page)
 
 const { default: router } = await import('@/router')
@@ -143,6 +142,14 @@ describe('Search by address', () => {
     await palette.runCommandPaletteItem({ id: 'b', perform })
     await first
     expect(perform).toHaveBeenCalledTimes(1)
+  })
+
+  it('never runs a greyed row, and stays open', async () => {
+    await palette.openCommandPalette()
+    const perform = vi.fn()
+    await palette.runCommandPaletteItem({ id: 'off', disabled: true, perform })
+    expect(perform).not.toHaveBeenCalled()
+    expect(path()).toBe('LIST#search')
   })
 
   it('keeps Search open for a command that asks to', async () => {

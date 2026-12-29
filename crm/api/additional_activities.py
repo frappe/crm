@@ -1,13 +1,24 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.desk.form.activity import get_author_info
 from frappe.utils import format_datetime, format_duration, get_datetime, get_user_date_format, now_datetime
 
 from crm.api.record import get_activities
-from crm.fcrm.doctype.crm_call_log.crm_call_log import parse_call_log
+from crm.fcrm.doctype.crm_call_log.crm_call_log import get_list_links, get_summary_shape, parse_call_log
 
 NOTE_FIELDS = ["title", "content", "pinned", "pinned_by", "pinned_on"]
-TASK_FIELDS = ["title", "description", "status", "priority", "start_date", "due_date", "assigned_to"]
+TASK_FIELDS = [
+	"title",
+	"description",
+	"status",
+	"priority",
+	"start_date",
+	"due_date",
+	"all_day",
+	"assigned_to",
+]
 CALL_FIELDS = [
 	"caller",
 	"receiver",
@@ -51,12 +62,53 @@ def get_task_rows(doc, names=()) -> list[dict]:
 def get_call_note_and_task_rows(doc) -> list[dict]:
 	"""Rows for a record's calls, notes and tasks; notes and tasks added on one of its calls count too."""
 	calls = get_calls(doc)
-	call_links = get_call_links(calls)
+	links = get_list_links([call.name for call in calls])
+	for call in calls:
+		call.update(get_summary_shape(call, links.get(call.name, [])))
+	call_links = get_call_links(calls, links)
+	note_rows = get_note_rows(doc, call_links["FCRM Note"])
 	return [
 		*get_rows("call", calls),
-		*get_note_rows(doc, call_links["FCRM Note"]),
+		*note_rows,
+		*get_note_pin_rows(note_rows),
 		*get_task_rows(doc, call_links["CRM Task"]),
 	]
+
+
+def get_note_pin_rows(note_rows: list[dict]) -> list[dict]:
+	"""Rows of type "note_pin" for each time one of these notes was pinned or unpinned."""
+	titles = {row["data"].name: row["data"].title for row in note_rows}
+	pins = get_note_pins(list(titles))
+	user_info: dict = {}
+	frappe.utils.add_user_info({version.owner for version, _pinned in pins}, user_info)
+	return [
+		{
+			"type": "note_pin",
+			"key": f"note_pin:{version.name}",
+			"timestamp": str(version.creation),
+			"author": get_author_info(version.owner, user_info),
+			"data": {"name": version.docname, "title": titles[version.docname], "pinned": pinned},
+		}
+		for version, pinned in pins
+	]
+
+
+def get_note_pins(notes: list[str]) -> list[tuple[dict, bool]]:
+	"""Each pin or unpin of these FCRM Notes: the Version fcrm_note.set_pinned added, and whether it pinned."""
+	if not notes:
+		return []
+	versions = frappe.get_all(
+		"Version",
+		filters={"ref_doctype": "FCRM Note", "docname": ["in", notes], "data": ["like", '%"pinned"%']},
+		fields=["name", "docname", "owner", "creation", "data"],
+	)
+	pins = []
+	for version in versions:
+		changed = json.loads(version.data).get("changed", [])
+		pinned = next((change[2] for change in changed if change[0] == "pinned"), None)
+		if pinned is not None:
+			pins.append((version, bool(int(pinned))))
+	return pins
 
 
 def get_calls(doc) -> list[dict]:
@@ -82,24 +134,16 @@ def get_calls(doc) -> list[dict]:
 	return [parse_call_log(call) for call in calls.values()]
 
 
-def get_call_links(calls: list[dict]) -> dict[str, list[str]]:
-	"""The notes and tasks added on these calls, by doctype."""
-	links = {"FCRM Note": [], "CRM Task": []}
+def get_call_links(calls: list[dict], links: dict[str, list]) -> dict[str, list[str]]:
+	"""The notes and tasks added on these calls, by doctype; `links` is get_list_links for the calls."""
+	call_links = {"FCRM Note": [], "CRM Task": []}
 	for call in calls:
 		if call.note:
-			links["FCRM Note"].append(call.note)
-	if calls:
-		for link in frappe.get_all(
-			"Dynamic Link",
-			filters={
-				"parenttype": "CRM Call Log",
-				"parent": ["in", [call.name for call in calls]],
-				"link_doctype": ["in", list(links)],
-			},
-			fields=["link_doctype", "link_name"],
-		):
-			links[link.link_doctype].append(link.link_name)
-	return links
+			call_links["FCRM Note"].append(call.note)
+		for link in links.get(call.name, []):
+			if link.link_doctype in call_links:
+				call_links[link.link_doctype].append(link.link_name)
+	return call_links
 
 
 def get_reference_rows(doc, row_type: str, reference_doctype: str, fields: list[str], names=()) -> list[dict]:

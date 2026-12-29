@@ -135,10 +135,10 @@ test.describe.serial('CRM Organization on the generic pages', () => {
 		// the Deals tab lists the deal by its columns, the first being its organization
 		await expect(page.getByRole('tabpanel').getByRole('row').filter({ hasText: organization })).toHaveCount(1)
 
-		// the header's actions follow the open tab
 		const header = page.getByRole('banner')
 		await expect(header.getByRole('button', { name: 'Enrich' })).toBeVisible()
-		await expect(header.getByRole('button', { name: 'New Deal' })).toBeVisible()
+		// the open tab's action is at the end of the tab bar
+		await expect(page.getByRole('button', { name: 'New Deal' })).toBeVisible()
 		await expect(header.getByRole('button', { name: 'Add Contact' })).toHaveCount(0)
 		await expect(header.getByRole('button', { name: 'Old script button' })).toBeVisible()
 

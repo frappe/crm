@@ -118,14 +118,14 @@
       </Link>
     </div>
 
-    <div class="w-full overflow-y-scroll">
+    <ScrollArea class="min-h-0 w-full flex-1">
       <DashboardGrid
         v-if="!dashboardItems.loading && dashboardItems.data"
         v-model="dashboardItems.data"
         class="pt-1"
         :editing="editing"
       />
-    </div>
+    </ScrollArea>
   </div>
   <AddChartModal
     v-if="showAddChartModal"
@@ -162,6 +162,7 @@ import {
   createResource,
   DateRangePicker,
   Tooltip,
+  ScrollArea,
 } from 'frappe-ui'
 import { ref, reactive, computed, provide } from 'vue'
 

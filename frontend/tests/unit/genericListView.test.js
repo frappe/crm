@@ -18,6 +18,9 @@ import {
   mergeKanbanColumns,
   resolveCurrentUser,
   storePageSize,
+  getLikedFilter,
+  hasLikedFilter,
+  isSameFilter,
 } from '@/utils/genericListView'
 
 const fields = [
@@ -115,8 +118,15 @@ describe('generic list view state', () => {
       titleField: null,
       cardFields: null,
       kanbanColumns: [{ name: 'Small' }],
+      groupBySettings: null,
     })
     expect(getSavedViewState(null)).toEqual({})
+  })
+
+  it('reads the Breakdown setup a view saved', () => {
+    const grouping = { fields: ['kind'], aggregates: [{ function: 'count' }] }
+    const saved = { group_by_settings: JSON.stringify(grouping) }
+    expect(getSavedViewState(saved).groupBySettings).toEqual(grouping)
   })
 
   it('ignores saved columns when the view loads the default ones', () => {
@@ -153,6 +163,18 @@ describe('generic list view state', () => {
       cardFields: ['name'],
       kanbanColumns: [{ name: 'Small' }, { name: 'Large' }],
     })
+  })
+
+  it('keeps the hidden columns the server picked, for Add Column', () => {
+    const kanban = {
+      columns: [{ name: 'ann' }],
+      hidden_columns: ['bob'],
+      view: { type: 'kanban', column_field: 'owner' },
+    }
+    expect(getResponseState(kanban).kanbanColumns).toEqual([
+      { name: 'ann' },
+      { name: 'bob', delete: true },
+    ])
   })
 
   it('asks for the title, image and docstatus the cells read', () => {
@@ -314,9 +336,24 @@ describe('generic list requests', () => {
 })
 
 describe('generic quick filters', () => {
+  const meta = (overrides = {}) => ({
+    name: 'Vendor Bill',
+    autoname: 'naming_series:',
+    fields: [
+      ...fields,
+      { fieldname: 'title', fieldtype: 'Data', label: 'Title' },
+    ].map((field) => ({
+      ...field,
+      in_standard_filter: ['kind', 'title'].includes(field.fieldname) ? 1 : 0,
+    })),
+    ...overrides,
+  })
+  const fieldnames = (json, overrides) =>
+    getQuickFilterFields(json, meta(overrides))?.map((f) => f.fieldname)
+
   it('turns the saved fieldnames into fields in their order', () => {
     const json = JSON.stringify(['vendor', 'name', 'gone', 'kind'])
-    expect(getQuickFilterFields(json, fields, 'Vendor Bill')).toEqual([
+    expect(getQuickFilterFields(json, meta())).toEqual([
       {
         label: 'Vendor',
         value: 'vendor',
@@ -341,9 +378,53 @@ describe('generic quick filters', () => {
     ])
   })
 
-  it('leaves the default when nothing is saved', () => {
-    expect(getQuickFilterFields(undefined, fields, 'Vendor Bill')).toBe(
-      undefined,
+  it('waits for the meta', () => {
+    expect(getQuickFilterFields(undefined, null)).toBe(undefined)
+  })
+
+  it('shows the standard filters, led by a readable name, when nothing is saved', () => {
+    expect(fieldnames(undefined)).toEqual(['name', 'kind', 'title'])
+  })
+
+  it('leaves out a name that a title field or a hash stands in for', () => {
+    expect(fieldnames(undefined, { title_field: 'title' })).toEqual([
+      'kind',
+      'title',
+    ])
+    expect(fieldnames(undefined, { autoname: '' })).toEqual(['kind', 'title'])
+    expect(fieldnames(undefined, { autoname: 'hash' })).toEqual([
+      'kind',
+      'title',
+    ])
+    expect(fieldnames(undefined, { title_field: 'name' })).toEqual([
+      'name',
+      'kind',
+      'title',
+    ])
+  })
+
+  it('keeps a saved name even where the default leaves it out', () => {
+    expect(fieldnames('["name"]', { autoname: 'hash' })).toEqual(['name'])
+  })
+})
+
+describe('generic list liked-by-me filter', () => {
+  it('is on while the filters hold it, in any operator case', () => {
+    const user = 'ann@x.com'
+    expect(getLikedFilter(user)).toEqual(['like', '%ann@x.com%'])
+    expect(hasLikedFilter({ _liked_by: ['LIKE', '%ann@x.com%'] }, user)).toBe(
+      true,
     )
+    expect(hasLikedFilter({ _liked_by: ['like', '%bo@x.com%'] }, user)).toBe(
+      false,
+    )
+    expect(hasLikedFilter({}, user)).toBe(false)
+  })
+
+  it('compares conditions by operator, any case, and value', () => {
+    expect(isSameFilter(['LIKE', '%a%'], ['like', '%a%'])).toBe(true)
+    expect(isSameFilter(['like', '%a%'], ['not like', '%a%'])).toBe(false)
+    expect(isSameFilter('Open', 'Open')).toBe(true)
+    expect(isSameFilter(undefined, ['like', '%a%'])).toBe(false)
   })
 })

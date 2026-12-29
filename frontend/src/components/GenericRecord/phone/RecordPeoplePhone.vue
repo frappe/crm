@@ -44,7 +44,7 @@
         v-if="canShare && shared.length"
         type="button"
         :class="[PILL, TAPPABLE]"
-        @click="showShareDialog = true"
+        @click="share"
       >
         <span class="sr-only">{{ __('Shared with') }}</span>
         <span class="lucide-share-2 size-4 shrink-0 text-ink-gray-5" />
@@ -55,7 +55,7 @@
         variant="outline"
         iconLeft="lucide-share-2"
         :label="__('Share')"
-        @click="showShareDialog = true"
+        @click="share"
       />
       <span v-else :class="PILL">
         <span class="sr-only">{{ __('Shared with') }}</span>
@@ -63,29 +63,17 @@
         <PeopleAvatars :people="shared" :max="2" firstNames />
       </span>
     </template>
-
-    <ShareDialog
-      v-if="canShare"
-      v-model:open="showShareDialog"
-      :doctype="doctype"
-      :name="name"
-      :title="title"
-      :isSubmittable="Boolean(meta.is_submittable)"
-      :permissions="permissions"
-      :actions="people"
-      @copyLink="copyLink"
-    />
   </div>
 </template>
 
 <script setup>
 import PeopleAvatars from '@/components/GenericRecord/people/PeopleAvatars.vue'
-import ShareDialog from '@/components/GenericRecord/people/ShareDialog.vue'
 import UserPickerSheet from '@/components/GenericRecord/people/UserPickerSheet.vue'
+import { openShareDialog } from '@/components/GenericRecord/people/shareDialog'
 import { useRecordPeopleView } from '@/composables/recordPeople'
 import { getPeoplePills } from '@/utils/recordPeople'
 import { Button } from 'frappe-ui'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps({
   doctype: { type: String, required: true },
@@ -96,18 +84,20 @@ const props = defineProps({
 
 const emit = defineEmits(['changed'])
 
-const {
-  people,
-  permissions,
-  assignees,
-  shared,
-  canAssign,
-  canShare,
-  copyLink,
-} = useRecordPeopleView(props.doctype, props.name, {
-  onChange: () => emit('changed'),
-})
-const showShareDialog = ref(false)
+const { people, assignees, shared, canAssign, canShare } = useRecordPeopleView(
+  props.doctype,
+  props.name,
+  {
+    onChange: () => emit('changed'),
+  },
+)
+
+function share() {
+  openShareDialog({
+    ...props,
+    onChange: () => emit('changed'),
+  })
+}
 
 const pills = computed(() =>
   getPeoplePills({

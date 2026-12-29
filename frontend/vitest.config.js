@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import {
   absentCodePackAliases,
@@ -7,7 +8,8 @@ import {
 } from './framework-ui.js'
 
 export default defineConfig({
-  plugins: [vue()],
+  // vueJsx: utils/dialogs.jsx draws createDialog's dialogs
+  plugins: [vue(), vueJsx()],
   test: {
     globals: true,
     environment: 'happy-dom',

@@ -155,6 +155,9 @@ const SidePanelLayout = (await import('@/components/SidePanelLayout.vue'))
 // happy-dom has no CSS.escape, which focusing a field in Details uses
 globalThis.CSS ??= { escape: (text) => text }
 
+// it looks for the field for up to a second, which must not outlive the environment
+afterAll(() => new Promise((resolve) => setTimeout(resolve, 1200)))
+
 let opened = 0
 let app
 let host

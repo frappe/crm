@@ -296,6 +296,22 @@ class TestGetLinkTitles(IntegrationTestCase):
 
 		self.assertEqual(titles, {f"CRM Lead::{lead.name}": "Barry Miles"})
 
+	def test_a_dynamic_link_to_a_deal_gets_its_organization(self):
+		# CRM Deal shows its title field, organization, in Link fields
+		deal = create_test_deal(organization="Link Titles Note Org")
+		note = frappe.get_doc(
+			{
+				"doctype": "FCRM Note",
+				"title": "Link titles note",
+				"reference_doctype": "CRM Deal",
+				"reference_docname": deal.name,
+			}
+		).insert()
+
+		titles = record.get_link_titles("FCRM Note", note.name)
+
+		self.assertEqual(titles[f"CRM Deal::{deal.name}"], "Link Titles Note Org")
+
 	def test_returns_nothing_for_a_record_without_titled_links(self):
 		deal = create_test_deal(organization="Link Titles Plain Org")
 		self.assertEqual(record.get_link_titles("CRM Deal", deal.name), {})

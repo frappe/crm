@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { CRMOrganization as OrganizationList } from '@/doctypes/crm_organization/list.js'
-import { CRMOrganization as OrganizationRecord } from '@/doctypes/crm_organization/record.js'
+import organizationList from '@/doctypes/crm_organization/list.js'
+import organizationRecord from '@/doctypes/crm_organization/record.js'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
+import { itemNamed, runRecordScript } from '../fixtures/recordPageScript'
 
 vi.mock('@/utils/dialogs', () => ({}))
 const organization = { isDirty: false }
@@ -9,69 +11,73 @@ vi.mock('@/data/document', () => ({
 }))
 vi.mock('@/components/EnrichFromWebsite.vue', () => ({ default: {} }))
 
-function record({ name = 'Acme', value = 'Acme Inc', call } = {}) {
+function open({ name = 'Acme', call } = {}) {
   organization.isDirty = false
-  const controller = new OrganizationRecord()
-  controller.doc = { name, organization_name: value }
-  controller.value = value
-  controller.oldValue = name
-  controller.call = call || vi.fn().mockResolvedValue({})
-  controller.router = { push: vi.fn() }
-  return controller
+  return runRecordScript(organizationRecord, {
+    doctype: 'CRM Organization',
+    doc: { name, organization_name: name },
+    call: call || vi.fn().mockResolvedValue({}),
+  })
 }
 
 describe('CRM Organization record script', () => {
-  it('renames the record on an organization_name edit, then opens it', async () => {
-    const controller = record()
-    await controller.organization_name()
+  it('is a page script with no problem', () => {
+    expect(open().problems).toEqual([])
+  })
 
-    expect(controller.call).toHaveBeenCalledWith('frappe.client.rename_doc', {
+  it('renames the record on an organization_name edit, then opens it', async () => {
+    const record = open()
+    await record.change('organization_name', 'Acme Inc')
+
+    expect(record.host.call).toHaveBeenCalledWith('frappe.client.rename_doc', {
       doctype: 'CRM Organization',
       old_name: 'Acme',
       new_name: 'Acme Inc',
     })
     // the save after the hook has nothing left to send
-    expect(controller.doc.organization_name).toBe('Acme')
-    expect(controller.router.push).toHaveBeenCalledWith({
+    expect(record.context.doc.organization_name).toBe('Acme')
+    expect(record.host.open).toHaveBeenCalledWith(
+      'CRM Organization',
+      'Acme Inc',
+    )
+    // page.open's route, as the class script pushed it
+    expect(getDoctypeRoute('CRM Organization', 'Acme Inc')).toEqual({
       name: 'Organization',
       params: { organizationId: 'Acme Inc' },
     })
   })
 
   it('leaves a new organization, and an unchanged name, alone', async () => {
-    const created = record()
-    created.doc.__newDocument = true
-    await created.organization_name()
-    const same = record({ value: 'Acme ' })
-    await same.organization_name()
+    const created = open({ name: '' })
+    await created.change('organization_name', 'Acme Inc')
+    const same = open()
+    await same.change('organization_name', 'Acme ')
 
-    expect(created.call).not.toHaveBeenCalled()
-    expect(same.call).not.toHaveBeenCalled()
+    expect(created.host.call).not.toHaveBeenCalled()
+    expect(created.context.doc.organization_name).toBe('Acme Inc')
+    expect(same.host.call).not.toHaveBeenCalled()
     // only spaces added: the field goes back, so nothing saves
-    expect(same.doc.organization_name).toBe('Acme')
+    expect(same.context.doc.organization_name).toBe('Acme')
   })
 
   it('keeps other unsaved edits: no rename until they are saved', async () => {
-    const controller = record()
+    const record = open()
     organization.isDirty = true
-    await controller.organization_name()
+    await record.change('organization_name', 'Acme Inc')
 
-    expect(controller.call).not.toHaveBeenCalled()
-    expect(controller.doc.organization_name).toBe('Acme')
+    expect(record.host.call).not.toHaveBeenCalled()
+    expect(record.context.doc.organization_name).toBe('Acme')
   })
 
   it('lists contacts in the side panel, not in a tab', () => {
-    const controller = record()
-    controller.setFieldProperties = vi.fn()
-    controller.onRender()
+    const { tabs, panelSections } = open().stores.value
 
-    expect(controller.tabs.map((tab) => tab.name)).toEqual([
-      'Deals',
-      'Connections',
-    ])
-    expect(controller.panelSections).toMatchObject([
+    expect(tabs.map((tab) => tab.label)).toEqual(['Deals', undefined])
+    expect(itemNamed(tabs, 'connections').condition()).toBe(false)
+    expect(panelSections).toMatchObject([
       {
         name: 'contacts',
+        label: 'Contacts',
         linkedList: {
           doctype: 'Contact',
           fieldname: 'company_name',
@@ -82,11 +88,7 @@ describe('CRM Organization record script', () => {
   })
 
   it('orders the side panel: contacts, Details, then connections', () => {
-    const controller = record()
-    controller.setFieldProperties = vi.fn()
-    controller.onRender()
-
-    expect(controller.panelSectionOrder).toEqual([
+    expect(open().stores.value.panelSectionOrder).toEqual([
       'contacts',
       'details_section',
       'connections',
@@ -95,21 +97,23 @@ describe('CRM Organization record script', () => {
 
   it('stays on the record when the rename fails', async () => {
     const call = vi.fn().mockRejectedValue({ messages: ['Acme Inc exists'] })
-    const controller = record({ call })
-    await controller.organization_name()
+    const record = open({ call })
+    await record.change('organization_name', 'Acme Inc')
 
-    expect(controller.router.push).not.toHaveBeenCalled()
-    expect(controller.doc.organization_name).toBe('Acme')
+    expect(record.host.open).not.toHaveBeenCalled()
+    expect(record.context.doc.organization_name).toBe('Acme')
+  })
+
+  it('opens the Address dialog for the record from its address field', () => {
+    const { address } = open().stores.value.fields
+    expect(typeof address.create).toBe('function')
+    expect(typeof address.edit).toBe('function')
   })
 })
 
 describe('CRM Organization list script', () => {
   it('shows only the host of the website', () => {
-    const controller = new OrganizationList()
-    controller.onRender()
-    const [column] = controller.columns
-
-    expect(column.fieldname).toBe('website')
+    const column = organizationList.columns.website
     expect(column.format('https://www.acme.com/about')).toBe('acme.com/about')
     expect(column.format(null)).toBe('')
   })

@@ -174,16 +174,11 @@
 import InsightsDashboardList from '@/components/Settings/InsightsDashboardList.vue'
 import { getSettings } from '@/stores/settings'
 import { globalStore } from '@/stores/global'
-import { useBroadcast } from '@/composables/useBroadcast'
 import { ErrorMessage, FormControl, Switch, toast } from 'frappe-ui'
-import { useRoute } from 'vue-router'
 import { ref, computed } from 'vue'
-
-const route = useRoute()
 
 const { _settings: settings } = getSettings()
 const { $dialog } = globalStore()
-const { send } = useBroadcast()
 
 const errorMessage = ref('')
 const isInsightsInstalled = Boolean(window.is_insights_installed)
@@ -226,10 +221,6 @@ function updateSettings() {
     },
     onSuccess: () => {
       toast.success(__('Dashboard settings updated successfully'))
-
-      if (route.name === 'Deal') {
-        send('reload-deal-sections')
-      }
     },
   })
 }

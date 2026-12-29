@@ -36,7 +36,11 @@
       v-model:open="open"
       :title="sheetTitle || label || placeholder"
     >
-      <div class="flex flex-col px-2 pb-8">
+      <!-- a full height sheet keeps its size as results come and go, with room for the keyboard -->
+      <div
+        class="flex flex-col px-2 pb-8"
+        :class="{ 'min-h-[calc(90dvh-5rem)]': fullHeight }"
+      >
         <div
           v-if="isLink || allowCustom || selectOptions.length > 12"
           class="px-2 pb-2"
@@ -110,7 +114,7 @@
           @click="emit('create', query, () => (open = false))"
         >
           <span class="lucide-plus size-4" aria-hidden="true" />
-          {{ __('Create New') }}
+          {{ createLabel || __('Create New') }}
         </button>
         <button
           v-if="canClear"
@@ -151,12 +155,18 @@ const props = defineProps({
   groups: { type: Array, default: null },
   /** Link: a whitelisted link query to search with instead of the doctype's own search. */
   linkQuery: { type: String, default: '' },
+  /** Link: `{ label, value }` options above the records while their label matches, such as `@me`. */
+  extraOptions: { type: Array, default: () => [] },
   required: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   /** Link: offer Create New, which emits `create(query, close)`. */
   canCreate: { type: Boolean, default: false },
+  /** Create New's label, translated. */
+  createLabel: { type: String, default: '' },
   /** Select: the searched text can be picked as a value of its own, as an Autocomplete's. */
   allowCustom: { type: Boolean, default: false },
+  /** The sheet takes the full height it may have, as a search over many records needs. */
+  fullHeight: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue', 'pick', 'create'])
@@ -165,7 +175,8 @@ const emit = defineEmits(['update:modelValue', 'pick', 'create'])
 const PAGE = 10
 
 const controlId = useId()
-const open = ref(false)
+// the sheet; a caller with no target of its own opens it with v-model:open
+const open = defineModel('open', { type: Boolean, default: false })
 const query = ref('')
 const isLink = computed(() => !props.options)
 
@@ -191,12 +202,16 @@ const searching = ref(false)
 let lastSearch = 0
 
 // a reopened sheet shows nothing from its last search, which may be another doctype's
-watch(open, (isOpen) => {
-  if (!isOpen) return
-  query.value = ''
-  results.value = []
-  if (isLink.value) runSearch('')
-})
+watch(
+  open,
+  (isOpen) => {
+    if (!isOpen) return
+    query.value = ''
+    results.value = []
+    if (isLink.value) runSearch('')
+  },
+  { immediate: true },
+)
 
 watchDebounced(query, (text) => open.value && isLink.value && runSearch(text), {
   debounce: 300,
@@ -211,11 +226,14 @@ async function runSearch(text) {
   ).catch(() => queries.map(() => []))
   if (searchId !== lastSearch) return
   const seen = new Set()
+  const extra = props.extraOptions.filter((option) =>
+    option.label.toLowerCase().includes(text.toLowerCase()),
+  )
   results.value = queries.map((section, index) => ({
     label: section.label || '',
-    options: answers[index]
+    options: [...(index ? [] : extra), ...answers[index]]
       .filter((option) => !seen.has(option.value) && seen.add(option.value))
-      .slice(0, PAGE),
+      .slice(0, PAGE + (index ? 0 : extra.length)),
   }))
   searching.value = false
 }

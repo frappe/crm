@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
+MAX_FORWARD_ATTACHMENTS = 50
+
 
 @frappe.whitelist()
 def cancel_scheduled_email(name: str):
@@ -92,3 +94,73 @@ def get_scheduled_email(name: str):
 		frappe.throw(_("This email is already being sent"))
 
 	return communication, [q.name for q in queues]
+
+
+@frappe.whitelist(methods=["POST"])
+def copy_email_attachments(name: str) -> dict:
+	"""Copy an email's attachments for a forward of it to attach.
+
+	The forward owns the copies: taking one off the draft deletes the copy, never the email's
+	own File. The copies belong to the user and to no record, so the record's attachments stay
+	as they were. Needs read and email access to the email's record, as its timeline and sending do.
+	Returns attachments (each copy's name, file_name, file_url and file_type, at most 50) and
+	left_out (the file names not copied: private files the user may not open, files whose bytes
+	are gone, and any past 50).
+	name: the email's Communication.
+	"""
+	return copy_attachments_for_forward(name)
+
+
+def copy_attachments_for_forward(name: str) -> dict:
+	"""Copy the Files an email carries for the user; the copies share the bytes.
+
+	The copies are not attached to anything: the record's own Files and its timeline stay as they
+	were, and the user owns them, so the writer can delete one taken off the draft. A private file
+	the user may not open is left out, by Frappe's rule for a File that points at existing bytes.
+	"""
+	email = frappe.db.get_value("Communication", name, ["reference_doctype", "reference_name"], as_dict=True)
+	if not email:
+		frappe.throw(_("Email {0} not found").format(name), frappe.DoesNotExistError)
+	if not email.reference_doctype or not email.reference_name:
+		frappe.throw(_("This email is not linked to a record"))
+	# whoever sees the record's timeline sees its emails; the forward goes out from the record
+	frappe.has_permission(email.reference_doctype, "read", email.reference_name, throw=True)
+	frappe.has_permission(email.reference_doctype, "email", email.reference_name, throw=True)
+
+	# each copy passes Frappe's private-file check, so this list needs no permission query
+	files = frappe.get_all(
+		"File",
+		filters={"attached_to_doctype": "Communication", "attached_to_name": name, "is_folder": 0},
+		pluck="name",
+		order_by="creation asc",
+	)
+	copies, left_out = [], []
+	for index, file_name in enumerate(files):
+		original = frappe.get_doc("File", file_name)
+		copy = copy_file(original) if index < MAX_FORWARD_ATTACHMENTS else None
+		if copy:
+			copies.append(copy)
+		else:
+			left_out.append(original.file_name)
+	return {"attachments": copies, "left_out": left_out}
+
+
+def copy_file(original) -> dict | None:
+	"""A new File on the same bytes, owned by the user; None if they are gone or the user may not open them."""
+	copy = frappe.copy_doc(original)
+	copy.update({"attached_to_doctype": None, "attached_to_name": None, "attached_to_field": None})
+	copy.folder = None
+	# as File.create_attachment_copy: the bytes are not read or hashed again
+	copy.flags.copy_from_existing_file = True
+	try:
+		copy.insert(ignore_permissions=True)
+	# Frappe raises IOError for bytes no longer on disk
+	except (frappe.PermissionError, OSError):
+		frappe.clear_last_message()
+		return None
+	return {
+		"name": copy.name,
+		"file_name": copy.file_name,
+		"file_url": copy.file_url,
+		"file_type": copy.file_type,
+	}

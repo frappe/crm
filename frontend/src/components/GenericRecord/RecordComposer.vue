@@ -26,12 +26,10 @@
         <!-- the minimized email's pill keeps the comment button of CRM's pill -->
         <template #pill-actions>
           <Button
-            icon="lucide-message-square"
-            variant="ghost"
+            iconLeft="lucide-message-square"
             size="sm"
             class="shrink-0"
-            :label="__('Add a comment')"
-            :tooltip="__('Add a comment')"
+            :label="__('Comment')"
             @click="open('comment')"
           />
         </template>

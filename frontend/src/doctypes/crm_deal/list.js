@@ -1,16 +1,25 @@
+import DealsIcon from '@/components/Icons/DealsIcon.vue'
 import DealModal from '@/components/Modals/DealModal.vue'
+import { WEBSITE_COLUMN } from '@/doctypes/listColumns'
 import { statusesStore } from '@/stores/statuses'
 import { markRaw } from 'vue'
 
-// A linked Deals tab, such as an Organization's, creates deals in CRM's own
-// dialog, as the Deals page does. The Deals page itself runs no list script.
-export class CRMDeal {
-  onLoad() {
+// The Deals page and a linked Deals tab, such as an Organization's, create
+// deals in CRM's own dialog
+export default {
+  onOpen() {
     // DealModal's Status options are read once from the loaded statuses
     statusesStore()
-  }
-
-  onRender() {
-    this.create = { component: markRaw(DealModal) }
-  }
+  },
+  columns: { website: WEBSITE_COLUMN },
+  create: { component: markRaw(DealModal) },
+  emptyState: {
+    title: () => __('No deals yet'),
+    description: () =>
+      __(
+        'A deal is a sale you are working on. Create one, or convert a lead into a deal once it looks promising.',
+      ),
+    docsLink: 'https://docs.frappe.io/crm/deal',
+    icon: markRaw(DealsIcon),
+  },
 }

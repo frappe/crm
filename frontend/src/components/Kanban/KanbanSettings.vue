@@ -232,4 +232,7 @@ function apply() {
     })
   })
 }
+
+/** Open the settings dialog, as the button does; the command palette calls it. */
+defineExpose({ open: () => (showDialog.value = true) })
 </script>

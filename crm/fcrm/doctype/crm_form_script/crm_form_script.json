@@ -11,6 +11,7 @@
   "column_break_gboh",
   "enabled",
   "is_standard",
+  "priority",
   "section_break_xeox",
   "summary",
   "script"
@@ -53,7 +54,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Apply To",
-   "options": "Form\nList",
+   "options": "Form\nList\nKanban",
    "set_only_once": 1
   },
   {
@@ -70,11 +71,19 @@
    "fieldtype": "Check",
    "label": "Is Standard",
    "no_copy": 1
+  },
+  {
+   "default": "0",
+   "description": "When scripts set the same thing, the one with the higher priority wins. With the same priority, the newest script wins. The app's own scripts always lose to these.",
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Priority"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 22:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "FCRM",
  "name": "CRM Form Script",

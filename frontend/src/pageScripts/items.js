@@ -7,13 +7,17 @@ export const ownItems = new WeakSet()
 
 /**
  * A page script's description as the stores the record pages read: `actions`
- * (header), `quickActions`, `tabs`, `panelSections`, `statuses`, `tabOrder`,
- * `panelSectionOrder`, plus `order` for header and quick actions and `fields`
- * for the field property overrides. Hidden items are left out, except a hidden
+ * (header), `quickActions`, `tabs`, `panelSections`, `statuses`,
+ * `activityTabs`, `timelineRows`, `body`, `tabOrder`, `panelSectionOrder`, plus
+ * `order` for header and quick actions and `fields` for the field property
+ * overrides. The properties only CRM's own files set pass through as set. Hidden items are left out, except a hidden
  * built-in, which is kept as `condition: false` so the page drops it.
  */
 export function toStores(description, { schema, page, report, doctype }) {
-  const action = (item, path) => toAction(item, path, { page, report, doctype })
+  const action = (item, path) =>
+    toAction(item, path, { page, report, doctype }, () => ({
+      callArgs: { name: page.doc?.name },
+    }))
   const builtins = (key) => schema.getBuiltinNames(key)
   const builtinKey = (key, name) =>
     builtins(key).includes(name) && schema.getBuiltinKey(key, name)
@@ -33,22 +37,51 @@ export function toStores(description, { schema, page, report, doctype }) {
       own(toSection(item, report)),
     ),
     statuses: description.statuses || [],
+    activityTabs: description.activityTabs || [],
+    timelineRows: description.timelineRows,
+    body: description.body,
     tabOrder: description.order?.tabs || [],
     panelSectionOrder: description.order?.panelSections || [],
     order: {
       actions: description.order?.header || [],
       quickActions: description.order?.quickActions || [],
     },
-    fields: toFieldOverrides(description.fields || []),
+    fields: toFieldOverrides(description.fields || [], schema),
   }
 }
 
-function toHeaderItem(item, action) {
+// properties CRM's own files set, which the page reads as they are
+const APP_PROPERTIES = {
+  header: ['tooltip', 'primary', 'component', 'props', 'commands'],
+  quickAction: ['shortLabel', 'component', 'props'],
+  tab: ['component', 'props', 'action', 'menuItem'],
+  section: [
+    'title',
+    'component',
+    'props',
+    'phone',
+    'glance',
+    'count',
+    'action',
+    'commands',
+  ],
+}
+
+function pick(item, names) {
+  return Object.fromEntries(
+    names
+      .filter((name) => item[name] !== undefined)
+      .map((name) => [name, item[name]]),
+  )
+}
+
+export function toHeaderItem(item, action) {
   const base = {
     name: item.name,
     label: item.label,
     icon: item.icon,
     disabled: Boolean(item.disabled),
+    ...pick(item, APP_PROPERTIES.header),
   }
   if (!item.items?.length)
     return { ...base, onClick: action(item, `header.${item.name}.run`) }
@@ -75,6 +108,7 @@ function toQuickAction(item, action, builtinKey) {
     key: item.name,
     label: item.label,
     icon: item.icon,
+    ...pick(item, APP_PROPERTIES.quickAction),
     run: action(item, `quickActions.${item.name}.run`),
   }
 }
@@ -85,6 +119,7 @@ function toTab(item, report) {
     value: item.name,
     label: item.label,
     icon: item.icon,
+    ...pick(item, APP_PROPERTIES.tab),
   }
   // frappe-ui's Tabs calls a tab's condition, so it is a function
   if (item.hidden) tab.condition = () => false
@@ -105,6 +140,7 @@ function toSection(item, report) {
     label: item.label,
     icon: item.icon,
     opened: item.opened,
+    ...pick(item, APP_PROPERTIES.section),
   }
   if (item.hidden != null) section.condition = !item.hidden
   if (item.linkedList) section.linkedList = item.linkedList
@@ -120,12 +156,15 @@ function toSection(item, report) {
 
 const FIELD_PROPERTY_NAMES = { filters: 'link_filters' }
 
-function toFieldOverrides(items) {
+// a handler runs from the record's hooks; any other property, a function
+// such as an app file's create too, is the field's
+function toFieldOverrides(items, schema) {
   const overrides = {}
   for (const item of items) {
     const properties = {}
     for (const [property, value] of Object.entries(item)) {
-      if (property === 'name' || typeof value === 'function') continue
+      if (property === 'name' || schema.getProperty('field', property)?.handler)
+        continue
       properties[FIELD_PROPERTY_NAMES[property] || property] = value
     }
     overrides[item.name] = properties
@@ -134,19 +173,27 @@ function toFieldOverrides(items) {
 }
 
 /**
- * The click of an action: confirm, then the input dialog, then `run`. A path
- * calls that method with the record's doctype and name and the input values,
- * then reloads the record. A throw anywhere on the way is reported.
+ * The click of an action: confirm, then the input dialog, then `run`.
+ * `getTarget(...clickArgs)` says what the action runs on: `args` go to a
+ * `run` function between `page` and the input values (a list row), and
+ * `callArgs` to a path with the doctype and the input values (the record's
+ * name). A path then reloads the page. A throw anywhere on the way is reported.
  */
-function toAction(item, path, context) {
-  return async () => {
+export function toAction(item, path, context, getTarget) {
+  return async (...clickArgs) => {
     if (item.disabled) return
-    const click = () => runAction(item, path, context)
+    const target = getTarget(...clickArgs)
+    const click = () => runAction(item, path, context, target)
     await runHandler(click, path, [], context.report)
   }
 }
 
-async function runAction(item, path, { page, report, doctype }) {
+async function runAction(
+  item,
+  path,
+  { page, report, doctype },
+  { args = [], callArgs = {} },
+) {
   if (
     item.confirm &&
     !(await page.dialog.confirm({ title: item.label, message: item.confirm }))
@@ -158,9 +205,9 @@ async function runAction(item, path, { page, report, doctype }) {
     if (!values) return
   }
   if (typeof item.run !== 'string')
-    return runHandler(item.run, path, [page, values], report)
+    return runHandler(item.run, path, [page, ...args, values], report)
   try {
-    await call(item.run, { doctype, name: page.doc?.name, ...values })
+    await call(item.run, { doctype, ...callArgs, ...values })
   } catch (error) {
     toast.error(
       error?.messages?.[0] ||
@@ -180,7 +227,7 @@ async function runAction(item, path, { page, report, doctype }) {
 // one component per render function, so a re-evaluation never remounts it
 const renderComponents = new WeakMap()
 
-function getRenderComponent(render, key, report, path) {
+export function getRenderComponent(render, key, report, path) {
   if (typeof render !== 'function') return undefined
   if (!renderComponents.has(render)) {
     renderComponents.set(
@@ -208,16 +255,16 @@ function getRenderComponent(render, key, report, path) {
   return renderComponents.get(render)
 }
 
-function isShown(item) {
+export function isShown(item) {
   return !item.hidden
 }
 
-function own(item) {
+export function own(item) {
   ownItems.add(item)
   return item
 }
 
-function withoutEmpty(object) {
+export function withoutEmpty(object) {
   return Object.fromEntries(
     Object.entries(object).filter(([, value]) => value !== undefined),
   )

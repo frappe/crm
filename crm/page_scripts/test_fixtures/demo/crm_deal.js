@@ -87,7 +87,7 @@ export default {
   beforeSave(page) {
     const today = new Date().toISOString().slice(0, 10)
     if (page.doc.closed_date && page.doc.closed_date < today) {
-      page.tabs.activate('data')
+      page.tabs.activate('details')
       page.fields.focus('closed_date')
       throw page.fields.setError('closed_date', 'The closed date cannot be before today')
     }

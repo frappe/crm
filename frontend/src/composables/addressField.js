@@ -3,18 +3,19 @@ import { useDocument } from '@/data/document'
 import { useTelemetry } from '@framework/ui/telemetry'
 
 /**
- * The `address` field properties of a record script: Create New opens the
+ * The `address` field item of a record's page script: Create New opens the
  * Address dialog, and a new address becomes the record's, saved at once; an
- * address shown opens to edit. `getName` reads the record's name when the
- * dialog opens, as a rename may change it.
+ * address shown opens to edit. The record's name is read when the dialog
+ * opens, as a rename may change it.
  */
-export function getAddressFieldProperties(doctype, getName) {
+export function getAddressFieldItem(doctype) {
   return {
-    create: (value, close) => {
-      openAddressDialog(doctype, getName())
+    create: (page) => (value, close) => {
+      openAddressDialog(doctype, page.doc.name)
       close?.()
     },
-    edit: (address) => openAddressDialog(doctype, getName(), address),
+    edit: (page) => (address) =>
+      openAddressDialog(doctype, page.doc.name, address),
   }
 }
 

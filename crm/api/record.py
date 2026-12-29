@@ -9,7 +9,7 @@ from frappe.utils.data import cast, flt
 from crm.api import connections as connections_api
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
-from crm.api.timeline import apply_timeline_config
+from crm.api.timeline import apply_timeline_config, get_more_emails_from
 
 try:
 	from frappe.desk.link_title import get_doc_link_titles
@@ -49,7 +49,9 @@ def get_activities(
 	milestones load through Frappe's get_more_email_activities and get_more_milestone_activities.
 	A doctype adds rows by defining get_additional_activities(self) on its controller; each row
 	has type, key, timestamp, author and data, like Frappe's. A row shown from another record,
-	such as a converted lead's on its deal, also has from_record {doctype, name}.
+	such as a converted lead's on its deal, also has from_record {doctype, name}; such a record
+	lends its latest 20 emails, and more_emails_from lists each one with older emails: load them
+	with get_more_email_activities on that record, start = the emails it lent so far.
 	Without visible_types, the rows the doctype's timeline config hides are left out
 	(crm.api.timeline.get_timeline_config), such as views or SLA field changes on CRM Lead.
 	doctype: the record's DocType.
@@ -70,6 +72,7 @@ def get_activities(
 		)
 	if parse_visible_types(visible_types)[0] is None:
 		timeline["activities"] = apply_timeline_config(doctype, timeline["activities"])
+	timeline["more_emails_from"] = get_more_emails_from(timeline["activities"])
 	return timeline
 
 

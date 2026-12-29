@@ -107,9 +107,9 @@ def _upcoming_task(row):
 		"all_day": row.all_day,
 		"route": reference[0] if reference and row.reference_docname else "Tasks",
 		"route_name": row.reference_docname if reference else None,
-		# a task opens its parent record, else the Tasks list
+		# a task opens its parent record, else its own dialog
 		"reference_doctype": row.reference_doctype if has_parent else "CRM Task",
-		"reference_name": row.reference_docname if has_parent else None,
+		"reference_name": row.reference_docname if has_parent else row.name,
 	}
 
 

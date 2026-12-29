@@ -289,6 +289,19 @@ describe('Sidebar layout', () => {
     expect(mobile.map((entry) => entry.key)).toContain('Home')
   })
 
+  it('gives each section its own icon, else one by type', () => {
+    const { sections } = getSidebarLayout([
+      viewSection('public_views'),
+      { ...viewSection('pinned_views'), icon: 'star' },
+      { key: SECTION, type: 'Section Break', label: 'Setup' },
+    ])
+    expect(sections.map((entry) => entry.icon)).toEqual([
+      'globe',
+      'star',
+      'folder',
+    ])
+  })
+
   it('gives a built-in page the icon its row sets', () => {
     const { main } = getSidebarLayout([
       page('leads', { link_to: 'Leads', icon: 'star' }),

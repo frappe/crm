@@ -1,12 +1,14 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import router from '@/router'
+import { createHashLayer } from '@/composables/hashLayer'
 import { checkedFirst, groupCommands } from '@/utils/commandPalette'
-import { SEARCH_HASH, isSearchHash } from '@/utils/layerHash'
+import { SEARCH_HASH } from '@/utils/layerHash'
 import { toast } from 'frappe-ui'
+
+const searchLayer = createHashLayer(SEARCH_HASH)
 
 /** True while the URL hash is "#search"; setting it opens or closes the palette. */
 export const commandPaletteOpen = computed({
-  get: () => isSearchHash(router.currentRoute.value.hash),
+  get: () => searchLayer.isOpen.value,
   set: (open) => (open ? openCommandPalette() : closeCommandPalette()),
 })
 export const commandPaletteQuery = ref('')
@@ -17,7 +19,6 @@ const stack = shallowRef([])
 export const commandPaletteLoading = ref(false)
 export const commandPaletteSearching = ref(false)
 let previousFocus = null
-let closing = null
 
 export const commandPaletteDepth = computed(() => stack.value.length)
 export const commandPaletteBreadcrumbs = computed(() =>
@@ -67,10 +68,7 @@ export async function openCommandPalette() {
   commandPaletteQuery.value = ''
   if (commandPaletteOpen.value) return
   previousFocus = document.activeElement
-  // the entry that opened Search, so closing returns there
-  const searchOpener = window.history.state?.position ?? null
-  const { path, query } = router.currentRoute.value
-  await router.push({ path, query, hash: SEARCH_HASH, state: { searchOpener } })
+  await searchLayer.open()
 }
 
 /**
@@ -78,29 +76,7 @@ export async function openCommandPalette() {
  * URL has left "#search", so a command that navigates or reads the URL runs after.
  */
 export function closeCommandPalette() {
-  if (!commandPaletteOpen.value) return Promise.resolve()
-  closing ??= leaveSearchHash().finally(() => (closing = null))
-  return closing
-}
-
-function leaveSearchHash() {
-  const { position, searchOpener, backClose } = window.history.state || {}
-  // going back, not forward, so a later Back does not reopen Search; a phone
-  // layer over it (the Flow answer) has its own entries above
-  if (searchOpener != null && position > searchOpener) {
-    const left = nextNavigation()
-    router.go(searchOpener - position - (backClose?.length || 0))
-    return left
-  }
-  const { path, query } = router.currentRoute.value
-  const state = { searchOpener: null, backClose: null }
-  return router.replace({ path, query, hash: '', state })
-}
-
-function nextNavigation() {
-  return new Promise((resolve) => {
-    const stop = router.afterEach(() => (stop(), resolve()))
-  })
+  return searchLayer.close()
 }
 
 export function restoreCommandPaletteFocus() {
@@ -120,7 +96,7 @@ export function backCommandPalette() {
 export async function runCommandPaletteItem(command) {
   if (!command || command.disabled || commandPaletteLoading.value) return
   // Closing blurs the input, and headlessui re-emits the active option on blur.
-  if (!commandPaletteOpen.value || closing) return
+  if (!commandPaletteOpen.value || searchLayer.isClosing()) return
   if (command.children) return openChildren(command)
   if (!command.keepOpen) await closeCommandPalette()
   try {

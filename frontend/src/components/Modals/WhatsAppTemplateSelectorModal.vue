@@ -1,5 +1,5 @@
 <template>
-  <Dialog v-model:open="show" :title="__('WhatsApp Templates')" :size="'4xl'">
+  <SheetDialog v-model:open="show" :title="__('WhatsApp Templates')" size="4xl">
     <template #default>
       <div class="w-full flex items-center gap-2">
         <TextInput
@@ -99,12 +99,13 @@
         />
       </div>
     </template>
-  </Dialog>
+  </SheetDialog>
 </template>
 
 <script setup>
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
+import SheetDialog from '@/components/SheetDialog.vue'
 import { openSettings } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { usersStore } from '@/stores/users'

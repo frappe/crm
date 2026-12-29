@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createApp, h, isRef, reactive } from 'vue'
+import { createApp, h, reactive } from 'vue'
+import { itemNamed, runRecordScript } from '../fixtures/recordPageScript'
 
 // renders a component into a detached element
 function mount(component, { props }) {
@@ -48,51 +49,47 @@ vi.mock('frappe-ui', () => ({
 }))
 
 const { setEnabled } = await import('@/composables/telephony')
-const { Contact: ContactRecord } = await import('@/doctypes/contact/record.js')
-const { Contact: ContactList } = await import('@/doctypes/contact/list.js')
+const { default: contactRecord } = await import('@/doctypes/contact/record.js')
+const { default: contactList } = await import('@/doctypes/contact/list.js')
 
-function record(doc = {}) {
-  const controller = new ContactRecord()
-  controller.doc = { name: 'Jane', company_name: 'Acme', ...doc }
-  controller.call = vi.fn()
-  controller.properties = {}
-  controller.setFieldProperties = (fieldname, properties) =>
-    Object.assign((controller.properties[fieldname] ??= {}), properties)
-  return controller
+function open(doc = {}, call = vi.fn()) {
+  return runRecordScript(contactRecord, {
+    doctype: 'Contact',
+    doc: { name: 'Jane', company_name: 'Acme', ...doc },
+    call,
+  })
 }
 
 describe('Contact record script', () => {
-  it('lists the deals through their CRM Contacts table, first; Connections tab hidden', () => {
-    const controller = record()
-    controller.onRender()
+  it('is a page script with no problem', () => {
+    expect(open().problems).toEqual([])
+  })
 
-    expect(controller.tabs.map((tab) => tab.name)).toEqual([
-      'Deals',
-      'Connections',
-    ])
-    expect(controller.tabs[0].linkedList).toMatchObject({
-      doctype: 'CRM Deal',
-      childDoctype: 'CRM Contacts',
-      fieldname: 'contact',
-      label: 'Deal',
+  it('lists the deals through their CRM Contacts table, first; Connections tab hidden', () => {
+    const { tabs, tabOrder, panelSectionOrder } = open().stores.value
+
+    expect(tabs.map((tab) => tab.name)).toEqual(['deals', 'connections'])
+    expect(tabs[0]).toMatchObject({
+      label: 'Deals',
+      linkedList: {
+        doctype: 'CRM Deal',
+        childDoctype: 'CRM Contacts',
+        fieldname: 'contact',
+        label: 'Deal',
+      },
     })
-    expect(controller.tabs[1].condition).toBe(false)
-    expect(controller.tabOrder).toEqual(['deals'])
-    expect(controller.panelSectionOrder).toEqual([
-      'details_section',
-      'connections',
-    ])
+    expect(tabs[1].condition()).toBe(false)
+    expect(tabOrder).toEqual(['deals'])
+    expect(panelSectionOrder).toEqual(['details_section', 'connections'])
   })
 
   it('draws email and mobile no as dropdowns whose options follow the contact', () => {
-    const controller = record()
-    controller.onRender()
-    const email = controller.properties.email_id
+    const { stores } = open()
+    const email = () => stores.value.fields.email_id
 
-    expect(email).toMatchObject({ fieldtype: 'Dropdown', read_only: false })
-    expect(typeof email.onCreate).toBe('function')
-    expect(isRef(email.options)).toBe(true)
-    expect(email.options.value.map((option) => option.value)).toEqual([
+    expect(email()).toMatchObject({ fieldtype: 'Dropdown', read_only: false })
+    expect(typeof email().onCreate).toBe('function')
+    expect(email().options.map((option) => option.value)).toEqual([
       'jane@a.com',
     ])
 
@@ -100,23 +97,28 @@ describe('Contact record script', () => {
       ...contact.doc.email_ids,
       { name: 'E2', email_id: 'j@b.com' },
     ]
-    expect(email.options.value.map((option) => option.value)).toEqual([
+    expect(email().options.map((option) => option.value)).toEqual([
       'jane@a.com',
       'j@b.com',
     ])
-    expect(controller.properties.mobile_no).toMatchObject({
+    expect(stores.value.fields.mobile_no).toMatchObject({
       fieldtype: 'Dropdown',
       label: 'Mobile Number',
     })
-    expect(controller.properties.company_name.label).toBe('Organization')
-    expect(typeof controller.properties.address.create).toBe('function')
+    expect(stores.value.fields.company_name.label).toBe('Organization')
+    expect(typeof stores.value.fields.address.create).toBe('function')
   })
 
   it('leaves a New Contact dialog, which shares the new record, alone', () => {
-    const controller = record({ name: undefined })
-    controller.onRender()
-    expect(controller.properties).toEqual({})
-    expect(controller.tabs).toBeUndefined()
+    const { fields, quickActions, tabs } = open({ name: undefined }).stores
+      .value
+    for (const properties of Object.values(fields)) {
+      expect(Object.values(properties).filter((v) => v !== undefined)).toEqual(
+        [],
+      )
+    }
+    expect(quickActions).toEqual([])
+    expect(itemNamed(tabs, 'deals').condition()).toBe(false)
   })
 
   it('keeps unsaved edits when an email change refreshes the contact', async () => {
@@ -126,17 +128,16 @@ describe('Contact record script', () => {
     contact.originalDoc = { name: 'Jane', modified: 'old' }
     contact.doc.first_name = 'Edited'
     contact.reload.mockClear()
-    const controller = record()
-    controller.call.mockResolvedValue({
+    const record = open()
+    record.host.call.mockResolvedValue({
       email_ids: [{ name: 'E3', email_id: 'new@a.com' }],
       phone_nos: [],
       email_id: 'new@a.com',
       mobile_no: '',
       modified: 'new',
     })
-    controller.onRender()
 
-    await controller.properties.email_id.onCreate('new@a.com')
+    await record.stores.value.fields.email_id.onCreate('new@a.com')
     await vi.waitFor(() => expect(contact.doc.email_id).toBe('new@a.com'))
     expect(contact.reload).not.toHaveBeenCalled()
     expect(contact.doc.first_name).toBe('Edited')
@@ -146,82 +147,62 @@ describe('Contact record script', () => {
   })
 
   it('starts a New Deal with the contact and its organization when it exists', async () => {
-    const controller = record()
-    controller.call.mockResolvedValue(1)
+    const record = open({}, vi.fn().mockResolvedValue(1))
+    const [deals] = record.stores.value.tabs
 
-    expect(await controller.getDealDefaults()).toEqual({
+    expect(await deals.linkedList.defaults()).toEqual({
       contact: 'Jane',
       organization: 'Acme',
     })
-    expect(controller.call).toHaveBeenCalledWith('frappe.client.get_count', {
+    expect(record.host.call).toHaveBeenCalledWith('frappe.client.get_count', {
       doctype: 'CRM Organization',
       filters: { name: 'Acme' },
     })
   })
 
   it('names a new organization when none exists by the company name', async () => {
-    const controller = record()
-    controller.call.mockResolvedValue(0)
-    expect(await controller.getDealDefaults()).toEqual({
+    const defaults = (record) =>
+      record.stores.value.tabs[0].linkedList.defaults()
+    expect(await defaults(open({}, vi.fn().mockResolvedValue(0)))).toEqual({
       contact: 'Jane',
       organization_name: 'Acme',
     })
 
-    const loose = record({ company_name: '' })
-    expect(await loose.getDealDefaults()).toEqual({ contact: 'Jane' })
-    expect(loose.call).not.toHaveBeenCalled()
-  })
-
-  it('reads the New Deal defaults from the tab', async () => {
-    const controller = record()
-    controller.call.mockResolvedValue(1)
-    controller.onRender()
-    expect(await controller.tabs[0].linkedList.defaults()).toEqual({
-      contact: 'Jane',
-      organization: 'Acme',
-    })
+    const loose = open({ company_name: '' })
+    expect(await defaults(loose)).toEqual({ contact: 'Jane' })
+    expect(loose.host.call).not.toHaveBeenCalled()
   })
 
   describe('Call', () => {
     beforeEach(() => makeCall.mockClear())
 
-    function callAction(doc) {
-      const controller = record(doc)
-      controller.onRender()
-      const [action] = controller.quickActions
-      expect(action).toMatchObject({ key: 'call', label: 'Call' })
-      return { controller, action }
-    }
-
-    it('is a quick action, not a header button, and calls the mobile no', () => {
+    it('is a quick action, not a header button, and calls the mobile no', async () => {
       setEnabled('twilio', true)
-      const { controller, action } = callAction({ mobile_no: '+91 1' })
-      expect(controller.header).toBeUndefined()
-      expect(action.condition()).toBe(true)
-      action.run()
+      const { stores } = open({ mobile_no: '+91 1' })
+      expect(stores.value.actions).toEqual([])
+      const action = itemNamed(stores.value.quickActions, 'call')
+      expect(action).toMatchObject({ key: 'call', label: 'Call' })
+      await action.run()
       expect(makeCall).toHaveBeenCalledWith('+91 1')
     })
 
     it('shows only while calling is set up and the contact has a mobile no', () => {
       setEnabled('twilio', true)
-      const { controller, action } = callAction({ mobile_no: '' })
-      expect(action.condition()).toBe(false)
+      const record = open({ mobile_no: '' })
+      const call = () => itemNamed(record.stores.value.quickActions, 'call')
+      expect(call()).toBeUndefined()
       // it reads the record each time, so it follows a mobile no edit
-      controller.doc.mobile_no = '+91 2'
-      expect(action.condition()).toBe(true)
+      record.context.doc.mobile_no = '+91 2'
+      expect(call()).toBeDefined()
       setEnabled('twilio', false)
-      expect(action.condition()).toBe(false)
+      expect(call()).toBeUndefined()
     })
   })
 })
 
 describe('Contact list script', () => {
   it('shows the organization with its logo, and creates in ContactModal', () => {
-    const controller = new ContactList()
-    controller.onRender()
-    const [column] = controller.columns
-
-    expect(column.fieldname).toBe('company_name')
+    const column = contactList.columns.company_name
     const cell = mount(column.component, { props: { value: 'Acme' } })
     expect(cell.textContent).toBe('Acme')
     expect(cell.querySelector('img').getAttribute('src')).toBe(
@@ -230,6 +211,6 @@ describe('Contact list script', () => {
     expect(mount(column.component, { props: { value: '' } }).textContent).toBe(
       '',
     )
-    expect(controller.create.component.name).toBe('ContactModal')
+    expect(contactList.create.component.name).toBe('ContactModal')
   })
 })

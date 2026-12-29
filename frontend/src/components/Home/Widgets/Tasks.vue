@@ -32,15 +32,17 @@ import HomeTable from '@/components/Home/HomeTable.vue'
 import HomeTabs from '@/components/Home/HomeTabs.vue'
 import HomeWidget from '@/components/Home/HomeWidget.vue'
 import { homeColumns } from '@/components/Home/columns'
-import { useDoctypeModal } from '@/composables/doctypeModal'
 import { refreshHome, useTabbedHomeWidget } from '@/composables/homeWidget'
+import { getDoctypeRoute } from '@/utils/doctypeRoutes'
 import { taskRecordRoute } from '@/utils/home'
+import { onRecordDialogWrite } from '@/utils/recordDialog'
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 // Declared so Home's `config` does not fall through to HomeWidget and show the doctype setting
 defineProps({ config: { type: Object, default: null } })
 
-const { showModal } = useDoctypeModal()
+const router = useRouter()
 
 const tabs = [
   { label: __('All'), value: 'all' },
@@ -73,13 +75,11 @@ function linkedRecordRoute(task) {
   return task.reference_docname ? taskRecordRoute(task) : null
 }
 
+// an unlinked task opens in its dialog, over Home
 function openUnlinkedTask(task) {
   if (task.reference_docname) return
-  showModal({
-    name: task.name,
-    doctype: 'CRM Task',
-    title: 'Task',
-    callbacks: { afterUpdate: refreshHome },
-  })
+  router.push(getDoctypeRoute('CRM Task', task.name))
 }
+
+onRecordDialogWrite('CRM Task', refreshHome)
 </script>

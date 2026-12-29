@@ -1,7 +1,7 @@
 <template>
   <!-- relative: a field's sr-only description is placed against this box, inside the
        panel's scroll, and not against the page, which it would then stretch -->
-  <div class="sections relative flex flex-col overflow-y-auto">
+  <div class="sections relative flex flex-col">
     <template v-for="section in _sections" :key="section.name">
       <SidePanelSection
         v-if="section.visible"
@@ -69,7 +69,6 @@ const props = defineProps({
   doctype: { type: String, default: 'CRM Lead' },
   docname: { type: String, required: true },
   preview: { type: Boolean, default: false },
-  addContact: { type: Function, default: null },
   /** The page's Details tab in its hash: a heavy field (Table, Code…) opens there. */
   detailsTab: { type: String, default: '' },
 })

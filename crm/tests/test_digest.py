@@ -207,6 +207,11 @@ class TestDigestSections(DigestTestCase):
 		make_task(self.today(1), all_day=1, assigned_to=AGENT, title="Tomorrow")
 		self.assertEqual(self.titles(self.sections()["Tasks due today"]), ["Today"])
 
+	def test_task_due_today_links_to_its_dialog_address(self):
+		task = make_task(self.today(), all_day=1, assigned_to=AGENT, title="Today")
+		item = self.sections()["Tasks due today"]["items"][0]
+		self.assertTrue(item["url"].endswith(f"/crm/tasks/{task.name}"), item["url"])
+
 	def test_replies_waiting(self):
 		lead = self.lead(awaiting_reply_since=now_datetime(), first_name="Priya")
 		section = self.sections()["Replies waiting"]

@@ -1,4 +1,8 @@
 import router from '@/router'
+import {
+  getListViewOrigin,
+  getReturnedRecord,
+} from '@/composables/listRecordRoute'
 import { landingRoute, viewRoute } from '@/utils/landingPage'
 import {
   getDoctypeFromSlug,
@@ -70,10 +74,36 @@ describe('getDoctypeRoute', () => {
     expect(router.resolve(getDoctypeRoute('CRM Lead', 'CRM-LEAD-1')).href).toBe(
       '/crm/leads/CRM-LEAD-1',
     )
-    // notes have no record page; a note opens from its list
+    // a note opens in a dialog at its own address under the list's word
     expect(router.resolve(getDoctypeRoute('FCRM Note', 'n1')).href).toBe(
-      '/crm/notes/view',
+      '/crm/notes/n1',
     )
+    expect(router.resolve(getDoctypeRoute('CRM Task', 7)).href).toBe(
+      '/crm/tasks/7',
+    )
+    expect(router.resolve(getDoctypeRoute('CRM Call Log', 'CALL-1')).href).toBe(
+      '/crm/call-logs/CALL-1',
+    )
+  })
+
+  it('names the list view a record is opened from, for its breadcrumbs', () => {
+    const from = { viewType: 'kanban', view: 12 }
+    expect(
+      router.resolve(getDoctypeRoute('Site Visit', 'SV-1', from)).href,
+    ).toBe('/crm/site-visit/SV-1?viewType=kanban&view=12')
+    expect(router.resolve(getDoctypeRoute('CRM Deal', 'D-1', from)).href).toBe(
+      '/crm/deals/D-1?viewType=kanban&view=12',
+    )
+    // a dialog record opens over the list it came from
+    expect(router.resolve(getDoctypeRoute('CRM Task', 7, from)).href).toBe(
+      '/crm/tasks/7',
+    )
+    expect(getListViewOrigin({ viewType: 'kanban', view: '12' })).toEqual({
+      viewType: 'kanban',
+      view: '12',
+    })
+    expect(getListViewOrigin({ view: '12' }).viewType).toBe('list')
+    expect(getListViewOrigin({}).viewType).toBeNull()
   })
 
   it('gives no route to a doctype that does not open in CRM', () => {
@@ -285,5 +315,28 @@ describe('Contact on the generic pages', () => {
       landingRoute('Contacts', [], (name) => router.hasRoute(name)),
     ).toEqual({ name: 'Contacts' })
     expect(getDoctypeLabel('Contact')).toBe('Contacts')
+  })
+})
+
+describe('getReturnedRecord', () => {
+  it('names the record a list came straight back from', () => {
+    // a crumb pushes past the record; Back leaves it as the entry ahead
+    expect(
+      getReturnedRecord(router, 'CRM Deal', { back: '/deals/D-1?view=5' }),
+    ).toBe('D-1')
+    expect(
+      getReturnedRecord(router, 'Site Visit', {
+        back: '/deals/D-1',
+        forward: '/site-visit/SV-1',
+      }),
+    ).toBe('SV-1')
+    // another doctype's record, a list, or no history
+    expect(
+      getReturnedRecord(router, 'CRM Deal', { back: '/contacts/C-1' }),
+    ).toBeNull()
+    expect(
+      getReturnedRecord(router, 'CRM Deal', { back: '/deals/view/list' }),
+    ).toBeNull()
+    expect(getReturnedRecord(router, 'CRM Deal', null)).toBeNull()
   })
 })

@@ -9,7 +9,7 @@ import {
   hasStatusColors,
 } from '@/utils/recordStatus'
 import { createListResource } from 'frappe-ui'
-import { computed, h, shallowRef, watch } from 'vue'
+import { computed, h, ref, shallowRef, watch } from 'vue'
 
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i
 
@@ -70,4 +70,21 @@ export function useRecordStatus(meta, statuses) {
   })
 
   return { kind, statusMeta, options }
+}
+
+/**
+ * A list's status colours, `{ status: colour }`, when the doctype's status is a
+ * Link to a doctype that gives each status a colour, as the record page draws
+ * it; else null. `meta` is a ref to the listed doctype's meta.
+ */
+export function useStatusColors(meta) {
+  const { kind, options } = useRecordStatus(meta, ref([]))
+  return computed(() => {
+    if (kind.value !== 'status' || !getStatusLinkDoctype(meta.value)) {
+      return null
+    }
+    return Object.fromEntries(
+      options.value.map((option) => [option.value, option.color]),
+    )
+  })
 }

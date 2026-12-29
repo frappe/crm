@@ -1,5 +1,6 @@
 import {
   STATUS_LIMIT,
+  applyFieldChange,
   applyStatusChange,
   getStatusLinkDoctype,
   getStatusOptions,
@@ -145,5 +146,24 @@ describe('applyStatusChange', () => {
     }
     expect(await applyStatusChange(doc, 'Lost', hook)).toBe(true)
     expect(doc).toEqual({ status: 'Lost', lost_reason: 'Price' })
+  })
+})
+
+describe('applyFieldChange', () => {
+  it("runs any field's hook and saves the value it lets through", async () => {
+    const doc = { stage: 'Open' }
+    const hook = async (value) => (doc.stage = value)
+    expect(await applyFieldChange(doc, 'stage', 'Closed', hook)).toBe(true)
+    expect(doc.stage).toBe('Closed')
+  })
+
+  it('puts the value back when the hook throws', async () => {
+    const doc = { stage: 'Open' }
+    const hook = async (value) => {
+      doc.stage = value
+      throw new Error('no')
+    }
+    expect(await applyFieldChange(doc, 'stage', 'Closed', hook)).toBe(false)
+    expect(doc.stage).toBe('Open')
   })
 })
