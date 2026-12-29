@@ -154,22 +154,6 @@ class CRMDeal(Document):
 
 	def on_update(self):
 		apply_number_change(self)
-		self.link_contacts()
-
-	def on_trash(self):
-		unlink_contacts(self.name, get_linked_contacts(self.name))
-
-	def link_contacts(self):
-		"""Link each contact to the deal, as ERPNext finds a party's contacts by their links."""
-		before = self.get_doc_before_save()
-		contacts = {row.contact for row in self.contacts if row.contact}
-		removed = {row.contact for row in before.contacts if row.contact} - contacts if before else set()
-		linked = get_linked_contacts(self.name)
-		for name in contacts - linked:
-			contact = frappe.get_doc("Contact", name)
-			contact.append("links", {"link_doctype": "CRM Deal", "link_name": self.name})
-			contact.save(ignore_permissions=True)
-		unlink_contacts(self.name, linked & removed)
 
 	def validate_status(self):
 		if self.is_new() and not self.status:
@@ -427,6 +411,7 @@ class CRMDeal(Document):
 
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 @frappe.whitelist()
 =======
 def get_linked_contacts(deal: str) -> set[str]:
@@ -448,6 +433,8 @@ def unlink_contacts(deal: str, names: set[str]) -> None:
 		contact.save(ignore_permissions=True)
 
 
+=======
+>>>>>>> f2ced0d (fix: do not link a deal's contacts to the deal)
 @frappe.whitelist(methods=["POST"])
 @moved_to(deal_api.add_contact)
 >>>>>>> 3b1e674 (fix: link a deal's contacts to the deal so ERPNext quotations find them)
