@@ -11,6 +11,55 @@ from frappe.utils import escape_html
 SETTINGS = "ERPNext CRM Settings"
 
 
+def validate_quotation_deal(doc: Document, method: str | None = None):
+	"""Let a user link a Quotation only to a Deal they can read. ERPNext hides the crm_deal field but
+	still saves it, and the Quotation can later close that Deal."""
+	if doc.flags.ignore_permissions or frappe.get_cached_doc(SETTINGS).is_erpnext_in_different_site:
+		return
+	previous = get_previous_link(doc)
+	validate_deal_party(doc, previous)
+	deal = doc.get("crm_deal")
+	if not deal or deal == previous.crm_deal or can_read_deal(deal):
+		return
+	# no error: the user cannot clear the field of a copied Quotation
+	doc.crm_deal = previous.crm_deal
+	frappe.msgprint(
+		_("This Quotation is not linked to CRM Deal {0}, because you do not have access to it.").format(
+			escape_html(deal)
+		)
+	)
+
+
+def validate_deal_party(doc: Document, previous: dict):
+	"""ERPNext shows the organization of a Deal that is the party."""
+	party = doc.get("party_name")
+	if doc.get("quotation_to") != "CRM Deal" or not party:
+		return
+	if (previous.quotation_to, previous.party_name) == ("CRM Deal", party) or can_read_deal(party):
+		return
+	frappe.throw(
+		_("You do not have access to CRM Deal {0}").format(escape_html(party)), frappe.PermissionError
+	)
+
+
+def get_previous_link(doc: Document) -> dict:
+	"""The Deal fields this Quotation already had, or those of a cancelled Quotation that the user may amend."""
+	fields = ["crm_deal", "quotation_to", "party_name"]
+	if not doc.is_new():
+		before = doc.get_doc_before_save() or {}
+		return frappe._dict({field: before.get(field) for field in fields})
+	source = doc.get("amended_from")
+	if not source or not frappe.db.exists("Quotation", {"name": source, "docstatus": 2}):
+		return frappe._dict()
+	if not frappe.has_permission("Quotation", "amend", doc=source):
+		return frappe._dict()
+	return frappe.db.get_value("Quotation", source, fields, as_dict=True)
+
+
+def can_read_deal(deal: str) -> bool:
+	return bool(frappe.db.exists("CRM Deal", deal) and frappe.has_permission("CRM Deal", "read", doc=deal))
+
+
 def quotation_changed(doc: Document, method: str | None = None):
 	"""Queue a Deal check when a submitted Quotation is marked Lost or cancelled."""
 	deal = doc.get("crm_deal")
