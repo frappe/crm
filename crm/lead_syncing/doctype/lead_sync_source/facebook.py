@@ -26,15 +26,20 @@ def get_fb_graph_api_url(endpoint: str) -> str:
 def get_from_facebook(url: str, access_token: str, params: dict | None = None) -> dict:
 	"""Facebook's answer; throws when it refuses. The token stays out of the Error Log: it is a header,
 	as errors show the address, and this does not use make_get_request, which also logs the form."""
+	response = answer = failure = None
 	try:
 		response = get_request_session().get(
 			url, headers={"Authorization": f"Bearer {access_token}"}, params=params, timeout=120
 		)
 		answer = response.json()
-	except (requests.RequestException, ValueError):
-		frappe.throw(frappe._("Could not reach Facebook. Try again."))
+	except (requests.RequestException, ValueError) as error:
+		# thrown below: from here the log would also show this error, which can have the token
+		failure = type(error).__name__ if response is None else f"HTTP {response.status_code}"
+	if failure:
+		frappe.throw(frappe._("Could not reach Facebook ({0}). Try again.").format(failure))
 	if not response.ok:
 		message = (answer.get("error") or {}).get("message") or response.reason
+		message = message.replace(access_token, "***")
 		frappe.throw(frappe._("Facebook refused the request: {0}").format(message))
 	return answer
 
@@ -182,7 +187,11 @@ def fetch_and_store_pages_from_facebook(access_token: str) -> list[dict]:
 	url = get_fb_graph_api_url("/me/accounts")
 	pages = get_from_facebook(url, access_token).get("data", [])
 	# Facebook gives no token for a page that the user cannot manage
-	pages = [page for page in pages if page.get("access_token")]
+	all_pages, pages = pages, [page for page in pages if page.get("access_token")]
+	if all_pages and not pages:
+		frappe.msgprint(
+			frappe._("Facebook gave no access to your pages. Check the permissions of the token.")
+		)
 	for page in pages:
 		page_id = page["id"]
 		already_synced = frappe.db.exists("Facebook Page", page_id)
