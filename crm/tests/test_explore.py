@@ -1,10 +1,11 @@
+import json
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 from requests import ConnectionError
 
-from crm.api.explore import catalog, wiki
+from crm.api.explore import catalog, updates, wiki
 from crm.tests.test_record_api import AgentApiRules
 
 INDEX = """# CRM
@@ -93,8 +94,8 @@ class TestExplore(IntegrationTestCase):
 
 	def test_unreachable_docs_are_not_requested_again_at_once(self):
 		self.fetch.side_effect = ConnectionError
-		self.assertEqual(catalog.get_catalog(), {"entries": [], "unread": []})
-		self.assertEqual(catalog.get_catalog(), {"entries": [], "unread": []})
+		self.assertEqual(catalog.get_catalog()["entries"], [])
+		self.assertEqual(catalog.get_catalog()["entries"], [])
 		self.fetch.assert_called_once()
 
 	def test_one_broken_page_does_not_hide_the_others(self):
@@ -108,9 +109,28 @@ class TestExplore(IntegrationTestCase):
 		self.assertEqual(catalog.get_entry("twilio")["state"], "unavailable")
 		self.assertEqual(catalog.get_entry("introduction")["state"], "ready")
 
+	def test_update_note_is_for_newer_feature_releases_of_the_installed_crm(self):
+		release = {"app_name": "crm", "current_version": "16.8.0", "available_version": "16.10.0"}
+		update = {"current": "16.8.0", "available": "16.10.0"}
+		cases = (
+			("16.8.0", {"minor": [release]}, update),
+			("16.8.0", {"major": [release]}, update),
+			("16.8.0", {"patch": [release]}, None),
+			("16.8.0", {"minor": [{**release, "app_name": "erpnext"}]}, None),
+			("16.10.0", {"minor": [release]}, None),
+			("16.8.0", None, None),
+		)
+		for installed, found, expected in cases:
+			with (
+				self.subTest(installed=installed, found=found),
+				patch.object(updates, "__version__", installed),
+				patch.object(frappe.cache, "get_value", return_value=found and json.dumps(found)),
+			):
+				self.assertEqual(updates.get_feature_update(), expected)
+
 	def test_get_catalog_contract(self):
 		result = catalog.get_catalog()
-		self.assertEqual(set(result), {"entries", "unread"})
+		self.assertEqual(set(result), {"entries", "unread", "update"})
 		self.assertEqual(
 			set(result["entries"][0]),
 			{"id", "kind", "section", "title", "summary", "keywords", "updated", "media"},
