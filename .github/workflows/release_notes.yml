@@ -24,6 +24,8 @@ jobs:
     name: 'Regenerate release notes'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
 
     steps:
     - name: Update notes
@@ -37,5 +39,5 @@ jobs:
         gh api --method PATCH -H "Accept: application/vnd.github+json" /repos/frappe/crm/releases/$RELEASE_ID -f body="$NEW_NOTES"
 
       env:
-        GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        GH_TOKEN: ${{ github.token }}
         RELEASE_TAG: ${{ github.event.inputs.tag_name || github.event.release.tag_name }}
