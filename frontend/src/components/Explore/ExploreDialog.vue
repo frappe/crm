@@ -88,8 +88,8 @@
         />
         <ExploreReleases
           v-else-if="panel === 'new'"
-          :releases="releases"
-          :highlighted="highlighted"
+          :key="releases[0]?.id"
+          :entries="entries"
           @open="detail = $event"
         />
         <ExploreList
@@ -127,7 +127,6 @@ import {
   exploreOpen,
   exploreUpdate,
   loadExploreCatalog,
-  markExploreReleaseRead,
   unreadExploreReleases,
 } from '@/data/explore'
 import ExploreArticle from './ExploreArticle.vue'
@@ -149,7 +148,6 @@ const tab = ref('home')
 const detail = ref(null)
 const query = ref('')
 const loading = ref(true)
-const highlighted = ref([])
 const entries = computed(() => exploreEntries.value || [])
 const releases = computed(() => entries.value.filter((e) => !isPage(e)))
 const sections = computed(() => sectionsOf(entries.value))
@@ -173,7 +171,6 @@ watch(exploreOpen, (open) => open && reset(), { immediate: true })
 function reset() {
   tab.value = 'home'
   query.value = ''
-  highlighted.value = []
   detail.value = exploreEntryId.value
   load()
 }
@@ -203,17 +200,6 @@ function selectTab(value) {
   tab.value = value
   detail.value = null
   if (value !== 'search') query.value = ''
-  if (value === 'new') markAllRead()
-}
-
-function markAllRead() {
-  if (!unreadExploreReleases.value.length) return
-  highlighted.value = [...unreadExploreReleases.value]
-  for (const id of highlighted.value) {
-    markExploreReleaseRead(id).catch((error) =>
-      console.error('Could not mark CRM release as read', error),
-    )
-  }
 }
 
 function onSearch(value) {
