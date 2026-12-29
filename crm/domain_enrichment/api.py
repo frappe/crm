@@ -235,11 +235,14 @@ def get_enriched_fields(reference_doctype: str, reference_name: str) -> list[dic
 	if not runs:
 		return []
 
+	from crm.api.activities import get_readable_fields
+
 	refreshed = {
 		mapping.target_fieldname
 		for mapping in get_config().mappings_by_doctype.get(reference_doctype, [])
 		if mapping.write_policy == POLICY_ALWAYS_REFRESH
 	}
+	readable = get_readable_fields(reference_doctype)
 	changes_by_run = _run_changes(runs)
 	out, seen = [], set()
 	for run in runs:
@@ -249,7 +252,7 @@ def get_enriched_fields(reference_doctype: str, reference_name: str) -> list[dic
 				continue
 			seen.add(change.fieldname)
 			df = doc.meta.get_field(change.fieldname)
-			if not df:
+			if not df or change.fieldname not in readable:
 				continue
 			value = restore_value(df, change.new_value)
 			out.append(

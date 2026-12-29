@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 from frappe.custom.doctype.property_setter.property_setter import delete_property_setter, make_property_setter
 from frappe.model.document import Document
+from frappe.utils import cint
 
 from crm.demo.api import create_demo_data
 from crm.install import after_install
@@ -56,9 +57,25 @@ class FCRMSettings(Document):
 		create_demo_data()
 
 	def validate(self):
+		self.validate_sales_hierarchy()
 		self.do_not_allow_to_delete_if_standard()
 		self.setup_forecasting()
 		self.make_currency_read_only()
+
+	def on_trash(self):
+		self.check_hierarchy_stays_on()
+
+	def validate_sales_hierarchy(self):
+		if not cint(self.enable_sales_hierarchy):
+			self.check_hierarchy_stays_on()
+
+	def check_hierarchy_stays_on(self):
+		"""The hierarchy limits what Sales Managers see, so they cannot turn it off."""
+		if self.flags.ignore_permissions:
+			return
+		# the stored value: a new document for these settings has no earlier one to compare
+		if frappe.db.get_single_value("FCRM Settings", "enable_sales_hierarchy", cache=False):
+			frappe.only_for("System Manager")
 
 	def do_not_allow_to_delete_if_standard(self):
 		if not self.has_value_changed("dropdown_items"):
