@@ -1,0 +1,15 @@
+{
+	"about": "The inputs of checker.mjs. Rebuild with: cd frontend && yarn build:checker",
+	"bundle": "1fa0a9829496eabfcdcbb04ea62b516d6a36c361d5dac7c22876bbc2d51ee79b",
+	"sources": {
+		"frontend/src/pageScripts/checker/access.js": "eaa5f530270a1e846d595da6c924381612243444d53d7f69b1b60fc299e2d430",
+		"frontend/src/pageScripts/checker/check.js": "42d977355baadd5f84c72251149f25c93ac1bdde27c12668b930cbc6e5627239",
+		"frontend/src/pageScripts/checker/definition.js": "0c5c2f0da4217f85e63fcab4063bb982f596efaae85ee94c984c89b84db2ae55",
+		"frontend/src/pageScripts/checker/values.js": "3d1657aa7bff523e0d0d76601c20d108ad04f923d5e8d94fafaeff777ffd4ebf",
+		"frontend/src/pageScripts/core/schema.js": "1ca03c382aef2b1dd052cf816da3463dfc02411c5dbfb0537fb2628164c8efa4",
+		"frontend/src/pageScripts/core/validate.js": "44741d047df603258d1b6e244d6fa5fff525d222fab3cc5bed7c0a9ac52db2fc"
+	},
+	"packages": {
+		"acorn": "8.16.0"
+	}
+}

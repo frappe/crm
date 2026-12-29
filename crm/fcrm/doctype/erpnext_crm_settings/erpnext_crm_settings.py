@@ -11,6 +11,7 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
 from frappe.utils import get_url_to_form, get_url_to_list
+from frappe.utils.password import get_decrypted_password
 
 from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
 
@@ -22,6 +23,13 @@ def _is_erpnext_installed():
 def _log_and_throw(message: str, title: str | None = None):
 	frappe.log_error(frappe.get_traceback(), title or message)
 	frappe.throw(_(message))
+
+
+def log_site_error(title: str, site: str):
+	"""Not frappe.log_error: it also keeps the request, which can have a new API Secret in it."""
+	frappe.get_doc(doctype="Error Log", method=title, error=f"{site}\n{frappe.get_traceback()}").insert(
+		ignore_permissions=True
+	)
 
 
 def _get_enabled_settings():
@@ -59,6 +67,7 @@ class ERPNextCRMSettings(Document):
 	# end: auto-generated types
 
 	def validate(self):
+		self.validate_secret_for_site()
 		old = self.get_doc_before_save()
 		was_active = bool(old and old.enabled and not old.is_erpnext_in_different_site)
 		if self.enabled:
@@ -72,6 +81,19 @@ class ERPNextCRMSettings(Document):
 				from crm.fcrm.doctype.crm_product.reconcile_job import enqueue_reconciliation
 
 				enqueue_reconciliation()
+
+	def validate_secret_for_site(self):
+		"""Ask for the API Secret again when the site changes, so the saved one never goes to a new site."""
+		site = normalize_site_url(self.erpnext_site_url)
+		saved_site = normalize_site_url(
+			frappe.db.get_single_value(self.doctype, "erpnext_site_url", cache=False)
+		)
+		if not site or site == saved_site:
+			return
+		if self.api_secret and not self.is_dummy_password(self.api_secret):
+			return
+		if get_decrypted_password(self.doctype, self.name, "api_secret", raise_exception=False):
+			frappe.throw(_("Enter the API Secret again, because the ERPNext Site URL changed"))
 
 	def validate_deal_closure(self):
 		"""Require an outcome mapping before enabling automatic Deal closure."""
@@ -168,10 +190,7 @@ class ERPNextCRMSettings(Document):
 		try:
 			client.post_api("erpnext.crm.frappe_crm_api.create_custom_fields_for_frappe_crm")
 		except Exception:
-			frappe.log_error(
-				frappe.get_traceback(),
-				f"Could not create custom fields on remote ERPNext site: {self.erpnext_site_url}",
-			)
+			log_site_error("Could not create custom fields on remote ERPNext site", self.erpnext_site_url)
 			frappe.msgprint(
 				_(
 					"Could not create the Frappe CRM custom fields on {0} automatically. "
@@ -230,8 +249,14 @@ class ERPNextCRMSettings(Document):
 	def get_external_companies(self):
 		if not self.erpnext_site_url or not self.api_key or not self.api_secret:
 			return []
-		client = get_erpnext_site_client(self)
-		return client.get_list("Company", fields=["company_name"])
+		self.validate_secret_for_site()
+		try:
+			return get_erpnext_site_client(self).get_list("Company", fields=["company_name"])
+		except Exception:
+			log_site_error("Could not get the companies of the remote ERPNext site", self.erpnext_site_url)
+			frappe.throw(
+				_("Could not get the companies from {0}. Check the Error Log.").format(self.erpnext_site_url)
+			)
 
 	@frappe.whitelist()
 	def is_erpnext_installed(self):
@@ -350,6 +375,10 @@ def _count_linked(doctype: str, fieldname: str, is_set: bool = True):
 
 def _can_read_items():
 	return frappe.db.exists("DocType", "Item") and frappe.has_permission("Item", "read")
+
+
+def normalize_site_url(url: str | None) -> str:
+	return (url or "").strip().rstrip("/")
 
 
 def get_erpnext_site_client(erpnext_crm_settings):
@@ -652,6 +681,24 @@ def create_customer_on_sales_order(doc, method):
 	customer = check_customer_for_deal(crm_deal) if crm_deal else None
 	if customer:
 		doc.customer = customer
+
+
+def drop_unlinked_deal_contact(doc, method):
+	"""Clear a contact copied from a deal's quotation when ERPNext would refuse it for the customer."""
+	if not doc.is_new() or not doc.customer or not doc.contact_person:
+		return
+	quotations = {item.get("prevdoc_docname") for item in doc.items if item.get("prevdoc_docname")}
+	if not quotations or not is_deal_quotation_contact(quotations, doc.contact_person):
+		return
+	link = {"parenttype": "Contact", "link_doctype": "Customer", "link_name": doc.customer}
+	if not frappe.db.exists("Dynamic Link", {**link, "parent": doc.contact_person}):
+		for field in ("person", "display", "email", "mobile", "phone"):
+			doc.set(f"contact_{field}", None)
+
+
+def is_deal_quotation_contact(quotations: set[str], contact: str) -> bool:
+	filters = {"name": ("in", list(quotations)), "quotation_to": "CRM Deal", "contact_person": contact}
+	return bool(frappe.db.exists("Quotation", filters))
 
 
 def check_customer_for_deal(crm_deal: str):

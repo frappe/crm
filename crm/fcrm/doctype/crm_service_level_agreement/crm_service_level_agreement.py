@@ -24,6 +24,7 @@ RESPONSE_FIELDS = (
 	"last_response_time",
 	"sla_status",
 )
+SLA_FIELDS = (*RESPONSE_FIELDS, "communication_status", "response_by", "sla_creation")
 
 
 class CRMServiceLevelAgreement(Document):
@@ -76,8 +77,8 @@ class CRMServiceLevelAgreement(Document):
 		try:
 			temp_doc = frappe.new_doc(self.apply_on)
 			frappe.safe_eval(self.condition, None, get_context(temp_doc))
-		except Exception as e:
-			frappe.throw(_("The Condition '{0}' is invalid: {1}").format(self.condition, str(e)))
+		except Exception:
+			frappe.throw(_("The Condition '{0}' is invalid").format(self.condition))
 
 	def apply(self, doc: Document):
 		self.handle_creation(doc)
@@ -108,6 +109,19 @@ class CRMServiceLevelAgreement(Document):
 			update_modified=False,
 		)
 		return True
+
+	def apply_communication_status(self, doc: Document, status: str):
+		"""Apply the SLA to a communication status set without saving `doc`, such as by an email."""
+		doc.load_doc_before_save()
+		doc.communication_status = status
+		self.apply(doc)
+		frappe.db.set_value(
+			doc.doctype,
+			doc.name,
+			{field: doc.get(field) for field in SLA_FIELDS},
+			update_modified=False,
+		)
+		doc.update_child_table("rolling_responses")
 
 	def handle_creation(self, doc: Document):
 		doc.sla_creation = doc.sla_creation or now_datetime()

@@ -6,12 +6,14 @@ import json
 import frappe
 from frappe.cache_manager import clear_defaults_cache
 
+from crm.api import list_view
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_view_settings.crm_view_settings import (
 	create,
 	create_or_update_standard_view,
 	fetch_and_update_kanban_columns,
 	get_default_view_key,
+	get_visibility_filters,
 	set_as_default,
 	update,
 )
@@ -115,6 +117,38 @@ class TestCRMViewSettings(FrappeTestCase):
 		self.assertIn("Qualification", names)
 		self.assertIn("Hidden Gone", names)
 		self.assertNotIn("Deleted Status", names)
+
+
+class TestViewVisibility(FrappeTestCase):
+	"""`get_views` and the list view API see a saved view by one rule: `public`, or the user's own."""
+
+	def setUp(self):
+		make_user(AGENT, "Sales User")
+		make_user(OTHER_AGENT, "Sales User")
+		self.addCleanup(frappe.set_user, "Administrator")
+		self.team_view = make_view("Team leads", public=1, user=AGENT)
+		self.agent_view = make_view("Agent leads", user=AGENT)
+		self.own_view = make_view("Own leads", user=OTHER_AGENT)
+		self.orphan = make_view("Orphan leads")
+		frappe.set_user(OTHER_AGENT)
+
+	def test_get_views_lists_public_and_own_views(self):
+		names = {view.name for view in get_views("CRM Lead")}
+		self.assertTrue({self.team_view.name, self.own_view.name} <= names)
+		self.assertFalse({self.agent_view.name, self.orphan.name} & names)
+
+	def test_list_view_opens_public_and_own_views(self):
+		for view in (self.team_view, self.own_view):
+			self.assertEqual(
+				list_view.get_list_view("CRM Lead", view_name=view.name)["view"]["name"], view.name
+			)
+		for view in (self.agent_view, self.orphan):
+			with self.assertRaises(frappe.PermissionError):
+				list_view.get_list_view("CRM Lead", view_name=view.name)
+
+	def test_no_user_sees_public_views_only(self):
+		for user in ("", None):
+			self.assertEqual(get_visibility_filters(user), {"public": 1})
 
 
 class TestDefaultView(FrappeTestCase):

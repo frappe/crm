@@ -49,7 +49,12 @@
                   </div>
                 </template>
               </Popover>
-              <div class="text-ink-gray-9">{{ column.column.name }}</div>
+              <div class="text-ink-gray-9">
+                {{
+                  options.getColumnLabel?.(column.column.name) ??
+                  column.column.name
+                }}
+              </div>
             </div>
             <div class="flex">
               <Dropdown :options="actions(column)">
@@ -201,6 +206,8 @@ defineProps({
       getRoute: null,
       onClick: null,
       onNewClick: null,
+      // a Link column shows its record's title
+      getColumnLabel: null,
     }),
   },
 })

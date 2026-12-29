@@ -28,7 +28,7 @@
               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
             >
               <template #prefix>
-                <IndicatorIcon :class="getLeadStatus(doc.status).color" />
+                <IndicatorIcon :class="getLeadStatus(doc.status)?.color" />
               </template>
             </Button>
           </template>
@@ -47,8 +47,8 @@
         :actions="document._actions"
       />
       <CustomActions
-        v-if="document.actions?.length"
-        :actions="document.actions"
+        v-if="getHeaderItems(document).length"
+        :actions="getHeaderItems(document)"
       />
       <Tooltip
         :disabled="!isLeadConversionDisabled"
@@ -65,7 +65,12 @@
       </Tooltip>
     </div>
   </div>
-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+  <SLAGlanceRow
+    v-if="doc.name && doc.sla_status"
+    v-model="doc"
+    @updateField="updateField"
+  />
+  <div v-if="doc.name && areScriptsReady" class="flex h-full overflow-hidden">
     <Tabs
       v-model="activeTab"
       as="div"
@@ -73,12 +78,7 @@
       class="flex flex-1 overflow-auto flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-3 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
     >
       <template #tab-panel="{ tab }">
-        <div v-if="tab.name == 'Details'">
-          <SLASection
-            v-if="doc.sla_status"
-            v-model="doc"
-            @updateField="updateField"
-          />
+        <div v-if="tab.name == 'Details' && !tab.component">
           <div
             v-if="sections.data"
             class="flex flex-1 flex-col justify-between overflow-hidden"
@@ -87,6 +87,7 @@
               :sections="sections.data"
               doctype="CRM Lead"
               :docname="leadId"
+              detailsTab="data"
               @reload="sections.reload"
               @beforeFieldChange="beforeStatusChange"
               @afterFieldChange="reloadAssignees"
@@ -150,7 +151,7 @@ import LayoutHeader from '@/components/LayoutHeader.vue'
 import Activities from '@/components/Activities/Activities.vue'
 import AssignTo from '@/components/AssignTo.vue'
 import SidePanelLayout from '@/components/SidePanelLayout.vue'
-import SLASection from '@/components/SLASection.vue'
+import SLAGlanceRow from '@/components/SLAGlanceRow.vue'
 import CustomActions from '@/components/CustomActions.vue'
 import { setupCustomizations, isTranslatable } from '@/utils'
 import { getView } from '@/utils/view'
@@ -159,9 +160,13 @@ import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { getMeta } from '@/stores/meta'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
+import { useScriptsReady } from '@/composables/useScriptsReady'
+import { mergeFormTabs } from '@/utils/formTabs'
 import { isMobileView } from '@/composables/settings'
 import { whatsappEnabled } from '@/composables/whatsapp'
 import { useActiveTabManager } from '@/composables/useActiveTabManager'
+import { useStorage } from '@vueuse/core'
 import { useVisitedRecords } from '@/composables/useVisitedRecords'
 import {
   createResource,
@@ -198,8 +203,11 @@ const {
   assignees,
   document,
   scripts,
+  hasNoPageScripts,
   error,
 } = useDocument('CRM Lead', props.leadId)
+// held until the page scripts ran, so a tab or field one hides never shows first
+const areScriptsReady = useScriptsReady(document, hasNoPageScripts)
 
 const doc = computed(() => document.doc || {})
 const isLeadConversionDisabled = computed(
@@ -355,10 +363,10 @@ const tabs = computed(() => {
       condition: () => whatsappEnabled.value,
     },
   ]
-  return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+  return mergeFormTabs(tabOptions, document.tabs)
 })
 
-const { activeTab } = useActiveTabManager(tabs, 'lastLeadTab')
+const { activeTab } = useActiveTabManager(tabs, useStorage('lastLeadTab', ''))
 
 const sections = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections',

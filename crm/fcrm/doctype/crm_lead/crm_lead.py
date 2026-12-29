@@ -2,13 +2,17 @@
 # For license information, please see license.txt
 
 import json
+from typing import ClassVar
 
 import frappe
 from frappe import _
+from frappe.desk.doctype.tag.tag import DocTags
 from frappe.desk.form.assign_to import _add as assign
 from frappe.model.document import Document
+from frappe.permissions import has_user_permission
 from frappe.utils import validate_email_address
 
+from crm.api.additional_activities import SLA_TRACKING_FIELDS, get_call_note_and_task_rows, get_sla_rows
 from crm.api.whatsapp import is_whatsapp_installed
 from crm.api.whatsapp_conversation import move_conversations
 from crm.api.whatsapp_number_change import apply_number_change, check_number_change
@@ -19,6 +23,12 @@ from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import (
 	add_status_change_log,
 )
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
+from crm.integrations.sla import (
+	STATUS_SOURCE_FIELDS,
+	keep_server_set_fields,
+	set_status_source_by_hand,
+	without_server_set_fields,
+)
 
 LEAD_DEAL_FIELD_MAP = {"lead_owner": "deal_owner"}
 
@@ -41,6 +51,9 @@ class CRMLead(Document):
 		annual_revenue: DF.Currency
 		awaiting_reply_since: DF.Datetime | None
 		communication_status: DF.Link | None
+		communication_status_set_by: DF.Link | None
+		communication_status_set_on: DF.Datetime | None
+		communication_status_source: DF.Literal["", "Email", "WhatsApp", "Call", "Manual"]
 		converted: DF.Check
 		email: DF.Data | None
 		facebook_form_id: DF.Data | None
@@ -85,6 +98,16 @@ class CRMLead(Document):
 		website: DF.Data | None
 	# end: auto-generated types
 
+	# SLA rows replace the SLA field changes; `converted` shows as the deal's conversion
+	timeline_config: ClassVar[dict] = {
+		"hide": ["view"],
+		"hide_fields": [*SLA_TRACKING_FIELDS, *STATUS_SOURCE_FIELDS, "converted"],
+	}
+
+	def get_additional_activities(self) -> list[dict]:
+		"""The lead's calls, notes, tasks and SLA events."""
+		return get_call_note_and_task_rows(self) + get_sla_rows(self)
+
 	def before_insert(self):
 		# apply CRM enrichment (source/contact) when created via a web form
 		from crm.api.form import enrich_form_submission
@@ -92,6 +115,7 @@ class CRMLead(Document):
 		enrich_form_submission(self)
 
 	def before_validate(self):
+		keep_server_set_fields(self)
 		self.set_sla()
 
 	def validate(self):
@@ -104,6 +128,7 @@ class CRMLead(Document):
 		self.validate_lost_reason()
 		set_product_totals(self)
 		check_number_change(self)
+		set_status_source_by_hand(self)
 		if not self.is_new() and self.has_value_changed("lead_owner") and self.lead_owner:
 			self.share_with_agent(self.lead_owner)
 			self.assign_agent(self.lead_owner)
@@ -367,7 +392,7 @@ class CRMLead(Document):
 
 		return False
 
-	def create_deal(self, contact, organization, deal=None):
+	def create_deal(self, contact, organization, deal=None, check=None):
 		new_deal = frappe.new_doc("CRM Deal")
 
 		restricted_fieldtypes = [
@@ -397,6 +422,7 @@ class CRMLead(Document):
 			"first_response_time",
 			"first_responded_on",
 			"communication_status",
+			*STATUS_SOURCE_FIELDS,
 			"sla_creation",
 			"status_change_log",
 		]
@@ -429,15 +455,25 @@ class CRMLead(Document):
 					"response_by": self.response_by,
 					"sla_status": self.sla_status,
 					"communication_status": self.communication_status,
+					**{field: self.get(field) for field in STATUS_SOURCE_FIELDS},
 					"first_response_time": self.first_response_time,
 					"first_responded_on": self.first_responded_on,
 				}
 			)
 
+		if check:
+			# the lead took values from this contact and organization, also when `deal` replaces them
+			check(new_deal)
 		if deal:
-			new_deal.update(deal)
+			new_deal.update(without_server_set_fields(deal))
 
+		new_deal.flags.copies_lead_sla = True
+		if check:
+			check(new_deal)
 		new_deal.insert(ignore_permissions=True)
+
+		if tags := DocTags(self.doctype).get_tags(self.name):
+			DocTags(new_deal.doctype).update(new_deal.name, tags.split(","))
 
 		for user in self.get_assigned_users():
 			if user and user != new_deal.deal_owner:
@@ -581,9 +617,14 @@ def convert_to_deal(
 	if frappe.get_cached_value("CRM Lead Status", lead.status, "type") == "Lost":
 		frappe.throw(_("Cannot convert a lead with status {0}").format(lead.status))
 
+	if not is_trusted(doc):
+		validate_status_workflow(lead)
+		deal = {**get_permitted_values(frappe.parse_json(deal or {})), "lead": lead.name}
 	contact = lead.create_contact(existing_contact, False)
 	organization = lead.create_organization(existing_organization)
-	new_deal = lead.create_deal(contact, organization, deal)
+	new_deal = lead.create_deal(
+		contact, organization, deal, None if is_trusted(doc) else check_user_permissions
+	)
 	mark_converted(lead)
 	if is_whatsapp_installed():
 		move_conversations("CRM Lead", lead.name, "CRM Deal", new_deal)
@@ -592,10 +633,32 @@ def convert_to_deal(
 
 
 def validate_conversion_access(lead: str, doc: Document | None = None):
-	if doc and doc.flags.get("ignore_permissions"):
+	if is_trusted(doc):
 		return
 	if not frappe.has_permission("CRM Lead", "write", lead):
 		frappe.throw(_("Not allowed to convert Lead to Deal"), frappe.PermissionError)
+
+
+def is_trusted(doc: Document | None) -> bool:
+	return bool(doc and doc.flags.get("ignore_permissions"))
+
+
+def get_permitted_values(values: dict) -> dict:
+	"""The deal values the user's permission levels let them set."""
+	deal = frappe.new_doc("CRM Deal")
+	permlevels = {0, *deal.get_permlevel_access("write")}
+	return {
+		key: value
+		for key, value in values.items()
+		if not (field := deal.meta.get_field(key)) or field.permlevel in permlevels
+	}
+
+
+def check_user_permissions(deal: Document):
+	"""The deal is saved without permission checks, as its owner can be someone else, so the user's
+	own limits on every record it links to are checked here."""
+	if not has_user_permission(deal, ptype="write"):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
 def lock_lead(lead: str):
@@ -615,8 +678,29 @@ def settle_converted(lead, deal: str, if_converted: str) -> str:
 	return deal
 
 
-def mark_converted(lead):
-	if frappe.db.exists("CRM Lead Status", "Qualified"):
+def will_qualify(lead: Document) -> bool:
+	return lead.status != "Qualified" and bool(frappe.db.exists("CRM Lead Status", "Qualified"))
+
+
+def validate_status_workflow(lead: Document):
+	"""mark_converted does not save the lead, so a Workflow on its status is checked here, before
+	anything is created."""
+	if not will_qualify(lead):
+		return
+	qualified = frappe.get_doc("CRM Lead", lead.name)
+	qualified._doc_before_save = lead
+	qualified.status = "Qualified"
+	qualified._action = "save"
+	qualified.validate_workflow()
+
+
+def mark_converted(lead: Document):
+	if will_qualify(lead):
+		# no save: it would check fields that a conversion does not need
+		lead._doc_before_save = frappe.get_doc("CRM Lead", lead.name)
+		lead.status = "Qualified"
+		add_status_change_log(lead)
+		lead.update_child_table("status_change_log")
 		lead.db_set("status", "Qualified")
 	lead.db_set("converted", 1)
 	if lead.sla and frappe.db.exists("CRM Communication Status", "Replied"):

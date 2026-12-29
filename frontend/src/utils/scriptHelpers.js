@@ -1,5 +1,10 @@
+// `class <name> [extends <expression>] {`: a "class <word>" inside a string
+// has no `{` after it, so it is not read as a declaration
+const CLASS_DECLARATION =
+  /\bclass\s+([A-Za-z_$][\w$]*)\s*(?:extends\s[^{]+)?\{/g
+
 /**
- * Extract class names from a CRM Form Script string.
+ * Extract the declared class names from a CRM Form Script string.
  * Ignores class names inside comments.
  *
  * @param {string} script - raw script source
@@ -10,10 +15,8 @@ export function getClassNames(script) {
     .replace(/\/\/.*$/gm, '') // Remove single-line comments
     .replace(/\/\*[\s\S]*?\*\//g, '') // Remove multi-line comments
 
-  return (
-    [...withoutComments.matchAll(/class\s+([A-Za-z0-9_]+)/g)].map(
-      (match) => match[1],
-    ) || []
+  return [...withoutComments.matchAll(CLASS_DECLARATION)].map(
+    (match) => match[1],
   )
 }
 

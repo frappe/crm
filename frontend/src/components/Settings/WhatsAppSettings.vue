@@ -1,9 +1,16 @@
 <template>
+  <WhatsAppSubpage
+    v-if="panel && panel.view.kind !== 'home'"
+    :title="panel.title"
+    @back="panel.back()"
+  />
   <WhatsAppSettingsPanel
     ref="panel"
     v-model:dirty="dirty"
     v-model:builder-open="disableSettingModalOutsideClick"
     class="px-4 py-4 sm:px-6 sm:py-8"
+    :headless="isPhone"
+    :actions-target="isPhone ? '#settings-phone-actions' : undefined"
     app="crm"
     :show-append-actions="false"
   >
@@ -29,15 +36,37 @@
 
 <script setup>
 import WhatsAppNewSenders from '@/components/Settings/WhatsAppNewSenders.vue'
+import {
+  useSettingsSaveBar,
+  useSettingsSubpage,
+} from '@/components/Settings/settingsPhone'
+import { isPhone } from '@/composables/phone'
 import { disableSettingModalOutsideClick } from '@/composables/settings'
 import { useBroadcast } from '@/composables/useBroadcast'
 import { WhatsAppSettings as WhatsAppSettingsPanel } from '@whatsapp/ui'
 import { Badge } from 'frappe-ui'
-import { onUnmounted, ref, useTemplateRef } from 'vue'
+import { defineComponent, onUnmounted, ref, useTemplateRef } from 'vue'
 
 const panel = useTemplateRef('panel')
 const dirty = ref(false)
 const { on } = useBroadcast()
+
+// A template or account page is a subpage on a phone; it registers while it is open.
+const WhatsAppSubpage = defineComponent({
+  props: { title: { type: String, default: '' } },
+  emits: ['back'],
+  setup(props, { emit }) {
+    useSettingsSubpage({ title: () => props.title, back: () => emit('back') })
+    return () => null
+  },
+})
+
+useSettingsSaveBar({
+  isDirty: () => dirty.value,
+  saving: () => Boolean(panel.value?.saving),
+  save: () => panel.value?.save(),
+  discard: () => panel.value?.discard(),
+})
 
 onUnmounted(() => (disableSettingModalOutsideClick.value = false))
 

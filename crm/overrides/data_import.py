@@ -1,5 +1,7 @@
 from frappe.core.doctype.data_import.data_import import DataImport
 
+from crm.extends.data_import import CRMDataImport
+
 
 class DataImportListView:
 	@staticmethod
@@ -54,5 +56,5 @@ class DataImportListView:
 		return {"columns": columns, "rows": rows}
 
 
-class DataImportV15(DataImportListView, DataImport):
+class DataImportV15(CRMDataImport, DataImportListView, DataImport):
 	pass

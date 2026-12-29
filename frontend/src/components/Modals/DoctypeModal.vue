@@ -1,5 +1,42 @@
 <template>
+  <BottomSheet
+    v-if="isPhone"
+    v-model:open="show"
+    :title="heading"
+    :dismissible="doctype !== 'FCRM Note'"
+  >
+    <div class="flex flex-col gap-4 px-4 pb-8">
+      <div v-if="headerItems.length" class="flex justify-end gap-2">
+        <CustomActions :actions="headerItems" :close="() => (show = false)" />
+      </div>
+      <FieldLayout
+        v-if="layout.data"
+        :tabs="layout.data"
+        :data="doc"
+        :doctype="doctype"
+        :docname="docname"
+      />
+      <ErrorMessage v-if="error" :message="__(error)" />
+      <div class="flex gap-2 pt-2">
+        <Button
+          class="flex-1"
+          size="lg"
+          :label="__('Cancel')"
+          @click="show = false"
+        />
+        <Button
+          class="flex-1"
+          size="lg"
+          variant="solid"
+          :label="editMode ? __('Update') : __('Create')"
+          :loading="editMode ? document.save.loading : _create.loading"
+          @click="submit"
+        />
+      </div>
+    </div>
+  </BottomSheet>
   <Dialog
+    v-else
     v-model:open="show"
     :size="doctype === 'FCRM Note' ? '2xl' : 'xl'"
     :dismissible="doctype !== 'FCRM Note'"
@@ -23,10 +60,10 @@
               </h3>
             </Dialog.Title>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex flex-1 items-center justify-end gap-1">
             <CustomActions
-              v-if="document.actions?.length"
-              :actions="document.actions"
+              v-if="headerItems.length"
+              :actions="headerItems"
               :close="() => (show = false)"
             />
             <Button
@@ -76,14 +113,16 @@
 import EditIcon from '@/components/Icons/EditIcon.vue'
 import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
 import CustomActions from '@/components/CustomActions.vue'
+import { fieldsToFill } from '@/utils/fieldTransforms'
 import { useDocument } from '@/data/document'
+import { getHeaderItems } from '@/data/scriptSettings'
 import { globalStore } from '@/stores/global'
 import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
+import { isPhone, useBackClose } from '@/composables/phone'
 import { setupCustomizations } from '@/utils'
-
-import { Dialog, call, createResource, toast } from 'frappe-ui'
+import { BottomSheet, Dialog, call, createResource, toast } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -96,6 +135,11 @@ const props = defineProps({
 
 const show = defineModel({ type: Boolean })
 
+useBackClose(
+  () => isPhone.value && show.value,
+  () => (show.value = false),
+)
+
 const emit = defineEmits(['afterInsert', 'afterUpdate'])
 
 const router = useRouter()
@@ -103,10 +147,19 @@ const router = useRouter()
 const { isManager } = usersStore()
 const { $dialog, $socket } = globalStore()
 
-const { document, scripts, triggerOnRender, triggerOnBeforeCreate } =
-  useDocument(props.doctype, props.docname || null)
+const {
+  document,
+  scripts,
+  triggerOnRender,
+  triggerOnBeforeCreate,
+  markMissingRequired,
+} = useDocument(props.doctype, props.docname || null)
+
+// a closed sheet's required marks go with it
+watch(show, (open) => open || (document.missingRequired = null))
 
 const doc = computed(() => document.doc || {})
+const headerItems = computed(() => getHeaderItems(document))
 
 const layout = createResource({
   url: 'crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout',
@@ -117,6 +170,10 @@ const layout = createResource({
 
 const error = ref(null)
 const editMode = computed(() => Boolean(document.doc?.name))
+const heading = computed(() => {
+  const title = __(props.doctypeTitle || props.doctype)
+  return editMode.value ? __('Edit {0}', [title]) : __('Create {0}', [title])
+})
 
 const _create = createResource({
   url: 'frappe.client.insert',
@@ -142,6 +199,7 @@ const _create = createResource({
 
 async function create() {
   await triggerOnBeforeCreate?.()
+  if (hasMissingRequired()) return
 
   _create.submit({
     doc: {
@@ -149,6 +207,15 @@ async function create() {
       ...document.doc,
     },
   })
+}
+
+function hasMissingRequired() {
+  const missing = markMissingRequired(
+    fieldsToFill(layout.data || [], doc.value),
+  )
+  if (missing.length)
+    error.value = __('Mandatory fields required: {0}', [missing.join(', ')])
+  return missing.length > 0
 }
 
 function update() {

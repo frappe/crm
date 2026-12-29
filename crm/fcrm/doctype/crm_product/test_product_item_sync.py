@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 
 from crm.tests import CRMTestCase as FrappeTestCase
@@ -159,6 +161,17 @@ class TestReconcileJob(FrappeTestCase):
 		settings = frappe.get_single("ERPNext CRM Settings")
 		settings.sync_issues = []
 		settings.save(ignore_permissions=True)
+
+	def test_enabling_queues_the_job_after_commit(self):
+		# before the commit the worker still reads the integration as disabled and skips
+		frappe.db.set_single_value("ERPNext CRM Settings", "enabled", 0)
+		settings = frappe.get_doc("ERPNext CRM Settings")
+		settings.enabled = 1
+		with patch("frappe.enqueue") as enqueue:
+			settings.save(ignore_permissions=True)
+		jobs = [call for call in enqueue.call_args_list if "run_reconciliation" in str(call.args)]
+		self.assertEqual(len(jobs), 1)
+		self.assertTrue(jobs[0].kwargs["enqueue_after_commit"])
 
 	def test_unlinked_duplicates_get_linked(self):
 		from crm.fcrm.doctype.crm_product.reconcile_job import run_reconciliation

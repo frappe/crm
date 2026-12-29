@@ -12,13 +12,14 @@
       </template>
       <template #right-header>
         <template v-if="editing">
-          <Dropdown
+          <DropdownSheet
             v-if="widgetOptions.length"
             align="end"
             :options="widgetOptions"
+            :title="__('Add widget')"
           >
             <Button :label="__('Widget')" iconLeft="lucide-plus" />
-          </Dropdown>
+          </DropdownSheet>
           <Button
             :label="resetLabel"
             iconLeft="lucide-undo-2"
@@ -38,12 +39,16 @@
             iconLeft="lucide-pen-line"
             @click="edit()"
           />
-          <Dropdown v-if="isAdmin()" :options="defaultOptions">
+          <DropdownSheet
+            v-if="isAdmin()"
+            :options="defaultOptions"
+            :title="__('Role defaults')"
+          >
             <Button
               icon="lucide-more-horizontal"
               :tooltip="__('Role defaults')"
             />
-          </Dropdown>
+          </DropdownSheet>
         </template>
       </template>
     </LayoutHeader>
@@ -103,6 +108,7 @@
 
 <script setup>
 import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
+import DropdownSheet from '@/components/DropdownSheet.vue'
 import AskFlow from '@/components/Home/AskFlow.vue'
 import Brief from '@/components/Home/Brief.vue'
 import HomeEmptyState from '@/components/Home/HomeEmptyState.vue'
@@ -114,7 +120,7 @@ import { useAskFlow, useBrief } from '@/composables/homeWidget'
 import { useHomeLayout } from '@/composables/homeLayout'
 import { getSettings } from '@/stores/settings'
 import { usersStore } from '@/stores/users'
-import { Badge, Dropdown, usePageMeta } from 'frappe-ui'
+import { Badge, usePageMeta } from 'frappe-ui'
 import { computed, nextTick, ref } from 'vue'
 
 const { brand } = getSettings()

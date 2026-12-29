@@ -5,6 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from crm.permissions.telephony_agent import is_manager
+
 
 class CRMTelephonyAgent(Document):
 	# begin: auto-generated types
@@ -26,6 +28,13 @@ class CRMTelephonyAgent(Document):
 		user: DF.Link
 		user_name: DF.Data | None
 	# end: auto-generated types
+
+	def before_rename(self, old: str, new: str, merge: bool = False):
+		"""The name is the user, so a rename gives the row to another user.
+		Only a renamed user's row has another name, and its user may correct that."""
+		corrects_name = new == self.user and not merge
+		if not corrects_name and not is_manager(frappe.session.user):
+			frappe.throw(_("Only a manager can rename a telephony agent."), frappe.PermissionError)
 
 	def validate(self):
 		self.update_phone_nos_based_on_mobile_no()

@@ -5,7 +5,10 @@ export interface CRMNotification {
   notification_type_doctype: string | null
   notification_type_doc: string | null
   reference_name: string | null
+  /** @deprecated open document_type / document_name */
   route_name: 'Deal' | 'Lead'
+  document_type: string | null
+  document_name: string | null
   hash: string
   title: string | null
   sender: string | null

@@ -1,0 +1,46 @@
+import frappe
+
+
+def get_link_titles(doctype: str, records: list[dict]) -> dict[str, str]:
+	"""Titles of the Link values in `records`, keyed "<linked doctype>::<name>".
+
+	Only linked doctypes that set show_title_field_in_link, have a title field and
+	that the user can read get titles; a value with no title is left out.
+	"""
+	titles = {}
+	for linked_doctype, names in get_link_names(doctype, records).items():
+		title_field = get_link_title_field(linked_doctype)
+		if not title_field:
+			continue
+		rows = frappe.get_list(
+			linked_doctype,
+			filters={"name": ("in", list(names))},
+			fields=["name", title_field],
+			limit_page_length=len(names),
+		)
+		for row in rows:
+			if row.get(title_field):
+				titles[f"{linked_doctype}::{row.name}"] = row.get(title_field)
+	return titles
+
+
+def get_link_names(doctype, records):
+	"""The distinct values of each Link field in `records`, grouped by the doctype they link to."""
+	names = {}
+	for field in frappe.get_meta(doctype).get_link_fields():
+		values = {record.get(field.fieldname) for record in records if record.get(field.fieldname)}
+		if values and field.options:
+			names.setdefault(field.options, set()).update(values)
+	return names
+
+
+def get_link_title_field(doctype):
+	meta = frappe.get_meta(doctype)
+	title_field = (meta.title_field or "").strip()
+	if not meta.show_title_field_in_link or title_field in ("", "name"):
+		return None
+	if not meta.get_field(title_field):
+		return None
+	if not (frappe.has_permission(doctype, "select") or frappe.has_permission(doctype, "read")):
+		return None
+	return title_field

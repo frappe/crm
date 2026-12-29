@@ -8,7 +8,7 @@ const hits = [
     parent_title: 'Zeta Corp',
     title: '',
     snippet: 'annual <mark>pricing</mark>',
-    route: 'Deal',
+    parent_doctype: 'CRM Deal',
     hash: 'c1',
   },
   {
@@ -17,7 +17,7 @@ const hits = [
     parent_title: 'Acme',
     title: 'Re: <mark>Pricing</mark>',
     snippet: 'enterprise <mark>pricing</mark> tier',
-    route: 'Lead',
+    parent_doctype: 'CRM Lead',
     hash: 'e1',
   },
 ]

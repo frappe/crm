@@ -4,9 +4,8 @@ import { LeadData } from '../helpers/crm'
 /**
  * Leads list view (/crm/leads) and the "Create Lead" modal.
  *
- * Fields render via FieldLayout; the quick-entry text fields carry the
- * label itself as their placeholder (e.g. "First Name", "Email"), so we
- * drive them by placeholder scoped to the dialog for stable selectors.
+ * Fields render via FieldLayout, each named by its label, so we drive them
+ * by label scoped to the dialog. A mandatory field's label ends with " *".
  */
 export class LeadsPage {
 	constructor(private page: Page) {}
@@ -30,11 +29,11 @@ export class LeadsPage {
 	/** Fill the mandatory text fields and submit; resolves once the modal closes. */
 	async createLead(data: LeadData) {
 		const dialog = this.page.getByRole('dialog')
-		await dialog.getByPlaceholder('First Name', { exact: true }).fill(data.first_name)
+		await dialog.getByRole('textbox', { name: /^First Name/ }).fill(data.first_name)
 		if (data.last_name)
-			await dialog.getByPlaceholder('Last Name', { exact: true }).fill(data.last_name)
+			await dialog.getByLabel('Last Name', { exact: true }).fill(data.last_name)
 		if (data.email)
-			await dialog.getByPlaceholder('Email', { exact: true }).fill(data.email)
+			await dialog.getByLabel('Email', { exact: true }).fill(data.email)
 
 		await dialog.getByRole('button', { name: 'Create', exact: true }).click()
 		await expect(

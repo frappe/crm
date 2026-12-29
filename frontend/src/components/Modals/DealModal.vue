@@ -250,8 +250,16 @@ onMounted(() => {
   if (!deal.doc.deal_owner) {
     deal.doc.deal_owner = getUser().name
   }
-  if (!deal.doc.status && dealStatuses.value[0].value) {
-    deal.doc.status = dealStatuses.value[0].value
-  }
 })
+
+// the deal statuses may still be loading when the dialog opens
+watch(
+  dealStatuses,
+  (statuses) => {
+    if (!deal.doc.status && statuses[0]?.value) {
+      deal.doc.status = statuses[0].value
+    }
+  },
+  { immediate: true },
+)
 </script>

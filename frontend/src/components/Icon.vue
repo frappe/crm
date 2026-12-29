@@ -23,7 +23,7 @@
 <script setup>
 import { isEmoji } from '@/utils'
 
-defineProps({ icon: { type: [String, Object], required: true } })
+defineProps({ icon: { type: [String, Object, Function], required: true } })
 
 function spriteName(icon) {
   const name = icon.replace(/^lucide-/, '')

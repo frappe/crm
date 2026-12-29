@@ -31,6 +31,14 @@ describe('parseActivityHash', () => {
   it('reads an empty hash as no tab', () => {
     expect(parseActivityHash('')).toEqual({ tab: '', anchor: '' })
   })
+
+  it('reads a settings address as no tab', () => {
+    expect(parseActivityHash('#settings/brand')).toEqual({
+      tab: '',
+      anchor: '',
+    })
+    expect(parseActivityHash('#settings')).toEqual({ tab: '', anchor: '' })
+  })
 })
 
 describe('activityHashFor', () => {

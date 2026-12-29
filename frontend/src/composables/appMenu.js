@@ -1,11 +1,9 @@
 import FrappeCloudIcon from '@/components/Icons/FrappeCloudIcon.vue'
 import AppsIcon from '@/components/Icons/AppsIcon.vue'
-import {
-  showSettings,
-  activeSettingsPage,
-  isMobileView,
-} from '@/composables/settings'
+import { openSettings, isMobileView } from '@/composables/settings'
+import { isPhone } from '@/composables/phone'
 import { showAboutModal } from '@/composables/modals'
+import { openEditor as openCustomizeSidebar } from '@/components/CustomizeSidebar/editor'
 import { confirmLoginToFrappeCloud } from '@/composables/frappecloud'
 import { useCloudSettings } from '@/composables/cloudSettings'
 import CreditCardIcon from '~icons/lucide/credit-card'
@@ -24,12 +22,7 @@ const DOCS_URL = 'https://docs.frappe.io/crm'
 export function useAppMenu(getItems) {
   const { available: canManageBilling, open: openBilling } = useCloudSettings()
 
-  const apps = createResource({
-    url: 'frappe.apps.get_apps',
-    cache: 'apps',
-    auto: true,
-    transform: (data) => [deskApp(), ...crmSiblingApps(data)],
-  })
+  const apps = useApps()
 
   const groups = computed(() => {
     const items = (getItems() || []).filter((item) => !item.hidden)
@@ -85,6 +78,12 @@ export function useAppMenu(getItems) {
           icon,
           label,
           onClick: openGeneralSettings,
+        }
+      case 'customize_sidebar':
+        return {
+          icon,
+          label,
+          onClick: openCustomizeSidebar,
           condition: () => !isMobileView.value,
         }
       case 'login_to_fc':
@@ -128,6 +127,16 @@ export function useAppMenu(getItems) {
   return { groups }
 }
 
+/** The other apps on the site, Desk first, as `{ name, logo, title, route }`. */
+export function useApps() {
+  return createResource({
+    url: 'frappe.apps.get_apps',
+    cache: 'apps',
+    auto: true,
+    transform: (data) => [deskApp(), ...crmSiblingApps(data)],
+  })
+}
+
 /** Whether the row opens a submenu that can hold links: a Submenu row, or the built-in Help. */
 export function holdsLinks(item) {
   return item.type === 'Submenu' || (item.is_standard && item.name1 === 'help')
@@ -159,9 +168,9 @@ export function safeRoute(route) {
   }
 }
 
+// On a phone Settings opens on its list of pages.
 function openGeneralSettings() {
-  activeSettingsPage.value = __('General')
-  showSettings.value = true
+  openSettings(isPhone.value ? '' : 'general')
 }
 
 function deskApp() {

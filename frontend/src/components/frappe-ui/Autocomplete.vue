@@ -23,6 +23,8 @@
               :id="buttonId"
               class="relative flex h-7 w-full items-center justify-between gap-2 rounded-4 px-2 py-1 transition-colors pr-7"
               :class="inputClasses"
+              data-slot="trigger"
+              :data-state="showOptions ? 'open' : 'closed'"
               @click="() => !disabled && togglePopover()"
             >
               <div
@@ -43,6 +45,7 @@
               <span
                 v-if="!disabled"
                 class="lucide-chevron-down absolute h-4 w-4 text-ink-gray-5 right-2"
+                data-slot="chevron"
                 aria-hidden="true"
               />
             </button>
