@@ -10,6 +10,7 @@ from crm import __version__
 
 SPACE = "https://docs.frappe.io/crm"
 RELEASES = "What's New"
+MORE = "More"
 SECTIONS = {
 	"Setup Guide": "Getting Started",
 	"Frappe CRM Mobile": "Getting Started",
@@ -17,33 +18,44 @@ SECTIONS = {
 }
 REFRESH_SECONDS = 6 * 60 * 60
 RETRY_SECONDS = 10 * 60
-COLD_RETRY_SECONDS = 10
+COLD_RETRY_SECONDS = 30
 MAX_BYTES = 1_000_000
 HEADERS = {"User-Agent": f"FrappeCRM/{__version__}"}
 
 ENTRIES = "crm_explore_entries"
 MARKDOWN = "crm_explore_markdown"
-FRESH = "crm_explore_fresh"
+STATUS = "crm_explore_status"
 
-GROUP = re.compile(r"- (?:\*\*(?P<name>.+)\*\*|\[(?P<link>.+?)\]\()")
-PAGE = re.compile(rf"  - \[(?P<title>.+?)\]\({re.escape(SPACE)}/(?P<id>[\w/-]+)\.md\)(?:: (?P<summary>.+))?")
+ITEM = re.compile(
+	r"(?P<indent> *)- (?:\*\*(?P<group>.+)\*\*|\[(?P<title>.+?)\]\((?P<url>\S+)\)(?:: (?P<summary>.+))?)$"
+)
+PAGE_URL = re.compile(rf"{re.escape(SPACE)}/([\w/-]+)\.md")
+DETAILS = ("summary", "keywords", "updated", "media")
 IMAGE = re.compile(r"!\[[^\]]*\]\((.+?\.(?:png|jpe?g|gif|webp))\)", re.IGNORECASE)
 
 
 def get_entries() -> list[dict]:
-	"""Return the cached pages, refreshing old ones in the background. Empty when the docs are unreachable."""
-	entries = frappe.cache.get_value(ENTRIES)
-	if frappe.cache.get_value(FRESH):
-		return entries or []
-	if not entries:
-		return refresh()
-	frappe.cache.set_value(FRESH, 1, expires_in_sec=RETRY_SECONDS)
-	frappe.enqueue(refresh, queue="short", job_id="crm_explore_refresh", deduplicate=True)
+	"""Return the cached pages. A background job fetches missing or old ones."""
+	entries = frappe.cache.get_value(ENTRIES) or []
+	status = frappe.cache.get_value(STATUS)
+	# Redis can evict the pages and keep the status
+	if not status or (status == "ready" and not entries):
+		frappe.cache.set_value(STATUS, "fetching", expires_in_sec=RETRY_SECONDS)
+		frappe.enqueue(refresh, queue="short", job_id="crm_explore_refresh", deduplicate=True)
 	return entries
 
 
-def get_markdown(entry_id: str) -> str | None:
-	return frappe.cache.hget(MARKDOWN, entry_id)
+def is_fetching() -> bool:
+	return frappe.cache.get_value(STATUS) == "fetching"
+
+
+def get_markdown(entry: dict) -> str | None:
+	"""Return a page's cached Markdown, fetching the page when it is not in the cache."""
+	markdown = frappe.cache.hget(MARKDOWN, entry["id"])
+	if markdown is None and (document := fetch_page(entry)):
+		markdown = parse_page(document)[1]
+		frappe.cache.hset(MARKDOWN, entry["id"], markdown)
+	return markdown
 
 
 def refresh() -> list[dict]:
@@ -55,7 +67,7 @@ def refresh() -> list[dict]:
 	except (requests.RequestException, ValueError):
 		frappe.logger("crm.explore").warning("Could not refresh Explore CRM", exc_info=True)
 		retry = RETRY_SECONDS if frappe.cache.get_value(ENTRIES) else COLD_RETRY_SECONDS
-		frappe.cache.set_value(FRESH, 1, expires_in_sec=retry)
+		frappe.cache.set_value(STATUS, "failed", expires_in_sec=retry)
 		return []
 	return store(index)
 
@@ -63,15 +75,20 @@ def refresh() -> list[dict]:
 def store(index: list[dict]) -> list[dict]:
 	with ThreadPoolExecutor(8) as pool:
 		documents = list(pool.map(fetch_page, index))
+	known = {entry["id"]: entry for entry in frappe.cache.get_value(ENTRIES) or []}
 	entries = []
 	for entry, document in zip(index, documents, strict=True):
 		if document:
 			details, markdown = parse_page(document)
 			frappe.cache.hset(MARKDOWN, entry["id"], markdown)
-			entry = {**entry, **details, "summary": entry["summary"] or details["summary"]}
+		else:
+			details = {key: known.get(entry["id"], entry)[key] for key in DETAILS}
+		entry = {**entry, **details, "summary": entry["summary"] or details["summary"]}
 		entries.append(entry)
 	frappe.cache.set_value(ENTRIES, entries)
-	frappe.cache.set_value(FRESH, 1, expires_in_sec=REFRESH_SECONDS if all(documents) else RETRY_SECONDS)
+	frappe.cache.set_value(
+		STATUS, "ready", expires_in_sec=REFRESH_SECONDS if all(documents) else RETRY_SECONDS
+	)
 	return entries
 
 
@@ -97,24 +114,27 @@ def fetch(url: str) -> str:
 
 
 def parse_index(text: str) -> list[dict]:
-	"""Return the pages of a space's llms.txt, each with its sidebar section."""
-	section, entries = "", []
-	for line in text.splitlines():
-		if group := GROUP.match(line):
-			section = group["name"] or group["link"]
-		elif page := PAGE.match(line):
-			entries.append(new_entry(section, page))
+	"""Return the pages of a space's llms.txt, each with its top-level sidebar section."""
+	items = [item for line in text.splitlines() if (item := ITEM.match(line))]
+	depths = [len(item["indent"]) for item in items] + [0]
+	section, entries = MORE, []
+	for item, depth, next_depth in zip(items, depths, depths[1:], strict=False):
+		is_group = item["group"] or next_depth > depth
+		if not depth:
+			section = (item["group"] or item["title"]) if is_group else MORE
+		if not is_group and (page := PAGE_URL.fullmatch(item["url"])):
+			entries.append(new_entry(section, page[1], item))
 	return entries
 
 
-def new_entry(section: str, page: re.Match) -> dict:
+def new_entry(section: str, page_id: str, item: re.Match) -> dict:
 	release = section.replace("’", "'").lower() == RELEASES.lower()
 	return {
-		"id": page["id"],
+		"id": page_id,
 		"kind": "release" if release else "page",
 		"section": SECTIONS.get(section, section),
-		"title": re.sub(r"^Frappe CRM (.+) Integration$", r"\1", page["title"]),
-		"summary": page["summary"] or "",
+		"title": re.sub(r"^Frappe CRM (.+) Integration$", r"\1", item["title"]),
+		"summary": item["summary"] or "",
 		"keywords": [],
 		"updated": None,
 		"media": None,
