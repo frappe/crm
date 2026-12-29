@@ -11,13 +11,14 @@
   --startup-border: oklch(91.3% 0 0);
   --startup-title: oklch(20.5% 0 0);
   --startup-text: oklch(43.9% 0 0);
+  --startup-button: oklch(20.5% 0 0);
+  --startup-button-hover: oklch(34.1% 0 0);
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: flex;
   overflow: hidden;
   background: var(--startup-base);
-  font-family: Inter, InterVar, system-ui, sans-serif;
   transition: opacity 150ms ease-out;
 }
 .startup-dark {
@@ -30,6 +31,8 @@
   --startup-border: oklch(34.1% 0 0);
   --startup-title: oklch(88.5% 0 0);
   --startup-text: oklch(68.3% 0 0);
+  --startup-button: oklch(97.9% 0 0);
+  --startup-button-hover: oklch(88.5% 0 0);
 }
 .startup * {
   box-sizing: border-box;
@@ -243,35 +246,51 @@
   align-items: center;
 }
 
-/* a startup that failed, or takes too long */
+/* a startup that failed, or takes too long: the type of EmptyState and Button */
 .startup-error {
   flex: 1;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
   justify-content: center;
-  padding: 0 24px;
+  padding: 0 16px;
   text-align: center;
-  font-size: 14px;
-  line-height: 1.5;
+  text-wrap: balance;
   color: var(--startup-text);
+}
+.startup-error,
+.startup-error button {
+  font:
+    420 14px/1.5 InterVar,
+    Inter,
+    system-ui,
+    sans-serif;
+  font-variation-settings:
+    'opsz' 24,
+    'cv11' 1;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 .startup-error strong {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.015em;
   color: var(--startup-title);
 }
 .startup-error button {
   height: 28px;
-  margin-top: 10px;
-  padding: 0 10px;
+  margin-top: 16px;
+  padding: 0 8px;
   border: 0;
   border-radius: 8px;
-  background: var(--startup-title);
+  background: var(--startup-button);
+  line-height: 1.35;
   color: var(--startup-base);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
   cursor: pointer;
+}
+.startup-error button:hover {
+  background: var(--startup-button-hover);
 }
 .startup-failed .startup-bar {
   animation: none;
