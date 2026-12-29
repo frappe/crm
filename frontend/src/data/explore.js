@@ -6,6 +6,7 @@ export const DOCS_URL = 'https://docs.frappe.io/crm'
 const api = 'crm.api.explore.catalog'
 const entries = shallowRef(null)
 const unread = shallowRef([])
+const update = shallowRef(null)
 const readThisSession = new Set()
 const pending = new Map()
 const freshness = new Map()
@@ -13,6 +14,8 @@ const REFRESH_MS = 60_000
 
 export const exploreEntries = computed(() => entries.value)
 export const unreadExploreReleases = computed(() => unread.value)
+/** `{ current, available }` when the docs may describe a newer CRM. */
+export const exploreUpdate = computed(() => update.value)
 
 export function loadExploreCatalog({ releasesOnly = false } = {}) {
   if (pending.has(releasesOnly)) return pending.get(releasesOnly)
@@ -33,6 +36,7 @@ async function requestCatalog(releasesOnly) {
     })
     if (!releasesOnly) entries.value = result.entries
     if (!releasesOnly && !result.entries.length) return
+    update.value = result.update
     unread.value = result.unread.filter((id) => !readThisSession.has(id))
     freshness.set(releasesOnly, Date.now())
     freshness.set(true, Date.now())
