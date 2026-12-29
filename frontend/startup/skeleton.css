@@ -1,0 +1,286 @@
+/* It paints before the app's stylesheet loads, so the colours are the values of
+   frappe-ui's tokens. The built page is a Jinja template: never put a "#" or "%"
+   right after a "{", which minified CSS does with an id inside a media query. */
+.startup {
+  --startup-base: oklch(100% 0 0);
+  --startup-side: oklch(97.9% 0 0);
+  --startup-active: oklch(100% 0 0);
+  --startup-box: oklch(100% 0 0);
+  --startup-bar: oklch(94.6% 0 0);
+  --startup-line: oklch(94.6% 0 0);
+  --startup-border: oklch(91.3% 0 0);
+  --startup-title: oklch(20.5% 0 0);
+  --startup-text: oklch(43.9% 0 0);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  overflow: hidden;
+  background: var(--startup-base);
+  font-family: Inter, InterVar, system-ui, sans-serif;
+  transition: opacity 150ms ease-out;
+}
+.startup-dark {
+  --startup-base: oklch(20.5% 0 0);
+  --startup-side: oklch(23.9% 0 0);
+  --startup-active: oklch(34.1% 0 0);
+  --startup-box: oklch(26% 0 0);
+  --startup-bar: oklch(34.1% 0 0);
+  --startup-line: oklch(26% 0 0);
+  --startup-border: oklch(34.1% 0 0);
+  --startup-title: oklch(88.5% 0 0);
+  --startup-text: oklch(68.3% 0 0);
+}
+.startup * {
+  box-sizing: border-box;
+}
+.startup-end {
+  opacity: 0;
+  pointer-events: none;
+}
+.startup-bar {
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: var(--startup-bar);
+  animation: startup-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes startup-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.startup-row {
+  display: flex;
+  align-items: center;
+}
+.startup-push {
+  margin-left: auto;
+}
+
+/* the sidebar */
+.startup-side {
+  position: relative;
+  flex-shrink: 0;
+  width: 240px;
+  border-right: 1px solid var(--startup-line);
+  background: var(--startup-side);
+}
+.startup-rail .startup-side {
+  width: 48px;
+}
+.startup-item {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+.startup-active {
+  background: var(--startup-active);
+  box-shadow:
+    0 0 1px rgb(0 0 0 / 0.2),
+    0 1px 2px rgb(0 0 0 / 0.1);
+}
+/* a bar's own dark colour is the active row's */
+.startup-dark .startup-active .startup-bar {
+  background: oklch(43.9% 0 0);
+}
+.startup-rail .startup-label {
+  display: none;
+}
+
+/* the page */
+.startup-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.startup-head {
+  flex-shrink: 0;
+  gap: 8px;
+  height: 43px;
+  padding: 0 20px 0 22px;
+  border-bottom: 1px solid var(--startup-line);
+}
+.startup-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.startup-home {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 36px 24px 0;
+}
+.startup-title {
+  height: 28px;
+  margin: 44px 0 12px;
+}
+.startup-box {
+  border: 1px solid var(--startup-border);
+  border-radius: 8px;
+  background: var(--startup-box);
+}
+.startup-task {
+  gap: 12px;
+  height: 60px;
+  padding: 0 16px;
+}
+.startup-task + .startup-task {
+  border-top: 1px solid var(--startup-border);
+}
+.startup-widgets {
+  position: relative;
+  margin: 40px -8px 0;
+}
+.startup-cell {
+  position: absolute;
+  padding: 8px;
+}
+.startup-widget {
+  height: 100%;
+  overflow: hidden;
+  padding: 20px 16px;
+}
+.startup-widget-row {
+  height: 40px;
+}
+
+.startup-controls {
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 8px;
+  height: 48.5px;
+  padding: 12px 20px 0;
+}
+.startup-record-row {
+  flex-shrink: 0;
+  gap: 17px;
+  height: 40px;
+  padding-left: 21px;
+}
+.startup-cells {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 2fr repeat(5, 1fr);
+  gap: 8px;
+  align-items: center;
+  height: 100%;
+  border-bottom: 1px solid var(--startup-line);
+}
+.startup-foot {
+  flex-shrink: 0;
+  gap: 10px;
+  height: 44px;
+  margin-top: auto;
+  padding: 0 20px;
+  border-top: 1px solid var(--startup-line);
+  background: var(--startup-base);
+}
+.startup-table {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.startup-record {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.startup-tabs {
+  gap: 30px;
+  height: 45px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--startup-line);
+}
+.startup-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px 16px;
+  max-width: 768px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+.startup-stack {
+  display: flex;
+  flex-direction: column;
+}
+.startup-panel {
+  flex-shrink: 0;
+  width: 380px;
+  border-left: 1px solid var(--startup-line);
+}
+
+/* the phone */
+.startup-phone .startup-head {
+  padding: 0 12px 0 16px;
+  border-bottom: 0;
+}
+.startup-phone-row {
+  flex-shrink: 0;
+  gap: 12px;
+  height: 61.5px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--startup-line);
+}
+.startup-phone-bar {
+  flex-shrink: 0;
+  height: calc(57px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--startup-border);
+}
+.startup-phone-bar > * {
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+}
+
+/* a startup that failed, or takes too long */
+.startup-error {
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--startup-text);
+}
+.startup-error strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--startup-title);
+}
+.startup-error button {
+  height: 28px;
+  margin-top: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--startup-title);
+  color: var(--startup-base);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.startup-failed .startup-bar {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup,
+  .startup-bar {
+    transition: none;
+    animation: none;
+  }
+}
