@@ -21,6 +21,9 @@ INDEX = """# CRM
 - **Integrations**
   - [Frappe CRM Twilio Integration](https://docs.frappe.io/crm/twilio.md)
   - [Elsewhere](https://example.test/crm/other.md)
+  - **Telephony**
+    - [Exotel](https://docs.frappe.io/crm/exotel.md)
+- [FAQ](https://docs.frappe.io/crm/faq.md)
 """
 
 PAGE = """---
@@ -40,6 +43,9 @@ Call customers from **CRM**. It logs [every call](/crm/call-log).
 """
 
 
+PAGES = ["whats-new/whatsapp", "introduction", "lead-syncing/meta", "twilio", "exotel", "faq"]
+
+
 def fake_fetch(url):
 	return INDEX if url.endswith("llms.txt") else PAGE
 
@@ -49,18 +55,22 @@ class TestExplore(IntegrationTestCase):
 		self.clear_cache()
 		self.addCleanup(self.clear_cache)
 		self.fetch = self.enterContext(patch.object(wiki, "fetch", side_effect=fake_fetch))
+		self.enqueue = self.enterContext(patch.object(frappe, "enqueue"))
+		wiki.refresh()
 
 	def clear_cache(self):
-		for key in (wiki.ENTRIES, wiki.MARKDOWN, wiki.FRESH):
+		for key in (wiki.ENTRIES, wiki.MARKDOWN, wiki.STATUS):
 			frappe.cache.delete_value(key)
 
 	def test_index_keeps_sections_and_skips_other_sites(self):
 		entries = {entry["id"]: entry for entry in wiki.parse_index(INDEX)}
-		self.assertEqual(list(entries), ["whats-new/whatsapp", "introduction", "lead-syncing/meta", "twilio"])
+		self.assertEqual(list(entries), PAGES)
 		self.assertEqual(entries["whats-new/whatsapp"]["kind"], "release")
 		self.assertEqual(entries["whats-new/whatsapp"]["summary"], "Chat from a lead.")
 		self.assertEqual(entries["lead-syncing/meta"]["section"], "Capturing Leads")
 		self.assertEqual(entries["twilio"]["title"], "Twilio")
+		self.assertEqual(entries["exotel"]["section"], "Integrations")
+		self.assertEqual(entries["faq"]["section"], "More")
 
 	def test_page_details(self):
 		details, markdown = wiki.parse_page(PAGE)
@@ -75,15 +85,29 @@ class TestExplore(IntegrationTestCase):
 		)
 		self.assertTrue(markdown.startswith(":::tip"))
 
+	def test_docs_are_only_fetched_in_the_background(self):
+		self.clear_cache()
+		calls = self.fetch.call_count
+		for _ in range(2):
+			result = catalog.get_catalog()
+			self.assertEqual((result["entries"], result["loading"]), ([], True))
+		self.enqueue.assert_called_once()
+		self.assertEqual(self.fetch.call_count, calls)
+
 	def test_old_copy_is_served_while_it_refreshes(self):
 		entries = wiki.get_entries()
-		frappe.cache.delete_value(wiki.FRESH)
-		calls = self.fetch.call_count
-		with patch.object(frappe, "enqueue") as enqueue:
-			self.assertEqual(wiki.get_entries(), entries)
-			self.assertEqual(wiki.get_entries(), entries)
-		enqueue.assert_called_once()
-		self.assertEqual(self.fetch.call_count, calls)
+		self.enqueue.assert_not_called()
+		frappe.cache.delete_value(wiki.STATUS)
+		self.assertEqual(wiki.get_entries(), entries)
+		self.assertFalse(catalog.get_catalog()["loading"])
+		self.enqueue.assert_called_once()
+
+	def test_evicted_pages_are_fetched_again(self):
+		frappe.cache.delete_value(wiki.MARKDOWN)
+		self.assertEqual(catalog.get_entry("twilio")["state"], "ready")
+		frappe.cache.delete_value(wiki.ENTRIES)
+		self.assertTrue(catalog.get_catalog()["loading"])
+		self.enqueue.assert_called_once()
 
 	def test_last_good_copy_survives_an_outage(self):
 		entries = wiki.get_entries()
@@ -93,10 +117,12 @@ class TestExplore(IntegrationTestCase):
 		self.assertEqual(catalog.get_entry("twilio")["state"], "ready")
 
 	def test_unreachable_docs_are_not_requested_again_at_once(self):
+		self.clear_cache()
 		self.fetch.side_effect = ConnectionError
-		self.assertEqual(catalog.get_catalog()["entries"], [])
-		self.assertEqual(catalog.get_catalog()["entries"], [])
-		self.fetch.assert_called_once()
+		wiki.refresh()
+		result = catalog.get_catalog()
+		self.assertEqual((result["entries"], result["loading"]), ([], False))
+		self.enqueue.assert_not_called()
 
 	def test_one_broken_page_does_not_hide_the_others(self):
 		def broken(url):
@@ -104,8 +130,14 @@ class TestExplore(IntegrationTestCase):
 				raise ConnectionError
 			return fake_fetch(url)
 
+		entries = wiki.get_entries()
 		self.fetch.side_effect = broken
-		self.assertEqual(len(wiki.get_entries()), 4)
+		wiki.refresh()
+		self.assertEqual(wiki.get_entries(), entries)
+
+		self.clear_cache()
+		wiki.refresh()
+		self.assertEqual(len(wiki.get_entries()), len(PAGES))
 		self.assertEqual(catalog.get_entry("twilio")["state"], "unavailable")
 		self.assertEqual(catalog.get_entry("introduction")["state"], "ready")
 
@@ -124,13 +156,16 @@ class TestExplore(IntegrationTestCase):
 			with (
 				self.subTest(installed=installed, found=found),
 				patch.object(updates, "__version__", installed),
+				patch.object(frappe, "get_system_settings", return_value=0) as notices_off,
 				patch.object(frappe.cache, "get_value", return_value=found and json.dumps(found)),
 			):
 				self.assertEqual(updates.get_feature_update(), expected)
+				notices_off.return_value = 1
+				self.assertIsNone(updates.get_feature_update())
 
 	def test_get_catalog_contract(self):
 		result = catalog.get_catalog()
-		self.assertEqual(set(result), {"entries", "unread", "update"})
+		self.assertEqual(set(result), {"entries", "loading", "unread", "update"})
 		self.assertEqual(
 			set(result["entries"][0]),
 			{"id", "kind", "section", "title", "summary", "keywords", "updated", "media"},
