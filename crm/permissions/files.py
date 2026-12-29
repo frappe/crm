@@ -55,6 +55,7 @@ def get_permission_query_conditions(user: str | None = None) -> str:
 def get_record_conditions(doctype: str, user: str) -> str:
 	"""The doctype's own list conditions for the user; empty when they hide nothing."""
 	methods = frappe.get_hooks("permission_query_conditions").get(doctype, [])
+	# nosemgrep: frappe-codeinjection-eval -- the methods come from hooks
 	conditions = [frappe.call(frappe.get_attr(method), user) for method in methods]
 	return " and ".join(f"({condition})" for condition in conditions if condition)
 

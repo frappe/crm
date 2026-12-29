@@ -58,7 +58,7 @@ def stream_recording(call_log_name: str) -> Response:
 			upstream.close()
 			if session := getattr(upstream, "_pinned_session", None):
 				session.close()
-		if frappe.cache.get(slot) == token:
+		if frappe.cache.get(slot) == token:  # nosemgrep: frappe-cache-breaks-multitenancy
 			frappe.cache.delete(slot)
 
 	try:
@@ -94,6 +94,7 @@ def _take_stream_slot() -> tuple[str, bytes]:
 	token = frappe.generate_hash(length=10).encode()
 	for number in range(MAX_STREAMS_PER_USER):
 		key = frappe.cache.make_key(f"recording_stream:{frappe.session.user}:{number}")
+		# nosemgrep: frappe-cache-breaks-multitenancy -- make_key adds the site
 		if frappe.cache.set(key, token, nx=True, ex=MAX_STREAM_SECONDS + 60):
 			return key, token
 	frappe.throw(_("Too many recordings are open. Close one and try again."), frappe.TooManyRequestsError)
