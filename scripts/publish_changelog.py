@@ -74,7 +74,7 @@ def parse_notes(notes: str) -> dict[str, list[str]]:
 
 def render(tag: str, changes: dict[str, list[str]]) -> str:
 	counts = [count(changes["feat"], "new feature"), count(changes["perf"] + changes["fix"], "improvement")]
-	parts = [" and ".join(filter(None, counts)) + "."]
+	parts = [" and ".join(text for text in counts if text) + "."]
 	for kind, heading in GROUPS.items():
 		if changes[kind]:
 			parts.append(f"## {heading}\n\n" + "\n".join(f"- {text}" for text in changes[kind]))
