@@ -45,6 +45,99 @@
               </span>
             </SidebarItem>
 
+<<<<<<< HEAD
+=======
+            <ActionContextMenu :groups="notificationsGroups">
+              <SidebarItem
+                id="notifications-btn"
+                class="w-full shrink-0"
+                :label="__('Notifications')"
+                @click="toggleNotificationPanel"
+              >
+                <template #prefix>
+                  <span class="relative grid size-4 place-items-center">
+                    <NotificationsIcon class="size-4 text-ink-gray-7" />
+                    <span
+                      v-if="isCollapsed && unreadNotificationsCount"
+                      class="absolute -right-1 -top-1 size-1.5 rounded-full bg-surface-gray-9 ring-1 ring-[var(--surface-gray-1)]"
+                    />
+                  </span>
+                </template>
+                <!-- Not in #suffix: that slot sits outside the button, so a click on
+                   the count would not toggle the panel. -->
+                <span class="flex-1 truncate text-sm leading-tighter">
+                  {{ __('Notifications') }}
+                </span>
+                <Badge
+                  v-if="unreadNotificationsCount"
+                  class="mr-2"
+                  :label="unreadNotificationsCount"
+                  variant="subtle"
+                />
+              </SidebarItem>
+            </ActionContextMenu>
+          </div>
+
+          <!-- In the rail, a short line splits the rows above from the pages.
+             It keeps its height while open, so no row moves on collapse. -->
+          <div aria-hidden="true" class="mt-2 flex h-px shrink-0 ps-2">
+            <span
+              class="w-4 border-t border-outline-gray-2 transition-opacity duration-300"
+              :class="isCollapsed ? 'opacity-100' : 'opacity-0'"
+            />
+          </div>
+
+          <!-- ScrollArea clips its content, which would slice the active row's
+             shadow. Widen it to the sidebar edges and pad the viewport back in
+             so the shadow has room. While views scroll under the rows above,
+             a soft shadow (as on a pinned side panel header) marks the edge. -->
+          <ScrollArea
+            ref="viewsScrollArea"
+            class="-mx-2 min-h-0 flex-1 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:z-[1] before:h-1.5 before:bg-gradient-to-b before:from-black/[0.04] before:to-transparent dark:before:from-black/30 before:opacity-0 before:transition-opacity before:duration-150 data-[scrolled]:before:opacity-100"
+            viewportClass="px-2 pt-2"
+            :data-scrolled="viewsScrolled || undefined"
+          >
+            <div class="flex flex-col gap-1">
+              <AppSidebarLink
+                v-for="link in mainLinks"
+                :key="link.key"
+                :link="link"
+                :active="activeItem === link.key"
+                @select="selectItem"
+              />
+              <template v-if="isCollapsed">
+                <div
+                  v-if="mainLinks.length && sections.length"
+                  aria-hidden="true"
+                  class="my-1 flex h-px ps-2"
+                >
+                  <span class="w-4 border-t border-outline-gray-2" />
+                </div>
+                <AppSidebarSectionCell
+                  v-for="section in sections"
+                  :key="section.key"
+                  :section="section"
+                  :activeItem="activeItem"
+                  @select="selectItem"
+                />
+              </template>
+              <template v-else>
+                <!-- Keyed on `opened` too, so a saved Starts closed applies at once. -->
+                <AppSidebarSection
+                  v-for="section in sections"
+                  :key="`${section.key}:${section.opened}`"
+                  :section="section"
+                  :activeItem="activeItem"
+                  @select="selectItem"
+                />
+              </template>
+            </div>
+          </ScrollArea>
+
+          <div class="mt-auto flex flex-col gap-2 pt-2">
+            <SidebarNoticeStack :isCollapsed="isCollapsed" />
+            <ExploreSidebarItem :isCollapsed="isCollapsed" />
+>>>>>>> 044da03 (feat: show explore crm in the sidebar)
             <SidebarItem
               id="notifications-btn"
               class="shrink-0"
@@ -178,8 +271,16 @@
 </template>
 
 <script setup>
+<<<<<<< HEAD
 import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import Icon from '@/components/Icon.vue'
+=======
+import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
+import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
+import AppSidebarSection from '@/components/Layouts/AppSidebarSection.vue'
+import AppSidebarSectionCell from '@/components/Layouts/AppSidebarSectionCell.vue'
+import ExploreSidebarItem from '@/components/Explore/ExploreSidebarItem.vue'
+>>>>>>> 044da03 (feat: show explore crm in the sidebar)
 import UserDropdown from '@/components/UserDropdown.vue'
 import { doctypeLinkKey, getSidebarSections } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'
