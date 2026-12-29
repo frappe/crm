@@ -8,7 +8,7 @@
   >
     <template #title>{{ __('Explore CRM') }}</template>
     <template #description>
-      {{ __('Features, guides and release notes for Frappe CRM.') }}
+      {{ __('Features, guides and release notes for CRM.') }}
     </template>
     <SettingsSidebar>
       <TextInput
@@ -16,7 +16,7 @@
         size="sm"
         type="search"
         :placeholder="__('Search')"
-        :aria-label="__('Search features and guides')"
+        :aria-label="__('Search the docs')"
         class="-mb-1"
         @update:model-value="onSearch"
         @keydown.stop
@@ -26,11 +26,15 @@
         </template>
       </TextInput>
       <SettingsNavGroup>
-        <SettingsNavItem value="home">
+        <SettingsNavItem value="home" @click="detail = null">
           <template #prefix><span class="lucide-house size-4" /></template>
           {{ __('Home') }}
         </SettingsNavItem>
-        <SettingsNavItem value="new">
+        <SettingsNavItem
+          v-if="releases.length"
+          value="new"
+          @click="detail = null"
+        >
           <template #prefix><span class="lucide-sparkles size-4" /></template>
           {{ __('What’s new') }}
           <template v-if="unreadExploreReleases.length" #suffix>
@@ -43,54 +47,34 @@
           </template>
         </SettingsNavItem>
       </SettingsNavGroup>
-      <SettingsNavGroup :label="__('Learn')">
-        <SettingsNavItem value="features">
-          <template #prefix
-            ><span class="lucide-layout-grid size-4"
-          /></template>
-          {{ __('Features') }}
-        </SettingsNavItem>
-        <SettingsNavItem value="guides">
-          <template #prefix><span class="lucide-book-open size-4" /></template>
-          {{ __('Guides') }}
-        </SettingsNavItem>
-      </SettingsNavGroup>
-      <SettingsNavGroup :label="__('Help')">
-        <a
-          :href="DOCS_URL"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="flex h-7 items-center gap-2 rounded-4 px-2 text-base text-ink-gray-7 hover:bg-surface-gray-2"
+      <SettingsNavGroup v-if="sections.length" :label="__('Learn')">
+        <SettingsNavItem
+          v-for="section in sections"
+          :key="section.name"
+          :value="section.name"
+          @click="detail = null"
         >
-          <span class="lucide-file-text size-4" aria-hidden="true" />
-          <span class="flex-1">{{ __('Documentation') }}</span>
-          <span
-            class="lucide-arrow-up-right size-3.5 text-ink-gray-4"
-            aria-hidden="true"
-          />
-        </a>
+          <template #prefix>
+            <span :class="section.icon" class="size-4" />
+          </template>
+          {{ section.name }}
+        </SettingsNavItem>
       </SettingsNavGroup>
     </SettingsSidebar>
 
     <SettingsContent>
       <SettingsPanel v-for="panel in panels" :key="panel" :value="panel">
-        <div v-if="!entries" class="px-[4.4rem] pt-10" role="status">
-          <p v-if="state === 'loading'" class="text-base text-ink-gray-5">
-            {{ __('Loading…') }}
-          </p>
-          <template v-else>
-            <p class="text-base text-ink-gray-7">
-              {{ __('Couldn’t load Explore CRM.') }}
-            </p>
-            <Button class="mt-3" :label="__('Try again')" @click="load" />
-          </template>
-        </div>
+        <ExploreStatus
+          v-if="!entries.length"
+          :loading="loading"
+          @retry="load"
+        />
         <ExploreArticle
           v-else-if="detail"
           :id="detail"
           :key="detail"
           :entries="entries"
-          :back-label="labels[panel]"
+          :back-label="labels[panel] || panel"
           @back="detail = null"
           @open="detail = $event"
           @run="run"
@@ -103,15 +87,21 @@
         />
         <ExploreReleases
           v-else-if="panel === 'new'"
-          :entries="entries"
+          :releases="releases"
           :highlighted="highlighted"
           @open="detail = $event"
         />
         <ExploreList
+          v-else-if="panel === 'search'"
+          searching
+          :title="__('Search')"
+          :description="resultCount"
+          :entries="results"
+          @open="detail = $event"
+        />
+        <ExploreList
           v-else
-          :kind="panel"
-          :entries="entries"
-          :query="query.trim()"
+          v-bind="sectionList(panel)"
           @open="detail = $event"
         />
       </SettingsPanel>
@@ -122,7 +112,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import {
-  Button,
   SettingsContent,
   SettingsDialog,
   SettingsNavGroup,
@@ -143,23 +132,38 @@ import ExploreArticle from './ExploreArticle.vue'
 import ExploreHome from './ExploreHome.vue'
 import ExploreList from './ExploreList.vue'
 import ExploreReleases from './ExploreReleases.vue'
+import ExploreStatus from './ExploreStatus.vue'
+import { searchExplore } from '@/utils/exploreSearch'
+import { isPage, sectionsOf } from './sections'
 
-const DOCS_URL = 'https://docs.frappe.io/crm'
-const panels = ['home', 'new', 'features', 'guides', 'search']
 const labels = {
   home: __('Home'),
   new: __('What’s new'),
-  features: __('Features'),
-  guides: __('Guides'),
   search: __('Search'),
 }
 
 const tab = ref('home')
 const detail = ref(null)
 const query = ref('')
-const state = ref('loading')
+const loading = ref(true)
 const highlighted = ref([])
-const entries = computed(() => exploreEntries.value)
+const entries = computed(() => exploreEntries.value || [])
+const releases = computed(() => entries.value.filter((e) => !isPage(e)))
+const sections = computed(() => sectionsOf(entries.value))
+const panels = computed(() => [
+  'home',
+  'new',
+  'search',
+  ...sections.value.map((section) => section.name),
+])
+const results = computed(() =>
+  searchExplore(entries.value.filter(isPage), query.value.trim()),
+)
+const resultCount = computed(() =>
+  results.value.length === 1
+    ? __('1 result for “{0}”', [query.value.trim()])
+    : __('{0} results for “{1}”', [results.value.length, query.value.trim()]),
+)
 
 watch(exploreOpen, (open) => open && reset(), { immediate: true })
 
@@ -172,12 +176,23 @@ function reset() {
 }
 
 async function load() {
-  state.value = 'loading'
+  loading.value = true
   try {
     await loadExploreCatalog()
   } catch (error) {
     console.error('Could not load Explore CRM', error)
-    state.value = 'unavailable'
+  } finally {
+    loading.value = false
+  }
+}
+
+function sectionList(name) {
+  const section = sections.value.find((s) => s.name === name)
+  const count = section.entries.length
+  return {
+    title: name,
+    description: count === 1 ? __('1 page') : __('{0} pages', [count]),
+    entries: section.entries,
   }
 }
 
