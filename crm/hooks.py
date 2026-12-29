@@ -325,7 +325,8 @@ doc_events = {
 	"Sales Order": {
 		"on_submit": ["crm.integrations.erpnext.deal_outcomes.sales_order_submitted"],
 		"before_validate": [
-			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_on_sales_order"
+			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_on_sales_order",
+			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.drop_unlinked_deal_contact",
 		],
 	},
 	"Quotation": {

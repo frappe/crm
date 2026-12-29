@@ -1,6 +1,7 @@
 # Copyright (c) 2024, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -144,3 +145,34 @@ class TestERPNextQuotationAddressPermissions(UnitTestCase):
 		self.assertNotIn("customer_address", parse_qs(urlsplit(url).query))
 		self.permission.assert_called_once_with("CRM Organization", "read", doc="Test Org", throw=True)
 		self.get_address.assert_not_called()
+
+
+class TestDealContactOnSalesOrder(UnitTestCase):
+	"""ERPNext refuses a Sales Order whose contact is not linked to its customer."""
+
+	def drop(self, from_deal=True, linked=False, is_new=True):
+		order = SimpleNamespace(
+			customer="Acme",
+			contact_person="Asha",
+			contact_email="asha@example.com",
+			items=[frappe._dict(prevdoc_docname="QTN-1")],
+			is_new=lambda: is_new,
+		)
+		order.set = lambda field, value: setattr(order, field, value)
+		with (
+			patch.object(erpnext_crm_settings, "is_deal_quotation_contact", return_value=from_deal),
+			patch.object(frappe, "db", new=MagicMock()) as db,
+		):
+			db.exists.return_value = linked
+			erpnext_crm_settings.drop_unlinked_deal_contact(order, None)
+		return order
+
+	def test_unlinked_deal_contact_is_cleared(self):
+		order = self.drop()
+		self.assertIsNone(order.contact_person)
+		self.assertIsNone(order.contact_email)
+
+	def test_other_contacts_are_kept(self):
+		for case in ({"linked": True}, {"from_deal": False}, {"is_new": False}):
+			with self.subTest(**case):
+				self.assertEqual(self.drop(**case).contact_person, "Asha")
