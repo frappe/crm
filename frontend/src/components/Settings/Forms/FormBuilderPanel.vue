@@ -846,6 +846,14 @@ async function ensureGuestSelect(doctype) {
     guestSelect[doctype] = true
   }
 }
+// published forms accept Link fields only for records guests may select
+function isBlockedLink(field) {
+  if (field.fieldtype !== 'Link') return false
+  const inCatalog = (availableFields.data || []).find(
+    (f) => f.fieldname === field.fieldname,
+  )
+  return !(guestSelect[field.options] ?? inCatalog?.guest_can_select ?? true)
+}
 // author's explicit, informed choice to expose a doctype's records to guests
 async function grantGuestSelect(doctype) {
   if (!doctype || grantingSelect[doctype]) return
@@ -1465,6 +1473,16 @@ async function save({ silent = false } = {}) {
         toast.error(
           __('Set a default value for hidden required field(s): {0}', [
             missing.map((h) => h.label || h.fieldname).join(', '),
+          ]),
+        )
+      return false
+    }
+    const links = form.fields.filter(isBlockedLink)
+    if (links.length) {
+      if (!silent)
+        toast.error(
+          __('Grant guest access or remove before publishing: {0}', [
+            links.map((f) => f.label || f.fieldname).join(', '),
           ]),
         )
       return false

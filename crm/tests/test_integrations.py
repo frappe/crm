@@ -778,6 +778,7 @@ class TestExotelOutgoingCall(FrappeTestCase):
 		frappe.db.savepoint("test_exotel_call")
 		self.mock("crm.integrations.exotel.handler.is_integration_enabled", return_value=True)
 		self.mock("crm.integrations.exotel.handler.get_exotel_endpoint", return_value="https://exotel.test")
+		self.mock("crm.integrations.exotel.handler.get_exotel_auth", return_value=("key", "token"))
 		self.mock("crm.integrations.exotel.handler.get_all_exophones", return_value=[EXOPHONE])
 		self.mock("crm.integrations.exotel.handler.create_call_log")
 		self.post = self.mock("crm.integrations.exotel.handler.requests.post")

@@ -148,6 +148,8 @@ permission_query_conditions = {
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
+	"File": "crm.permissions.files.get_permission_query_conditions",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
 }
 
 has_permission = {
@@ -160,6 +162,7 @@ has_permission = {
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
 	"Data Import": "crm.permissions.data_import.has_permission",
 	"CRM View Settings": "crm.permissions.view_settings.has_permission",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.has_permission",
 }
 
 # Automation Engine
@@ -251,7 +254,10 @@ override_doctype_class = {
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 extend_doctype_class = {
 	"File": ["crm.overrides.file.CRMFile"],
-	"Data Import": ["crm.overrides.data_import.DataImportListView"],
+	"Data Import": [
+		"crm.overrides.data_import.DataImportListView",
+		"crm.extends.data_import.CRMDataImport",
+	],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
 
@@ -280,6 +286,7 @@ doc_events = {
 		"validate": ["crm.api.todo.validate"],
 		"after_insert": ["crm.api.todo.after_insert"],
 		"on_update": ["crm.api.todo.on_update"],
+		"on_trash": ["crm.api.todo.on_trash"],
 	},
 	"Communication": {
 		"after_insert": [
@@ -330,6 +337,9 @@ doc_events = {
 		],
 	},
 	"Quotation": {
+		"validate": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
+		# a cancel saves changed fields, and does not run validate
+		"before_cancel": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
 		"on_change": ["crm.integrations.erpnext.deal_outcomes.quotation_changed"],
 		"after_insert": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
@@ -415,9 +425,12 @@ before_tests = "crm.tests.before_tests"
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# "frappe.desk.doctype.event.event.get_events": "crm.event.get_events"
-# }
+override_whitelisted_methods = {
+	"frappe.desk.form.assign_to.add": "crm.api.assignment.add",
+	"frappe.desk.form.assign_to.add_multiple": "crm.api.assignment.add_multiple",
+	"frappe.desk.form.assign_to.remove": "crm.api.assignment.remove",
+	"frappe.desk.form.assign_to.remove_multiple": "crm.api.assignment.remove_multiple",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

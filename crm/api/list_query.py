@@ -143,7 +143,10 @@ class KanbanQuery:
 		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
 		# get_list adds name only when no fields are given
 		self.rows = list(rows or self.default_rows or ["name"])
-		self.kanban_columns = kanban_columns or self.get_column_names()
+		self.validate_column_field()
+		self.kanban_columns = cap_columns(
+			self.keep_readable_columns(kanban_columns) or self.get_column_names()
+		)
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
 		for field in [self.title_field, *self.kanban_fields]:
@@ -194,16 +197,47 @@ class KanbanQuery:
 			return ["name"]
 		return self.defaults.get_card_fields(self.column_field) or ["name"]
 
+	def validate_column_field(self):
+		if not self.column_field:
+			return
+		field = self.defaults.meta.get_field(self.column_field)
+		if not field or field.fieldtype not in ("Link", "Select"):
+			frappe.throw(_("Kanban columns need a Select or Link field, not {0}").format(self.column_field))
+
 	def get_column_names(self):
 		"""One column per Link record or Select option of the column field."""
 		if not self.column_field:
 			return []
 		field = self.defaults.meta.get_field(self.column_field)
-		if not field or field.fieldtype not in ("Link", "Select"):
-			frappe.throw(_("Kanban columns need a Select or Link field, not {0}").format(self.column_field))
 		if field.fieldtype == "Link":
 			return get_link_column_names(self.doctype, field.options, field.fieldname)
 		return [{"name": option} for option in (field.options or "").split("\n") if option]
+
+	def keep_readable_columns(self, kanban_columns):
+		"""A saved view's Link columns, less the linked records the user cannot see.
+
+		A record is seen when the user can read it, or when a record the user can read links to it.
+		A User field keeps only names of users.
+		"""
+		field = self.defaults.meta.get_field(self.column_field) if self.column_field else None
+		if not kanban_columns or not field or field.fieldtype != "Link":
+			return kanban_columns
+		names = [column.get("name") for column in kanban_columns if column.get("name")]
+		if not names:
+			return kanban_columns
+		if field.options == "User":
+			seen = set(frappe.get_all("User", filters={"name": ["in", names]}, pluck="name"))
+			return [
+				column for column in kanban_columns if not column.get("name") or column.get("name") in seen
+			]
+		seen = set(get_held_values(self.doctype, field.fieldname, names))
+		if frappe.has_permission(field.options, "select"):
+			seen.update(
+				frappe.get_list(
+					field.options, filters={"name": ["in", names]}, pluck="name", limit_page_length=0
+				)
+			)
+		return [column for column in kanban_columns if not column.get("name") or column.get("name") in seen]
 
 	def get_column(self, kanban_column):
 		"""Fetch one column's records; adds count and all_count to the column."""
@@ -241,27 +275,46 @@ class KanbanQuery:
 
 
 def get_link_column_names(doctype, linked_doctype, fieldname):
-	"""One kanban column per record of `linked_doctype`, oldest first.
+	"""At most LINK_COLUMN_LIMIT kanban columns, one per record of `linked_doctype`.
 
-	Built-in pages list every record, as they always have. A generic doctype lists at most
-	LINK_COLUMN_LIMIT records the user can read, or, with no access to `linked_doctype`,
-	the values its own records hold.
+	First the values the user's readable records hold, so their cards have a column; then, when
+	the user can read `linked_doctype`, its other records, oldest first.
 	"""
-	if has_hand_built_page(doctype):
-		return frappe.get_all(linked_doctype, fields=["name"], order_by="modified asc")
-	if frappe.has_permission(linked_doctype, "select"):
-		return frappe.get_list(
-			linked_doctype, fields=["name"], order_by="modified asc", limit_page_length=LINK_COLUMN_LIMIT
+	names = get_held_values(doctype, fieldname)
+	room = LINK_COLUMN_LIMIT - len(names)
+	if room > 0 and frappe.has_permission(linked_doctype, "select"):
+		names += frappe.get_list(
+			linked_doctype,
+			filters={"name": ["not in", names]} if names else None,
+			order_by="modified asc",
+			pluck="name",
+			limit_page_length=room,
 		)
+	return [{"name": name} for name in names]
+
+
+def cap_columns(kanban_columns):
+	"""At most LINK_COLUMN_LIMIT shown and as many hidden columns; each shown one costs two queries."""
+	shown = [column for column in kanban_columns if not column.get("delete")][:LINK_COLUMN_LIMIT]
+	hidden = [column for column in kanban_columns if column.get("delete")][:LINK_COLUMN_LIMIT]
+	kept = {id(column) for column in shown + hidden}
+	return [column for column in kanban_columns if id(column) in kept]
+
+
+def get_held_values(doctype, fieldname, among=None):
+	"""The values of `fieldname` that the user's readable records hold, at most LINK_COLUMN_LIMIT.
+
+	With `among`, only those values, and as many as there are.
+	"""
 	values = list_hooks.get_list(
 		doctype,
 		fields=[fieldname],
-		filters={fieldname: ["is", "set"]},
+		filters={fieldname: ["in", among] if among else ["is", "set"]},
 		group_by=fieldname,
 		order_by=f"{fieldname} asc",
-		limit=LINK_COLUMN_LIMIT,
+		limit=len(among) if among else LINK_COLUMN_LIMIT,
 	)
-	return [{"name": value[fieldname]} for value in values]
+	return [value[fieldname] for value in values]
 
 
 def prepare_filters(doctype, filters, default_filters=None):

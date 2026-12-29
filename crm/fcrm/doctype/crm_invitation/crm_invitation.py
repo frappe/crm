@@ -39,6 +39,13 @@ class CRMInvitation(Document):
 			validate_can_invite(self.role)
 			# not in before_insert, permlevel fields are reset right after it for users without access
 			self.key = frappe.generate_hash(length=12)
+		else:
+			self.validate_not_reopened()
+
+	def validate_not_reopened(self):
+		before = self.get_doc_before_save()
+		if before.status != "Pending" and self.status != before.status:
+			frappe.throw(_("This invitation is closed. Send a new one instead."))
 
 	def after_insert(self):
 		self.invite_via_email()
@@ -70,7 +77,8 @@ class CRMInvitation(Document):
 			frappe.get_doc("User", self.email).send_welcome_mail_to_user()
 
 	def accept(self):
-		if self.status != "Pending":
+		# a request can send its own values for this document, so read the saved one
+		if frappe.db.get_value(self.doctype, self.name, "status") != "Pending":
 			frappe.throw(_("Invalid or expired key"))
 
 		user, is_new_user = self.create_user_if_not_exists()

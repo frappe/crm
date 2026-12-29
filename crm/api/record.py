@@ -7,6 +7,7 @@ from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 from frappe.utils.data import cast, flt
 
 from crm.api import connections as connections_api
+from crm.api.assignment import check_can_assign
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 from crm.api.timeline import apply_timeline_config
@@ -147,6 +148,7 @@ def remove_assignees(doctype: str, name: str | int, assignees: list[str]) -> Non
 	name: the record's name.
 	assignees: the users to remove.
 	"""
+	check_can_assign(doctype, name)
 	for assignee in assignees:
 		set_status(doctype, name, todo=None, assign_to=assignee, status="Cancelled")
 

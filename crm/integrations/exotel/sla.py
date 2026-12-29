@@ -35,7 +35,9 @@ def record_exotel_call_response(call_sid: str):
 def fetch_call(call_sid: str) -> dict | None:
 	def get():
 		response = requests.get(
-			handler.get_exotel_endpoint(f"Calls/{call_sid}.json?details=true"), timeout=10
+			handler.get_exotel_endpoint(f"Calls/{call_sid}.json?details=true"),
+			auth=handler.get_exotel_auth(),
+			timeout=10,
 		)
 		response.raise_for_status()
 		return response.json()
