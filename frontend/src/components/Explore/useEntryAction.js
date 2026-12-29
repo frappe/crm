@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { openSettings } from '@/composables/settings'
+import { isWhatsAppInstalled } from '@/composables/whatsapp'
 import { hasPermission } from '@/data/permission'
 import { usersStore } from '@/stores/users'
 
@@ -36,6 +37,7 @@ export function useEntryAction(entryId) {
     if (list && hasPermission(list[1], 'read')) {
       return { label: list[2], run: () => router.push({ name: list[0] }) }
     }
+    if (entryId === 'whatsapp' && !isWhatsAppInstalled.value) return null
     const page = settings[entryId]
     if (page && isManager()) {
       return { label: page[1], run: () => openSettings(page[0]) }
