@@ -1,0 +1,108 @@
+.explore-copy {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-gray-7);
+}
+.explore-copy > * + * {
+  margin-top: 12px;
+}
+.explore-copy h2 {
+  margin-top: 32px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-gray-9);
+  scroll-margin-top: 16px;
+}
+.explore-copy h3,
+.explore-copy h4 {
+  margin-top: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-gray-8);
+}
+.explore-copy strong {
+  font-weight: 550;
+  color: var(--ink-gray-8);
+}
+.explore-copy ol,
+.explore-copy ul {
+  padding-left: 20px;
+  list-style: revert;
+}
+.explore-copy li + li,
+.explore-copy li > * + * {
+  margin-top: 6px;
+}
+.explore-copy a {
+  color: var(--ink-gray-9);
+  text-decoration: underline;
+  text-decoration-color: var(--outline-gray-4);
+  text-underline-offset: 3px;
+}
+.explore-copy img {
+  display: block;
+  max-width: 100%;
+  max-height: 460px;
+  margin-block: 16px;
+  border: 1px solid var(--outline-gray-2);
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+.explore-copy video {
+  width: 100%;
+  margin-block: 16px;
+  border: 1px solid var(--outline-gray-2);
+  border-radius: 10px;
+}
+.explore-copy code {
+  padding: 1px 5px;
+  font-size: 12.5px;
+  border-radius: 4px;
+  background: var(--surface-gray-2);
+}
+.explore-copy pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-gray-1);
+  border: 1px solid var(--outline-gray-1);
+}
+.explore-copy pre code {
+  padding: 0;
+  background: none;
+}
+.explore-copy table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.explore-copy th {
+  font-weight: 500;
+  text-align: left;
+  color: var(--ink-gray-5);
+}
+.explore-copy th,
+.explore-copy td {
+  padding: 8px 16px 8px 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--outline-gray-1);
+}
+.explore-copy .callout {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+  background: var(--surface-gray-2);
+}
+.explore-copy .callout > span {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--ink-gray-5);
+}
+.explore-copy .callout > div > * + * {
+  margin-top: 6px;
+}
