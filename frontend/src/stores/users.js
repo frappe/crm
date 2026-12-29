@@ -55,6 +55,13 @@ export const usersStore = defineStore('crm-users', () => {
     },
   })
 
+  // sent with the page boot, so the first page knows the user's role without a request
+  const bootUser =
+    window.crm_session_user?.name === session.user
+      ? window.crm_session_user
+      : null
+  if (bootUser) storeUser(normalizeUser(bootUser))
+
   let backgroundFetchScheduled = false
   function scheduleBackgroundFetch() {
     if (backgroundFetchScheduled) return
@@ -187,6 +194,7 @@ export const usersStore = defineStore('crm-users', () => {
 
   const isCrmUser = (user) => {
     user = user || session.user
+    if (!users.fetched && bootUser?.name === user) return bootUser
     return users.data.crmUsers?.find((u) => u.name === user)
   }
 
