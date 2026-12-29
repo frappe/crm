@@ -7,8 +7,8 @@ from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 from frappe.utils.data import cast, flt
 
 from crm.api import connections as connections_api
+from crm.api.assignment import check_can_assign
 from crm.api.generic_pages import check_doctype_opens
-<<<<<<< HEAD:crm/api/record.py
 from crm.api.linking_doctypes import get_linking_doctypes as get_doctypes_linking_to
 from crm.api.timeline import apply_timeline_config
 
@@ -19,13 +19,6 @@ except ImportError:  # Frappe 15 and 16
 
 	get_doc_link_titles = None
 from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_permlevel_access
-=======
-from crm.api.record import connections as connections_api
-from crm.api.record import last_activity
-from crm.api.record.assignment import check_can_assign
-from crm.api.record.fields_layout import get_permlevel_access
-from crm.api.record.timeline import apply_timeline_config, get_more_emails_from
->>>>>>> c17dbf3 (fix: record assignment improvements):crm/api/record/__init__.py
 
 TIMELINE_METHOD = "frappe.desk.form.activity.get_activity_timeline"
 # frappe/frappe#48519: Frappe's timeline calls the controller's get_additional_activities itself;

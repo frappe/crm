@@ -10,11 +10,8 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
-<<<<<<< HEAD
 from frappe.utils import get_url_to_form, get_url_to_list
-=======
 from frappe.utils.password import get_decrypted_password
->>>>>>> 48ce128 (fix(settings): send saved secrets only to the server they were saved for)
 
 from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
 
@@ -28,9 +25,6 @@ def _log_and_throw(message: str, title: str | None = None):
 	frappe.throw(_(message))
 
 
-<<<<<<< HEAD
-def _get_enabled_settings():
-=======
 def log_site_error(title: str, site: str):
 	"""Not frappe.log_error: it also keeps the request, which can have a new API Secret in it."""
 	frappe.get_doc(doctype="Error Log", method=title, error=f"{site}\n{frappe.get_traceback()}").insert(
@@ -38,8 +32,7 @@ def log_site_error(title: str, site: str):
 	)
 
 
-def get_enabled_settings():
->>>>>>> 9c7e676 (fix(integrations): keep secrets out of setup errors and show the cause)
+def _get_enabled_settings():
 	settings = frappe.get_single("ERPNext CRM Settings")
 	if not settings.enabled:
 		frappe.throw(_("ERPNext is not integrated with the CRM"))

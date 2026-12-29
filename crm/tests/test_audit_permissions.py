@@ -7,17 +7,17 @@ import calendar
 from unittest.mock import MagicMock, patch
 
 import frappe
-from frappe.tests import IntegrationTestCase
 
-from crm.api.lead import create_lead_from_call_log
-from crm.integrations.recording import _is_provider_recording, stream_recording
+from crm.fcrm.doctype.crm_call_log.crm_call_log import create_lead_from_call_log
+from crm.integrations.api import _is_provider_recording, get_recording_url
+from crm.tests import CRMTestCase
 
 OWNER = "audit-owner@example.com"
 OTHER = "audit-other@example.com"
 MANAGER = "audit-manager@example.com"
 
 
-class TestAuditPermissions(IntegrationTestCase):
+class TestAuditPermissions(CRMTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -30,10 +30,12 @@ class TestAuditPermissions(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
+		frappe.db.savepoint("audit_test")
 		self.lead = frappe.get_doc(doctype="CRM Lead", first_name="Audit", lead_owner=OWNER).insert()
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="audit_test")
 
 	# Telephony settings
 
@@ -129,6 +131,7 @@ class TestAuditPermissions(IntegrationTestCase):
 			telephony_medium="Manual",
 			caller=user,
 			to="+15550000004",
+			**{"from": "+15550000005"},
 			start_time="2026-01-01 10:00:00",
 			end_time="2026-01-01 10:05:00",
 			reference_doctype="CRM Lead",
@@ -152,6 +155,7 @@ class TestAuditPermissions(IntegrationTestCase):
 			type="Incoming",
 			status="Completed",
 			receiver=user,
+			to="+15550000005",
 			**{"from": "+15550000004"},
 			**values,
 		).insert(ignore_permissions=ignore_permissions)
@@ -196,7 +200,9 @@ class TestAuditPermissions(IntegrationTestCase):
 	def test_control_lead_from_a_call_can_go_to_another_owner(self):
 		with self.set_user(OTHER):
 			call = self.make_call(OTHER)
-			lead = create_lead_from_call_log(call.name, {"first_name": "Routed", "lead_owner": OWNER})
+			lead = create_lead_from_call_log(
+				{"name": call.name}, {"first_name": "Routed", "lead_owner": OWNER}
+			)
 		call.reload()
 		self.assertEqual([link.link_name for link in call.links], [lead])
 
@@ -218,13 +224,11 @@ class TestAuditPermissions(IntegrationTestCase):
 			).insert()
 			upstream = MagicMock(status_code=200, headers={"Content-Type": "audio/mpeg"})
 			with (
-				patch(
-					"crm.integrations.recording._get_recording_credentials", return_value=("key", "secret")
-				),
-				patch("crm.integrations.recording._fetch_recording", return_value=upstream) as fetch,
-				patch("crm.integrations.recording.frappe.get_request_header", return_value=None),
+				patch("crm.integrations.api._get_recording_credentials", return_value=("key", "secret")),
+				patch("crm.integrations.api._fetch_recording", return_value=upstream) as fetch,
+				patch("crm.integrations.api.frappe.get_request_header", return_value=None),
 			):
-				stream_recording(log.name)
+				get_recording_url(log.name).close()
 		fetch.assert_called_once()
 		return fetch.call_args.args[1]
 

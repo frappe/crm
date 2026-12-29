@@ -235,10 +235,7 @@ class RunChangeLogTest(FrappeTestCase):
 		self.assertEqual(changes["industry"].new_value, industry)
 
 
-<<<<<<< HEAD
-class ApiPermissionTest(FrappeTestCase):
-=======
-class GuestCreatedRecordTest(IntegrationTestCase):
+class GuestCreatedRecordTest(FrappeTestCase):
 	"""A record a guest web form created is enriched without Guest realtime events."""
 
 	def tearDown(self):
@@ -284,8 +281,7 @@ class GuestCreatedRecordTest(IntegrationTestCase):
 		self.assertEqual({c.kwargs["user"] for c in progress}, {"Administrator"})
 
 
-class ApiPermissionTest(IntegrationTestCase):
->>>>>>> a9a7e3c (fix(forms): guest submissions link people after the request)
+class ApiPermissionTest(FrappeTestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 		frappe.set_user("Administrator")

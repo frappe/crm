@@ -217,6 +217,7 @@ def set_as_default(name: str | int | None = None, type: str | None = None, docty
 	type: the standard view's type (list, group_by or kanban) when no name is given.
 	doctype: the standard view's DocType when no name is given.
 	"""
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if name:
 		doctype = get_visible_view_doctype(name)
 	elif not doctype:

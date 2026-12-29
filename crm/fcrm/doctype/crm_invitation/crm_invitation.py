@@ -41,12 +41,6 @@ class CRMInvitation(Document):
 			self.key = frappe.generate_hash(length=12)
 		else:
 			self.validate_not_reopened()
-		if (
-			self.lead_owner_rule
-			and self.has_value_changed("lead_owner_rule")
-			and not self.flags.ignore_permissions
-		):
-			frappe.has_permission("Assignment Rule", "write", self.lead_owner_rule, throw=True)
 
 	def validate_not_reopened(self):
 		before = self.get_doc_before_save()
@@ -83,16 +77,8 @@ class CRMInvitation(Document):
 			frappe.get_doc("User", self.email).send_welcome_mail_to_user()
 
 	def accept(self):
-<<<<<<< HEAD
-		if self.status != "Pending":
-=======
-		"""Give the invitee's user the role, creating the user if needed. Return (user, is_new_user)."""
-		# a request can send its own values for this document, so read the saved ones
-		status, lead_owner_rule = frappe.db.get_value(
-			self.doctype, self.name, ["status", "lead_owner_rule"]
-		) or (None, None)
-		if status != "Pending":
->>>>>>> 73aeab7 (fix(invitation): need write access to the assignment rule of an invitation)
+		# a request can send its own values for this document, so read the saved one
+		if frappe.db.get_value(self.doctype, self.name, "status") != "Pending":
 			frappe.throw(_("Invalid or expired key"))
 
 		user, is_new_user = self.create_user_if_not_exists()
@@ -108,12 +94,6 @@ class CRMInvitation(Document):
 			self.update_module_in_user(user, "FCRM")
 		user.save(ignore_permissions=True)
 
-<<<<<<< HEAD
-=======
-		# the pick ends with the invite, so it never blocks deleting the rule; links are
-		# checked before validate, so a rule deleted meanwhile must not reach the save
-		self.lead_owner_rule = None
->>>>>>> 73aeab7 (fix(invitation): need write access to the assignment rule of an invitation)
 		self.status = "Accepted"
 		self.accepted_at = frappe.utils.now()
 		self.key = None

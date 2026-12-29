@@ -1,14 +1,14 @@
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from crm.permissions.test_org_hierarchy import make_deal, make_lead, make_user
+from crm.tests import CRMTestCase
 
 REP = "file-list-rep@example.com"
 PEER = "file-list-peer@example.com"
 MANAGER = "file-list-manager@example.com"
 
 
-class TestFileListAccess(IntegrationTestCase):
+class TestFileListAccess(CRMTestCase):
 	"""The File list shows a record's files only to those who can read the record."""
 
 	@classmethod

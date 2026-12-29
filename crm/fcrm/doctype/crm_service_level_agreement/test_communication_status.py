@@ -197,13 +197,13 @@ class TestCommunicationStatus(IntegrationTestCase):
 		self.assertEqual(get_status_source(lead).communication_status_set_by, "Administrator")
 
 	def test_converted_deal_keeps_the_leads_sla_fields_only(self):
-		from crm.api import lead as lead_api
+		from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
 		lead = create_lead(create_sla())
 		send_email(lead, "Sent")
 		lead.reload()
 
-		deal = lead_api.convert_to_deal(
+		deal = convert_to_deal(
 			lead.name, deal={"sla_status": "Failed", "communication_status_set_by": "Guest"}
 		)
 

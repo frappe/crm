@@ -4,13 +4,14 @@
 import frappe
 from frappe.core.doctype.data_import.data_import import get_preview_from_template
 from frappe.handler import run_doc_method
-from frappe.tests import IntegrationTestCase
+
+from crm.tests import CRMTestCase
 
 USER = "import-files-user@example.com"
 OTHER = "import-files-other@example.com"
 
 
-class TestDataImportFiles(IntegrationTestCase):
+class TestDataImportFiles(CRMTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
 		self.user, self.other = make_sales_user(USER), make_sales_user(OTHER)
@@ -77,11 +78,13 @@ def make_import(user, **values):
 
 def make_file(user, attached_to=None) -> str:
 	frappe.set_user(user)
+	# files with the same content share one URL
+	email = f"{frappe.generate_hash(length=8)}@example.com"
 	file = {
 		"doctype": "File",
 		"file_name": f"{frappe.generate_hash(length=8)}.csv",
 		"is_private": 1,
-		"content": "First Name,Email\nAda,ada@example.com\n",
+		"content": f"First Name,Email\nAda,{email}\n",
 	}
 	if attached_to:
 		file |= {"attached_to_doctype": attached_to.doctype, "attached_to_name": attached_to.name}

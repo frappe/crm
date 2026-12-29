@@ -97,17 +97,11 @@ def clear_owner_on_unassign(doc):
 
 
 def notify_assigned_user(doc, is_cancelled=False):
-<<<<<<< HEAD:crm/api/todo.py
-=======
-	# a booking assigns its lead or deal as Guest; it sends the host its own notification
-	if frappe.flags.in_crm_booking:
-		return
 	# the notification names the record, so its sender must be able to read it
 	if not doc.flags.ignore_permissions and not frappe.has_permission(
 		doc.reference_type, "read", doc.reference_name
 	):
 		return
->>>>>>> 748e4ec (fix(assignment): check write access when a ToDo removes an assignee):crm/api/activity/todo.py
 	owner = frappe.get_cached_value("User", frappe.session.user, "full_name") or frappe.session.user
 	notification_text = get_notification_text(owner, doc, is_cancelled)
 

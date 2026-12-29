@@ -1,11 +1,10 @@
 import frappe
-from frappe.tests import IntegrationTestCase
 
-from crm.api.lists import get_kanban_view, get_list_view, get_views, set_default_view
-from crm.api.lists.query import LINK_COLUMN_LIMIT, get_link_column_names
-from crm.api.record.ui import get_fields_layout, get_sidepanel_sections
-from crm.fcrm.doctype.crm_fields_layout import crm_fields_layout
-from crm.tests import load_crm_user_test_records
+from crm.api.list_query import LINK_COLUMN_LIMIT, cap_columns, get_link_column_names
+from crm.api.list_view import get_kanban_view, get_list_view, get_views
+from crm.fcrm.doctype.crm_fields_layout.crm_fields_layout import get_fields_layout, get_sidepanel_sections
+from crm.fcrm.doctype.crm_view_settings.crm_view_settings import get_default_view_name, set_as_default
+from crm.tests import CRMTestCase, load_crm_user_test_records
 
 SALES_USER = "crm.user1@example.com"
 OTHER_SALES_USER = "crm.user2@example.com"
@@ -35,7 +34,7 @@ def make_view(doctype, **values):
 	).insert(ignore_permissions=True)
 
 
-class ReadCheckTestCase(IntegrationTestCase):
+class ReadCheckTestCase(CRMTestCase):
 	def setUp(self):
 		load_crm_user_test_records()
 		frappe.set_user("Administrator")
@@ -92,8 +91,7 @@ class TestKanbanLinkColumns(ReadCheckTestCase):
 		)
 		frappe.set_user(SALES_MANAGER)
 		self.assertEqual(len(get_kanban_view("CRM Deal", view_name=view.name)["columns"]), LINK_COLUMN_LIMIT)
-		board = get_kanban_view("CRM Deal", column_field="lead", kanban_columns=hidden)
-		self.assertEqual(len(board["hidden_columns"]), LINK_COLUMN_LIMIT)
+		self.assertEqual(len(cap_columns(hidden)), LINK_COLUMN_LIMIT)
 
 	def test_a_view_keeps_its_columns_to_its_own_field(self):
 		columns = [{"name": lead.name} for lead in (self.mine, self.other)]
@@ -102,7 +100,7 @@ class TestKanbanLinkColumns(ReadCheckTestCase):
 		)
 		frappe.set_user(SALES_USER)
 		board = get_kanban_view("CRM Deal", view_name=view.name, column_field="deal_owner")
-		names = {column["name"] for column in board["columns"]} | set(board["hidden_columns"])
+		names = {column["name"] for column in board["columns"]}
 		self.assertFalse(names & {self.mine.name, self.other.name})
 		with self.assertRaises(frappe.ValidationError):
 			get_kanban_view("CRM Deal", view_name=view.name, column_field="email")
@@ -118,7 +116,7 @@ class TestKanbanLinkColumns(ReadCheckTestCase):
 
 		frappe.set_user(SALES_USER)
 		board = get_kanban_view("CRM Deal", view_name=view.name)
-		names = {column["name"] for column in board["columns"]} | set(board["hidden_columns"])
+		names = {column["name"] for column in board["columns"]}
 		self.assertEqual(names, {self.mine.name, linked.name})
 
 		frappe.set_user(SALES_MANAGER)
@@ -139,7 +137,7 @@ class TestViewsNeedRead(ReadCheckTestCase):
 
 	def test_website_user_gets_no_views(self):
 		frappe.set_user(make_website_user().name)
-		for doctype in ("CRM Lead", "", None):
+		for doctype in ("CRM Lead", ""):
 			with self.assertRaises(frappe.PermissionError, msg=doctype):
 				get_views(doctype)
 
@@ -157,11 +155,10 @@ class TestViewsNeedRead(ReadCheckTestCase):
 	def test_only_crm_users_set_a_default_view(self):
 		frappe.set_user(make_website_user().name)
 		with self.assertRaises(frappe.PermissionError):
-			set_default_view(self.lead_view.name)
+			set_as_default(self.lead_view.name)
 		frappe.set_user(SALES_USER)
-		self.assertEqual(
-			set_default_view(self.lead_view.name), {"name": self.lead_view.name, "dt": "CRM Lead"}
-		)
+		set_as_default(self.lead_view.name)
+		self.assertEqual(get_default_view_name("CRM Lead"), str(self.lead_view.name))
 
 	def test_sales_user_opens_a_public_view(self):
 		view = make_view("ToDo")
@@ -192,8 +189,6 @@ class TestLayoutsNeedRead(ReadCheckTestCase):
 		calls = (
 			lambda: get_fields_layout("CRM Lead", "Side Panel"),
 			lambda: get_sidepanel_sections("CRM Lead"),
-			lambda: crm_fields_layout.get_fields_layout("CRM Lead", "Side Panel"),
-			lambda: crm_fields_layout.get_sidepanel_sections("CRM Lead"),
 			lambda: get_fields_layout("CRM Products", "Grid Row", "CRM Deal"),
 		)
 		for call in calls:

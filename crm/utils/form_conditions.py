@@ -1,16 +1,10 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and contributors
 # For license information, please see license.txt
 
-"""A web form field's conditions (depends_on, mandatory_depends_on,
-read_only_depends_on), evaluated on the server the way the public form page
-evaluates them in the browser (crm/templates/includes/crm_form_logic.js).
+"""Which conditions (depends_on, mandatory_depends_on, read_only_depends_on) a web form field may have.
 
-The browser only decides what to show. These decide what a submission must
-contain, so a script or an agent posting straight to the API gets the same rules
-as someone filling in the page.
-
-Expressions are parsed, never executed: doc/parent access, literals, comparisons,
-&& || ! and parentheses. Anything else falls back, as on the page.
+Expressions are parsed, never executed: doc/parent access, literals, comparisons, && || !
+and parentheses.
 """
 
 import re
@@ -28,51 +22,6 @@ _UNDEFINED = object()
 
 class _Unsupported(Exception):
 	pass
-
-
-def form_value_errors(fields, values: dict) -> str | None:
-	"""The first answer a submission is missing, as a message, else None. A field
-	counts only while the form shows it and it isn't read-only."""
-	for f in fields:
-		if f.fieldtype in ("Section Break", "Column Break", "Tab Break"):
-			continue
-		if not field_required(f, values):
-			continue
-		value = values.get(f.fieldname)
-		# 0 answers a number field; on a checkbox it means unticked
-		empty = value is None or (isinstance(value, str) and not value.strip())
-		if empty or (f.fieldtype == "Check" and not cint(value)):
-			return _("Please fill in: {0}").format(f.label or f.fieldname)
-	return None
-
-
-def check_form_values(fields, values: dict):
-	if error := form_value_errors(fields, values):
-		frappe.throw(error)
-
-
-def field_visible(f, doc: dict) -> bool:
-	return truthy(f.get("depends_on"), doc, True)
-
-
-def field_required(f, doc: dict) -> bool:
-	required = bool(f.get("reqd")) or truthy(f.get("mandatory_depends_on"), doc, False)
-	return required and field_visible(f, doc) and not truthy(f.get("read_only_depends_on"), doc, False)
-
-
-def truthy(expr, doc: dict, fallback: bool) -> bool:
-	"""A field condition: "eval:<expression>", or a fieldname that must be set."""
-	s = str(expr or "").strip()
-	if not s:
-		return fallback
-	try:
-		if s.startswith("eval:"):
-			return _coerce(_Parser(s[5:], doc).parse())
-		if s.startswith("fn:"):
-			return fallback
-		return _coerce(doc.get(s))
-	except _Unsupported:
-		return fallback
 
 
 def is_plain_condition(condition) -> bool:

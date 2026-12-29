@@ -3,16 +3,12 @@ from frappe import _
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
-from crm.api.lists import hooks as list_hooks
-from crm.api.lists.defaults import MODIFIED_COLUMN, NAME_COLUMN, ListDefaults, MetaListDefaults
+from crm.api import list_hooks
+from crm.api.generic_pages import has_hand_built_page
+from crm.api.list_defaults import MODIFIED_COLUMN, NAME_COLUMN, MetaListDefaults
 from crm.utils import is_frappe_version
 
 LINK_COLUMN_LIMIT = 50
-# a cell that reads a second field of its row: the field it needs beside it
-CELL_FIELDS = {
-	"CRM Task": {"due_date": "all_day"},
-	"Data Import": {"import_file": "google_sheets_url"},
-}
 
 COUNT_NAME = (
 	{"COUNT": "name", "as": "total_count"}
@@ -22,25 +18,21 @@ COUNT_NAME = (
 
 
 class ListQuery:
-	"""One page of a doctype's list, group by or cards view, with the columns and fields it shows.
+	"""One page of a doctype's list or group by view, with the columns and fields it shows.
 
-	Columns come from the client, then the user's standard CRM View Settings row, then
-	ListDefaults: the site-default row, then meta. A cards view has no columns: its rows
-	are the name and the extra fields.
+	Columns come from the client, then the user's standard CRM View Settings row,
+	then the controller's default_list_data, then meta.
 	"""
 
-	def __init__(
-		self, doctype, filters, order_by, page_length=20, view_type="list", group_by_field=None, start=0
-	):
+	def __init__(self, doctype, filters, order_by, page_length=20, view_type="list", group_by_field=None):
 		self.doctype = doctype
 		self.filters = filters
 		self.order_by = order_by
 		self.page_length = page_length
-		self.start = start
 		self.view_type = view_type or "list"
 		self.group_by_field = group_by_field
+		self.controller = get_controller(doctype)
 		self.meta = frappe.get_meta(doctype)
-		self.defaults = ListDefaults(doctype, self.view_type)
 		self.is_default = True
 
 	def run(self, columns=None, rows=None, extra_fields=None):
@@ -54,7 +46,6 @@ class ListQuery:
 			fields=self.rows,
 			filters=self.filters,
 			order_by=self.order_by,
-			limit_start=self.start,
 			limit=self.page_length,
 			# get_list leaves `_comments` out; this gives `_comment_count` instead
 			with_comment_count="_comments" in self.rows,
@@ -80,9 +71,6 @@ class ListQuery:
 		return self.records
 
 	def get_columns_and_rows(self, columns, rows):
-		# a card shows the fields it names, which come as extra fields
-		if self.view_type == "cards":
-			return [], ["name"]
 		if columns or rows:
 			self.is_default = False
 			return columns or [dict(NAME_COLUMN), dict(MODIFIED_COLUMN)], rows or ["name"]
@@ -91,7 +79,11 @@ class ListQuery:
 			self.is_default = False
 			return frappe.parse_json(settings.columns), frappe.parse_json(settings.rows)
 
-		return self.defaults.get_columns_and_rows()
+		if default_list_data := self.default_list_data:
+			return default_list_data.get("columns"), list(default_list_data.get("rows") or [])
+
+		defaults = MetaListDefaults(self.meta)
+		return defaults.columns, defaults.rows
 
 	@property
 	def standard_view_settings(self):
@@ -99,9 +91,14 @@ class ListQuery:
 		if frappe.db.exists("CRM View Settings", filters):
 			return frappe.get_doc("CRM View Settings", filters)
 
+	@property
+	def default_list_data(self):
+		if hasattr(self.controller, "default_list_data"):
+			return self.controller.default_list_data()
+
 	def get_visible_columns(self, columns, rows):
-		"""Drop hidden fields the site-default row does not show, and fetch every column's field."""
-		default_keys = self.defaults.site_default_keys
+		"""Drop hidden fields the controller did not choose, and fetch every column's field."""
+		default_keys = [column.get("key") for column in (self.default_list_data or {}).get("columns", [])]
 		visible = []
 		for column in columns:
 			key = column.get("key")
@@ -118,13 +115,12 @@ class ListQuery:
 		return visible
 
 	def add_extra_rows(self, extra_fields):
-		# the image field draws the title's avatar, in a linked list too
-		for field in [*extra_fields, self.group_by_field, self.meta.image_field]:
+		for field in [*extra_fields, self.group_by_field]:
 			if field and field not in self.rows:
 				self.rows.append(field)
 		if self.meta.track_seen and "_seen" not in self.rows:
 			self.rows.append("_seen")
-		add_cell_fields(self.meta, self.rows)
+		add_task_all_day(self.doctype, self.rows)
 		list_hooks.add_name_field(self.doctype, self.rows)
 
 
@@ -132,7 +128,7 @@ class KanbanQuery:
 	"""The columns of a doctype's kanban view, each with a page of records.
 
 	The title and card fields come from the client, then the controller's
-	default_kanban_settings, then meta. The rows come from the client, then ListDefaults.
+	default_kanban_settings, then meta.
 	"""
 
 	def __init__(self, doctype, filters, order_by, column_field=None):
@@ -143,30 +139,22 @@ class KanbanQuery:
 		self.controller = get_controller(doctype)
 		self.defaults = MetaListDefaults(frappe.get_meta(doctype))
 
-	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None, extra_fields=None):
-		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns.
-
-		Every card gets its email, comment, task and note counts.
-		"""
+	def run(self, kanban_columns=None, title_field=None, kanban_fields=None, rows=None):
+		"""Fetch each column's records; sets kanban_columns, title_field, kanban_fields, rows and columns."""
 		# get_list adds name only when no fields are given
 		self.rows = list(rows or self.default_rows or ["name"])
 		self.validate_column_field()
 		self.kanban_columns = cap_columns(
-			[
-				column
-				for column in self.keep_readable_columns(kanban_columns) or self.get_column_names()
-				if not self.is_guest_column(column)
-			]
+			self.keep_readable_columns(kanban_columns) or self.get_column_names()
 		)
 		self.title_field = title_field or self.kanban_settings.get("title_field") or self.defaults.title_field
 		self.kanban_fields = kanban_fields or self.default_kanban_fields
-		for field in [self.title_field, *self.kanban_fields, *(extra_fields or [])]:
+		for field in [self.title_field, *self.kanban_fields]:
 			if field not in self.rows:
 				self.rows.append(field)
-		add_cell_fields(frappe.get_meta(self.doctype), self.rows)
+		add_task_all_day(self.doctype, self.rows)
 		list_hooks.add_name_field(self.doctype, self.rows)
 		self.columns = [self.get_column(kanban_column) for kanban_column in self.kanban_columns]
-		set_activity_counts(self.records, self.doctype)
 		list_hooks.add_additional_list_data(self.doctype, self.records)
 		return self
 
@@ -197,7 +185,9 @@ class KanbanQuery:
 
 	@property
 	def default_rows(self):
-		return ListDefaults(self.doctype, "kanban").get_columns_and_rows()[1]
+		if hasattr(self.controller, "default_list_data"):
+			return self.controller.default_list_data().get("rows")
+		return []
 
 	@property
 	def default_kanban_fields(self):
@@ -249,11 +239,6 @@ class KanbanQuery:
 			)
 		return [column for column in kanban_columns if not column.get("name") or column.get("name") in seen]
 
-	def is_guest_column(self, kanban_column):
-		"""Whether the column is Guest on a User field; a saved view made on the old board can hold one."""
-		field = self.defaults.meta.get_field(self.column_field) if self.column_field else None
-		return bool(field and field.options == "User" and kanban_column.get("name") == "Guest")
-
 	def get_column(self, kanban_column):
 		"""Fetch one column's records; adds count and all_count to the column."""
 		filters = convert_filter_to_tuple(self.doctype, self.filters) if self.filters else []
@@ -265,6 +250,9 @@ class KanbanQuery:
 		if not kanban_column.get("delete"):
 			kanban_column["all_count"] = get_count(self.doctype, filters)
 			kanban_column["count"] = len(records)
+			# only built-in pages draw email, comment, task and note counts on cards
+			if has_hand_built_page(self.doctype):
+				set_activity_counts(records, self.doctype)
 
 		if order:
 			records = sorted(
@@ -290,11 +278,8 @@ def get_link_column_names(doctype, linked_doctype, fieldname):
 	"""At most LINK_COLUMN_LIMIT kanban columns, one per record of `linked_doctype`.
 
 	First the values the user's readable records hold, so their cards have a column; then, when
-	the user can read `linked_doctype`, its other records, oldest first. A User field gets
-	get_user_column_names.
+	the user can read `linked_doctype`, its other records, oldest first.
 	"""
-	if linked_doctype == "User":
-		return get_user_column_names(doctype, fieldname)
 	names = get_held_values(doctype, fieldname)
 	room = LINK_COLUMN_LIMIT - len(names)
 	if room > 0 and frappe.has_permission(linked_doctype, "select"):
@@ -314,34 +299,6 @@ def cap_columns(kanban_columns):
 	hidden = [column for column in kanban_columns if column.get("delete")][:LINK_COLUMN_LIMIT]
 	kept = {id(column) for column in shown + hidden}
 	return [column for column in kanban_columns if id(column) in kept]
-
-
-def get_user_column_names(doctype, fieldname):
-	"""One column per user who holds a record the user can read, by full name; never Guest.
-
-	Up to LINK_COLUMN_LIMIT other enabled system users come as hidden columns, so Add Column
-	can bring back an owner with no records to drop a card on. Filters do not change the columns.
-	"""
-	held = frappe.get_all(
-		"User",
-		filters=[["name", "in", get_held_values(doctype, fieldname) or [""]], ["name", "!=", "Guest"]],
-		order_by="full_name asc",
-		pluck="name",
-	)
-	others = []
-	if frappe.has_permission("User", "select"):
-		others = frappe.get_list(
-			"User",
-			filters={
-				"enabled": 1,
-				"user_type": "System User",
-				"name": ["not in", [*held, "Guest", "Administrator"]],
-			},
-			order_by="full_name asc",
-			limit_page_length=LINK_COLUMN_LIMIT,
-			pluck="name",
-		)
-	return [{"name": name} for name in held] + [{"name": name, "delete": True} for name in others]
 
 
 def get_held_values(doctype, fieldname, among=None):
@@ -457,23 +414,9 @@ def get_capped_count(doctype, filters, limit):
 	return len(list_hooks.get_list(doctype, filters=filters, fields=["name"], order_by=None, limit=limit + 1))
 
 
-def add_cell_fields(meta, rows):
-	"""Add the other fields a row's cells read, whatever the columns: a Dynamic Link's doctype
-	field, a Currency field's currency field, and CELL_FIELDS."""
-	for key in list(rows):
-		for fieldname in get_cell_fields(meta, key):
-			if fieldname not in rows:
-				rows.append(fieldname)
-
-
-def get_cell_fields(meta, key):
-	field = meta.get_field(key)
-	fields = [CELL_FIELDS.get(meta.name, {}).get(key)]
-	if field and field.fieldtype == "Dynamic Link":
-		fields.append(field.options)
-	if field and field.fieldtype == "Currency" and field.options and meta.has_field(field.options):
-		fields.append(field.options)
-	return [fieldname for fieldname in fields if fieldname]
+def add_task_all_day(doctype, rows):
+	if doctype == "CRM Task" and "due_date" in rows and "all_day" not in rows:
+		rows.append("all_day")
 
 
 def parse_list_data(data, doctype):

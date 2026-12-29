@@ -3,10 +3,10 @@ import json
 import frappe
 from frappe.desk.form.assign_to import _add
 from frappe.handler import execute_cmd
-from frappe.tests import IntegrationTestCase
 
 from crm.api.record import remove_assignees
 from crm.permissions.test_org_hierarchy import make_user
+from crm.tests import CRMTestCase
 
 OWNER = "crm.assign.owner@example.com"
 READER = "crm.assign.reader@example.com"
@@ -15,7 +15,7 @@ MANAGER = "crm.assign.manager@example.com"
 ASSIGN = "frappe.desk.form.assign_to."
 
 
-class TestAssignmentNeedsWrite(IntegrationTestCase):
+class TestAssignmentNeedsWrite(CRMTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()

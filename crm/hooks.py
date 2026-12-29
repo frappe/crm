@@ -148,16 +148,8 @@ permission_query_conditions = {
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
-<<<<<<< HEAD
-=======
 	"File": "crm.permissions.files.get_permission_query_conditions",
-	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
-	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
-<<<<<<< HEAD
->>>>>>> 4d6c8aa (fix(permissions): list files by access to their record)
-=======
 	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
->>>>>>> a729f71 (fix(telephony): keep a telephony agent row to its own user)
 }
 
 has_permission = {
@@ -254,22 +246,18 @@ automation_events = [
 # ---------------
 # Override standard doctype classes
 
-<<<<<<< HEAD
 override_doctype_class = {
 	"Contact": "crm.overrides.contact.CustomContact",
 	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
-=======
-extend_doctype_class = {
-	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
-	"Data Import": ["crm.extends.data_import.CRMDataImport"],
-	"File": ["crm.extends.file.CRMFile"],
->>>>>>> a71b49b (fix(data-import): open only files the user can access)
 }
 
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 extend_doctype_class = {
 	"File": ["crm.overrides.file.CRMFile"],
-	"Data Import": ["crm.overrides.data_import.DataImportListView"],
+	"Data Import": [
+		"crm.overrides.data_import.DataImportListView",
+		"crm.extends.data_import.CRMDataImport",
+	],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
 
@@ -295,19 +283,10 @@ doc_events = {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
 	"ToDo": {
-<<<<<<< HEAD
 		"validate": ["crm.api.todo.validate"],
 		"after_insert": ["crm.api.todo.after_insert"],
 		"on_update": ["crm.api.todo.on_update"],
-=======
-		"validate": ["crm.api.activity.todo.validate"],
-		"after_insert": ["crm.api.activity.todo.after_insert"],
-		"on_trash": ["crm.api.activity.todo.on_trash"],
-		"on_update": [
-			"crm.api.activity.todo.on_update",
-			"crm.api.inbox.writers.on_assignment_change",
-		],
->>>>>>> 748e4ec (fix(assignment): check write access when a ToDo removes an assignee)
+		"on_trash": ["crm.api.todo.on_trash"],
 	},
 	"Communication": {
 		"after_insert": [
@@ -447,10 +426,10 @@ before_tests = "crm.tests.before_tests"
 # ------------------------------
 #
 override_whitelisted_methods = {
-	"frappe.desk.form.assign_to.add": "crm.api.record.assignment.add",
-	"frappe.desk.form.assign_to.add_multiple": "crm.api.record.assignment.add_multiple",
-	"frappe.desk.form.assign_to.remove": "crm.api.record.assignment.remove",
-	"frappe.desk.form.assign_to.remove_multiple": "crm.api.record.assignment.remove_multiple",
+	"frappe.desk.form.assign_to.add": "crm.api.assignment.add",
+	"frappe.desk.form.assign_to.add_multiple": "crm.api.assignment.add_multiple",
+	"frappe.desk.form.assign_to.remove": "crm.api.assignment.remove",
+	"frappe.desk.form.assign_to.remove_multiple": "crm.api.assignment.remove_multiple",
 }
 #
 # each overriding function accepts a `data` argument;

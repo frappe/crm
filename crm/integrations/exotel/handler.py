@@ -5,15 +5,12 @@ import requests
 from frappe import _
 from frappe.integrations.utils import create_request_log
 
-<<<<<<< HEAD
-from crm.integrations.api import find_contact_by_phone_number
-=======
-from crm.api.deprecation import moved_to
-from crm.api.integrations import telephony
 from crm.fcrm.doctype.crm_exotel_settings.crm_exotel_settings import validate_exotel_host
->>>>>>> 0ffa09f (fix(integrations): keep Exotel and Facebook tokens out of the logs)
+from crm.integrations.api import find_contact_by_phone_number
 from crm.integrations.exotel.sla import enqueue_call_response
 from crm.utils import sales_user_only
+
+EXOTEL_TIMEOUT = 30
 
 # Endpoints for webhook
 
@@ -131,6 +128,8 @@ def make_a_call(to_number: str):
 				"StatusCallbackEvents[0]": "terminal",
 				"StatusCallbackEvents[1]": "answered",
 			},
+			auth=get_exotel_auth(),
+			timeout=EXOTEL_TIMEOUT,
 		)
 		response.raise_for_status()
 	except requests.exceptions.HTTPError:
@@ -180,11 +179,7 @@ def get_exotel_auth() -> tuple[str, str]:
 
 def get_all_exophones():
 	endpoint = get_exotel_endpoint("IncomingPhoneNumbers", "v2_beta")
-<<<<<<< HEAD
-	response = requests.get(endpoint)
-=======
 	response = requests.get(endpoint, auth=get_exotel_auth(), timeout=EXOTEL_TIMEOUT)
->>>>>>> 0ffa09f (fix(integrations): keep Exotel and Facebook tokens out of the logs)
 	return [phone.get("friendly_name") for phone in response.json().get("incoming_phone_numbers", [])]
 
 

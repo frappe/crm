@@ -7,19 +7,19 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.model.workflow import WorkflowPermissionError
-from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.password import set_encrypted_password
 
-from crm.api.lead import convert_to_deal
+from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 from crm.integrations.erpnext import deal_outcomes, doc_share
 from crm.integrations.exotel import handler
+from crm.tests import CRMTestCase
 
 SELLER = "integration-seller@example.com"
 APPROVER = "integration-approver@example.com"
 ERPNEXT = "ERPNext CRM Settings"
 
 
-class TestProductShares(UnitTestCase):
+class TestProductShares(CRMTestCase):
 	def may_mirror(self, rights, **share):
 		doc = frappe._dict(doctype="DocShare", flags=frappe._dict(), read=1, **share)
 		with (
@@ -76,7 +76,7 @@ class TestProductShares(UnitTestCase):
 		self.assertEqual(self.change(doc_share.on_trash, full, read=1), {"write"})
 
 
-class TestQuotationDeal(IntegrationTestCase):
+class TestQuotationDeal(CRMTestCase):
 	def setUp(self):
 		self.deal = frappe.get_doc(doctype="CRM Deal", organization_name="Quote Org")
 		self.deal.insert(ignore_mandatory=True)
@@ -131,7 +131,7 @@ class TestQuotationDeal(IntegrationTestCase):
 		self.assertEqual(self.validate(False, before, crm_deal=self.deal.name), self.deal.name)
 
 
-class TestERPNextSecret(IntegrationTestCase):
+class TestERPNextSecret(CRMTestCase):
 	def setUp(self):
 		frappe.db.set_single_value(ERPNEXT, "erpnext_site_url", "https://erp.example.com")
 		set_encrypted_password(ERPNEXT, ERPNEXT, "saved-secret", "api_secret")
@@ -149,7 +149,7 @@ class TestERPNextSecret(IntegrationTestCase):
 		self.settings.validate_secret_for_site()
 
 
-class TestExotelSecrets(IntegrationTestCase):
+class TestExotelSecrets(CRMTestCase):
 	def test_subdomain_is_an_exotel_address(self):
 		settings = frappe.get_doc("CRM Exotel Settings")
 		for subdomain in ("api.exotel.com", "api.in.exotel.com", "twilix.exotel.in"):
@@ -184,7 +184,7 @@ class TestExotelSecrets(IntegrationTestCase):
 		self.assertNotIn("test-token", log.data)
 
 
-class TestConversionStatus(IntegrationTestCase):
+class TestConversionStatus(CRMTestCase):
 	def setUp(self):
 		for email, role in ((SELLER, "Sales User"), (APPROVER, "Sales Manager")):
 			if not frappe.db.exists("User", email):

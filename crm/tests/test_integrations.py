@@ -778,6 +778,7 @@ class TestExotelOutgoingCall(FrappeTestCase):
 		frappe.db.savepoint("test_exotel_call")
 		self.mock("crm.integrations.exotel.handler.is_integration_enabled", return_value=True)
 		self.mock("crm.integrations.exotel.handler.get_exotel_endpoint", return_value="https://exotel.test")
+		self.mock("crm.integrations.exotel.handler.get_exotel_auth", return_value=("key", "token"))
 		self.mock("crm.integrations.exotel.handler.get_all_exophones", return_value=[EXOPHONE])
 		self.mock("crm.integrations.exotel.handler.create_call_log")
 		self.post = self.mock("crm.integrations.exotel.handler.requests.post")
@@ -913,42 +914,8 @@ class TestPhoneLookupPermissions(FrappeTestCase):
 		self.assertEqual(get_contact_lead_or_deal_from_number("+91 98765 11111"), (readable.name, "CRM Lead"))
 
 
-<<<<<<< HEAD
 class TestFindByPhone(FrappeTestCase):
 	"""find_by_phone matches a number however it was stored or received."""
-=======
-EXOTEL_CALLER = "exotel-caller@example.com"
-WEBSITE_USER = "exotel-website-user@example.com"
-EXOPHONE = "+91 80000 00000"
-
-
-def make_user(email, role=None):
-	if frappe.db.exists("User", email):
-		return
-	user = frappe.get_doc(
-		{"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
-	).insert(ignore_permissions=True)
-	if role:
-		user.add_roles(role)
-
-
-class TestExotelOutgoingCall(IntegrationTestCase):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		make_user(EXOTEL_CALLER, "Sales User")
-		make_user(WEBSITE_USER)
-
-	def setUp(self):
-		frappe.db.savepoint("test_exotel_call")
-		self.mock("crm.integrations.exotel.handler.is_integration_enabled", return_value=True)
-		self.mock("crm.integrations.exotel.handler.get_exotel_endpoint", return_value="https://exotel.test")
-		self.mock("crm.integrations.exotel.handler.get_exotel_auth", return_value=("key", "token"))
-		self.mock("crm.integrations.exotel.handler.get_all_exophones", return_value=[EXOPHONE])
-		self.mock("crm.integrations.exotel.handler.create_call_log")
-		self.post = self.mock("crm.integrations.exotel.handler.requests.post")
-		self.post.return_value.json.return_value = {"Call": {"Sid": "test-call"}}
->>>>>>> 0ffa09f (fix(integrations): keep Exotel and Facebook tokens out of the logs)
 
 	def tearDown(self):
 		frappe.db.rollback()
