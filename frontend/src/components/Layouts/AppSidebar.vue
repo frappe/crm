@@ -132,6 +132,7 @@
 
           <div class="mt-auto flex flex-col gap-2 pt-2">
             <SidebarNoticeStack :isCollapsed="isCollapsed" />
+            <ExploreSidebarItem :isCollapsed="isCollapsed" />
             <SidebarItem
               v-if="canSendFeedback"
               :label="__('Feedback')"
@@ -173,6 +174,7 @@ import ActionContextMenu from '@/components/ContextMenu/ActionContextMenu.vue'
 import AppSidebarLink from '@/components/Layouts/AppSidebarLink.vue'
 import AppSidebarSection from '@/components/Layouts/AppSidebarSection.vue'
 import AppSidebarSectionCell from '@/components/Layouts/AppSidebarSectionCell.vue'
+import ExploreSidebarItem from '@/components/Explore/ExploreSidebarItem.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
 import {
   doctypeLinkKey,
