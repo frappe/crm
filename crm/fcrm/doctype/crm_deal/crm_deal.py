@@ -410,34 +410,7 @@ class CRMDeal(Document):
 		}
 
 
-<<<<<<< HEAD
-<<<<<<< HEAD
 @frappe.whitelist()
-=======
-def get_linked_contacts(deal: str) -> set[str]:
-	Link = frappe.qb.DocType("Dynamic Link")
-	query = (
-		frappe.qb.from_(Link)
-		.select(Link.parent)
-		.where((Link.parenttype == "Contact") & (Link.link_doctype == "CRM Deal") & (Link.link_name == deal))
-	)
-	return set(query.run(pluck=True))
-
-
-def unlink_contacts(deal: str, names: set[str]) -> None:
-	for name in names:
-		contact = frappe.get_doc("Contact", name)
-		contact.links = [
-			link for link in contact.links if (link.link_doctype, link.link_name) != ("CRM Deal", deal)
-		]
-		contact.save(ignore_permissions=True)
-
-
-=======
->>>>>>> f2ced0d (fix: do not link a deal's contacts to the deal)
-@frappe.whitelist(methods=["POST"])
-@moved_to(deal_api.add_contact)
->>>>>>> 3b1e674 (fix: link a deal's contacts to the deal so ERPNext quotations find them)
 def add_contact(deal: str, contact: str):
 	if not frappe.has_permission("CRM Deal", "write", deal):
 		frappe.throw(_("Not allowed to add contact to Deal"), frappe.PermissionError)

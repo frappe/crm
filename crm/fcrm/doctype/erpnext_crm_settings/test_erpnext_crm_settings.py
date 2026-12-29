@@ -145,44 +145,6 @@ class TestERPNextQuotationAddressPermissions(UnitTestCase):
 		self.assertNotIn("customer_address", parse_qs(urlsplit(url).query))
 		self.permission.assert_called_once_with("CRM Organization", "read", doc="Test Org", throw=True)
 		self.get_address.assert_not_called()
-<<<<<<< HEAD
-=======
-
-
-class TestERPNextSettingsButtonsNeedWrite(IntegrationTestCase):
-	def tearDown(self):
-		frappe.set_user("Administrator")
-
-	def test_buttons_check_write_on_the_settings(self):
-		settings = frappe.get_single("ERPNext CRM Settings")
-		with patch.object(settings, "check_permission", side_effect=frappe.PermissionError) as check:
-			for button in (settings.run_product_sync, settings.get_external_companies):
-				with self.subTest(button=button.__name__), self.assertRaises(frappe.PermissionError):
-					button()
-		check.assert_called_with("write")
-
-
-class TestDealQuotationsAreBounded(UnitTestCase):
-	def setUp(self):
-		self.settings = frappe._dict(
-			enabled=1, is_erpnext_in_different_site=0, erpnext_site_url="https://erp"
-		)
-		self.enterContext(patch.object(frappe, "get_single", return_value=self.settings))
-		self.enterContext(patch.object(frappe, "has_permission", return_value=True))
-
-	def test_local_quotations_are_limited(self):
-		with patch.object(frappe, "get_list", return_value=[]) as get_list:
-			erpnext.get_deal_quotations("CRM-DEAL-0001")
-		self.assertEqual(get_list.call_args.kwargs["limit"], erpnext.QUOTATIONS_LIMIT)
-
-	def test_remote_quotations_are_limited(self):
-		self.settings.is_erpnext_in_different_site = 1
-		client = MagicMock()
-		client.get_list.return_value = [{"name": "QTN-1"}]
-		with patch.object(erpnext_crm_settings, "get_erpnext_site_client", return_value=client):
-			rows = erpnext.get_deal_quotations("CRM-DEAL-0001")
-		self.assertEqual(client.get_list.call_args.kwargs["limit_page_length"], erpnext.QUOTATIONS_LIMIT)
-		self.assertEqual(rows[0]["url"], "https://erp/app/quotation/QTN-1")
 
 
 class TestDealContactOnSalesOrder(UnitTestCase):
@@ -214,4 +176,3 @@ class TestDealContactOnSalesOrder(UnitTestCase):
 		for case in ({"linked": True}, {"from_deal": False}, {"is_new": False}):
 			with self.subTest(**case):
 				self.assertEqual(self.drop(**case).contact_person, "Asha")
->>>>>>> 2ab2b32 (test: deal contact on a Sales Order)

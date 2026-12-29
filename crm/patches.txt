@@ -59,13 +59,5 @@ crm.patches.v1_0.backfill_whatsapp_interaction_timestamps #after-migrate-from-fr
 crm.patches.v1_0.add_whatsapp_lead_source
 crm.patches.v1_0.update_whatsapp_sales_role_access
 crm.patches.v1_0.keep_whatsapp_chats_on_one_record
-<<<<<<< HEAD
 crm.patches.v1_0.add_customize_sidebar_menu_item
 crm.patches.v1_0.keep_communication_status_settings
-=======
-crm.patches.v1_0.backfill_inbox_item_senders
-<<<<<<< HEAD
-crm.patches.v1_0.link_deal_contacts_to_deals
->>>>>>> 3d9faa0 (chore: register deal contact links patch)
-=======
->>>>>>> 5f9517f (chore: unregister the deal contact links patch)
