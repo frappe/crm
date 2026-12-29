@@ -1,9 +1,9 @@
 from zoneinfo import ZoneInfo
 
 import frappe
+import requests
 from frappe.exceptions import ValidationError
-from frappe.integrations.utils import make_get_request
-from frappe.utils import get_datetime, get_system_timezone, now_datetime
+from frappe.utils import get_datetime, get_request_session, get_system_timezone, now_datetime
 
 FB_GRAPH_API_BASE = "https://graph.facebook.com"
 FB_GRAPH_API_VERSION = "v23.0"
@@ -21,6 +21,22 @@ def get_fb_graph_api_url(endpoint: str) -> str:
 		endpoint = endpoint[1:]
 
 	return f"{FB_GRAPH_API_BASE}/{FB_GRAPH_API_VERSION}/{endpoint}"
+
+
+def get_from_facebook(url: str, access_token: str, params: dict | None = None) -> dict:
+	"""Facebook's answer; throws when it refuses. The token stays out of the Error Log: it is a header,
+	as errors show the address, and this does not use make_get_request, which also logs the form."""
+	try:
+		response = get_request_session().get(
+			url, headers={"Authorization": f"Bearer {access_token}"}, params=params, timeout=120
+		)
+		answer = response.json()
+	except (requests.RequestException, ValueError):
+		frappe.throw(frappe._("Could not reach Facebook. Try again."))
+	if not response.ok:
+		message = (answer.get("error") or {}).get("message") or response.reason
+		frappe.throw(frappe._("Facebook refused the request: {0}").format(message))
+	return answer
 
 
 class FacebookSyncSource:
@@ -80,7 +96,6 @@ class FacebookSyncSource:
 	def fetch_leads(self):
 		url = self.get_api_url(f"/{self.form_id}/leads")
 		params = {
-			"access_token": self.access_token,
 			"fields": "id,created_time,field_data",
 			"limit": 100000,  # TODO: pagination
 		}
@@ -91,10 +106,7 @@ class FacebookSyncSource:
 			filtering.append({"field": "time_created", "operator": "GREATER_THAN", "value": timestamp})
 			params["filtering"] = frappe.as_json(filtering)
 
-		return make_get_request(
-			url,
-			params=params,
-		).get("data", [])
+		return get_from_facebook(url, self.access_token, params).get("data", [])
 
 	def get_form_questions_mapping(self):
 		if self.form_questions_mapping:
@@ -168,7 +180,9 @@ def fetch_and_store_pages_from_facebook(access_token: str) -> list[dict]:
 		frappe.throw(frappe._("Invalid access token provided for Facebook."))
 
 	url = get_fb_graph_api_url("/me/accounts")
-	pages = make_get_request(url, params={"access_token": access_token}).get("data", [])
+	pages = get_from_facebook(url, access_token).get("data", [])
+	# Facebook gives no token for a page that the user cannot manage
+	pages = [page for page in pages if page.get("access_token")]
 	for page in pages:
 		page_id = page["id"]
 		already_synced = frappe.db.exists("Facebook Page", page_id)
@@ -183,7 +197,7 @@ def fetch_and_store_pages_from_facebook(access_token: str) -> list[dict]:
 def get_fb_account_details(access_token: str) -> dict:
 	url = get_fb_graph_api_url("me")
 	try:
-		response = make_get_request(url, params={"access_token": access_token})
+		response = get_from_facebook(url, access_token)
 	except Exception as _:
 		frappe.throw(frappe._("Please check your access token"))
 	return response
@@ -205,14 +219,7 @@ def create_facebook_page_in_db(page: dict, account_details: dict) -> None:
 def fetch_and_store_leadgen_forms_from_facebook(page_id: str, page_access_token: str) -> list[dict]:
 	fields = "id,name,questions"
 	url = get_fb_graph_api_url(f"/{page_id}/leadgen_forms")
-	forms = make_get_request(
-		url,
-		params={
-			"access_token": page_access_token,
-			"fields": fields,
-			"limit": 15000,
-		},
-	).get("data", [])
+	forms = get_from_facebook(url, page_access_token, {"fields": fields, "limit": 15000}).get("data", [])
 	for form in forms:
 		form_id = form["id"]
 		already_synced = frappe.db.exists("Facebook Lead Form", form_id)
