@@ -9,6 +9,7 @@
     v-if="showTrialFeedbackModal"
     v-model="showTrialFeedbackModal"
   />
+  <ExploreDialog />
   <MentionHoverCard />
   <FieldLayoutDialogContainer />
   <ActionFormDialogs />
@@ -28,6 +29,7 @@ import ActionFormDialogs from '@/components/Modals/ActionFormDialogs.vue'
 import ComponentDialogs from '@/components/Modals/ComponentDialogs.vue'
 import ChangePasswordModal from '@/components/Modals/ChangePasswordModal.vue'
 import AboutModal from '@/components/Modals/AboutModal.vue'
+import ExploreDialog from '@/components/Explore/ExploreDialog.vue'
 import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
 import MentionHoverCard from '@/components/MentionHoverCard.vue'
 import {

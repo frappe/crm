@@ -1,5 +1,5 @@
 <template>
-  <Dropdown :options="dropdownItems" v-bind="$attrs">
+  <Dropdown :options="dropdownItems" v-bind="$attrs" @update:open="onMenuOpen">
     <template #default="{ open }">
       <button
         class="flex h-9 items-center rounded-4 px-1 duration-300 ease-in-out"
@@ -46,6 +46,7 @@
 import BrandLogo from '@/components/BrandLogo.vue'
 import { getSettings } from '@/stores/settings'
 import { useAppMenu } from '@/composables/appMenu'
+import { loadExploreCatalog } from '@/data/explore'
 import { Dropdown } from 'frappe-ui'
 
 defineProps({
@@ -56,4 +57,11 @@ const { settings, brand } = getSettings()
 const { groups: dropdownItems } = useAppMenu(
   () => settings.value?.dropdown_items,
 )
+
+function onMenuOpen(open) {
+  if (!open) return
+  loadExploreCatalog({ releasesOnly: true }).catch((error) =>
+    console.error('Could not check for CRM updates', error),
+  )
+}
 </script>

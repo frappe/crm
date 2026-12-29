@@ -1,0 +1,43 @@
+name: Changelog
+
+# Submits a "What's New" page to docs.frappe.io for each feature release (vX.Y.0).
+# Someone reviews and merges it in the wiki; Explore CRM then shows it.
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag, like v16.10.0"
+        required: true
+        type: string
+      dry_run:
+        description: "Only print the page"
+        default: true
+        type: boolean
+
+permissions:
+  contents: write # GitHub asks for it to generate release notes
+
+concurrency:
+  group: changelog
+
+jobs:
+  submit:
+    name: Submit to the docs
+    if: github.event_name == 'workflow_dispatch' || endsWith(github.event.release.tag_name, '.0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Submit the changelog page
+        run: python3 scripts/publish_changelog.py "$TAG" $DRY_RUN
+        env:
+          TAG: ${{ inputs.tag_name || github.event.release.tag_name }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          GH_TOKEN: ${{ github.token }}
+          WIKI_API_KEY: ${{ secrets.WIKI_API_KEY }}
+          WIKI_API_SECRET: ${{ secrets.WIKI_API_SECRET }}

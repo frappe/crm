@@ -51,6 +51,8 @@ import { userMenuCommands } from './userMenuCommands'
 import { createPaletteSearch } from './paletteSearch'
 import { createRelatedRecords } from './relatedRecords'
 import { searchableDoctypes } from './searchableDoctypes'
+import { exploreEntries, loadExploreCatalog, openExplore } from '@/data/explore'
+import { searchExplore } from '@/utils/exploreSearch'
 import {
   canScope,
   getListRouteDoctype,
@@ -179,6 +181,7 @@ function allCommands(context, tracked) {
     ...account,
     ...apps,
     ...helpCommands(context, tracked),
+    ...exploreCommands(tracked),
     ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
     // the rows a recent command can be: they run the same from any page
     ...(typed
@@ -528,6 +531,44 @@ function onVisibility(open, context) {
   context.search.open()
   context.search.search(commandPaletteQuery.value, commandPaletteScope.value)
   context.related.load(getRouteRecord(context.route))
+  loadExploreCatalog().catch((error) =>
+    console.error('Could not load CRM guides', error),
+  )
+}
+
+function exploreCommands(tracked) {
+  const query = commandPaletteQuery.value.trim()
+  const home = {
+    id: 'explore-crm',
+    title: 'Explore CRM',
+    icon: 'compass',
+    group: 'Navigate',
+    keywords: 'help documentation knowledge base features guides whats new',
+    perform: () => openExplore(),
+  }
+  const entries = query
+    ? searchExplore(
+        (exploreEntries.value || []).filter((e) => e.kind !== 'release'),
+        query,
+      ).slice(0, 4)
+    : []
+  return [home, ...entries.map((entry) => exploreCommand(entry, query))].map(
+    (command) => tracked(command, 'explore'),
+  )
+}
+
+function exploreCommand(entry, query) {
+  return {
+    id: `explore-${entry.id}`,
+    title: entry.title,
+    translate: false,
+    subtitle: entry.summary,
+    icon: 'book-open',
+    group: 'Explore CRM',
+    keywords: [query, ...entry.keywords].join(' '),
+    weight: 0.65,
+    perform: () => openExplore(entry.id),
+  }
 }
 
 function searchingCommand(id, title, group) {
