@@ -1,37 +1,58 @@
 <template>
   <SettingsHeader>
-    <Button
-      variant="ghost"
-      size="sm"
-      icon-left="lucide-arrow-left"
-      :label="backLabel"
-      class="-ml-2 mb-3"
-      @click="$emit('back')"
-    />
+    <div class="mb-4 flex items-center gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        icon-left="lucide-arrow-left"
+        :label="backLabel"
+        class="-ml-2 mr-auto"
+        @click="$emit('back')"
+      />
+      <Dropdown v-if="contents.length > 2" :options="contents" align="end">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon-left="lucide-list"
+          :label="__('On this page')"
+        />
+      </Dropdown>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon-right="lucide-arrow-up-right"
+        :label="__('Docs')"
+        :href="`${DOCS_URL}/${id}`"
+        target="_blank"
+      />
+      <Button
+        v-if="action"
+        variant="solid"
+        size="sm"
+        class="ml-1"
+        :label="action.label"
+        @click="$emit('run', action.run)"
+      />
+    </div>
     <template v-if="entry">
-      <div class="mb-1.5 flex items-center gap-2 text-sm text-ink-gray-5">
-        <span :class="entryIcon(entry)" class="size-3.5" aria-hidden="true" />
-        {{ entryLabel(entry) }}
-      </div>
       <h2
         ref="heading"
         tabindex="-1"
-        class="text-xl font-semibold tracking-tight text-ink-gray-9 focus-visible:outline-none"
+        class="text-2xl-semibold text-ink-gray-9 focus-visible:outline-none"
       >
-        {{ entry.title }}
+        {{ entryTitle(entry) }}
       </h2>
-      <p class="mt-1 text-p-base text-ink-gray-6">{{ entry.summary }}</p>
+      <p class="mt-1.5 pb-3 text-sm text-ink-gray-5">{{ meta }}</p>
     </template>
   </SettingsHeader>
   <SettingsBody>
-    <p
-      v-if="state === 'loading'"
-      class="mt-6 text-base text-ink-gray-5"
-      role="status"
-    >
-      {{ __('Loading…') }}
-    </p>
-    <div v-else-if="state !== 'ready'" class="mt-6" role="status">
+    <div v-if="state === 'loading'" class="mt-2 space-y-3" role="status">
+      <span class="sr-only">{{ __('Loading…') }}</span>
+      <Skeleton class="h-3.5 w-full rounded-1" />
+      <Skeleton class="h-3.5 w-2/3 rounded-1" />
+      <Skeleton class="h-72 w-full rounded-5" />
+    </div>
+    <div v-else-if="state !== 'ready'" class="mt-2" role="status">
       <p class="text-base text-ink-gray-7">{{ problem }}</p>
       <Button
         v-if="state === 'unavailable'"
@@ -41,95 +62,116 @@
       />
     </div>
     <div v-else class="explore-fade">
-      <img
-        v-if="entry.media"
-        :src="entry.media"
-        :alt="entry.media_alt"
-        loading="lazy"
-        referrerpolicy="no-referrer"
-        class="mt-6 w-full rounded-5 border border-outline-gray-2"
-      />
-      <!-- The Markdown renderer's output passes through DOMPurify. -->
-      <!-- eslint-disable-next-line vue/no-v-html -->
-      <div class="explore-copy mt-6" v-html="html" />
+      <!-- renderWikiPage passes the page through DOMPurify. -->
+      <!-- eslint-disable vue/no-v-html -->
       <div
-        v-if="action || entry.docs"
-        class="mt-7 flex items-center justify-end gap-2 border-t border-outline-gray-1 pt-4"
+        ref="copy"
+        class="explore-copy mt-2"
+        @click="onClick"
+        v-html="page.html"
+      />
+      <!-- eslint-enable vue/no-v-html -->
+      <nav
+        v-if="previous || next"
+        class="mt-10 flex border-t border-outline-gray-1 pt-4"
+        :aria-label="__('More pages')"
       >
-        <Button
-          v-if="entry.docs"
-          variant="ghost"
-          :label="__('Docs')"
-          icon-right="lucide-arrow-up-right"
-          :href="entry.docs"
-        />
-        <Button
-          v-if="action"
-          variant="solid"
-          :label="action.label"
-          @click="$emit('run', action.run)"
-        />
-      </div>
-      <template v-if="related.length">
-        <h3 class="explore-section-head">{{ __('Related') }}</h3>
-        <ExploreRow
-          v-for="item in related"
-          :key="item.id"
-          :title="item.title"
-          :description="item.summary"
-          @open="$emit('open', item.id)"
+        <button
+          v-if="previous"
+          class="group flex flex-col gap-1.5 text-left"
+          @click="$emit('open', previous.id)"
         >
-          <template #prefix
-            ><span :class="entryIcon(item)" class="size-4"
-          /></template>
-        </ExploreRow>
-      </template>
+          <span class="text-sm text-ink-gray-5">{{ __('Previous') }}</span>
+          <span
+            class="text-base-medium text-ink-gray-8 transition-colors group-hover:text-ink-gray-9"
+            >{{ previous.title }}</span
+          >
+        </button>
+        <button
+          v-if="next"
+          class="group ml-auto flex flex-col items-end gap-1.5 text-right"
+          @click="$emit('open', next.id)"
+        >
+          <span class="text-sm text-ink-gray-5">{{ __('Next') }}</span>
+          <span
+            class="text-base-medium text-ink-gray-8 transition-colors group-hover:text-ink-gray-9"
+            >{{ next.title }}</span
+          >
+        </button>
+      </nav>
     </div>
   </SettingsBody>
+  <Dialog v-model:open="zoomed" size="6xl" bare :title="__('Image')">
+    <img
+      :src="zoomedImage"
+      alt=""
+      referrerpolicy="no-referrer"
+      class="max-h-[88vh] w-full rounded-7 bg-surface-gray-2 cursor-zoom-out object-contain"
+      @click="zoomed = false"
+    />
+  </Dialog>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { marked } from 'marked'
-import { Button, SettingsBody, SettingsHeader } from 'frappe-ui'
-import { useRouter } from 'vue-router'
-import { loadExploreEntry, markExploreReleaseRead } from '@/data/explore'
-import { sanitizeHTML } from '@/utils'
-import { openSettings } from '@/composables/settings'
-import { isPhone } from '@/composables/phone'
-import { hasPermission } from '@/data/permission'
-import { usersStore } from '@/stores/users'
-import ExploreRow from './ExploreRow.vue'
-import { entryIcon, entryLabel } from './topics'
+import {
+  Button,
+  Dialog,
+  Dropdown,
+  SettingsBody,
+  SettingsHeader,
+  Skeleton,
+} from 'frappe-ui'
+import {
+  DOCS_URL,
+  loadExploreEntry,
+  markExploreReleaseRead,
+} from '@/data/explore'
+import { renderWikiPage } from '@/utils/wikiMarkdown'
+import { entryTitle, updatedOn } from './sections'
+import { useEntryAction } from './useEntryAction'
+import './exploreCopy.css'
 
 const props = defineProps({
   id: { type: String, required: true },
   entries: { type: Array, required: true },
   backLabel: { type: String, required: true },
 })
-defineEmits(['back', 'open', 'run'])
+const emit = defineEmits(['back', 'open', 'run'])
 
-const router = useRouter()
-const { isManager } = usersStore()
 const state = ref('loading')
-const article = ref(null)
+const page = ref({ html: '', headings: [] })
 const heading = ref(null)
+const copy = ref(null)
+const zoomed = ref(false)
+const zoomedImage = ref('')
+const action = useEntryAction(props.id)
 
-const entry = computed(
-  () => article.value?.entry || props.entries.find((e) => e.id === props.id),
+const entry = computed(() => props.entries.find((e) => e.id === props.id))
+const meta = computed(() =>
+  [
+    entry.value.section,
+    entry.value.updated && __('Updated {0}', [updatedOn(entry.value)]),
+  ]
+    .filter(Boolean)
+    .join(' · '),
 )
-const html = computed(() =>
-  sanitizeHTML(marked.parse(article.value?.markdown || '', { async: false })),
+const siblings = computed(() =>
+  props.entries.filter((e) => e.section === entry.value?.section),
 )
-const related = computed(() =>
-  (entry.value?.related || [])
-    .map((id) => props.entries.find((item) => item.id === id))
-    .filter(Boolean),
+const position = computed(() => siblings.value.indexOf(entry.value))
+const previous = computed(() => siblings.value[position.value - 1])
+const next = computed(() => siblings.value[position.value + 1])
+const contents = computed(() =>
+  page.value.headings.map(({ id, label }) => ({
+    label,
+    onClick: () => scrollTo(id),
+  })),
 )
 const problem = computed(() =>
   state.value === 'missing'
-    ? __('This article isn’t available for your version of CRM.')
-    : __('Couldn’t load this article.'),
+    ? __('This page is no longer in the docs.')
+    : __('Couldn’t load this page.'),
 )
 
 watch(heading, (el) => el?.focus({ preventScroll: true }), { flush: 'post' })
@@ -138,75 +180,43 @@ load()
 async function load() {
   state.value = 'loading'
   try {
-    article.value = await loadExploreEntry(props.id)
-    state.value = article.value.state
-    if (state.value === 'ready' && entry.value.kind === 'release') {
-      markExploreReleaseRead(props.id).catch((error) =>
-        console.error('Could not mark CRM release as read', error),
-      )
-    }
+    const result = await loadExploreEntry(props.id)
+    page.value = renderWikiPage(result.markdown)
+    state.value = result.state
+    if (result.entry?.kind === 'release') markRead()
   } catch (error) {
-    console.error('Could not load Explore CRM article', error)
+    console.error('Could not load Explore CRM page', error)
     state.value = 'unavailable'
   }
 }
 
-const recordActions = {
-  leads: ['Leads', 'CRM Lead', __('Open Leads')],
-  deals: ['Deals', 'CRM Deal', __('Open Deals')],
-  dashboard: ['Dashboard', 'CRM Dashboard', __('Open Dashboard')],
+function markRead() {
+  markExploreReleaseRead(props.id).catch((error) =>
+    console.error('Could not mark CRM release as read', error),
+  )
 }
 
-const settingsActions = {
-  'workflow-automations': __('Open Workflow Automations'),
-  'sla-policies': __('Open SLA Policies'),
-  'assignment-rules': __('Open Assignment Rules'),
-  erpnext: __('Open ERPNext settings'),
+function scrollTo(id) {
+  copy.value
+    ?.querySelector(`#${CSS.escape(id)}`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-const action = computed(() => {
-  const key = entry.value?.action
-  const record = recordActions[key]
-  if (record && hasPermission(record[1], 'read')) {
-    return { label: record[2], run: () => router.push({ name: record[0] }) }
+function onClick(event) {
+  if (event.target.tagName === 'IMG') return zoom(event.target.src)
+  const link = event.target.closest('a')
+  const href = link?.getAttribute('href')
+  if (href?.startsWith('#')) {
+    event.preventDefault()
+    scrollTo(decodeURIComponent(href.slice(1)))
+  } else if (props.entries.some((e) => e.id === link?.dataset.page)) {
+    event.preventDefault()
+    emit('open', link.dataset.page)
   }
-  if (Object.hasOwn(settingsActions, key) && isManager() && !isPhone.value) {
-    return { label: settingsActions[key], run: () => openSettings(key) }
-  }
-  return null
-})
+}
+
+function zoom(src) {
+  zoomedImage.value = src
+  zoomed.value = true
+}
 </script>
-
-<style scoped>
-.explore-copy {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--ink-gray-7);
-}
-.explore-copy :deep(h2) {
-  margin: 24px 0 6px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink-gray-9);
-}
-.explore-copy :deep(p),
-.explore-copy :deep(li) {
-  margin-bottom: 8px;
-}
-.explore-copy :deep(strong) {
-  font-weight: 550;
-  color: var(--ink-gray-9);
-}
-.explore-copy :deep(ol) {
-  list-style: decimal;
-  padding-inline-start: 20px;
-}
-.explore-copy :deep(ul) {
-  list-style: disc;
-  padding-inline-start: 20px;
-}
-.explore-copy :deep(a) {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-</style>
