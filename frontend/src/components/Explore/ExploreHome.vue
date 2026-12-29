@@ -6,69 +6,69 @@
   <SettingsBody>
     <div class="explore-fade">
       <button
-        v-if="latest"
-        class="group mt-6 block w-full overflow-hidden rounded-5 border border-outline-gray-2 text-left transition-colors hover:border-outline-gray-3 focus-visible:outline-none focus-visible:border-outline-gray-4"
-        @click="$emit('open', latest.id)"
+        v-if="featured"
+        class="group mt-6 block w-full overflow-hidden rounded-5 border border-outline-gray-2 text-left transition-colors hover:border-outline-gray-3 focus-visible:border-outline-gray-4 focus-visible:outline-none"
+        @click="$emit('open', featured.id)"
       >
-        <img
-          v-if="latest.media"
-          :src="latest.media"
-          :alt="latest.media_alt"
-          referrerpolicy="no-referrer"
-          class="h-48 w-full border-b border-outline-gray-2 bg-surface-gray-1 object-cover"
+        <ExploreCover
+          v-if="featured.media"
+          :src="featured.media"
+          class="border-b border-outline-gray-2"
         />
-        <div class="flex items-center gap-4 px-4 py-3.5">
-          <div class="min-w-0">
-            <div class="text-sm text-ink-gray-5">
-              {{ __('New in {0}', [latest.since]) }}
-            </div>
-            <div class="mt-0.5 text-lg-semibold tracking-tight text-ink-gray-9">
-              {{ latest.title }}
-            </div>
-            <div class="mt-0.5 text-p-sm text-ink-gray-6">
-              {{ latest.summary }}
-            </div>
-          </div>
+        <span class="flex items-center gap-4 px-4 py-3.5">
+          <span class="min-w-0">
+            <span class="block text-sm text-ink-gray-5">
+              {{ isPage(featured) ? __('Recently updated') : __('New in CRM') }}
+            </span>
+            <span class="mt-1 block text-lg-semibold text-ink-gray-9">
+              {{ entryTitle(featured) }}
+            </span>
+            <span class="mt-0.5 block text-p-sm text-ink-gray-6">
+              {{ featured.summary }}
+            </span>
+          </span>
           <span
             class="lucide-arrow-right ml-auto size-4 shrink-0 text-ink-gray-4 transition group-hover:translate-x-0.5 group-hover:text-ink-gray-7"
             aria-hidden="true"
           />
-        </div>
+        </span>
       </button>
 
-      <template v-if="suggested.length">
-        <h3 class="explore-section-head">{{ __('Suggested for you') }}</h3>
-        <ExploreRow
-          v-for="entry in suggested"
-          :key="entry.id"
-          :title="entry.title"
-          :description="entry.summary"
-          @open="$emit('open', entry.id)"
-        >
-          <template #prefix
-            ><span :class="entryIcon(entry)" class="size-4"
-          /></template>
-        </ExploreRow>
-      </template>
-
-      <template v-if="guides.length">
+      <template v-if="firstSteps.length">
         <div class="explore-section-head">
-          <h3>{{ __('Continue learning') }}</h3>
+          <h3>{{ __('Start here') }}</h3>
           <Button
             variant="ghost"
             size="sm"
-            :label="__('All guides')"
+            :label="__('All setup guides')"
             class="-mr-2"
-            @click="$emit('tab', 'guides')"
+            @click="$emit('tab', 'Getting Started')"
           />
         </div>
         <ExploreRow
-          v-for="entry in guides"
+          v-for="entry in firstSteps"
           :key="entry.id"
           :title="entry.title"
           @open="$emit('open', entry.id)"
         >
-          <template #prefix><span class="lucide-book-open size-4" /></template>
+          <template #prefix>
+            <span :class="sectionIcon(entry.section)" class="size-4" />
+          </template>
+        </ExploreRow>
+      </template>
+
+      <template v-if="recent.length">
+        <h3 class="explore-section-head">{{ __('Recently updated') }}</h3>
+        <ExploreRow
+          v-for="entry in recent"
+          :key="entry.id"
+          :title="entryTitle(entry)"
+          @open="$emit('open', entry.id)"
+        >
+          <template #prefix>
+            <span :class="sectionIcon(entry.section)" class="size-4" />
+          </template>
+          <template #suffix>{{ updatedOn(entry) }}</template>
         </ExploreRow>
       </template>
     </div>
@@ -78,23 +78,37 @@
 <script setup>
 import { computed } from 'vue'
 import { Button, SettingsBody, SettingsHeader } from 'frappe-ui'
+import ExploreCover from './ExploreCover.vue'
 import ExploreRow from './ExploreRow.vue'
-import { entryIcon } from './topics'
+import { entryTitle, isPage, sectionIcon, updatedOn } from './sections'
+
+const FIRST_STEPS = [
+  'setup-guide/your-first-steps-with-frappe-crm',
+  'data-import',
+  'inviting-your-team',
+]
 
 const props = defineProps({
   entries: { type: Array, required: true },
 })
 defineEmits(['open', 'tab'])
 
-const latest = computed(() => props.entries.find((e) => e.kind === 'release'))
-const guides = computed(() =>
-  props.entries.filter((e) => e.kind === 'guide').slice(0, 4),
+const byDate = computed(() =>
+  props.entries
+    .filter((e) => isPage(e) && e.updated && !FIRST_STEPS.includes(e.id))
+    .sort((a, b) => b.updated.localeCompare(a.updated)),
 )
-const suggested = computed(() => {
-  const features = props.entries.filter((e) => e.kind === 'feature')
-  const related = (latest.value?.related || [])
-    .map((id) => features.find((e) => e.id === id))
-    .filter(Boolean)
-  return (related.length ? related : features).slice(0, 3)
-})
+const featured = computed(
+  () =>
+    props.entries.find((e) => e.kind === 'release') ||
+    byDate.value.find((e) => e.media),
+)
+const recent = computed(() =>
+  byDate.value.filter((e) => e.id !== featured.value?.id).slice(0, 4),
+)
+const firstSteps = computed(() =>
+  FIRST_STEPS.map((id) => props.entries.find((e) => e.id === id)).filter(
+    Boolean,
+  ),
+)
 </script>
