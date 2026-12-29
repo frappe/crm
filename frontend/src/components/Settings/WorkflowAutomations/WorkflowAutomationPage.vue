@@ -12,7 +12,7 @@
         <Tooltip :text="__('Explore Workflow Automations')">
           <button
             :aria-label="__('Explore Workflow Automations')"
-            @click="openExplore('workflow-automations')"
+            @click="openExplore('automations/introduction')"
           >
             <LucideCircleQuestionMark class="h-4 w-4 text-ink-gray-6" />
           </button>
