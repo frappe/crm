@@ -17,6 +17,7 @@ export const unreadExploreReleases = computed(() => unread.value)
 /** `{ current, available }` when the docs may describe a newer CRM. */
 export const exploreUpdate = computed(() => update.value)
 
+/** Resolves to true while the server is still fetching its first copy of the docs. */
 export function loadExploreCatalog({ releasesOnly = false } = {}) {
   if (pending.has(releasesOnly)) return pending.get(releasesOnly)
   if (Date.now() - (freshness.get(releasesOnly) ?? 0) < REFRESH_MS) {
@@ -35,6 +36,7 @@ async function requestCatalog(releasesOnly) {
       params: { releases_only: Number(releasesOnly) },
     })
     if (!releasesOnly) entries.value = result.entries
+    if (result.loading) return true
     if (!releasesOnly && !result.entries.length) return
     update.value = result.update
     unread.value = result.unread.filter((id) => !readThisSession.has(id))
