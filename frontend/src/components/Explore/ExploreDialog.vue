@@ -60,6 +60,7 @@
           {{ section.name }}
         </SettingsNavItem>
       </SettingsNavGroup>
+      <ExploreUpdateNote v-if="exploreUpdate" v-bind="exploreUpdate" />
     </SettingsSidebar>
 
     <SettingsContent>
@@ -124,6 +125,7 @@ import {
   exploreEntries,
   exploreEntryId,
   exploreOpen,
+  exploreUpdate,
   loadExploreCatalog,
   markExploreReleaseRead,
   unreadExploreReleases,
@@ -133,6 +135,7 @@ import ExploreHome from './ExploreHome.vue'
 import ExploreList from './ExploreList.vue'
 import ExploreReleases from './ExploreReleases.vue'
 import ExploreStatus from './ExploreStatus.vue'
+import ExploreUpdateNote from './ExploreUpdateNote.vue'
 import { searchExplore } from '@/utils/exploreSearch'
 import { isPage, sectionsOf } from './sections'
 
