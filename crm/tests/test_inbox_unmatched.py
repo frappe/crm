@@ -37,7 +37,7 @@ def make_email_account(*users) -> str:
 	return account.name
 
 
-def receive_email(account, sender=SENDER, minutes=0, is_auto_submitted=False, **values):
+def receive_email(account, sender=SENDER, minutes=0, is_auto_submitted=False, from_email=None, **values):
 	email = frappe.get_doc(
 		{
 			"doctype": "Communication",
@@ -54,6 +54,8 @@ def receive_email(account, sender=SENDER, minutes=0, is_auto_submitted=False, **
 		}
 	)
 	email.flags.is_auto_submitted = is_auto_submitted
+	if from_email:
+		email.flags.from_email = from_email
 	return email.insert(ignore_permissions=True)
 
 

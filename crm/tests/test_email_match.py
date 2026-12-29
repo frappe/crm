@@ -3,6 +3,7 @@ import frappe
 from crm.api.inbox.unmatched.senders import get_email_key
 from crm.tests.test_inbox import ITEM
 from crm.tests.test_inbox_unmatched import (
+	AGENT,
 	OUTSIDER,
 	SENDER,
 	UnmatchedTestCase,
@@ -43,6 +44,20 @@ class TestEmailMatch(UnmatchedTestCase):
 		deal = make_deal_with_contact()
 		email = receive_email(self.account)
 		self.assertEqual((email.reference_doctype, email.reference_name), ("CRM Deal", deal))
+
+	def test_an_email_goes_on_the_record_that_the_mailbox_user_can_read(self):
+		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
+		lead = make_lead_with_email()
+		frappe.db.set_value("CRM Lead", lead, "lead_owner", AGENT)
+		newer = make_lead_with_email()
+		mailbox = make_email_account(AGENT)
+		self.assertFalse(frappe.has_permission("CRM Lead", "read", newer, user=AGENT))
+		self.assertEqual(receive_email(mailbox).reference_name, lead)
+
+	def test_the_address_that_sent_the_email_is_matched(self):
+		lead = make_lead_with_email()
+		email = receive_email(self.account, sender="sales-list@acme.example", from_email=SENDER)
+		self.assertEqual(email.reference_name, lead)
 
 	def test_an_email_with_a_reference_keeps_it(self):
 		make_lead_with_email()
