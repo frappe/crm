@@ -11,7 +11,7 @@ def check_can_assign(doctype: str, name: str | int) -> None:
 		frappe.get_doc(doctype, name).check_permission("write")
 
 
-@frappe.whitelist(methods=["POST"])
+@frappe.whitelist(methods=["POST"])  # nosemgrep: overusing-args
 def add(args: dict | None = None) -> list[dict]:
 	"""Assign users to a record, as frappe.desk.form.assign_to.add.
 
