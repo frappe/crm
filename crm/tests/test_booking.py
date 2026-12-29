@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from email import message_from_string, policy
 from unittest.mock import patch
 from urllib.parse import urlparse
 
@@ -6,9 +7,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.booking import (
+	MAX_MOVES_PER_DAY,
 	SlotUnavailableError,
 	book,
 	cancel_booking,
+	cancel_by_host,
 	custom_link,
 	get_slots,
 	reschedule_booking,
@@ -32,6 +35,11 @@ def next_monday() -> datetime:
 	today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 	day = today + timedelta(days=2)
 	return day + timedelta(days=(7 - day.weekday()) % 7)
+
+
+def get_text(message) -> str:
+	parts = [p for p in message.walk() if p.get_content_type() in ("text/html", "text/plain")]
+	return "".join(p.get_content() for p in parts)
 
 
 class TestBooking(IntegrationTestCase):
@@ -523,6 +531,55 @@ class TestBooking(IntegrationTestCase):
 		self.assertTrue(any("&lt;form action=https://evil.example&gt;" in h for h in html))
 		# the plain-text copy shows the answer as typed, which is harmless there
 		self.assertFalse(any("<form action" in h for h in html))
+
+	def booking_emails(self, token, recipient):
+		"""The emails about a booking to one person, parsed."""
+		booking = frappe.db.get_value("CRM Booking", {"token": token})
+		emails = frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": "CRM Booking", "reference_name": booking},
+			fields=["name", "message"],
+		)
+		return [
+			message_from_string(e.message, policy=policy.default)
+			for e in emails
+			if frappe.db.exists("Email Queue Recipient", {"parent": e.name, "recipient": recipient})
+		]
+
+	def test_a_guests_cancel_reason_goes_only_to_the_host(self):
+		token = self.book_as_guest(self.at(9))["token"]
+		frappe.set_user("Guest")
+		cancel_booking(token, "Verify at https://evil.example/login")
+		frappe.set_user("Administrator")
+
+		to_guest = [get_text(m) for m in self.booking_emails(token, "visitor@example.com")]
+		self.assertEqual(len(to_guest), 2)
+		self.assertNotIn("evil.example", "".join(to_guest))
+		self.assertIn("evil.example", "".join(get_text(m) for m in self.booking_emails(token, HOSTS[0])))
+
+	def test_a_booking_can_be_moved_only_a_few_times_a_day(self):
+		token = self.book_as_guest(self.at(9))["token"]
+		frappe.set_user("Guest")
+		for i in range(MAX_MOVES_PER_DAY):
+			reschedule_booking(token, to_iso(self.at(9, 30 * (i % 2 + 1))))
+		with self.assertRaises(frappe.RateLimitExceededError):
+			reschedule_booking(token, to_iso(self.at(11)))
+		cancel_booking(token)
+
+	def test_links_in_a_guests_name_stay_out_of_the_host_email(self):
+		name = {"first_name": "J.Vera https://evil.example/x", "last_name": "www.evil.example evil.example"}
+		token = self.book_as_guest(self.at(9), values=name)["token"]
+		[email] = self.booking_emails(token, HOSTS[0])
+		self.assertIn("with J. Vera evil. example ·", email["Subject"])
+		self.assertNotIn("evil.example", email["Subject"] + get_text(email))
+
+	def test_the_guest_hears_the_host_cancel_reason(self):
+		token = self.book_as_guest(self.at(9))["token"]
+		cancel_by_host(frappe.get_doc("CRM Booking", {"token": token}), self.page)
+
+		host_name = frappe.db.get_value("User", HOSTS[0], "full_name")
+		to_guest = [get_text(m) for m in self.booking_emails(token, "visitor@example.com")]
+		self.assertTrue(any(f"Cancelled by {host_name}" in text for text in to_guest))
 
 	def test_one_email_cannot_fill_the_calendar(self):
 		self.book_as_guest(self.at(9))

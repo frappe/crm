@@ -20,6 +20,7 @@ from frappe import _
 from frappe.utils import cint
 
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+_FIELD_NAME = re.compile(r"\w+")
 _NAME = re.compile(r"[A-Za-z_$][\w$]*")
 _OPERATORS = ("===", "!==", "==", "!=", "<=", ">=", "<", ">")
 _UNDEFINED = object()
@@ -72,6 +73,24 @@ def truthy(expr, doc: dict, fallback: bool) -> bool:
 		return _coerce(doc.get(s))
 	except _Unsupported:
 		return fallback
+
+
+def is_plain_condition(condition) -> bool:
+	"""Whether a condition is empty, a field name or an expression this parser reads in full.
+
+	Frappe's own page of a published form runs an "eval:" condition as JavaScript, so a
+	condition someone saves must hold nothing else."""
+	if not condition:
+		return True
+	if not isinstance(condition, str):
+		return False
+	if not condition.startswith("eval:"):
+		return bool(_FIELD_NAME.fullmatch(condition))
+	try:
+		_Parser(condition[5:], {}).parse()
+	except (_Unsupported, RecursionError):
+		return False
+	return True
 
 
 def _coerce(value) -> bool:

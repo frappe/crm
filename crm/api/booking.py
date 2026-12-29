@@ -55,6 +55,7 @@ CONTACT_FIELDS = {"first_name", "last_name", "lead_name", "email", "mobile_no", 
 MAX_UPCOMING_PER_EMAIL = 2  # per page
 MAX_BOOKINGS_PER_EMAIL_PER_DAY = 5  # across all pages
 MAX_BOOKINGS_PER_PAGE_PER_HOUR = 30
+MAX_MOVES_PER_DAY = 5  # of one booking
 HOST_LOCK_SECONDS = 30
 
 
@@ -183,6 +184,10 @@ def reschedule_booking(token: str, start: str) -> dict:
 	start_utc = parse_utc(start)
 	end_utc = start_utc + timedelta(minutes=page.duration)
 	lock_hosts([booking.host, *link_locks([booking.meeting_link])])
+	moves_key = f"crm_booking_moves:{booking.name}"
+	moves = cint(frappe.cache.get_value(moves_key))
+	if moves >= MAX_MOVES_PER_DAY:
+		frappe.throw(_("This meeting was moved too many times today"), frappe.RateLimitExceededError)
 	if not available_slots(page, start_utc, end_utc, [booking.host], booking).get(start_utc):
 		frappe.throw(_("That time was just taken. Please pick another one."), exc=SlotUnavailableError)
 
@@ -198,6 +203,7 @@ def reschedule_booking(token: str, start: str) -> dict:
 		save_event(event, {"starts_on": booking.starts_on, "ends_on": booking.ends_on})
 	forget_google_busy(booking.host, *moved_from, booking.starts_on, booking.ends_on)
 	send_booking_emails(page, booking, event, "rescheduled")
+	frappe.cache.set_value(moves_key, moves + 1, expires_in_sec=24 * 60 * 60)
 	notify_host(page, booking, "rescheduled")
 	return public_booking(booking, page, event)
 
@@ -480,9 +486,15 @@ def link_record(page, email, host, values) -> tuple[str | None, str | None]:
 	defaults, as if it came in through the form."""
 	doctype = page.document_type or "CRM Lead"
 	lead = frappe.db.get_value("CRM Lead", {"email": email, "converted": 0}, "name", order_by="modified desc")
-	contact = frappe.db.get_value("Contact Email", {"email_id": email, "parenttype": "Contact"}, "parent")
-	deal = contact and frappe.db.get_value(
-		"CRM Contacts", {"contact": contact, "parenttype": "CRM Deal"}, "parent", order_by="modified desc"
+	# an event attendee can have a second contact with the same email
+	contacts = frappe.get_all(
+		"Contact Email", filters={"email_id": email, "parenttype": "Contact"}, pluck="parent"
+	)
+	deal = contacts and frappe.db.get_value(
+		"CRM Contacts",
+		{"contact": ("in", contacts), "parenttype": "CRM Deal"},
+		"parent",
+		order_by="modified desc",
 	)
 	if not (lead or deal):
 		lead, deal = phone_match(values.get("mobile_no") or values.get("phone"))
@@ -811,11 +823,13 @@ def event_title(page, booking, values: dict | None = None) -> str:
 
 
 def plain(value) -> str:
-	"""A visitor's text as it may appear in a meeting title, which Google sends out from
-	the host's account: one short line, no links."""
+	"""A visitor's text as it may appear in the host's email and in a meeting title, which
+	Google sends out from the host's account: one short line, no links."""
 	text = re.sub(r"\s+", " ", str(value or "")).strip()
 	text = re.sub(r"(?i)\b(?:https?://|www\.)\S*", "", text)
-	text = re.sub(r"(?i)\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}(?:/\S*)?", "", text)
+	text = re.sub(r"(?i)\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/\S*", "", text)
+	# "evil.example" stops being a link, and "J.Smith" still reads as a name
+	text = re.sub(r"\.(?=[^\W\d_])", ". ", text)
 	return re.sub(r"\s+", " ", text).strip()[:60]
 
 
@@ -1057,7 +1071,8 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 			"link": link,
 			"manage_url": manage_url if action != "cancelled" else "",
 			"message": page.confirmation_message if action == "confirmed" else "",
-			"reason": booking.cancel_reason if action == "cancelled" else "",
+			# a guest's own words go only to the host: anyone can book with someone else's email
+			"reason": booking.cancel_reason if action == "cancelled" and not to_host else "",
 		},
 		attachments=attachments,
 		reference_doctype="CRM Booking",
@@ -1067,14 +1082,14 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 	if not to_host:
 		return
 	host_when = format_when(booking, host_tz or get_system_timezone())
+	guest_name = plain(booking.guest_name) or booking.guest_email
 	record_url = ""
 	if booking.reference_doctype:
 		record_url = get_url_to_page(booking.reference_doctype, booking.reference_docname) or ""
 	frappe.sendmail(
 		recipients=[host_email],
 		reply_to=booking.guest_email,
-		subject=subjects[action].format(_("{0} with {1}").format(page.title, booking.guest_name))
-		+ f" · {host_when}",
+		subject=subjects[action].format(_("{0} with {1}").format(page.title, guest_name)) + f" · {host_when}",
 		template="crm_booking",
 		# Frappe's card layout, with the business's own brand
 		with_container=True,
@@ -1083,8 +1098,8 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 			"action": action,
 			"title": page.title,
 			"when": host_when,
-			"with_name": f"{booking.guest_name} ({booking.guest_email})",
-			"guest": booking.guest_name,
+			"with_name": f"{guest_name} ({booking.guest_email})",
+			"guest": guest_name,
 			"location": location_text(page, link),
 			"link": link,
 			"answers": frappe.parse_json(booking.answers) or {},
@@ -1093,7 +1108,7 @@ def send_booking_emails(page, booking, event, action: str, to_host: bool = True)
 			"note": _(
 				"There's no Google Meet link because your Google Calendar isn't connected to the CRM. "
 				"Send {0} a link to join."
-			).format(booking.guest_name)
+			).format(guest_name)
 			if action != "cancelled" and page.location_type == "Google Meet" and not link
 			else "",
 		},

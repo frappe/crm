@@ -9,6 +9,9 @@ from crm.api.inbox.unmatched.senders import (
 )
 from crm.utils import is_automated_email_sender
 
+# each record found is checked for each user of the mailbox
+MAX_RECORDS = 50
+
 
 def link_to_sender_record(doc, method=None):
 	"""Communication hook: a received email with no reference goes on the deal or lead its sender belongs to.
@@ -17,15 +20,18 @@ def link_to_sender_record(doc, method=None):
 	most recently modified first. An email that already has a reference keeps it. Only mail of a CRM
 	mailbox (a CRM user is on it, or it makes leads from incoming mail): a personal or accounts@
 	mailbox stays off records, and so do auto-replies, machine mail and our own users' mail.
+	The record must be one that a user of the mailbox can read: anyone can type an address on their own
+	record, and the record's readers see the email.
 	"""
 	if doc.communication_type != "Communication" or doc.sent_or_received != "Received":
 		return
 	if doc.reference_doctype or doc.reference_name:
 		return
-	address = get_email_key(doc.sender)
+	# the sender can come from a Reply-To header, which names anyone. Newer Frappe also gives the real one
+	address = get_email_key(doc.flags.from_email if "from_email" in doc.flags else doc.sender)
 	if not address or not is_crm_email(doc, address):
 		return
-	match = find_record_by_email(address)
+	match = find_record_by_email(address, get_email_audience(doc.email_account))
 	if match:
 		doc.reference_doctype, doc.reference_name = match
 		doc.save(ignore_permissions=True)
@@ -43,23 +49,32 @@ def is_crm_mailbox(email_account: str) -> bool:
 	return bool(get_email_audience(email_account))
 
 
-def find_record_by_email(address: str) -> tuple[str, str] | None:
-	"""The (doctype, name) of the deal or lead with this address. Not permission-filtered: server-side linking only."""
-	if deal := find_deal(address):
-		return "CRM Deal", deal
+def find_record_by_email(address: str, readers: list[str] | None = None) -> tuple[str, str] | None:
+	"""The (doctype, name) of the latest deal, else lead, with this address that one of the readers can read.
+
+	No readers is a shared mailbox that makes leads: every record counts."""
+	for doctype, names in (("CRM Deal", find_deals(address)), ("CRM Lead", find_leads(address))):
+		for name in names:
+			if not readers or any(
+				frappe.has_permission(doctype, "read", name, user=user) for user in readers
+			):
+				return doctype, name
+	return None
+
+
+def find_leads(address: str) -> list[str]:
 	lead = frappe.qb.DocType("CRM Lead")
-	leads = (
+	return (
 		frappe.qb.from_(lead)
 		.select(lead.name)
 		.where(equals_ignoring_case(lead.email, address))
 		.orderby(lead.modified, order=Order.desc)
-		.limit(1)
+		.limit(MAX_RECORDS)
 		.run(pluck=True)
 	)
-	return ("CRM Lead", leads[0]) if leads else None
 
 
-def find_deal(address: str) -> str | None:
+def find_deals(address: str) -> list[str]:
 	row = frappe.qb.DocType("Contact Email")
 	contact = frappe.qb.DocType("Contact")
 	contacts = set(
@@ -75,17 +90,16 @@ def find_deal(address: str) -> str | None:
 		.run(pluck=True)
 	)
 	if not contacts:
-		return None
+		return []
 	deal = frappe.qb.DocType("CRM Deal")
 	link = frappe.qb.DocType("CRM Contacts")
-	deals = (
+	return (
 		frappe.qb.from_(link)
 		.join(deal)
 		.on(deal.name == link.parent)
 		.select(deal.name)
 		.where((link.parenttype == "CRM Deal") & (link.is_primary == 1) & link.contact.isin(list(contacts)))
 		.orderby(deal.modified, order=Order.desc)
-		.limit(1)
+		.limit(MAX_RECORDS)
 		.run(pluck=True)
 	)
-	return deals[0] if deals else None

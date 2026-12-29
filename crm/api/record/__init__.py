@@ -9,6 +9,7 @@ from frappe.utils.data import cast, cint, flt
 from crm.api.generic_pages import check_doctype_opens
 from crm.api.record import connections as connections_api
 from crm.api.record import last_activity
+from crm.api.record.assignment import check_can_assign
 from crm.api.record.fields_layout import get_permlevel_access
 from crm.api.record.timeline import apply_timeline_config, get_more_emails_from
 
@@ -170,6 +171,7 @@ def remove_assignees(doctype: str, name: str | int, assignees: list[str]) -> Non
 	name: the record's name.
 	assignees: the users to remove.
 	"""
+	check_can_assign(doctype, name)
 	for assignee in assignees:
 		set_status(doctype, name, todo=None, assign_to=assignee, status="Cancelled")
 

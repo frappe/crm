@@ -611,19 +611,37 @@ def link_participants(doc, method=None):
 		if participant.reference_docname or not participant.email:
 			continue
 		participant.reference_doctype = "Contact"
-		participant.reference_docname = frappe.db.get_value(
-			"Contact Email", {"email_id": participant.email, "parenttype": "Contact"}, "parent"
-		) or attendee_contact(participant.email)
+		participant.reference_docname = find_attendee_contact(doc, participant.email) or attendee_contact(
+			participant.email
+		)
 
 
-def attendee_contact(email: str) -> str:
+def find_attendee_contact(doc, email: str) -> str | None:
+	"""The contact with this email. A contact's name is a person's name, so a user gets only one they
+	can read or made themselves, else a new one with nothing but the email."""
+	contacts = frappe.get_all(
+		"Contact Email", filters={"email_id": email, "parenttype": "Contact"}, pluck="parent"
+	)
+	if doc.flags.ignore_permissions:
+		return contacts[0] if contacts else None
+	for contact in contacts:
+		is_own = frappe.db.get_value("Contact", contact, "owner") == frappe.session.user
+		if is_own or frappe.has_permission("Contact", "read", contact):
+			return contact
+	if contacts:
+		frappe.has_permission("Contact", "create", throw=True)
+		return attendee_contact(email, ignore_permissions=True)
+	return None
+
+
+def attendee_contact(email: str, ignore_permissions: bool = False) -> str:
 	contact = frappe.get_doc(
 		{
 			"doctype": "Contact",
 			"first_name": email.split("@")[0] or email,
 			"email_ids": [{"email_id": email, "is_primary": 1}],
 		}
-	).insert()
+	).insert(ignore_permissions=ignore_permissions)
 	return contact.name
 
 

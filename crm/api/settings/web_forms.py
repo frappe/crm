@@ -16,11 +16,27 @@ import re
 import frappe
 from frappe import _
 from frappe.utils import escape_html, get_url
+from frappe.utils.html_utils import sanitize_html
 from frappe.utils.telemetry import capture
 
 from crm.fcrm.doctype.crm_lead.crm_lead import get_default_lead_status
+from crm.utils.form_conditions import is_plain_condition
 
 ALLOWED_DOCTYPES = ("CRM Lead", "CRM Deal")
+PERSON_FIELDS = ("first_name", "last_name", "email", "mobile_no")
+# what `create_contact` and `create_organization` read from a submission
+SUBMITTED_DETAIL_FIELDS = (
+	*PERSON_FIELDS,
+	"salutation",
+	"gender",
+	"organization",
+	"organization_name",
+	"website",
+	"territory",
+	"industry",
+	"annual_revenue",
+	"no_of_employees",
+)
 FORM_SOURCE = "Web Form"
 FORM_MODULE = "FCRM"
 
@@ -35,8 +51,9 @@ def ensure_form_source() -> str:
 
 
 # Fieldtypes a form can render/collect. A `Link` renders as a server-populated,
-# pick-only dropdown (see crm_form.py); excludes types needing a live widget or file
-# upload (Dynamic Link, Table, Attach, …).
+# pick-only dropdown (see crm_form.py); a published form only for doctypes guests may
+# select (see assert_guest_selectable_links). Excludes types needing a live widget or
+# file upload (Dynamic Link, Table, Attach, …).
 SUPPORTED_FIELDTYPES = (
 	"Data",
 	"Small Text",
@@ -78,6 +95,9 @@ DENIED_FIELDNAMES = (
 LAYOUT_BREAKS = ("Section Break", "Column Break")
 CONDITION_KEYS = ("depends_on", "mandatory_depends_on", "read_only_depends_on")
 FIELD_NAME = re.compile(r"[a-z0-9_]+")
+FORM_TEXT_KEYS = ("title", "introduction_text", "button_label", "success_message")
+FIELD_TEXT_KEYS = ("label", "placeholder", "description")
+HTML_TAG = re.compile(r"<[a-z/!?]", re.IGNORECASE)
 
 # Starting layout of a brand-new form, per target doctype: labelled sections,
 # each a list of columns, each column a list of fieldnames. A sensible
@@ -151,6 +171,7 @@ def _mappable_fields(document_type: str) -> list[dict]:
 				"options": df.options,
 				"reqd": df.reqd,
 				"default": df.default,
+				"guest_can_select": guest_can_select(df.options) if df.fieldtype == "Link" else None,
 			}
 		)
 	return fields
@@ -383,6 +404,19 @@ def _assert_hidden_defaults_set(hidden: list[dict]):
 		frappe.throw(_("Set a default value before publishing for: {0}").format(", ".join(missing)))
 
 
+def assert_guest_selectable_links(fields: list) -> None:
+	"""Published forms accept Link fields only for doctypes guests may select."""
+	blocked = [
+		f.label or f.fieldname for f in fields if f.fieldtype == "Link" and not guest_can_select(f.options)
+	]
+	if blocked:
+		frappe.throw(
+			_("Published forms accept Link fields only for records guests may select. Remove: {0}").format(
+				", ".join(blocked)
+			)
+		)
+
+
 def _validated_visible_fields(document_type: str, fields: list[dict]) -> list[dict]:
 	"""Re-apply the catalog the picker filters by: `accept()` lets a public visitor
 	write anything listed in `web_form_fields`."""
@@ -431,6 +465,7 @@ def set_published(name: str, published: bool):
 	doc = get_crm_form(name)
 	if published:
 		_assert_hidden_defaults_set(_load_hidden_fields(doc))
+		assert_guest_selectable_links(doc.web_form_fields)
 	doc.crm_published = 1 if published else 0
 	doc.published = doc.crm_published  # mirror onto the native flag (see save_crm_form)
 	doc.save(ignore_permissions=True)
@@ -485,6 +520,8 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	doc.published = doc.crm_published
 	# CRM forms are public, single-purpose lead/deal capture
 	doc.login_required = 0
+	# else whoever created a lead or deal could read all of it through the form
+	doc.apply_document_permissions = 1
 	doc.allow_multiple = 1
 	doc.is_standard = 0
 	doc.module = FORM_MODULE
@@ -499,6 +536,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	if fields is not None:
 		fields = _validated_visible_fields(form["document_type"], fields)
 		_check_host_conditions(doc, fields)
+		_check_conditions(fields)
 		doc.set("web_form_fields", [])
 		for i, f in enumerate(fields):
 			doc.append(
@@ -519,6 +557,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 					"idx": i + 1,
 				},
 			)
+	_clean_texts(doc)
 
 	# hidden required fields: mandatory fields kept out of the visible form, with
 	# the default value applied on submission (see enrich_form_submission). Seeded
@@ -531,6 +570,7 @@ def save_crm_form(name: str | None, form: dict) -> dict:
 	hidden = _validated_hidden_fields(form["document_type"], hidden or [])
 	if doc.crm_published:
 		_assert_hidden_defaults_set(hidden)
+		assert_guest_selectable_links(doc.web_form_fields)
 	doc.crm_hidden_defaults = json.dumps(hidden) if hidden else ""
 
 	doc.save(ignore_permissions=True)
@@ -549,9 +589,35 @@ def get_embed_code(public_url: str, title: str | None) -> str:
 	return f'<iframe src="{escape_html(public_url)}?embed=1" width="100%" height="640" style="border:0" title="{title}"></iframe>'
 
 
+def clean_text(text: str | None) -> str | None:
+	"""Text for a form without scripts. Frappe's own page of a published form prints it as HTML,
+	and saving a Web Form leaves its description and unfinished tags as written."""
+	if isinstance(text, str) and HTML_TAG.search(text):
+		return sanitize_html(text, always_sanitize=True)
+	return text
+
+
+def _clean_texts(doc):
+	for row, keys in [(doc, FORM_TEXT_KEYS), *((f, FIELD_TEXT_KEYS) for f in doc.web_form_fields)]:
+		for key in keys:
+			row.set(key, clean_text(row.get(key)))
+
+
+def _check_conditions(fields: list[dict]):
+	for f in fields:
+		if all(is_plain_condition(f.get(key)) for key in CONDITION_KEYS):
+			continue
+		frappe.throw(
+			_("The condition on {0} is not supported. Use a field name, or a comparison such as {1}.").format(
+				frappe.bold(escape_html(f.get("label") or f.get("fieldname"))),
+				'<code>eval:doc.country == "India"</code>',
+			)
+		)
+
+
 def _check_host_conditions(doc, fields: list[dict]):
 	"""A booking page's host sets a condition as a field name only. Sales Managers and
-	System Managers set any condition. Conditions the form already has stay as they are."""
+	System Managers also set expressions. Conditions the form already has stay as they are."""
 	if set(frappe.get_roles()) & {"System Manager", "Sales Manager"}:
 		return
 	saved = {
@@ -620,19 +686,68 @@ def enrich_form_submission(doc):
 
 	from crm.api.deal.creation import create_contact, create_organization
 
+	wants_organization = doc.get("organization") or doc.get("organization_name")
+	wants_contact = not doc.get("contacts") and any(doc.get(f) for f in PERSON_FIELDS)
+	if not (wants_organization or wants_contact):
+		return
+
+	# Senders without read access to contacts and organizations get the deal back as
+	# they sent it: its organization and contact are found or made after the request.
+	if not can_read_people():
+		doc.flags.submitted_details = {f: doc.get(f) for f in SUBMITTED_DETAIL_FIELDS}
+		unset_organization(doc)
+		return
+
 	# auto-create the linked Organization from the org name (as the CRM does for deals)
-	if doc.get("organization_name") and not doc.get("organization"):
-		created = create_organization(doc)
-		if created:
-			doc.organization = created
+	if not doc.get("organization"):
+		doc.organization = create_organization(doc)
 
 	# auto-create & link a primary Contact from the person's details
-	if not doc.get("contacts") and (
-		doc.get("first_name") or doc.get("last_name") or doc.get("email") or doc.get("mobile_no")
-	):
-		contact = create_contact(doc)
-		if contact:
-			doc.append("contacts", {"contact": contact, "is_primary": 1})
+	if wants_contact:
+		doc.append("contacts", {"contact": create_contact(doc), "is_primary": 1})
+
+
+def unset_organization(doc):
+	"""Clear the deal's organization and the values already fetched from it; linking
+	the organization later fetches them again."""
+	for df in doc.meta.get_fields_to_fetch("organization"):
+		doc.set(df.fieldname, None)
+	doc.organization = None
+
+
+def can_read_people() -> bool:
+	return frappe.has_permission("Contact", "read") and frappe.has_permission("CRM Organization", "read")
+
+
+def link_after_submission(doc):
+	"""Called from the CRM Deal `after_insert`: queue the organization and contact
+	that `enrich_form_submission` left for after the submission is saved."""
+	if details := doc.flags.get("submitted_details"):
+		frappe.enqueue(
+			"crm.api.settings.web_forms.link_submitted_people",
+			queue="short",
+			enqueue_after_commit=True,
+			deal=doc.name,
+			details=details,
+		)
+
+
+def link_submitted_people(deal: str, details: dict):
+	"""Find or create the Organization and primary Contact of a deal created through
+	a web form, from the details it was submitted with."""
+	from crm.api.deal.creation import create_contact, create_organization
+
+	details = frappe._dict(details)
+	try:
+		doc = frappe.get_doc("CRM Deal", deal)
+		if not doc.organization:
+			doc.organization = details.organization or create_organization(details)
+		if not doc.contacts and any(details.get(f) for f in PERSON_FIELDS):
+			doc.append("contacts", {"contact": create_contact(details), "is_primary": 1})
+		doc.save(ignore_permissions=True)  # nosemgrep: frappe-ignore-permissions
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(title=f"Web form: could not link the organization and contact of {deal}")
 
 
 def _check_form_answers(doc):

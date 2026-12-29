@@ -49,7 +49,7 @@ class MirrorSync:
 			self.VALUE_FIELD
 		) != old.get(self.VALUE_FIELD)
 
-	def _target(self):
+	def get_target(self):
 		return find_target_for(self.doc.get(self.DOCTYPE_FIELD), self.doc.get(self.VALUE_FIELD))
 
 	def dedup_filter(self, target_doctype: str, target_value: str) -> dict:
@@ -63,7 +63,7 @@ class MirrorSync:
 		return filters
 
 	def find_mirror(self):
-		target = self._target()
+		target = self.get_target()
 		if not target:
 			return None
 		target_doctype, target_value = target
@@ -86,7 +86,7 @@ class MirrorSync:
 		return data
 
 	def create_mirror(self):
-		target = self._target()
+		target = self.get_target()
 		if not target:
 			return
 		target_doctype, target_value = target

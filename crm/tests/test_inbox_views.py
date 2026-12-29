@@ -49,6 +49,11 @@ class TestInboxViews(InboxViewsTestCase):
 		standard = set_default_view(doctype=ITEM, view_type="list")["name"]
 		self.assertEqual(next(v for v in get_views(ITEM) if v.name == standard).is_default, 1)
 
+	def test_the_sidebar_gets_the_inbox_views(self):
+		frappe.set_user(AGENT)
+		name = self.save("WhatsApp", {"channel": "WhatsApp"}, is_pinned=True)
+		self.assertIn(name, [str(view.name) for view in get_views(None)])
+
 	def test_counts_are_unread_open_records_per_pinned_view(self):
 		read = self.inbound(AGENT)
 		self.inbound(AGENT, minutes=5)

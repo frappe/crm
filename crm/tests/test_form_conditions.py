@@ -7,7 +7,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api import settings as F
-from crm.utils.form_conditions import field_required, field_visible, form_value_errors, truthy
+from crm.utils.form_conditions import (
+	field_required,
+	field_visible,
+	form_value_errors,
+	is_plain_condition,
+	truthy,
+)
 
 
 class TestFormConditions(IntegrationTestCase):
@@ -55,6 +61,32 @@ class TestFormConditions(IntegrationTestCase):
 		):
 			self.assertFalse(truthy(expr, self.doc, False), expr)
 			self.assertTrue(truthy(expr, self.doc, True), expr)
+			self.assertFalse(is_plain_condition(expr), expr)
+
+	def test_plain_conditions(self):
+		for condition in (
+			None,
+			"",
+			"website",
+			"eval:doc.a",
+			"eval: !doc.a",
+			'eval:doc.country == "India" && (doc.n >= 2 || doc["b"] != null)',
+		):
+			self.assertTrue(is_plain_condition(condition), condition)
+		for condition in (
+			"eval:",
+			"eval:doc.a, alert(1)",
+			"eval:doc.a; alert(1)",
+			"eval:doc.a // x",
+			"eval:doc[alert(1)]",
+			"eval:doc.a || alert`1`",
+			"eval:doc.a ? 1 : 2",
+			"eval:false && alert(1)",
+			"eval:" + "(" * 5000,
+			" eval:doc.a",
+			{"a": 1},
+		):
+			self.assertFalse(is_plain_condition(condition), str(condition)[:40])
 
 	def test_required_only_while_shown_and_editable(self):
 		f = frappe._dict(

@@ -7,6 +7,7 @@ from frappe.integrations.utils import create_request_log
 
 from crm.api.deprecation import moved_to
 from crm.api.integrations import telephony
+from crm.fcrm.doctype.crm_exotel_settings.crm_exotel_settings import validate_exotel_host
 from crm.integrations.exotel.sla import enqueue_call_response
 from crm.integrations.phone_lookup import find_contact_by_phone_number
 from crm.utils.site_url import get_site_url
@@ -27,6 +28,7 @@ EXOTEL_TIMEOUT = 30
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)  # nosemgrep: guest-whitelisted-method  # fmt: skip
 def handle_request(**kwargs):
 	validate_request()
+	kwargs.pop("key", None)  # the webhook token stays out of the request log
 	if not is_integration_enabled():
 		return
 
@@ -97,9 +99,8 @@ def make_a_call(to_number: str):
 
 def get_exotel_endpoint(action=None, version="v1"):
 	settings = get_exotel_settings()
-	return "https://{api_key}:{api_token}@{subdomain}/{version}/Accounts/{sid}/{action}".format(
-		api_key=settings.api_key,
-		api_token=settings.get_password("api_token"),
+	validate_exotel_host(settings.subdomain)
+	return "https://{subdomain}/{version}/Accounts/{sid}/{action}".format(
 		subdomain=settings.subdomain,
 		version=version,
 		sid=settings.account_sid,
@@ -107,9 +108,15 @@ def get_exotel_endpoint(action=None, version="v1"):
 	)
 
 
+def get_exotel_auth() -> tuple[str, str]:
+	"""Sent as a header: a failed request puts its URL in the Error Log."""
+	settings = get_exotel_settings()
+	return settings.api_key, settings.get_password("api_token")
+
+
 def get_all_exophones():
 	endpoint = get_exotel_endpoint("IncomingPhoneNumbers", "v2_beta")
-	response = requests.get(endpoint, timeout=EXOTEL_TIMEOUT)
+	response = requests.get(endpoint, auth=get_exotel_auth(), timeout=EXOTEL_TIMEOUT)
 	return [phone.get("friendly_name") for phone in response.json().get("incoming_phone_numbers", [])]
 
 

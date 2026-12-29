@@ -142,6 +142,7 @@ def post_exotel_call(from_number: str, to_number: str, caller_id: str) -> reques
 				"StatusCallbackEvents[0]": "terminal",
 				"StatusCallbackEvents[1]": "answered",
 			},
+			auth=exotel.get_exotel_auth(),
 			timeout=exotel.EXOTEL_TIMEOUT,
 		)
 	except requests.exceptions.RequestException:

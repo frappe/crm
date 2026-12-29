@@ -1,12 +1,40 @@
 # Copyright (c) 2026, Frappe Technologies Pvt. Ltd. and Contributors
 # See license.txt
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.website.doctype.web_form.web_form import get_form_data
 
 from crm.api import form
 from crm.api import settings as F
 from crm.api.settings import ui as settings_ui
+from crm.api.settings import web_forms
+from crm.api.settings.web_forms import FIELD_TEXT_KEYS, FORM_TEXT_KEYS
+from crm.patches.v1_0 import clean_saved_web_forms, remove_guest_hidden_links_from_published_forms
+from crm.www import crm_form
+
+FIRST_NAME = {"fieldname": "first_name", "fieldtype": "Data", "reqd": 1}
+LINK_FORM = {
+	"title": "L",
+	"document_type": "CRM Lead",
+	"fields": [FIRST_NAME, {"fieldname": "industry", "fieldtype": "Link"}],
+}
+
+
+def guest_form_fields(name):
+	"""The fields Frappe's web form API serves a Guest for a published form."""
+	frappe.set_user("Guest")
+	try:
+		data = get_form_data("CRM Lead", web_form_name=name)
+	finally:
+		frappe.set_user("Administrator")
+	return [
+		f.fieldname
+		for f in data.web_form.web_form_fields
+		if f.fieldtype not in ("Section Break", "Column Break")
+	]
 
 
 def make_form(route, document_type="CRM Lead", **kw):
@@ -144,6 +172,82 @@ class TestFormAPI(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			F.set_published(name, 1)
 
+	# ---- Link fields on published forms ----
+
+	def test_publish_refused_for_a_link_guests_cannot_select(self):
+		"""Published forms accept Link fields only for records guests may select."""
+		name = make_form("link-pub", fields=[{"fieldname": "industry", "fieldtype": "Link"}])
+
+		with self.assertRaisesRegex(frappe.ValidationError, "guests may select"):
+			F.set_published(name, 1)
+		with self.assertRaisesRegex(frappe.ValidationError, "guests may select"):
+			F.save_form(name=name, form={**LINK_FORM, "route": "link-pub", "published": 1})
+
+		F.save_form(
+			name=name, form={**LINK_FORM, "route": "link-pub", "published": 1, "fields": [FIRST_NAME]}
+		)
+		self.assertNotIn("industry", guest_form_fields(name))
+
+	def test_publish_allows_a_link_guests_can_select(self):
+		name = make_form("link-ok", fields=[FIRST_NAME])
+		with patch.object(
+			web_forms, "guest_can_select", side_effect=lambda doctype: doctype == "CRM Industry"
+		):
+			F.save_form(name=name, form={**LINK_FORM, "route": "link-ok", "published": 1})
+			industry = next(
+				f for f in settings_ui.get_form_fields("CRM Lead") if f["fieldname"] == "industry"
+			)
+
+		self.assertIn("industry", guest_form_fields(name))
+		self.assertTrue(industry["guest_can_select"])
+
+	def test_draft_may_keep_a_link_field(self):
+		name = make_form("link-draft", fields=[{"fieldname": "industry", "fieldtype": "Link"}])
+
+		self.assertEqual([f["fieldname"] for f in F.get_form_config(name)["fields"]], ["industry"])
+
+	def test_patch_removes_links_guests_cannot_select_from_published_forms(self):
+		"""The form stays published with its other fields."""
+		name = make_form("link-old", fields=LINK_FORM["fields"])
+		frappe.db.set_value("Web Form", name, {"published": 1, "crm_published": 1})
+
+		remove_guest_hidden_links_from_published_forms.execute()
+		remove_guest_hidden_links_from_published_forms.execute()
+
+		self.assertEqual(guest_form_fields(name), ["first_name"])
+		frappe.set_user("Guest")
+		frappe.form_dict.route = "link-old"
+		try:
+			context = crm_form.get_context(frappe._dict())
+		finally:
+			frappe.form_dict.pop("route", None)
+		self.assertEqual([f["fieldname"] for f in context.fields], ["first_name"])
+
+	def test_patch_cleans_a_form_published_only_on_the_native_flag(self):
+		name = make_form("link-native", fields=LINK_FORM["fields"])
+		frappe.db.set_value("Web Form", name, {"published": 1, "crm_published": 0})
+
+		remove_guest_hidden_links_from_published_forms.execute()
+
+		self.assertEqual(guest_form_fields(name), ["first_name"])
+
+	def test_patch_unpublishes_a_form_whose_removed_link_was_required(self):
+		industry = {"fieldname": "industry", "fieldtype": "Link", "reqd": 1}
+		name = make_form("link-reqd", fields=[FIRST_NAME, industry])
+		frappe.db.set_value("Web Form", name, {"published": 1, "crm_published": 1})
+		other = make_form("link-optional", title="Optional Link", fields=LINK_FORM["fields"])
+		frappe.db.set_value("Web Form", other, {"published": 1, "crm_published": 1})
+
+		with patch("frappe.log_error") as log_error:
+			remove_guest_hidden_links_from_published_forms.execute()
+
+		self.assertEqual(frappe.db.get_value("Web Form", name, ["published", "crm_published"]), (0, 0))
+		self.assertEqual(frappe.db.get_value("Web Form", other, ["published", "crm_published"]), (1, 1))
+		self.assertFalse(frappe.db.exists("Web Form Field", {"parent": name, "fieldname": "industry"}))
+		log_error.assert_called_once()
+		self.assertEqual(log_error.call_args.kwargs["title"], f"Web Form {name} unpublished")
+		self.assertIn("industry", log_error.call_args.kwargs["message"])
+
 	# ---- submission enrichment ----
 
 	def test_enrichment_stamps_source_and_hidden_default_on_web_form_insert(self):
@@ -183,6 +287,128 @@ class TestFormAPI(IntegrationTestCase):
 
 		# "Qualification" is a Deal status; the guard must keep it off the Lead
 		self.assertNotEqual(lead.status, "Qualification")
+
+	def submit_deal_form_as_guest(self, data, extra_fields=()):
+		"""Send `data` through the framework's accept() as Guest, then run the job it
+		queued, as Guest too. Return the response and the saved deal."""
+		from unittest.mock import patch
+
+		from frappe.website.doctype.web_form.web_form import accept
+
+		route = f"guest-deal-{frappe.generate_hash(length=6).lower()}"
+		fieldnames = ("first_name", "email", "mobile_no", "organization_name")
+		fields = [{"fieldname": f, "fieldtype": "Data"} for f in fieldnames] + list(extra_fields)
+		name = make_form(route, document_type="CRM Deal", title=route, fields=fields)
+		F.set_published(name, 1)
+		frappe.form_dict["web_form"] = name
+		frappe.set_user("Guest")
+		with patch("frappe.enqueue") as enqueue:
+			response = accept(web_form=name, data={"first_name": "Visitor", **data}).as_dict()
+		if enqueue.call_args:
+			from crm.api.settings.web_forms import link_submitted_people
+
+			link_submitted_people(enqueue.call_args.kwargs["deal"], enqueue.call_args.kwargs["details"])
+		frappe.set_user("Administrator")
+		return response, frappe.get_doc("CRM Deal", response["name"])
+
+	def make_contact(self, email, mobile_no):
+		contact = frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "Known Person",
+				"email_ids": [{"email_id": email, "is_primary": 1}],
+				"phone_nos": [{"phone": mobile_no, "is_primary_mobile_no": 1}],
+			}
+		).insert(ignore_permissions=True)
+		return contact.name
+
+	def make_organization(self, name):
+		return frappe.get_doc(
+			{
+				"doctype": "CRM Organization",
+				"organization_name": name,
+				"website": "https://known-org-wf.example",
+				"annual_revenue": 987654,
+				"organization_logo": "/files/known-org-wf-logo.png",
+				"company_description": "Known org description WF",
+				"linkedin": "https://www.linkedin.com/company/known-org-wf",
+			}
+		).insert(ignore_permissions=True)
+
+	def assert_no_people(self, response):
+		self.assertFalse(response.get("contacts"))
+		self.assertFalse(response.get("organization"))
+		self.assertFalse(response.get("email"))
+		self.assertFalse(response.get("mobile_no"))
+
+	def test_guest_deal_form_answers_the_same_for_known_and_new_people(self):
+		"""A guest's response never carries the deal's contact or organization, whether
+		the details match existing records or not. The job then links or creates them."""
+		contact = self.make_contact("wf-known@test.invalid", "+15550101")
+		org = self.make_organization("Known Org WF")
+
+		for data, hidden in (
+			({"email": "wf-known@test.invalid"}, "+15550101"),
+			({"mobile_no": "+15550101"}, "wf-known@test.invalid"),
+		):
+			response, deal = self.submit_deal_form_as_guest(data)
+			self.assert_no_people(response)
+			for value in (contact, "Known Person", hidden):
+				self.assertNotIn(value, frappe.as_json(response))
+			self.assertEqual([(c.contact, c.is_primary) for c in deal.contacts], [(contact, 1)])
+
+		response, deal = self.submit_deal_form_as_guest({"organization_name": org.name})
+		self.assert_no_people(response)
+		# website, logo and LinkedIn all carry "known-org-wf"
+		for value in ("known-org-wf", "987654", "Known org description"):
+			self.assertNotIn(value, frappe.as_json(response))
+		self.assertEqual(deal.organization, org.name)
+
+		response, deal = self.submit_deal_form_as_guest(
+			{"email": "wf-new-person@test.invalid", "organization_name": "New Org WF"}
+		)
+		self.assert_no_people(response)
+		new_contact = frappe.db.get_value(
+			"Contact Email", {"email_id": "wf-new-person@test.invalid"}, "parent"
+		)
+		self.assertEqual([c.contact for c in deal.contacts], [new_contact])
+		self.assertEqual(deal.email, "wf-new-person@test.invalid")
+		self.assertEqual(deal.organization, "New Org WF")
+
+	def test_guest_picking_an_organization_gets_none_of_its_fields_back(self):
+		"""A form with a public Organization dropdown: the guest's response carries
+		nothing fetched or copied from the organization; the job links it."""
+		from crm.api.settings.web_forms import grant_guest_select
+
+		grant_guest_select("CRM Organization")
+		org = self.make_organization("Picked Org WF")
+		organization_field = {"fieldname": "organization", "fieldtype": "Link", "options": "CRM Organization"}
+
+		response, deal = self.submit_deal_form_as_guest({"organization": org.name}, [organization_field])
+		self.assert_no_people(response)
+		self.assertFalse(response.get("organization_logo"))
+		for value in ("known-org-wf", "987654", "Known org description"):
+			self.assertNotIn(value, frappe.as_json(response))
+		self.assertEqual(deal.organization, org.name)
+		self.assertEqual(deal.organization_logo, org.organization_logo)
+
+	def test_link_job_logs_a_failure_against_the_deal(self):
+		from unittest.mock import patch
+
+		from crm.api.settings.web_forms import link_submitted_people
+
+		deal = f"CRM-DEAL-MISSING-{frappe.generate_hash(length=6)}"
+		with patch("frappe.log_error") as log_error:
+			link_submitted_people(deal, {"first_name": "Visitor"})
+		self.assertIn(deal, log_error.call_args.kwargs["title"])
+
+	def test_a_sender_who_can_read_people_gets_them_linked_at_once(self):
+		contact = self.make_contact("wf-known@test.invalid", "+15550101")
+		frappe.flags.in_web_form = True
+		deal = frappe.get_doc(
+			{"doctype": "CRM Deal", "first_name": "Ada", "email": "wf-known@test.invalid"}
+		).insert(ignore_permissions=True)
+		self.assertEqual([c.contact for c in deal.contacts], [contact])
 
 	# ---- field conditional logic ----
 
@@ -427,15 +653,68 @@ class TestFormAPI(IntegrationTestCase):
 		fields = [
 			{"fieldname": "first_name"},
 			{"fieldname": "website", "depends_on": "eval:doc.first_name"},
-			{"fieldname": "organization", "mandatory_depends_on": "eval:in_list(['A'], doc.website)"},
+			{"fieldname": "organization", "mandatory_depends_on": 'eval:doc.website == "A"'},
 			{"fieldname": "last_name", "read_only_depends_on": "website"},
 		]
 		self.save_as(manager, name, fields)
 
 		by = {f.fieldname: f for f in frappe.get_doc("Web Form", name).web_form_fields}
 		self.assertEqual(by["website"].depends_on, "eval:doc.first_name")
-		self.assertEqual(by["organization"].mandatory_depends_on, "eval:in_list(['A'], doc.website)")
+		self.assertEqual(by["organization"].mandatory_depends_on, 'eval:doc.website == "A"')
 		self.assertEqual(by["last_name"].read_only_depends_on, "website")
+
+	def test_no_role_saves_a_condition_that_runs_code(self):
+		name = make_form("cond-roles", fields=[{"fieldname": "first_name"}])
+		users = [make_user("form-sales-manager@example.com", "Sales Manager"), "Administrator"]
+		for user in users:
+			for key in ("depends_on", "mandatory_depends_on", "read_only_depends_on"):
+				for condition in ("eval:alert(1)", "eval:doc.x = 1", "fn:run", ["eval:alert(1)"]):
+					with self.subTest(user=user, key=key, condition=condition):
+						with self.assertRaises(frappe.ValidationError):
+							self.save_as(user, name, [{"fieldname": "first_name", key: condition}])
+
+	def test_a_form_keeps_no_script_in_its_text(self):
+		for script in (
+			"Hi <img src=x onerror=alert(1)>",
+			"Hi <img src=x onerror=alert(1) ",
+			"Hi <script>alert(1)</script>",
+		):
+			texts = {
+				key: script for key in ("title", "description", "submit_button_label", "success_message")
+			}
+			field = {key: script for key in ("label", "placeholder", "field_description")}
+			name = make_form("text-scripts", fields=[{"fieldname": "first_name", **field}], **texts)
+			form = frappe.get_doc("Web Form", name)
+			saved = [form.get(key) for key in FORM_TEXT_KEYS]
+			saved += [form.web_form_fields[0].get(key) for key in FIELD_TEXT_KEYS]
+			for text in saved:
+				self.assertNotRegex(text or "", r"<script|<[^>]*onerror")
+			frappe.delete_doc("Web Form", name)
+
+	def test_plain_form_text_stays_as_written(self):
+		text = 'Q&A for teams < 5 & > 2, "free"'
+		name = make_form("text-plain", description=text, success_message=text)
+		form = frappe.get_doc("Web Form", name)
+		self.assertEqual([form.introduction_text, form.success_message], [text, text])
+
+	def test_migrate_cleans_saved_forms(self):
+		rows = [{"fieldname": "first_name"}, {"fieldname": "website", "depends_on": "eval:doc.first_name"}]
+		name = make_form("cond-migrate", fields=rows)
+		row = frappe.get_doc("Web Form", name).web_form_fields[0].name
+		code = "eval:alert('<b>1</b>')"
+		frappe.db.set_value("Web Form Field", row, "mandatory_depends_on", code)
+		frappe.db.set_value("Web Form", name, "introduction_text", "<img src=x onerror=alert(2)>Hello")
+
+		clean_saved_web_forms.execute()
+		clean_saved_web_forms.execute()
+
+		first_name, website = frappe.get_doc("Web Form", name).web_form_fields
+		self.assertFalse(first_name.mandatory_depends_on)
+		self.assertEqual(frappe.db.get_value("Web Form", name, "introduction_text"), '<img src="x">Hello')
+		self.assertEqual(website.depends_on, "eval:doc.first_name")
+		comments = {"reference_doctype": "Web Form", "reference_name": name, "comment_type": "Comment"}
+		[comment] = frappe.get_all("Comment", comments, pluck="content")
+		self.assertIn("alert('&lt;b&gt;1&lt;/b&gt;')", comment)
 
 	def test_a_field_name_condition_applies_on_submit(self):
 		name = make_form(

@@ -90,10 +90,17 @@ class CRMCallLog(Document):
 		self.validate_linked_records()
 
 	def validate_linked_records(self):
-		"""Those who can read the call also read its notes and tasks, so a user links only notes and tasks they can read."""
+		"""Those who can read the call also read its notes and tasks, so a user links only notes and tasks they can read.
+		A call changes its lead's or deal's activity and inbox, so a user links only those they can edit."""
 		if self.flags.ignore_permissions:
 			return
 		before = self.get_doc_before_save()
+		for doctype, name in get_crm_records_set(self) - get_crm_records_set(before):
+			if not frappe.has_permission(doctype, "write", name):
+				frappe.throw(
+					_("You cannot link {0} {1}, which you cannot edit.").format(_(doctype), name),
+					frappe.PermissionError,
+				)
 		for doctype, name in get_linked_records_set(self) - get_linked_records_set(before):
 			if not frappe.has_permission(doctype, "read", name):
 				frappe.throw(
@@ -399,6 +406,15 @@ def get_linked_records_set(call) -> set[tuple[str, str]]:
 		return set()
 	note_names, task_names = get_linked_names(call.note, call.links)
 	return {("FCRM Note", name) for name in note_names} | {("CRM Task", str(name)) for name in task_names}
+
+
+def get_crm_records_set(call) -> set[tuple[str, str]]:
+	"""The (doctype, name) of every lead and deal the call refers to, or none for no call."""
+	if not call:
+		return set()
+	references = [(call.reference_doctype, call.reference_docname)]
+	references += [(link.link_doctype, link.link_name) for link in call.links]
+	return {(doctype, name) for doctype, name in references if doctype in CRM_REFERENCES and name}
 
 
 def get_linked_names(note: str | None, links) -> tuple[list[str], list[str]]:

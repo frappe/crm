@@ -1,6 +1,7 @@
 import json
 
 import frappe
+from frappe.permissions import add_user_permission
 from frappe.tests import IntegrationTestCase
 
 from crm.api import deal as deal_api
@@ -18,6 +19,7 @@ from crm.fcrm.doctype.crm_deal.test_crm_deal import (
 )
 from crm.fcrm.doctype.crm_lead import crm_lead as old_lead
 from crm.fcrm.doctype.crm_products import crm_products as old_products
+from crm.permissions.test_org_hierarchy import make_user
 from crm.tests.test_record_api import AgentApiRules, DeprecatedPathRules
 
 
@@ -189,6 +191,22 @@ class TestCreateDeal(IntegrationTestCase):
 		)
 		self.assertEqual(deal.organization, organization)
 		self.assertEqual(deal.contacts[0].contact, contact.name)
+
+	def test_user_permissions_apply_to_the_new_deal(self):
+		user = make_user("create-deal-rep@example.com", roles=["Sales User"]).name
+		allowed, other = (
+			frappe.get_doc(doctype="CRM Territory", territory_name=f"Create Deal {name}")
+			.insert(ignore_permissions=True, ignore_if_duplicate=True)
+			.name
+			for name in ("Allowed", "Other")
+		)
+		add_user_permission("CRM Territory", allowed, user, ignore_permissions=True)
+
+		with self.set_user(user):
+			deal = deal_api.create_deal({"first_name": "In", "territory": allowed})
+			self.assertEqual(frappe.db.get_value("CRM Deal", deal, "territory"), allowed)
+			with self.assertRaises(frappe.PermissionError):
+				deal_api.create_deal({"first_name": "Out", "territory": other})
 
 	def test_old_path_returns_the_name(self):
 		name = old_deal.create_deal({"organization_name": "Create Deal Old Org"})

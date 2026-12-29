@@ -146,8 +146,10 @@ permission_query_conditions = {
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
+	"File": "crm.permissions.files.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
 	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
 }
 
 has_permission = {
@@ -164,6 +166,7 @@ has_permission = {
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
 	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
 	"CRM View Settings": "crm.permissions.view_settings.has_permission",
+	"CRM Telephony Agent": "crm.permissions.telephony_agent.has_permission",
 }
 
 # Automation Engine
@@ -249,6 +252,7 @@ automation_events = [
 
 extend_doctype_class = {
 	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
+	"Data Import": ["crm.extends.data_import.CRMDataImport"],
 	"File": ["crm.extends.file.CRMFile"],
 }
 
@@ -284,6 +288,7 @@ doc_events = {
 	"ToDo": {
 		"validate": ["crm.api.activity.todo.validate"],
 		"after_insert": ["crm.api.activity.todo.after_insert"],
+		"on_trash": ["crm.api.activity.todo.on_trash"],
 		"on_update": [
 			"crm.api.activity.todo.on_update",
 			"crm.api.inbox.writers.on_assignment_change",
@@ -349,6 +354,9 @@ doc_events = {
 		],
 	},
 	"Quotation": {
+		"validate": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
+		# a cancel saves changed fields, and does not run validate
+		"before_cancel": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
 		"on_change": ["crm.integrations.erpnext.deal_outcomes.quotation_changed"],
 		"after_insert": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
@@ -447,9 +455,12 @@ email_as_user_id_in_tests = True
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# "frappe.desk.doctype.event.event.get_events": "crm.event.get_events"
-# }
+override_whitelisted_methods = {
+	"frappe.desk.form.assign_to.add": "crm.api.record.assignment.add",
+	"frappe.desk.form.assign_to.add_multiple": "crm.api.record.assignment.add_multiple",
+	"frappe.desk.form.assign_to.remove": "crm.api.record.assignment.remove",
+	"frappe.desk.form.assign_to.remove_multiple": "crm.api.record.assignment.remove_multiple",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

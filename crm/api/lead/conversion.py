@@ -1,11 +1,13 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.permissions import has_user_permission
 
 from crm.api.inbox.writers import move_to_deal
 from crm.api.integrations.ui import is_whatsapp_installed
 from crm.api.whatsapp_conversation import move_conversations
 from crm.automation.events import emit_lead_converted
+from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 
 
 def convert(
@@ -31,9 +33,14 @@ def convert(
 	if frappe.get_cached_value("CRM Lead Status", lead.status, "type") == "Lost":
 		frappe.throw(_("Cannot convert a lead with status {0}").format(lead.status))
 
+	if not is_trusted(doc):
+		validate_status_workflow(lead)
+		deal = {**get_permitted_values(deal or {}), "lead": lead.name}
 	contact = lead.create_contact(existing_contact, False)
 	organization = lead.create_organization(existing_organization)
-	new_deal = lead.create_deal(contact, organization, deal)
+	new_deal = lead.create_deal(
+		contact, organization, deal, None if is_trusted(doc) else check_user_permissions
+	)
 	mark_converted(lead)
 	move_to_deal(lead.name, new_deal)
 	if is_whatsapp_installed():
@@ -43,10 +50,32 @@ def convert(
 
 
 def validate_conversion_access(lead: str, doc: Document | None = None):
-	if doc and doc.flags.get("ignore_permissions"):
+	if is_trusted(doc):
 		return
 	if not frappe.has_permission("CRM Lead", "write", lead):
 		frappe.throw(_("Not allowed to convert Lead to Deal"), frappe.PermissionError)
+
+
+def is_trusted(doc: Document | None) -> bool:
+	return bool(doc and doc.flags.get("ignore_permissions"))
+
+
+def get_permitted_values(values: dict) -> dict:
+	"""The deal values the user's permission levels let them set."""
+	deal = frappe.new_doc("CRM Deal")
+	permlevels = {0, *deal.get_permlevel_access("write")}
+	return {
+		key: value
+		for key, value in values.items()
+		if not (field := deal.meta.get_field(key)) or field.permlevel in permlevels
+	}
+
+
+def check_user_permissions(deal: Document):
+	"""The deal is saved without permission checks, as its owner can be someone else, so the user's
+	own limits on every record it links to are checked here."""
+	if not has_user_permission(deal, strict=False):
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
 def lock_lead(lead: str):
@@ -66,8 +95,29 @@ def settle_converted(lead, deal: str, if_converted: str) -> str:
 	return deal
 
 
-def mark_converted(lead):
-	if frappe.db.exists("CRM Lead Status", "Qualified"):
+def will_qualify(lead: Document) -> bool:
+	return lead.status != "Qualified" and bool(frappe.db.exists("CRM Lead Status", "Qualified"))
+
+
+def validate_status_workflow(lead: Document):
+	"""mark_converted does not save the lead, so a Workflow on its status is checked here, before
+	anything is created."""
+	if not will_qualify(lead):
+		return
+	qualified = frappe.get_doc("CRM Lead", lead.name)
+	qualified._doc_before_save = lead
+	qualified.status = "Qualified"
+	qualified._action = "save"
+	qualified.validate_workflow()
+
+
+def mark_converted(lead: Document):
+	if will_qualify(lead):
+		# no save: it would check fields that a conversion does not need
+		lead._doc_before_save = frappe.get_doc("CRM Lead", lead.name)
+		lead.status = "Qualified"
+		add_status_change_log(lead)
+		lead.update_child_table("status_change_log")
 		lead.db_set("status", "Qualified")
 	lead.db_set("converted", 1)
 	if lead.sla and frappe.db.exists("CRM Communication Status", "Replied"):
