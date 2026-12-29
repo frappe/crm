@@ -93,8 +93,11 @@ def submit(tag: str, content: str) -> None:
 	request_title = f"Changelog for {title}"
 	section = find_section(wiki("wiki.api.wiki_space.get_wiki_tree", space_id=SPACE)["children"])
 	pending = wiki(f"{CHANGE_REQUEST}.list_open_change_requests", wiki_space=SPACE)
-	if has_page(section, slug) or any(request["title"] == request_title for request in pending):
+	ours = [request for request in pending if request["title"] == request_title]
+	if has_page(section, slug) or any(request["status"] != "Draft" for request in ours):
 		return print(f"{title} already has a changelog page or a change request")
+	for draft in ours:  # left by a run that failed partway
+		wiki(f"{CHANGE_REQUEST}.archive_change_request", name=draft["name"])
 
 	request = wiki(f"{CHANGE_REQUEST}.create_change_request", wiki_space=SPACE, title=request_title)["name"]
 	parent = section["doc_key"]
