@@ -48,6 +48,11 @@ class TestRecordingProxyType(CRMTestCase):
 				self.assertEqual(response.headers["Content-Length"], "4")
 				self.assertEqual(b"".join(response.response), b"body")
 
+	def test_a_closed_recording_can_be_played_again(self):
+		with patch("crm.integrations.recording.MAX_STREAMS_PER_USER", 1):
+			for _attempt in range(3):
+				self.get_recording("audio/mpeg").close()
+
 	def test_only_the_bare_media_type_is_sent(self):
 		for content_type in ("Audio/MPEG; charset=binary", "audio/mpeg;name=x"):
 			with self.subTest(content_type=content_type):
