@@ -1,6 +1,8 @@
 import { call, frappeRequest } from 'frappe-ui'
 import { computed, ref, shallowRef } from 'vue'
+import { isPhone } from '@/composables/phone'
 
+export const DOCS_URL = 'https://docs.frappe.io/crm'
 const api = 'crm.api.explore.catalog'
 const entries = shallowRef(null)
 const unread = shallowRef([])
@@ -30,6 +32,7 @@ async function requestCatalog(releasesOnly) {
       params: { releases_only: Number(releasesOnly) },
     })
     if (!releasesOnly) entries.value = result.entries
+    if (!releasesOnly && !result.entries.length) return
     unread.value = result.unread.filter((id) => !readThisSession.has(id))
     freshness.set(releasesOnly, Date.now())
     freshness.set(true, Date.now())
@@ -56,7 +59,12 @@ export async function markExploreReleaseRead(entryId) {
 export const exploreOpen = ref(false)
 export const exploreEntryId = ref(null)
 
+/** Opens Explore CRM, at a docs page if given. A phone gets the docs site instead. */
 export function openExplore(entryId = null) {
+  if (isPhone.value) {
+    const url = entryId ? `${DOCS_URL}/${entryId}` : DOCS_URL
+    return window.open(url, '_blank', 'noopener')
+  }
   exploreEntryId.value = entryId
   exploreOpen.value = true
 }
