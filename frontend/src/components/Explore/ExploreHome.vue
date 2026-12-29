@@ -11,7 +11,6 @@
         @click="$emit('open', featured.id)"
       >
         <ExploreCover
-          v-if="featured.media"
           :src="featured.media"
           class="border-b border-outline-gray-2"
         />
@@ -98,10 +97,9 @@ const byDate = computed(() =>
     .filter((e) => isPage(e) && e.updated && !FIRST_STEPS.includes(e.id))
     .sort((a, b) => b.updated.localeCompare(a.updated)),
 )
-const featured = computed(
-  () =>
-    props.entries.find((e) => e.kind === 'release') ||
-    byDate.value.find((e) => e.media),
+const latestRelease = computed(() => props.entries.find((e) => !isPage(e)))
+const featured = computed(() =>
+  [latestRelease.value, ...byDate.value].find((e) => e?.media),
 )
 const recent = computed(() =>
   byDate.value.filter((e) => e.id !== featured.value?.id).slice(0, 4),
