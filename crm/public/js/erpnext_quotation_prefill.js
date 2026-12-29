@@ -1,5 +1,7 @@
 frappe.ui.form.on('Quotation', {
 	refresh(frm) {
+		set_deal_contact_query(frm)
+		restore_deal_contact(frm)
 		const field = frm.get_field('crm_deal')
 		if (!field) return
 		// Render as a link only works for read only display an editable data
@@ -9,9 +11,15 @@ frappe.ui.form.on('Quotation', {
 				? `<a href="${window.location.origin}/crm/deals/${encodeURIComponent(value)}" target="_blank" rel="noopener">${frappe.utils.escape_html(value)}</a>`
 				: value
 		field.refresh()
-		restore_deal_contact(frm)
+	},
+	contact_person(frm) {
+		// a contact picked by the user replaces the one sent from the deal
+		if (frm.updating_party_details || frm.doc.contact_person === frm.crm_deal_contact) return
+		frm.crm_deal_contact = null
 	},
 	onload(frm) {
+		// one form object serves every quotation, so drop the last one's contact
+		frm.crm_deal_contact = null
 		const crm_deal = frm.doc.crm_deal || frappe.route_options?.crm_deal
 		if (!crm_deal) return
 		if (frm.is_new()) frm.crm_deal_contact = frm.doc.contact_person
@@ -63,10 +71,41 @@ async function wait_until_idle() {
 	}
 }
 
-// ERPNext's party details clear the contact sent from the deal, as it only fills a primary contact
+function get_deal_party(frm) {
+	return frm.doc.quotation_to === 'CRM Deal' ? frm.doc.party_name : null
+}
+
+// ERPNext's party details clear or replace the contact sent from the deal
 function restore_deal_contact(frm) {
 	const contact = frm.crm_deal_contact
-	if (!contact || !frm.is_new() || frm.doc.contact_person) return
-	frm.crm_deal_contact = null
-	frm.set_value('contact_person', contact)
+	if (!contact || !frm.is_new() || frm.doc.contact_person === contact) return
+	if (get_deal_party(frm) === frm.doc.crm_deal) frm.set_value('contact_person', contact)
+}
+
+// ERPNext finds a party's contacts by their links, but a deal keeps its contacts in its own table
+function set_deal_contact_query(frm) {
+	const deal = get_deal_party(frm)
+	if (!deal || frm.doc.docstatus !== 0) return
+	load_deal_contacts(frm, deal)
+	frm.set_query('contact_person', (doc) => {
+		if (!get_deal_party(frm)) return erpnext.queries.contact_query(doc)
+		const { party, names } = frm.crm_deal_contacts || {}
+		return { filters: { name: ['in', party === doc.party_name ? names : []] } }
+	})
+}
+
+async function load_deal_contacts(frm, party) {
+	const [deal, linked] = await Promise.all([
+		frappe.db.get_doc('CRM Deal', party),
+		// a contact made from the quotation is only linked to the deal
+		frappe.db.get_list('Contact', {
+			filters: [
+				['Dynamic Link', 'link_doctype', '=', 'CRM Deal'],
+				['Dynamic Link', 'link_name', '=', party],
+			],
+			limit: 100,
+		}),
+	])
+	const names = [...deal.contacts.map((row) => row.contact), ...linked.map((row) => row.name)]
+	frm.crm_deal_contacts = { party, names: [...new Set(names)] }
 }
