@@ -392,6 +392,18 @@ class TestCRMDeal(IntegrationTestCase):
 		remove_contact(deal.name, contact.name)
 		self.assertEqual(deal_links(contact.name), [])
 
+	def test_saving_deal_keeps_links_added_on_the_contact(self):
+		"""A contact created from a quotation is linked to the deal but is not in its contacts"""
+		deal = create_test_deal(organization="Hand Linked Org")
+		contact = create_test_contact(first_name="Hand Linked", email="handlinked@example.com")
+		contact.append("links", {"link_doctype": "CRM Deal", "link_name": deal.name})
+		contact.save()
+
+		deal.reload()
+		deal.next_step = "Send the quotation"
+		deal.save()
+		self.assertEqual(deal_links(contact.name), [deal.name])
+
 	def test_deleting_deal_keeps_its_contacts(self):
 		contact = create_test_contact(first_name="Kept", email="kept@example.com")
 		deal = create_test_deal(organization="Deleted Deal Org")
