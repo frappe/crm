@@ -30,7 +30,18 @@ def _log_and_throw(message: str, title: str | None = None):
 	frappe.throw(_(message))
 
 
+<<<<<<< HEAD
 def _get_enabled_settings():
+=======
+def log_site_error(title: str, site: str):
+	"""Not frappe.log_error: it also keeps the request, which can have a new API Secret in it."""
+	frappe.get_doc(doctype="Error Log", method=title, error=f"{site}\n{frappe.get_traceback()}").insert(
+		ignore_permissions=True
+	)
+
+
+def get_enabled_settings():
+>>>>>>> 9c7e676 (fix(integrations): keep secrets out of setup errors and show the cause)
 	settings = frappe.get_single("ERPNext CRM Settings")
 	if not settings.enabled:
 		frappe.throw(_("ERPNext is not integrated with the CRM"))
@@ -190,12 +201,7 @@ class ERPNextCRMSettings(Document):
 		try:
 			client.post_api("erpnext.crm.frappe_crm_api.create_custom_fields_for_frappe_crm")
 		except Exception:
-			# not log_error: it also keeps the form, with a new API Secret in it
-			frappe.get_doc(
-				doctype="Error Log",
-				method="Could not create custom fields on remote ERPNext site",
-				error=f"{self.erpnext_site_url}\n{frappe.get_traceback()}",
-			).insert(ignore_permissions=True)
+			log_site_error("Could not create custom fields on remote ERPNext site", self.erpnext_site_url)
 			frappe.msgprint(
 				_(
 					"Could not create the Frappe CRM custom fields on {0} automatically. "
@@ -258,9 +264,9 @@ class ERPNextCRMSettings(Document):
 		try:
 			return get_erpnext_site_client(self).get_list("Company", fields=["company_name"])
 		except Exception:
-			# not logged: the Error Log also keeps the request, which can have a new API Secret in it
+			log_site_error("Could not get the companies of the remote ERPNext site", self.erpnext_site_url)
 			frappe.throw(
-				_("Could not get the companies. Check the ERPNext Site URL, API Key and API Secret.")
+				_("Could not get the companies from {0}. Check the Error Log.").format(self.erpnext_site_url)
 			)
 
 	@frappe.whitelist()
