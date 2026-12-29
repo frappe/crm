@@ -39,56 +39,69 @@ def _givers_can_grant(share, doctype: str, name: str) -> bool:
 	return all(_can_grant(share, doctype, name, user) for user in {share.owner, share.modified_by})
 
 
-def _copy_removed_rights(sync: MirrorSync):
-	"""Taking a right away needs no permission on the linked record."""
-	doc, old, mirror = sync.doc, sync.doc.get_doc_before_save(), sync.find_mirror()
-	if not old or not mirror:
+def _held_rights(share, doctype: str) -> set[str]:
+	return {right for right in _get_rights(doctype) if share and share.get(right)}
+
+
+def _change_mirror(sync: MirrorSync, added=None, removed=None, kept=None):
+	"""Change only these rights: the user can have more rights on the linked record, from a share there."""
+	mirror = sync.find_mirror()
+	if not mirror:
 		return
-	rights = _get_rights(mirror.share_doctype)
-	removed = [right for right in rights if old.get(right) and not doc.get(right) and mirror.get(right)]
-	if not removed:
+	doctype = mirror.share_doctype
+	held = _held_rights(mirror, doctype)
+	rights = (held | _held_rights(added, doctype)) - (
+		_held_rights(removed, doctype) - _held_rights(kept, doctype)
+	)
+	if rights == held:
 		return
-	mirror.update(dict.fromkeys(removed, 0))
 	sync.set_mirror_flags(mirror)
+	if not rights:
+		mirror.delete(ignore_permissions=True)
+		return
+	mirror.update({right: int(right in rights) for right in held | rights})
 	mirror.save(ignore_permissions=True)
+
+
+def _copy_share(sync: MirrorSync):
+	sync.create_mirror()  # does nothing when there is one
+	_change_mirror(sync, added=sync.doc)
+
+
+def _is_moved(sync: MirrorSync, old) -> bool:
+	"""Whether the share is now for another record or another user."""
+	doc = sync.doc
+	return sync.has_data_updated(old) or (doc.user, bool(doc.everyone)) != (old.user, bool(old.everyone))
 
 
 def before_validate(doc, method=None):
 	sync = _sync(doc)
 	old = doc.get_doc_before_save()
-	if old and sync.has_data_updated(old) and sync.sync_active():
-		sync.delete_mirror_for(old)
+	if old and _is_moved(sync, old) and sync.sync_active():
+		_change_mirror(_sync(old), removed=old)
 
 
 def after_insert(doc, method=None):
 	sync = _sync(doc)
 	if sync.should_mirror() and _may_mirror(sync):
-		sync.create_mirror()
+		_copy_share(sync)
 
 
 def on_update(doc, method=None):
 	sync = _sync(doc)
-	if not sync.should_mirror():
-		return
-	if not _may_mirror(sync):
-		_copy_removed_rights(sync)
-		return
 	old = doc.get_doc_before_save()
-	if old and sync.has_data_updated(old):
-		sync.create_mirror()
-	else:
-		sync.sync_state_to_mirror()
+	if not old or not sync.should_mirror():
+		return
+	if _may_mirror(sync):
+		_copy_share(sync)
+	if not _is_moved(sync, old):
+		_change_mirror(sync, removed=old, kept=doc)
 
 
 def on_trash(doc, method=None):
 	sync = _sync(doc)
-	if not sync.should_mirror():
-		return
-	mirror = sync.find_mirror()
-	if not mirror:
-		return
-	sync.set_mirror_flags(mirror)
-	mirror.delete(ignore_permissions=True)
+	if sync.should_mirror():
+		_change_mirror(sync, removed=doc)
 
 
 def sync_shared_docs():
