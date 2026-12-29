@@ -146,17 +146,8 @@ permission_query_conditions = {
 	"CRM Task": "crm.permissions.reference_records.get_task_permission_query_conditions",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.get_permission_query_conditions",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.get_permission_query_conditions",
-<<<<<<< HEAD
-=======
-	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
 	"File": "crm.permissions.files.get_permission_query_conditions",
-	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
-	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
-<<<<<<< HEAD
->>>>>>> 4d6c8aa (fix(permissions): list files by access to their record)
-=======
 	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
->>>>>>> a729f71 (fix(telephony): keep a telephony agent row to its own user)
 }
 
 has_permission = {
@@ -166,15 +157,7 @@ has_permission = {
 	"CRM Task": "crm.permissions.reference_records.has_task_permission",
 	"CRM Notification": "crm.fcrm.doctype.crm_notification.crm_notification.has_permission",
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
-<<<<<<< HEAD
-=======
-	"Data Import": "crm.permissions.data_import.has_permission",
-	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
-	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
-	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
-	"CRM View Settings": "crm.permissions.view_settings.has_permission",
 	"CRM Telephony Agent": "crm.permissions.telephony_agent.has_permission",
->>>>>>> a729f71 (fix(telephony): keep a telephony agent row to its own user)
 }
 
 # Automation Engine
@@ -258,22 +241,18 @@ automation_events = [
 # ---------------
 # Override standard doctype classes
 
-<<<<<<< HEAD
 override_doctype_class = {
 	"Contact": "crm.overrides.contact.CustomContact",
 	"Email Template": "crm.overrides.email_template.CustomEmailTemplate",
-=======
-extend_doctype_class = {
-	"Assignment Rule": ["crm.extends.assignment_rule.CRMAssignmentRule"],
-	"Data Import": ["crm.extends.data_import.CRMDataImport"],
-	"File": ["crm.extends.file.CRMFile"],
->>>>>>> a71b49b (fix(data-import): open only files the user can access)
 }
 
 # Mixins stack with other apps' overrides, e.g. Helpdesk's Assignment Rule
 extend_doctype_class = {
 	"File": ["crm.overrides.file.CRMFile"],
-	"Data Import": ["crm.overrides.data_import.DataImportListView"],
+	"Data Import": [
+		"crm.overrides.data_import.DataImportListView",
+		"crm.extends.data_import.CRMDataImport",
+	],
 	"Assignment Rule": ["crm.overrides.assignment_rule.CRMAssignmentRule"],
 }
 
@@ -295,19 +274,10 @@ doc_events = {
 		"before_insert": ["crm.extends.notification_log.before_insert"],
 	},
 	"ToDo": {
-<<<<<<< HEAD
 		"validate": ["crm.api.todo.validate"],
 		"after_insert": ["crm.api.todo.after_insert"],
 		"on_update": ["crm.api.todo.on_update"],
-=======
-		"validate": ["crm.api.activity.todo.validate"],
-		"after_insert": ["crm.api.activity.todo.after_insert"],
-		"on_trash": ["crm.api.activity.todo.on_trash"],
-		"on_update": [
-			"crm.api.activity.todo.on_update",
-			"crm.api.inbox.writers.on_assignment_change",
-		],
->>>>>>> 748e4ec (fix(assignment): check write access when a ToDo removes an assignee)
+		"on_trash": ["crm.api.todo.on_trash"],
 	},
 	"Communication": {
 		"after_insert": [
@@ -349,13 +319,9 @@ doc_events = {
 		],
 	},
 	"Quotation": {
-<<<<<<< HEAD
-=======
-		"validate": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
+		"validate": ["crm.integrations.erpnext.quotation_deal.validate_quotation_deal"],
 		# a cancel saves changed fields, and does not run validate
-		"before_cancel": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
-		"on_change": ["crm.integrations.erpnext.deal_outcomes.quotation_changed"],
->>>>>>> af26812 (fix(erpnext): link a Quotation only to a deal the user can read)
+		"before_cancel": ["crm.integrations.erpnext.quotation_deal.validate_quotation_deal"],
 		"after_insert": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
 		],
@@ -422,10 +388,10 @@ before_tests = "crm.tests.before_tests"
 # ------------------------------
 #
 override_whitelisted_methods = {
-	"frappe.desk.form.assign_to.add": "crm.api.record.assignment.add",
-	"frappe.desk.form.assign_to.add_multiple": "crm.api.record.assignment.add_multiple",
-	"frappe.desk.form.assign_to.remove": "crm.api.record.assignment.remove",
-	"frappe.desk.form.assign_to.remove_multiple": "crm.api.record.assignment.remove_multiple",
+	"frappe.desk.form.assign_to.add": "crm.api.assignment.add",
+	"frappe.desk.form.assign_to.add_multiple": "crm.api.assignment.add_multiple",
+	"frappe.desk.form.assign_to.remove": "crm.api.assignment.remove",
+	"frappe.desk.form.assign_to.remove_multiple": "crm.api.assignment.remove_multiple",
 }
 #
 # each overriding function accepts a `data` argument;

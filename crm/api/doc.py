@@ -10,6 +10,8 @@ from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 from pypika import Criterion
 
+from crm.api.assignment import check_can_assign
+from crm.api.kanban import cap_columns, get_link_column_names, keep_readable_columns, validate_column_field
 from crm.api.views import get_views
 from crm.fcrm.doctype.crm_form_script.crm_form_script import get_form_script
 from crm.utils import is_frappe_version
@@ -429,16 +431,17 @@ def get_data(
 		if not rows:
 			rows = default_rows
 
+		if column_field:
+			validate_column_field(doctype, column_field)
+			kanban_columns = keep_readable_columns(doctype, column_field, kanban_columns)
 		if not kanban_columns and column_field:
 			field_meta = frappe.get_meta(doctype).get_field(column_field)
 			if field_meta.fieldtype == "Link":
-				kanban_columns = frappe.get_all(
-					field_meta.options,
-					fields=["name"],
-					order_by="modified asc",
-				)
+				kanban_columns = get_link_column_names(doctype, field_meta.options, column_field)
 			elif field_meta.fieldtype == "Select":
 				kanban_columns = [{"name": option} for option in field_meta.options.split("\n")]
+
+		kanban_columns = cap_columns(kanban_columns)
 
 		if not title_field:
 			title_field = "name"
@@ -647,6 +650,7 @@ def remove_assignments(doctype: str, name: str, assignees: str | list):
 	if not assignees:
 		return
 
+	check_can_assign(doctype, name)
 	for assign_to in assignees:
 		set_status(
 			doctype,

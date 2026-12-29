@@ -1,5 +1,4 @@
 import frappe
-from frappe.core.doctype.permission_type.permission_type import get_doctype_ptype_map
 
 from crm.integrations.erpnext.mirror_sync import MIRROR_FLAG, MirrorSync
 from crm.integrations.erpnext.utils import should_sync
@@ -31,7 +30,7 @@ def _can_grant(share, doctype: str, name: str, user: str) -> bool:
 
 
 def _get_rights(doctype: str) -> tuple[str, ...]:
-	return (*RIGHTS, *get_doctype_ptype_map().get(doctype, []))
+	return RIGHTS
 
 
 def _givers_can_grant(share, doctype: str, name: str) -> bool:

@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import escape_html
 
-from crm.api.settings.web_forms import (
+from crm.api.form import (
 	ALLOWED_DOCTYPES,
 	CONDITION_KEYS,
 	FIELD_TEXT_KEYS,

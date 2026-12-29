@@ -5,16 +5,55 @@ from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
 
 
 def validate(doc, method):
-	"""Require write access when directly assigning a CRM lead or deal."""
-	# assign_to and assignment rules insert with ignore_permissions after their
-	# own permission check.
+	"""Require write access when a ToDo starts to assign a CRM lead or deal, or takes another user off it."""
+	# assign_to and assignment rules save with ignore_permissions after their own permission check.
+	if doc.is_new() or assignment_changed(doc) or removes_another_user(doc):
+		check_can_assign(doc)
+	before = doc.get_doc_before_save()
+	if before and reference_changed(doc) and before.allocated_to != frappe.session.user:
+		check_can_assign(before, ignore_permissions=doc.flags.ignore_permissions)
+
+
+def on_trash(doc, method):
+	if doc.status != "Cancelled" and doc.allocated_to != frappe.session.user:
+		check_can_assign(doc)
+
+
+def check_can_assign(doc, ignore_permissions=False):
+	if doc.reference_type not in ["CRM Lead", "CRM Deal"] or not doc.reference_name:
+		return
+	# the record can be gone when its ToDos follow it
 	if (
-		doc.is_new()
-		and doc.reference_type in ["CRM Lead", "CRM Deal"]
-		and doc.reference_name
-		and not doc.flags.ignore_permissions
+		ignore_permissions
+		or doc.flags.ignore_permissions
+		or not frappe.db.exists(doc.reference_type, doc.reference_name)
 	):
-		frappe.get_doc(doc.reference_type, doc.reference_name).check_permission("write")
+		return
+	frappe.get_doc(doc.reference_type, doc.reference_name).check_permission("write")
+
+
+def reference_changed(doc) -> bool:
+	return doc.has_value_changed("reference_type") or doc.has_value_changed("reference_name")
+
+
+def removes_another_user(doc) -> bool:
+	"""Cancelling an assignment takes the user's access and ownership away."""
+	return (
+		doc.has_value_changed("status")
+		and doc.status == "Cancelled"
+		and doc.allocated_to != frappe.session.user
+	)
+
+
+def assignment_changed(doc):
+	"""An open ToDo gives its assignee access to the record, so each of these edits assigns anew."""
+	before = doc.get_doc_before_save()
+	if not before:
+		return True
+	return any(
+		(before.get(field) or None) != (doc.get(field) or None)
+		for field in ["reference_type", "reference_name", "allocated_to"]
+	) or (before.status == "Cancelled" and doc.status != "Cancelled")
 
 
 def after_insert(doc, method):
@@ -52,6 +91,11 @@ def clear_owner_on_unassign(doc):
 
 
 def notify_assigned_user(doc, is_cancelled=False):
+	# the notification names the record, so its sender must be able to read it
+	if not doc.flags.ignore_permissions and not frappe.has_permission(
+		doc.reference_type, "read", doc.reference_name
+	):
+		return
 	_doc = frappe.get_doc(doc.reference_type, doc.reference_name)
 	owner = frappe.get_cached_value("User", frappe.session.user, "full_name")
 	notification_text = get_notification_text(owner, doc, _doc, is_cancelled)

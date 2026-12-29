@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 
+from crm.lead_syncing.doctype.lead_sync_source import facebook
 from crm.lead_syncing.doctype.lead_sync_source.facebook import SYNC_OVERLAP_SECONDS, FacebookSyncSource
 from crm.tests import CRMTestCase as FrappeTestCase
 
@@ -134,8 +135,6 @@ class IntegrationTestLeadSyncSource(FrappeTestCase):
 			frappe.db.exists("Failed Lead Sync Log", {"source": self.source.name, "type": "Duplicate"})
 		)
 
-<<<<<<< HEAD
-=======
 	def test_sync_sends_the_decrypted_token(self):
 		with patch(f"{FACEBOOK}.get_from_facebook", return_value={"data": []}) as request:
 			frappe.get_doc("Lead Sync Source", self.source.name)._sync_leads()
@@ -150,7 +149,6 @@ class IntegrationTestLeadSyncSource(FrappeTestCase):
 		self.assertEqual(request.kwargs["headers"], {"Authorization": "Bearer test-token"})
 		self.assertNotIn("test-token", f"{request.args} {request.kwargs['params']}")
 
->>>>>>> 0ffa09f (fix(integrations): keep Exotel and Facebook tokens out of the logs)
 
 def meta_lead(lead_id):
 	return {

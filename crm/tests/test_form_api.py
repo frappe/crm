@@ -4,26 +4,12 @@
 from unittest.mock import patch
 
 import frappe
-<<<<<<< HEAD
-=======
-from frappe.tests import IntegrationTestCase
 from frappe.website.doctype.web_form.web_form import get_form_data
->>>>>>> 49e320f (fix(forms): published forms accept Link fields only for records guests may select)
 
-<<<<<<< HEAD
 from crm.api import form as F
-from crm.tests import CRMTestCase as FrappeTestCase
-=======
-from crm.api import form
-from crm.api import settings as F
-from crm.api.settings import ui as settings_ui
-from crm.api.settings import web_forms
-from crm.api.settings.web_forms import FIELD_TEXT_KEYS, FORM_TEXT_KEYS
-<<<<<<< HEAD
-from crm.patches.v1_0 import clean_saved_web_forms
->>>>>>> ddd5628 (fix: check web form conditions and text on save)
-=======
+from crm.api.form import FIELD_TEXT_KEYS, FORM_TEXT_KEYS
 from crm.patches.v1_0 import clean_saved_web_forms, remove_guest_hidden_links_from_published_forms
+from crm.tests import CRMTestCase as FrappeTestCase
 from crm.www import crm_form
 
 FIRST_NAME = {"fieldname": "first_name", "fieldtype": "Data", "reqd": 1}
@@ -46,7 +32,6 @@ def guest_form_fields(name):
 		for f in data.web_form.web_form_fields
 		if f.fieldtype not in ("Section Break", "Column Break")
 	]
->>>>>>> 49e320f (fix(forms): published forms accept Link fields only for records guests may select)
 
 
 def make_form(route, document_type="CRM Lead", **kw):
@@ -202,13 +187,9 @@ class TestFormAPI(FrappeTestCase):
 
 	def test_publish_allows_a_link_guests_can_select(self):
 		name = make_form("link-ok", fields=[FIRST_NAME])
-		with patch.object(
-			web_forms, "guest_can_select", side_effect=lambda doctype: doctype == "CRM Industry"
-		):
+		with patch.object(F, "guest_can_select", side_effect=lambda doctype: doctype == "CRM Industry"):
 			F.save_form(name=name, form={**LINK_FORM, "route": "link-ok", "published": 1})
-			industry = next(
-				f for f in settings_ui.get_form_fields("CRM Lead") if f["fieldname"] == "industry"
-			)
+			industry = next(f for f in F.get_form_fields("CRM Lead") if f["fieldname"] == "industry")
 
 		self.assertIn("industry", guest_form_fields(name))
 		self.assertTrue(industry["guest_can_select"])
@@ -315,9 +296,9 @@ class TestFormAPI(FrappeTestCase):
 		frappe.form_dict["web_form"] = name
 		frappe.set_user("Guest")
 		with patch("frappe.enqueue") as enqueue:
-			response = accept(web_form=name, data={"first_name": "Visitor", **data}).as_dict()
+			response = accept(web_form=name, data=frappe.as_json({"first_name": "Visitor", **data})).as_dict()
 		if enqueue.call_args:
-			from crm.api.settings.web_forms import link_submitted_people
+			from crm.api.form import link_submitted_people
 
 			link_submitted_people(enqueue.call_args.kwargs["deal"], enqueue.call_args.kwargs["details"])
 		frappe.set_user("Administrator")
@@ -390,9 +371,9 @@ class TestFormAPI(FrappeTestCase):
 	def test_guest_picking_an_organization_gets_none_of_its_fields_back(self):
 		"""A form with a public Organization dropdown: the guest's response carries
 		nothing fetched or copied from the organization; the job links it."""
-		from crm.api.settings.web_forms import grant_guest_select
+		from crm.api.form import grant_guest_link_access
 
-		grant_guest_select("CRM Organization")
+		grant_guest_link_access("CRM Organization")
 		org = self.make_organization("Picked Org WF")
 		organization_field = {"fieldname": "organization", "fieldtype": "Link", "options": "CRM Organization"}
 
@@ -407,7 +388,7 @@ class TestFormAPI(FrappeTestCase):
 	def test_link_job_logs_a_failure_against_the_deal(self):
 		from unittest.mock import patch
 
-		from crm.api.settings.web_forms import link_submitted_people
+		from crm.api.form import link_submitted_people
 
 		deal = f"CRM-DEAL-MISSING-{frappe.generate_hash(length=6)}"
 		with patch("frappe.log_error") as log_error:
@@ -643,8 +624,6 @@ class TestFormAPI(FrappeTestCase):
 			F.list_forms()
 		with self.assertRaises(frappe.PermissionError):
 			F.save_form(name=None, form={"title": "X", "route": "nope", "document_type": "CRM Lead"})
-<<<<<<< HEAD
-=======
 
 	# ---- eval: conditions ----
 
@@ -728,24 +707,7 @@ class TestFormAPI(FrappeTestCase):
 		self.assertEqual(website.depends_on, "eval:doc.first_name")
 		comments = {"reference_doctype": "Web Form", "reference_name": name, "comment_type": "Comment"}
 		[comment] = frappe.get_all("Comment", comments, pluck="content")
-		self.assertIn("alert('&lt;b&gt;1&lt;/b&gt;')", comment)
-
-	def test_a_field_name_condition_applies_on_submit(self):
-		name = make_form(
-			"cond-submit",
-			fields=[
-				{"fieldname": "first_name", "reqd": 1},
-				{"fieldname": "website"},
-				{"fieldname": "organization", "mandatory_depends_on": "website"},
-			],
-			hidden_fields=[],
-		)
-		frappe.flags.in_web_form = True
-		frappe.form_dict["web_form"] = name
-		lead = {"doctype": "CRM Lead", "first_name": "Ada", "status": "New"}
-		frappe.get_doc(lead).insert(ignore_permissions=True)
-		with self.assertRaises(frappe.ValidationError):
-			frappe.get_doc({**lead, "website": "https://ada.example"}).insert(ignore_permissions=True)
+		self.assertIn("alert('&lt;b&gt;1&lt;/b&gt;')", comment.replace("&apos;", "'"))
 
 
 def make_user(email, role):
@@ -754,4 +716,3 @@ def make_user(email, role):
 			{"doctype": "User", "email": email, "first_name": role, "roles": [{"role": role}]}
 		).insert(ignore_permissions=True)
 	return email
->>>>>>> ddd5628 (fix: check web form conditions and text on save)

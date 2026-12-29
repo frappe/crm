@@ -10,11 +10,8 @@ from crm.api.exchange_rate import get_exchange_rate
 from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
-<<<<<<< HEAD
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
-=======
-from crm.integrations.sla import STATUS_SOURCE_FIELDS, keep_server_set_fields, set_status_source_by_hand
->>>>>>> 3dfe8ab (fix(sla): limit condition helpers and keep server-set SLA fields)
+from crm.integrations.sla import keep_server_set_fields
 
 
 class CRMDeal(Document):
@@ -117,7 +114,7 @@ class CRMDeal(Document):
 			frappe.has_permission("CRM Lead", "write", self.lead, throw=True)
 
 	def after_insert(self):
-		from crm.api.settings.web_forms import link_after_submission
+		from crm.api.form import link_after_submission
 
 		link_after_submission(self)
 		if self.deal_owner:
@@ -521,5 +518,5 @@ def create_deal(doc: dict):
 
 	deal.update(doc)
 
-	deal.insert(ignore_permissions=True)
+	deal.insert()
 	return deal.name

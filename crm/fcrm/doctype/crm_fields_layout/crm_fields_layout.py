@@ -28,6 +28,7 @@ class CRMFieldsLayout(Document):
 
 @frappe.whitelist()
 def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None):
+	check_layout_readable(doctype, parent_doctype)
 	tabs = []
 	layout = None
 
@@ -111,6 +112,7 @@ def get_fields_layout(doctype: str, type: str, parent_doctype: str | None = None
 
 @frappe.whitelist()
 def get_sidepanel_sections(doctype: str):
+	check_layout_readable(doctype)
 	if not frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}):
 		return []
 	layout = frappe.get_doc("CRM Fields Layout", {"dt": doctype, "type": "Side Panel"}).layout
@@ -257,3 +259,9 @@ def get_default_layout(doctype: str):
 			tabs[-1]["sections"][-1]["columns"][-1]["fields"].append(field.fieldname)
 
 	return tabs
+
+
+def check_layout_readable(doctype: str, parent_doctype: str | None = None):
+	"""A layout is for users who can read its doctype; a child table's, its parent."""
+	if not frappe.has_permission(doctype, "read", parent_doctype=parent_doctype):
+		frappe.throw(_("You cannot read {0}").format(_(doctype)), frappe.PermissionError)

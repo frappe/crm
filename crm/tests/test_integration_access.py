@@ -7,19 +7,19 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.model.workflow import WorkflowPermissionError
-from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils.password import set_encrypted_password
 
-from crm.api.lead import convert_to_deal
-from crm.integrations.erpnext import deal_outcomes, doc_share
+from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
+from crm.integrations.erpnext import doc_share, quotation_deal
 from crm.integrations.exotel import handler
+from crm.tests import CRMTestCase
 
 SELLER = "integration-seller@example.com"
 APPROVER = "integration-approver@example.com"
 ERPNEXT = "ERPNext CRM Settings"
 
 
-class TestProductShares(UnitTestCase):
+class TestProductShares(CRMTestCase):
 	def may_mirror(self, rights, **share):
 		doc = frappe._dict(doctype="DocShare", flags=frappe._dict(), read=1, **share)
 		with (
@@ -76,7 +76,7 @@ class TestProductShares(UnitTestCase):
 		self.assertEqual(self.change(doc_share.on_trash, full, read=1), {"write"})
 
 
-class TestQuotationDeal(IntegrationTestCase):
+class TestQuotationDeal(CRMTestCase):
 	def setUp(self):
 		self.deal = frappe.get_doc(doctype="CRM Deal", organization_name="Quote Org")
 		self.deal.insert(ignore_mandatory=True)
@@ -89,7 +89,7 @@ class TestQuotationDeal(IntegrationTestCase):
 			**values,
 		)
 		with patch.object(frappe, "has_permission", return_value=can_read):
-			deal_outcomes.validate_quotation_deal(quotation)
+			quotation_deal.validate_quotation_deal(quotation)
 		return quotation.crm_deal
 
 	def test_a_user_links_a_deal_they_can_read(self):
@@ -111,13 +111,13 @@ class TestQuotationDeal(IntegrationTestCase):
 					side_effect=lambda dt, *args, **kw: dt == "Quotation" and can_amend,
 				),
 			):
-				deal_outcomes.validate_quotation_deal(quotation)
+				quotation_deal.validate_quotation_deal(quotation)
 			self.assertEqual(quotation.crm_deal, expected)
 
 	def test_a_quotation_without_a_deal_needs_no_deal_fields(self):
 		quotation = frappe._dict(flags=frappe._dict(), quotation_to="Customer", amended_from="QTN-1")
-		with patch.object(deal_outcomes, "get_previous_link") as previous:
-			deal_outcomes.validate_quotation_deal(quotation)
+		with patch.object(quotation_deal, "get_previous_link") as previous:
+			quotation_deal.validate_quotation_deal(quotation)
 		previous.assert_not_called()
 
 	def test_a_deal_is_the_party_for_a_user_who_can_read_it(self):
@@ -131,7 +131,7 @@ class TestQuotationDeal(IntegrationTestCase):
 		self.assertEqual(self.validate(False, before, crm_deal=self.deal.name), self.deal.name)
 
 
-class TestERPNextSecret(IntegrationTestCase):
+class TestERPNextSecret(CRMTestCase):
 	def setUp(self):
 		frappe.db.set_single_value(ERPNEXT, "erpnext_site_url", "https://erp.example.com")
 		set_encrypted_password(ERPNEXT, ERPNEXT, "saved-secret", "api_secret")
@@ -149,7 +149,7 @@ class TestERPNextSecret(IntegrationTestCase):
 		self.settings.validate_secret_for_site()
 
 
-class TestExotelSecrets(IntegrationTestCase):
+class TestExotelSecrets(CRMTestCase):
 	def test_subdomain_is_an_exotel_address(self):
 		settings = frappe.get_doc("CRM Exotel Settings")
 		for subdomain in ("api.exotel.com", "api.in.exotel.com", "twilix.exotel.in"):
@@ -184,8 +184,10 @@ class TestExotelSecrets(IntegrationTestCase):
 		self.assertNotIn("test-token", log.data)
 
 
-class TestConversionStatus(IntegrationTestCase):
+class TestConversionStatus(CRMTestCase):
 	def setUp(self):
+		# an assignment email is sent at once in tests, and sending it commits
+		self.enterContext(patch("frappe.sendmail"))
 		for email, role in ((SELLER, "Sales User"), (APPROVER, "Sales Manager")):
 			if not frappe.db.exists("User", email):
 				frappe.get_doc(
@@ -200,7 +202,7 @@ class TestConversionStatus(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
 		frappe.clear_cache(doctype="CRM Lead")
-		frappe.cache.delete_key("workflows")
+		frappe.cache.delete_key("workflow")
 
 	def make_workflow(self):
 		states = [self.lead.status, "Qualified"]

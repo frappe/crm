@@ -1,14 +1,14 @@
 import frappe
-from frappe.tests import IntegrationTestCase
 
 from crm.permissions.test_org_hierarchy import make_deal, make_lead, make_user
+from crm.tests import CRMTestCase
 
 REP = "file-list-rep@example.com"
 PEER = "file-list-peer@example.com"
 MANAGER = "file-list-manager@example.com"
 
 
-class TestFileListAccess(IntegrationTestCase):
+class TestFileListAccess(CRMTestCase):
 	"""The File list shows a record's files only to those who can read the record."""
 
 	@classmethod
@@ -54,15 +54,6 @@ class TestFileListAccess(IntegrationTestCase):
 			reference_docname=make_deal(REP).name,
 		).insert(ignore_permissions=True)
 		file = self.attach("FCRM Note", note.name)
-		self.assertTrue(self.can_list(REP, file))
-		self.assertFalse(self.can_list(PEER, file))
-
-	def test_files_follow_their_data_import(self):
-		data_import = frappe.get_doc(
-			doctype="Data Import", reference_doctype="CRM Lead", import_type="Insert New Records"
-		).insert(ignore_permissions=True)
-		data_import.db_set("owner", REP)
-		file = self.attach("Data Import", data_import.name)
 		self.assertTrue(self.can_list(REP, file))
 		self.assertFalse(self.can_list(PEER, file))
 

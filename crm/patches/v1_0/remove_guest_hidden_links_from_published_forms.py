@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from crm.api.settings.web_forms import ALLOWED_DOCTYPES, FORM_MODULE, guest_can_select
+from crm.api.form import ALLOWED_DOCTYPES, FORM_MODULE, guest_can_select
 
 
 def execute():

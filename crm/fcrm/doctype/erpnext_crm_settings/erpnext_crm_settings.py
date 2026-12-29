@@ -10,15 +10,8 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
-<<<<<<< HEAD
 from frappe.utils import get_url_to_form, get_url_to_list
-=======
 from frappe.utils.password import get_decrypted_password
-
-from crm.api.deprecation import moved_to
-from crm.api.integrations import erpnext, ui
-from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
->>>>>>> 48ce128 (fix(settings): send saved secrets only to the server they were saved for)
 
 
 def _is_erpnext_installed():
@@ -30,9 +23,6 @@ def _log_and_throw(message: str, title: str | None = None):
 	frappe.throw(_(message))
 
 
-<<<<<<< HEAD
-def _get_enabled_settings():
-=======
 def log_site_error(title: str, site: str):
 	"""Not frappe.log_error: it also keeps the request, which can have a new API Secret in it."""
 	frappe.get_doc(doctype="Error Log", method=title, error=f"{site}\n{frappe.get_traceback()}").insert(
@@ -40,8 +30,7 @@ def log_site_error(title: str, site: str):
 	)
 
 
-def get_enabled_settings():
->>>>>>> 9c7e676 (fix(integrations): keep secrets out of setup errors and show the cause)
+def _get_enabled_settings():
 	settings = frappe.get_single("ERPNext CRM Settings")
 	if not settings.enabled:
 		frappe.throw(_("ERPNext is not integrated with the CRM"))
@@ -90,8 +79,6 @@ class ERPNextCRMSettings(Document):
 
 				enqueue_reconciliation()
 
-<<<<<<< HEAD
-=======
 	def validate_secret_for_site(self):
 		"""Ask for the API Secret again when the site changes, so the saved one never goes to a new site."""
 		site = normalize_site_url(self.erpnext_site_url)
@@ -105,18 +92,6 @@ class ERPNextCRMSettings(Document):
 		if get_decrypted_password(self.doctype, self.name, "api_secret", raise_exception=False):
 			frappe.throw(_("Enter the API Secret again, because the ERPNext Site URL changed"))
 
-	def validate_deal_closure(self):
-		"""Require an outcome mapping before enabling automatic Deal closure."""
-		if not sync_enabled(self):
-			return
-		if status_type(self.won_deal_status) != "Won" or status_type(self.lost_deal_status) != "Lost":
-			frappe.throw(_("Select a Won stage and a Lost stage for automatic Deal closure."))
-		if not self.default_deal_loss_reason or not frappe.db.exists(
-			"CRM Lost Reason", self.default_deal_loss_reason
-		):
-			frappe.throw(_("Select a default loss reason for automatic Deal closure."))
-
->>>>>>> 48ce128 (fix(settings): send saved secrets only to the server they were saved for)
 	def validate_if_erpnext_installed(self):
 		if not self.is_erpnext_in_different_site:
 			if not _is_erpnext_installed():

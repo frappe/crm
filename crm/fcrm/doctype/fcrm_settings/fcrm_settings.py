@@ -61,9 +61,6 @@ class FCRMSettings(Document):
 		self.do_not_allow_to_delete_if_standard()
 		self.setup_forecasting()
 		self.make_currency_read_only()
-<<<<<<< HEAD
-=======
-		self.clear_setup_draft()
 
 	def on_trash(self):
 		self.check_hierarchy_stays_on()
@@ -79,12 +76,6 @@ class FCRMSettings(Document):
 		# the stored value: a new document for these settings has no earlier one to compare
 		if frappe.db.get_single_value("FCRM Settings", "enable_sales_hierarchy", cache=False):
 			frappe.only_for("System Manager")
-
-	def clear_setup_draft(self):
-		"""A finished setup keeps no draft, also when guided Setup finishes it by saving this document."""
-		if self.setup_completed and self.has_value_changed("setup_completed"):
-			self.setup_draft = None
->>>>>>> b13023a (fix(settings): let only a System Manager turn off the sales hierarchy)
 
 	def do_not_allow_to_delete_if_standard(self):
 		if not self.has_value_changed("dropdown_items"):

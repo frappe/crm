@@ -8,6 +8,8 @@ from frappe.model.document import Document, get_controller
 from frappe.utils import cint, parse_json
 from pypika import Criterion
 
+from crm.api.kanban import get_link_column_names
+
 
 class CRMViewSettings(Document):
 	# begin: auto-generated types
@@ -201,11 +203,7 @@ def sync_default_columns(view):
 	if view.type == "kanban" and view.column_field:
 		field_meta = frappe.get_meta(doctype).get_field(view.column_field)
 		if field_meta.fieldtype == "Link":
-			columns = frappe.get_all(
-				field_meta.options,
-				fields=["name"],
-				order_by="modified asc",
-			)
+			columns = get_link_column_names(doctype, field_meta.options, view.column_field)
 		elif field_meta.fieldtype == "Select":
 			columns = [{"name": option} for option in field_meta.options.split("\n")]
 	elif hasattr(list, "default_list_data"):
@@ -222,6 +220,7 @@ def set_as_default(name: str | int | None = None, type: str | None = None, docty
 	type: the standard view's type (list, group_by or kanban) when no name is given.
 	doctype: the standard view's DocType when no name is given.
 	"""
+	frappe.has_permission("CRM View Settings", "read", throw=True)
 	if name:
 		doctype = get_visible_view_doctype(name)
 	elif not doctype:

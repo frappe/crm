@@ -3,10 +3,10 @@ import json
 import frappe
 from frappe.desk.form.assign_to import _add
 from frappe.handler import execute_cmd
-from frappe.tests import IntegrationTestCase
 
-from crm.api.record import remove_assignees
+from crm.api.doc import remove_assignments
 from crm.permissions.test_org_hierarchy import make_user
+from crm.tests import CRMTestCase
 
 OWNER = "crm.assign.owner@example.com"
 READER = "crm.assign.reader@example.com"
@@ -15,7 +15,7 @@ MANAGER = "crm.assign.manager@example.com"
 ASSIGN = "frappe.desk.form.assign_to."
 
 
-class TestAssignmentNeedsWrite(IntegrationTestCase):
+class TestAssignmentNeedsWrite(CRMTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -96,7 +96,7 @@ class TestAssignmentNeedsWrite(IntegrationTestCase):
 				self.assertRefused("remove", doctype=doc.doctype, name=doc.name, assign_to=OWNER)
 				self.assertRefused("remove_multiple", doctype=doc.doctype, names=json.dumps([doc.name]))
 				with self.assertRaises(frappe.PermissionError):
-					remove_assignees(doc.doctype, doc.name, [OWNER])
+					remove_assignments(doc.doctype, doc.name, [OWNER])
 				self.assertAssigned(doc, OWNER)
 
 	def test_users_who_can_edit_assign_and_unassign(self):

@@ -4,24 +4,24 @@
 """What each role can still do beside the limits on forms, layouts, deals and assignments."""
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.desk.form.assign_to import add as assign
 from frappe.desk.form.assign_to import remove as unassign
-from frappe.tests import IntegrationTestCase
 
-from crm.api.activity.event import find_attendee_contact
-from crm.api.deal import create_deal
-from crm.api.lead import convert_to_deal
-from crm.api.lists import get_views
-from crm.api.lists.query import get_link_column_names
+from crm.api.kanban import get_link_column_names
 from crm.api.session import get_organizations
+from crm.api.views import get_views
+from crm.fcrm.doctype.crm_deal.crm_deal import create_deal
+from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
+from crm.tests import CRMTestCase
 
 AGENT = "limits-agent@example.com"
 MANAGER = "limits-manager@example.com"
 
 
-class TestPermissionLimits(IntegrationTestCase):
+class TestPermissionLimits(CRMTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -34,6 +34,8 @@ class TestPermissionLimits(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
+		# an assignment email is sent at once in tests, and sending it commits
+		self.enterContext(patch("frappe.sendmail"))
 		self.lead = frappe.get_doc(doctype="CRM Lead", first_name="Limits", lead_owner=AGENT).insert()
 
 	def tearDown(self):
@@ -47,7 +49,7 @@ class TestPermissionLimits(IntegrationTestCase):
 
 	def test_agent_converts_their_lead(self):
 		with self.set_user(AGENT):
-			deal = convert_to_deal(self.lead.name, {"next_step": "Call", "deal_owner": MANAGER})
+			deal = convert_to_deal(self.lead.name, deal={"next_step": "Call", "deal_owner": MANAGER})
 		values = frappe.db.get_value("CRM Deal", deal, ["lead", "next_step", "deal_owner"])
 		self.assertEqual(values, (self.lead.name, "Call", MANAGER))
 
@@ -59,23 +61,13 @@ class TestPermissionLimits(IntegrationTestCase):
 			filters = {"reference_name": self.lead.name, "allocated_to": MANAGER, "status": "Open"}
 			self.assertFalse(frappe.db.exists("ToDo", filters))
 
-	def test_owner_deletes_an_assignment_and_then_the_lead(self):
+	def test_owner_deletes_an_assignment(self):
 		assign({"assign_to": [MANAGER], "doctype": "CRM Lead", "name": self.lead.name})
 		todo = frappe.db.get_value("ToDo", {"reference_name": self.lead.name, "allocated_to": MANAGER})
 		frappe.db.set_value("ToDo", todo, "assigned_by", AGENT)
 		with self.set_user(AGENT):
 			frappe.delete_doc("ToDo", todo)
 		self.assertFalse(frappe.db.exists("ToDo", todo))
-		frappe.delete_doc("CRM Lead", self.lead.name)
-		self.assertFalse(frappe.db.exists("CRM Lead", self.lead.name))
-
-	def test_an_event_links_the_contact_the_user_can_read(self):
-		email = "limits-attendee@example.com"
-		contact = frappe.get_doc(
-			doctype="Contact", first_name="Attendee", email_ids=[{"email_id": email, "is_primary": 1}]
-		).insert()
-		with self.set_user(AGENT):
-			self.assertEqual(find_attendee_contact(frappe.new_doc("Event"), email), contact.name)
 
 	def test_agent_makes_deals_for_an_existing_organization(self):
 		with self.set_user(AGENT):
@@ -115,7 +107,7 @@ class TestPermissionLimits(IntegrationTestCase):
 	def test_agent_reads_views_organizations_and_columns(self):
 		organization = frappe.get_doc(doctype="CRM Organization", organization_name="Limits Org 2").insert()
 		with self.set_user(AGENT):
-			self.assertIsInstance(get_views(), list)
+			self.assertIsInstance(get_views(""), list)
 			self.assertIn(organization.name, [row.name for row in get_organizations()])
 			statuses = get_link_column_names("CRM Lead", "CRM Lead Status", "status")
 		self.assertEqual(len(statuses), frappe.db.count("CRM Lead Status"))

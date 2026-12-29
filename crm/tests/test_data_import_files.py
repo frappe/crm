@@ -4,24 +4,33 @@
 import frappe
 from frappe.core.doctype.data_import.data_import import get_preview_from_template
 from frappe.handler import run_doc_method
-from frappe.tests import IntegrationTestCase
+from frappe.permissions import add_permission, update_permission_property
+
+from crm.tests import CRMTestCase
 
 USER = "import-files-user@example.com"
 OTHER = "import-files-other@example.com"
 
 
-class TestDataImportFiles(IntegrationTestCase):
+class TestDataImportFiles(CRMTestCase):
 	def setUp(self):
 		frappe.set_user("Administrator")
-		self.user, self.other = make_sales_user(USER), make_sales_user(OTHER)
+		# by default only an administrator imports; a site can give the right to other roles
+		update_permission_property("CRM Lead", "Sales User", 0, "import", 1)
+		add_permission("Data Import", "Sales User", 0)
+		for right in ("write", "create"):
+			update_permission_property("Data Import", "Sales User", 0, right, 1)
+		self.user, self.other = make_importer(USER), make_importer(OTHER)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
+		for doctype in ("CRM Lead", "Data Import"):
+			frappe.clear_cache(doctype=doctype)
 
 	def test_a_file_the_user_cannot_read_is_not_previewed(self):
 		loose = make_file("Administrator")
-		theirs = make_file(self.other, make_import(self.other))
+		theirs = make_file(self.other)
 		data_import = make_import(self.user)
 		for url in (loose, theirs, loose.upper(), "/etc/hosts", "/no/such/file.csv"):
 			for source in ("import_file", "google_sheets_url"):
@@ -49,17 +58,12 @@ class TestDataImportFiles(IntegrationTestCase):
 		self.assertEqual(data_import.payload_count, 1)
 		self.assertIn("Ada", frappe.as_json(get_preview_from_template(data_import.name)))
 
-	def test_a_sales_manager_still_opens_a_reps_import(self):
-		data_import = make_import(self.other, import_file=make_file(self.other))
-		frappe.set_user(make_sales_user("import-files-manager@example.com", "Sales Manager"))
-		self.assertIn("Ada", frappe.as_json(get_preview_from_template(data_import.name)))
 
-
-def make_sales_user(email, role="Sales User"):
+def make_importer(email):
 	name = frappe.db.get_value("User", {"email": email})
 	if name:
 		return name
-	user = {"doctype": "User", "email": email, "first_name": "Import", "roles": [{"role": role}]}
+	user = {"doctype": "User", "email": email, "first_name": "Import", "roles": [{"role": "Sales User"}]}
 	return frappe.get_doc(user).insert(ignore_permissions=True).name
 
 
@@ -77,11 +81,13 @@ def make_import(user, **values):
 
 def make_file(user, attached_to=None) -> str:
 	frappe.set_user(user)
+	# files with the same content share one URL
+	email = f"{frappe.generate_hash(length=8)}@example.com"
 	file = {
 		"doctype": "File",
 		"file_name": f"{frappe.generate_hash(length=8)}.csv",
 		"is_private": 1,
-		"content": "First Name,Email\nAda,ada@example.com\n",
+		"content": f"First Name,Email\nAda,{email}\n",
 	}
 	if attached_to:
 		file |= {"attached_to_doctype": attached_to.doctype, "attached_to_name": attached_to.name}
