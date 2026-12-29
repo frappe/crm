@@ -57,6 +57,7 @@ class TestExotelSLA(IntegrationTestCase):
 		frappe.db.set_single_value("System Settings", "country", "India")
 		frappe.db.set_single_value("FCRM Settings", "sla_min_call_seconds", 30)
 		frappe.db.set_single_value("CRM Exotel Settings", "enabled", 1)
+		frappe.db.set_single_value("CRM Exotel Settings", "subdomain", "api.exotel.com")
 		store_token(TOKEN)
 		set_encrypted_password("CRM Exotel Settings", "CRM Exotel Settings", "api-token", "api_token")
 		sla = create_test_sla_with_priorities(sla_name="Exotel Call Lead SLA")
