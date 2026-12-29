@@ -20,22 +20,25 @@
     v-if="showTrialFeedbackModal"
     v-model="showTrialFeedbackModal"
   />
+<<<<<<< HEAD
   <NoteViewModal v-if="showNoteView" />
+=======
+  <ExploreDialog />
+>>>>>>> caab28b (fix: avoid a conflict in global modals)
   <MentionHoverCard />
   <FieldLayoutDialogContainer />
   <CommandPalette />
   <FloatingEmailWriter />
-  <ExploreDialog />
 </template>
 <script setup>
 import CommandPalette from '@/components/CommandPalette/CommandPalette.vue'
 import FloatingEmailWriter from '@/components/FloatingEmailWriter.vue'
-import ExploreDialog from '@/components/Explore/ExploreDialog.vue'
 import FieldLayoutDialogContainer from '@/components/Modals/FieldLayoutDialogContainer.vue'
 import ChangePasswordModal from '@/components/Modals/ChangePasswordModal.vue'
 import CreateDocumentModal from '@/components/Modals/CreateDocumentModal.vue'
 import QuickEntryModal from '@/components/Modals/QuickEntryModal.vue'
 import AboutModal from '@/components/Modals/AboutModal.vue'
+import ExploreDialog from '@/components/Explore/ExploreDialog.vue'
 import TrialFeedbackModal from '@/components/Modals/TrialFeedbackModal.vue'
 import NoteViewModal from '@/components/Modals/NoteViewModal.vue'
 import MentionHoverCard from '@/components/MentionHoverCard.vue'
