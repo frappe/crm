@@ -167,13 +167,15 @@ class CRMDeal(Document):
 
 	def link_contacts(self):
 		"""Link each contact to the deal, as ERPNext finds a party's contacts by their links."""
+		before = self.get_doc_before_save()
 		contacts = {row.contact for row in self.contacts if row.contact}
+		removed = {row.contact for row in before.contacts if row.contact} - contacts if before else set()
 		linked = get_linked_contacts(self.name)
 		for name in contacts - linked:
 			contact = frappe.get_doc("Contact", name)
 			contact.append("links", {"link_doctype": "CRM Deal", "link_name": self.name})
 			contact.save(ignore_permissions=True)
-		unlink_contacts(self.name, linked - contacts)
+		unlink_contacts(self.name, linked & removed)
 
 	def validate_status(self):
 		if self.is_new() and not self.status:
