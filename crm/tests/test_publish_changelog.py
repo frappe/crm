@@ -68,12 +68,18 @@ class TestPublishChangelog(UnitTestCase):
 		self.assertEqual(self.calls, [])
 
 	def test_running_twice_adds_nothing(self):
-		self.pending = [{"title": "Changelog for CRM 16.10"}]
+		self.pending = [{"name": "CR-0", "title": "Changelog for CRM 16.10", "status": "In Review"}]
 		changelog.main("v16.10.0", dry_run=False)
 		self.pending = []
 		self.section["children"] = [{"doc_key": "ten", "route": "crm/whats-new/v16-10"}]
 		changelog.main("v16.10.0", dry_run=False)
 		self.assertEqual(self.writes(), [])
+
+	def test_a_draft_left_by_a_failed_run_is_replaced(self):
+		self.pending = [{"name": "CR-0", "title": "Changelog for CRM 16.10", "status": "Draft"}]
+		changelog.main("v16.10.0", dry_run=False)
+		self.assertEqual(self.writes()[0], ("archive_change_request", {"name": "CR-0"}))
+		self.assertEqual(self.writes()[-1][0], "submit_change_request")
 
 	def test_missing_section_stops_the_job(self):
 		self.section["title"] = "Integrations"
