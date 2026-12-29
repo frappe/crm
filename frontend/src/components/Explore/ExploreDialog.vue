@@ -19,7 +19,6 @@
         :aria-label="__('Search the docs')"
         class="-mb-1"
         @update:model-value="onSearch"
-        @keydown.stop
       >
         <template #prefix>
           <span class="lucide-search size-3.5 text-ink-gray-5" />
@@ -63,8 +62,13 @@
       <ExploreUpdateNote v-if="exploreUpdate" v-bind="exploreUpdate" />
     </SettingsSidebar>
 
-    <SettingsContent>
-      <SettingsPanel v-for="panel in panels" :key="panel" :value="panel">
+    <SettingsContent class="min-w-0">
+      <SettingsPanel
+        v-for="panel in panels"
+        :key="panel"
+        :value="panel"
+        class="min-w-0"
+      >
         <ExploreStatus
           v-if="!entries.length"
           :loading="loading"
@@ -167,18 +171,28 @@ const resultCount = computed(() =>
 )
 
 watch(exploreOpen, (open) => open && reset(), { immediate: true })
+watch(exploreEntryId, (id) => id && exploreOpen.value && showRequested())
 
 function reset() {
   tab.value = 'home'
   query.value = ''
-  detail.value = exploreEntryId.value
+  showRequested()
   load()
+}
+
+function showRequested() {
+  detail.value = exploreEntryId.value
+  exploreEntryId.value = null
 }
 
 async function load() {
   loading.value = true
   try {
-    await loadExploreCatalog()
+    for (let tries = 0; tries < 15; tries++) {
+      const fetching = await loadExploreCatalog()
+      if (!fetching || !exploreOpen.value) break
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+    }
   } catch (error) {
     console.error('Could not load Explore CRM', error)
   } finally {
