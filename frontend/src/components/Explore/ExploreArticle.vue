@@ -61,16 +61,13 @@
         @click="load"
       />
     </div>
-    <div v-else class="explore-fade">
-      <!-- renderWikiPage passes the page through DOMPurify. -->
-      <!-- eslint-disable vue/no-v-html -->
-      <div
+    <div v-else class="explore-fade mt-2">
+      <ExplorePage
         ref="copy"
-        class="explore-copy mt-2"
-        @click="onClick"
-        v-html="page.html"
+        :html="page.html"
+        :entries="entries"
+        @open="$emit('open', $event)"
       />
-      <!-- eslint-enable vue/no-v-html -->
       <nav
         v-if="previous || next"
         class="mt-10 flex border-t border-outline-gray-1 pt-4"
@@ -101,22 +98,12 @@
       </nav>
     </div>
   </SettingsBody>
-  <Dialog v-model:open="zoomed" size="6xl" bare :title="__('Image')">
-    <img
-      :src="zoomedImage"
-      alt=""
-      referrerpolicy="no-referrer"
-      class="max-h-[88vh] w-full rounded-7 bg-surface-gray-2 cursor-zoom-out object-contain"
-      @click="zoomed = false"
-    />
-  </Dialog>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import {
   Button,
-  Dialog,
   Dropdown,
   SettingsBody,
   SettingsHeader,
@@ -128,23 +115,21 @@ import {
   markExploreReleaseRead,
 } from '@/data/explore'
 import { renderWikiPage } from '@/utils/wikiMarkdown'
+import ExplorePage from './ExplorePage.vue'
 import { entryTitle, updatedOn } from './sections'
 import { useEntryAction } from './useEntryAction'
-import './exploreCopy.css'
 
 const props = defineProps({
   id: { type: String, required: true },
   entries: { type: Array, required: true },
   backLabel: { type: String, required: true },
 })
-const emit = defineEmits(['back', 'open', 'run'])
+defineEmits(['back', 'open', 'run'])
 
 const state = ref('loading')
 const page = ref({ html: '', headings: [] })
 const heading = ref(null)
 const copy = ref(null)
-const zoomed = ref(false)
-const zoomedImage = ref('')
 const action = useEntryAction(props.id)
 
 const entry = computed(() => props.entries.find((e) => e.id === props.id))
@@ -165,7 +150,7 @@ const next = computed(() => siblings.value[position.value + 1])
 const contents = computed(() =>
   page.value.headings.map(({ id, label }) => ({
     label,
-    onClick: () => scrollTo(id),
+    onClick: () => copy.value.scrollTo(id),
   })),
 )
 const problem = computed(() =>
@@ -194,29 +179,5 @@ function markRead() {
   markExploreReleaseRead(props.id).catch((error) =>
     console.error('Could not mark CRM release as read', error),
   )
-}
-
-function scrollTo(id) {
-  copy.value
-    ?.querySelector(`#${CSS.escape(id)}`)
-    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-function onClick(event) {
-  if (event.target.tagName === 'IMG') return zoom(event.target.src)
-  const link = event.target.closest('a')
-  const href = link?.getAttribute('href')
-  if (href?.startsWith('#')) {
-    event.preventDefault()
-    scrollTo(decodeURIComponent(href.slice(1)))
-  } else if (props.entries.some((e) => e.id === link?.dataset.page)) {
-    event.preventDefault()
-    emit('open', link.dataset.page)
-  }
-}
-
-function zoom(src) {
-  zoomedImage.value = src
-  zoomed.value = true
 }
 </script>
