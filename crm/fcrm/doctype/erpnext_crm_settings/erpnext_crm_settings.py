@@ -10,7 +10,15 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.frappeclient import FrappeClient
 from frappe.model.document import Document
+<<<<<<< HEAD
 from frappe.utils import get_url_to_form, get_url_to_list
+=======
+from frappe.utils.password import get_decrypted_password
+
+from crm.api.deprecation import moved_to
+from crm.api.integrations import erpnext, ui
+from crm.integrations.erpnext.deal_outcomes import status_type, sync_enabled
+>>>>>>> 48ce128 (fix(settings): send saved secrets only to the server they were saved for)
 
 
 def _is_erpnext_installed():
@@ -57,6 +65,7 @@ class ERPNextCRMSettings(Document):
 	# end: auto-generated types
 
 	def validate(self):
+		self.validate_secret_for_site()
 		old = self.get_doc_before_save()
 		was_active = bool(old and old.enabled and not old.is_erpnext_in_different_site)
 		if self.enabled:
@@ -70,6 +79,33 @@ class ERPNextCRMSettings(Document):
 
 				enqueue_reconciliation()
 
+<<<<<<< HEAD
+=======
+	def validate_secret_for_site(self):
+		"""Ask for the API Secret again when the site changes, so the saved one never goes to a new site."""
+		site = normalize_site_url(self.erpnext_site_url)
+		saved_site = normalize_site_url(
+			frappe.db.get_single_value(self.doctype, "erpnext_site_url", cache=False)
+		)
+		if not site or site == saved_site:
+			return
+		if self.api_secret and not self.is_dummy_password(self.api_secret):
+			return
+		if get_decrypted_password(self.doctype, self.name, "api_secret", raise_exception=False):
+			frappe.throw(_("Enter the API Secret again, because the ERPNext Site URL changed"))
+
+	def validate_deal_closure(self):
+		"""Require an outcome mapping before enabling automatic Deal closure."""
+		if not sync_enabled(self):
+			return
+		if status_type(self.won_deal_status) != "Won" or status_type(self.lost_deal_status) != "Lost":
+			frappe.throw(_("Select a Won stage and a Lost stage for automatic Deal closure."))
+		if not self.default_deal_loss_reason or not frappe.db.exists(
+			"CRM Lost Reason", self.default_deal_loss_reason
+		):
+			frappe.throw(_("Select a default loss reason for automatic Deal closure."))
+
+>>>>>>> 48ce128 (fix(settings): send saved secrets only to the server they were saved for)
 	def validate_if_erpnext_installed(self):
 		if not self.is_erpnext_in_different_site:
 			if not _is_erpnext_installed():
@@ -154,10 +190,12 @@ class ERPNextCRMSettings(Document):
 		try:
 			client.post_api("erpnext.crm.frappe_crm_api.create_custom_fields_for_frappe_crm")
 		except Exception:
-			frappe.log_error(
-				frappe.get_traceback(),
-				f"Could not create custom fields on remote ERPNext site: {self.erpnext_site_url}",
-			)
+			# not log_error: it also keeps the form, with a new API Secret in it
+			frappe.get_doc(
+				doctype="Error Log",
+				method="Could not create custom fields on remote ERPNext site",
+				error=f"{self.erpnext_site_url}\n{frappe.get_traceback()}",
+			).insert(ignore_permissions=True)
 			frappe.msgprint(
 				_(
 					"Could not create the Frappe CRM custom fields on {0} automatically. "
@@ -216,8 +254,14 @@ class ERPNextCRMSettings(Document):
 	def get_external_companies(self):
 		if not self.erpnext_site_url or not self.api_key or not self.api_secret:
 			return []
-		client = get_erpnext_site_client(self)
-		return client.get_list("Company", fields=["company_name"])
+		self.validate_secret_for_site()
+		try:
+			return get_erpnext_site_client(self).get_list("Company", fields=["company_name"])
+		except Exception:
+			# not logged: the Error Log also keeps the request, which can have a new API Secret in it
+			frappe.throw(
+				_("Could not get the companies. Check the ERPNext Site URL, API Key and API Secret.")
+			)
 
 	@frappe.whitelist()
 	def is_erpnext_installed(self):
@@ -336,6 +380,10 @@ def _count_linked(doctype: str, fieldname: str, is_set: bool = True):
 
 def _can_read_items():
 	return frappe.db.exists("DocType", "Item") and frappe.has_permission("Item", "read")
+
+
+def normalize_site_url(url: str | None) -> str:
+	return (url or "").strip().rstrip("/")
 
 
 def get_erpnext_site_client(erpnext_crm_settings):
