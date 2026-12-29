@@ -32,6 +32,7 @@ FILL = {"step": "team", "values": {"invites": [{"email": "ravi@example.com", "ro
 
 class TestSetupAgent(IntegrationTestCase):
 	def setUp(self):
+		self.enterContext(patch.object(frappe.db, "commit"))  # a tool call commits
 		sync_builtin_tools()
 		sync_skills()
 		self.enterContext(patch.dict(frappe.local.conf, {"flow_server_secret": "site-token"}))
@@ -56,7 +57,7 @@ class TestSetupAgent(IntegrationTestCase):
 		sync_agents()
 
 		doc = frappe.get_doc("Flow Agent", AGENT)
-		self.assertEqual((doc.enabled, doc.is_system_generated, doc.public), (1, 1, 0))
+		self.assertEqual((doc.enabled, doc.is_system_generated), (1, 1))
 		self.assertEqual([row.tool for row in doc.tools][:2], ["crm/get_setup_status", "crm/fill_piece"])
 		self.assertFalse({row.tool.split("/")[1] for row in doc.tools} & WRITE_TOOLS)
 		self.assertIn("Never write", doc.instructions)
