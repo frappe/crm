@@ -4,6 +4,7 @@
     @click="$emit('open')"
   >
     <span
+      v-if="$slots.prefix"
       class="grid size-5 shrink-0 place-items-center text-ink-gray-5"
       aria-hidden="true"
     >
