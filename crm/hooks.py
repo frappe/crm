@@ -349,6 +349,13 @@ doc_events = {
 		],
 	},
 	"Quotation": {
+<<<<<<< HEAD
+=======
+		"validate": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
+		# a cancel saves changed fields, and does not run validate
+		"before_cancel": ["crm.integrations.erpnext.deal_outcomes.validate_quotation_deal"],
+		"on_change": ["crm.integrations.erpnext.deal_outcomes.quotation_changed"],
+>>>>>>> af26812 (fix(erpnext): link a Quotation only to a deal the user can read)
 		"after_insert": [
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.notify_deal_quotation_change"
 		],
