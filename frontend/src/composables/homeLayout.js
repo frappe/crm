@@ -7,6 +7,7 @@ import {
 } from '@/components/Home/widgets'
 import { usersStore } from '@/stores/users'
 import { copy } from '@/utils'
+import { rememberHome } from '@/utils/startup'
 import { get, recall, remember } from '@/composables/homeWidget'
 import { call, toast } from 'frappe-ui'
 import { computed, ref } from 'vue'
@@ -75,6 +76,8 @@ export function useHomeLayout() {
     remember(['layout', target.value], home)
     saved.value = home.layout.map((item) => withMinSize(item))
     items.value = copy(saved.value)
+    if (target.value === 'mine')
+      rememberHome(visibleItems.value.map((item) => item.layout))
   }
 
   async function edit(nextTarget = 'mine') {
