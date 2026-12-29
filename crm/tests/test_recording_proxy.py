@@ -34,6 +34,8 @@ class TestRecordingProxyType(CRMTestCase):
 			patch("crm.integrations.api._fetch_recording", return_value=upstream) as fetch,
 		):
 			response = get_recording_url(self.log.name)
+		response.make_sequence()
+		response.close()
 		self.assertEqual(fetch.call_args.args[2], {"Range": "bytes=0-3"})
 		self.assertEqual(response.status_code, 206)
 		self.assertEqual(response.headers["Content-Range"], "bytes 0-3/10")
@@ -47,6 +49,11 @@ class TestRecordingProxyType(CRMTestCase):
 				self.assertNotIn("Content-Disposition", response.headers)
 				self.assertEqual(response.headers["Content-Length"], "4")
 				self.assertEqual(b"".join(response.response), b"body")
+
+	def test_a_closed_recording_can_be_played_again(self):
+		with patch("crm.integrations.api.MAX_STREAMS_PER_USER", 1):
+			for _attempt in range(3):
+				self.get_recording("audio/mpeg").close()
 
 	def test_only_the_bare_media_type_is_sent(self):
 		for content_type in ("Audio/MPEG; charset=binary", "audio/mpeg;name=x"):

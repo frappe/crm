@@ -2,8 +2,21 @@ import frappe
 from frappe.model.document import Document
 from frappe.query_builder import JoinType
 from frappe.utils import now_datetime
-from frappe.utils.safe_exec import get_safe_globals
+from frappe.utils.safe_exec import expression_safe_globals
 from pypika import Criterion
+
+# these read files or other users' records, which a condition's author may not be allowed to
+UNSAFE_CONDITION_UTILS = (
+	"get_user_info_for_avatar",
+	"image_to_base64",
+	"pdf_to_base64",
+	"get_thumbnail_base64_for_image",
+	"get_image_thumbnail_uri",
+	"evaluate_filters",
+	"map_trackers",
+	"parse_and_map_trackers_from_url",
+	"add_trackers_to_url",
+)
 
 
 def get_sla(doc: Document) -> Document:
@@ -40,11 +53,21 @@ def get_sla(doc: Document) -> Document:
 		sla_list.append(sla_list.pop(default_index))
 
 	for sla in sla_list:
-		cond = sla.get("condition")
-		if not cond or frappe.safe_eval(cond, None, get_context(doc)):
+		if matches_condition(sla, doc):
 			res = sla
 			break
 	return res
+
+
+def matches_condition(sla: dict, doc: Document) -> bool:
+	"""Whether `doc` meets the SLA's condition; a condition that fails to run is logged and never met."""
+	if not sla.condition:
+		return True
+	try:
+		return bool(frappe.safe_eval(sla.condition, None, get_context(doc)))
+	except Exception:
+		frappe.log_error(title=f"SLA condition of {sla.name} failed")
+		return False
 
 
 def get_context(d: Document) -> dict:
@@ -54,7 +77,8 @@ def get_context(d: Document) -> dict:
 	:param doc: `Document` to add in context
 	:return: Context with `doc` and safe variables
 	"""
-	utils = get_safe_globals().get("frappe").get("utils")
+	utils = expression_safe_globals()["frappe"]["utils"]
+	utils = frappe._dict({k: v for k, v in utils.items() if k not in UNSAFE_CONDITION_UTILS})
 	return {
 		"doc": d.as_dict(),
 		"frappe": frappe._dict(utils=utils),

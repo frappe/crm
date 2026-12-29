@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Frappe CRM VERSION\n"
 "Report-Msgid-Bugs-To: shariq@frappe.io\n"
-"POT-Creation-Date: 2026-12-14 01:14+0000\n"
-"PO-Revision-Date: 2026-12-14 01:14+0000\n"
+"POT-Creation-Date: 2026-12-20 15:24+0000\n"
+"PO-Revision-Date: 2026-12-20 15:24+0000\n"
 "Last-Translator: shariq@frappe.io\n"
 "Language-Team: shariq@frappe.io\n"
 "MIME-Version: 1.0\n"
@@ -193,7 +193,7 @@ msgstr ""
 msgid "A trigger runs only when these filters match."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:305
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:334
 msgid "A valid call log is required."
 msgstr ""
 
@@ -283,12 +283,12 @@ msgstr ""
 msgid "Access Key"
 msgstr ""
 
-#: crm/api/exchange_rate.py:98 crm/api/exchange_rate.py:114
+#: crm/api/exchange_rate.py:118 crm/api/exchange_rate.py:134
 #, python-brace-format
 msgid "Access Key is required for Service Provider: {0}"
 msgstr ""
 
-#. Label of the access_token (Small Text) field in DocType 'Facebook Page'
+#. Label of the access_token (Password) field in DocType 'Facebook Page'
 #. Label of the access_token (Password) field in DocType 'Lead Sync Source'
 #: crm/lead_syncing/doctype/facebook_page/facebook_page.json:39
 #: crm/lead_syncing/doctype/lead_sync_source/lead_sync_source.json:43
@@ -297,7 +297,7 @@ msgstr ""
 msgid "Access Token"
 msgstr ""
 
-#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:165
+#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:164
 msgid "Access token is required"
 msgstr ""
 
@@ -690,6 +690,16 @@ msgstr ""
 msgid "Allowlist (subdomain-aware). If you add any domains here, the crawler may ONLY visit those domains and their subdomains — everything else is rejected by the SSRF guard. Leave empty (the normal case) to allow any public site; this is for locked-down deployments that should reach only specific domains."
 msgstr ""
 
+#: frontend/src/components/Settings/InviteUserPage.vue:190
+#, python-brace-format
+msgid "Already a user: {0}"
+msgstr ""
+
+#: frontend/src/components/Settings/InviteUserPage.vue:194
+#, python-brace-format
+msgid "Already invited: {0}"
+msgstr ""
+
 #. Option for the 'Write Policy' (Select) field in DocType 'CRM Enrichment
 #. Field Mapping'
 #: crm/domain_enrichment/doctype/crm_enrichment_field_mapping/crm_enrichment_field_mapping.json:70
@@ -872,7 +882,7 @@ msgstr ""
 msgid "Are you sure you want to unlink {0} linked item(s)?"
 msgstr ""
 
-#: crm/api/exchange_rate.py:145
+#: crm/api/exchange_rate.py:165
 #, python-brace-format
 msgid "Ask your manager to set up the Exchange Rate Provider, as default provider does not support currency conversion for {0} to {1}."
 msgstr ""
@@ -1141,23 +1151,23 @@ msgstr ""
 msgid "Available to later steps"
 msgstr ""
 
-#: crm/api/dashboard.py:252
+#: crm/api/dashboard.py:282
 msgid "Average deal value of non won/lost deals"
 msgstr ""
 
-#: crm/api/dashboard.py:419
+#: crm/api/dashboard.py:462
 msgid "Average deal value of ongoing & won deals"
 msgstr ""
 
-#: crm/api/dashboard.py:365
+#: crm/api/dashboard.py:403
 msgid "Average deal value of won deals"
 msgstr ""
 
-#: crm/api/dashboard.py:545
+#: crm/api/dashboard.py:594
 msgid "Average time taken from deal creation to deal closure"
 msgstr ""
 
-#: crm/api/dashboard.py:482
+#: crm/api/dashboard.py:528
 msgid "Average time taken from lead creation to deal closure"
 msgstr ""
 
@@ -1181,23 +1191,23 @@ msgstr ""
 msgid "Avg Won Deal Value"
 msgstr ""
 
-#: crm/api/dashboard.py:418
+#: crm/api/dashboard.py:461
 msgid "Avg. deal value"
 msgstr ""
 
-#: crm/api/dashboard.py:251
+#: crm/api/dashboard.py:281
 msgid "Avg. ongoing deal value"
 msgstr ""
 
-#: crm/api/dashboard.py:544
+#: crm/api/dashboard.py:593
 msgid "Avg. time to close a deal"
 msgstr ""
 
-#: crm/api/dashboard.py:481
+#: crm/api/dashboard.py:527
 msgid "Avg. time to close a lead"
 msgstr ""
 
-#: crm/api/dashboard.py:364
+#: crm/api/dashboard.py:402
 msgid "Avg. won deal value"
 msgstr ""
 
@@ -1355,7 +1365,7 @@ msgstr ""
 
 #. Name of a DocType
 #: crm/fcrm/doctype/crm_dashboard/crm_dashboard.json:59
-#: frontend/src/pages/Dashboard.vue:312
+#: frontend/src/pages/Dashboard.vue:325
 msgid "CRM Dashboard"
 msgstr ""
 
@@ -1570,7 +1580,7 @@ msgid "CRM Twilio Settings"
 msgstr ""
 
 #. Name of a DocType
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:202
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:204
 msgid "CRM View Settings"
 msgstr ""
 
@@ -1595,8 +1605,8 @@ msgstr ""
 msgid "Call connected, but the call log could not be saved. Please contact your administrator."
 msgstr ""
 
-#: crm/integrations/api.py:284 crm/integrations/twilio/api.py:174
-#: crm/integrations/twilio/api.py:192
+#: crm/integrations/api.py:286 crm/integrations/twilio/api.py:196
+#: crm/integrations/twilio/api.py:214
 msgid "Call log not found"
 msgstr ""
 
@@ -1664,7 +1674,7 @@ msgstr ""
 msgid "Canceled"
 msgstr ""
 
-#: crm/api/user.py:147
+#: crm/api/user.py:149
 msgid "Cannot assign this role"
 msgstr ""
 
@@ -1681,7 +1691,7 @@ msgstr ""
 msgid "Cannot convert a lost lead to deal"
 msgstr ""
 
-#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:70
+#: crm/fcrm/doctype/fcrm_settings/fcrm_settings.py:74
 #, python-brace-format
 msgid "Cannot delete standard items {0}"
 msgstr ""
@@ -1695,7 +1705,7 @@ msgstr ""
 msgid "Cannot enable rule without adding users in it"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:125
+#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:128
 msgid "Cannot invite for this role"
 msgstr ""
 
@@ -1785,6 +1795,10 @@ msgstr ""
 
 #: frontend/src/components/Dashboard/AddChartModal.vue:8
 msgid "Chart Type"
+msgstr ""
+
+#: crm/api/__init__.py:65
+msgid "Check at most 200 email addresses at a time"
 msgstr ""
 
 #: frontend/src/components/Modals/ConvertToDealModal.vue:24
@@ -2012,7 +2026,7 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
-#: crm/api/dashboard.py:937
+#: crm/api/dashboard.py:1000
 msgid "Common reasons for losing deals"
 msgstr ""
 
@@ -2486,8 +2500,8 @@ msgstr ""
 msgid "Could not upload the file."
 msgstr ""
 
-#: crm/api/dashboard.py:646 crm/api/dashboard.py:794 crm/api/dashboard.py:851
-#: crm/api/dashboard.py:944
+#: crm/api/dashboard.py:700 crm/api/dashboard.py:846 crm/api/dashboard.py:906
+#: crm/api/dashboard.py:1007
 msgid "Count"
 msgstr ""
 
@@ -2652,7 +2666,7 @@ msgstr ""
 msgid "Current icon"
 msgstr ""
 
-#: crm/api/dashboard.py:895
+#: crm/api/dashboard.py:953
 msgid "Current pipeline distribution"
 msgstr ""
 
@@ -2711,7 +2725,7 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
-#: crm/api/dashboard.py:638
+#: crm/api/dashboard.py:692
 msgid "Daily performance of leads, deals, and wins"
 msgstr ""
 
@@ -2753,7 +2767,7 @@ msgid "Data Imports"
 msgstr ""
 
 #. Label of the date (Date) field in DocType 'CRM Holiday'
-#: crm/api/dashboard.py:640 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
+#: crm/api/dashboard.py:694 crm/fcrm/doctype/crm_holiday/crm_holiday.json:20
 msgid "Date"
 msgstr ""
 
@@ -2822,7 +2836,7 @@ msgstr ""
 msgid "Deal field overrides must be a JSON object"
 msgstr ""
 
-#: crm/api/dashboard.py:1022
+#: crm/api/dashboard.py:1095
 msgid "Deal generation channel analysis"
 msgstr ""
 
@@ -2830,7 +2844,7 @@ msgstr ""
 msgid "Deal status is required"
 msgstr ""
 
-#: crm/api/dashboard.py:1077 crm/api/dashboard.py:1140
+#: crm/api/dashboard.py:1155 crm/api/dashboard.py:1221
 msgid "Deal value"
 msgstr ""
 
@@ -2862,23 +2876,23 @@ msgstr ""
 msgid "Deals by Territory"
 msgstr ""
 
-#: crm/api/dashboard.py:845
+#: crm/api/dashboard.py:900
 msgid "Deals by ongoing & won stage"
 msgstr ""
 
-#: crm/api/dashboard.py:1129
+#: crm/api/dashboard.py:1210
 msgid "Deals by salesperson"
 msgstr ""
 
-#: crm/api/dashboard.py:1021
+#: crm/api/dashboard.py:1094
 msgid "Deals by source"
 msgstr ""
 
-#: crm/api/dashboard.py:894
+#: crm/api/dashboard.py:952
 msgid "Deals by stage"
 msgstr ""
 
-#: crm/api/dashboard.py:1066
+#: crm/api/dashboard.py:1144
 msgid "Deals by territory"
 msgstr ""
 
@@ -3122,7 +3136,7 @@ msgstr ""
 msgid "Description is required"
 msgstr ""
 
-#: frontend/src/components/UserDropdown.vue:192
+#: frontend/src/components/UserDropdown.vue:205
 msgid "Desk"
 msgstr ""
 
@@ -3229,7 +3243,7 @@ msgstr ""
 msgid "DocType resolved at runtime"
 msgstr ""
 
-#: crm/api/doc.py:874
+#: crm/api/doc.py:889
 msgid "Doctype is required"
 msgstr ""
 
@@ -3424,13 +3438,13 @@ msgstr ""
 msgid "ERPNext integration is active. Create an Item in ERPNext and it will appear in CRM Product automatically."
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:226
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:229
 msgid "ERPNext integration must be enabled on the same site"
 msgstr ""
 
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:76
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:93
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:709
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:712
 msgid "ERPNext is not installed in the current site"
 msgstr ""
 
@@ -3986,7 +4000,7 @@ msgstr ""
 msgid "Error creating lead sync source"
 msgstr ""
 
-#: frontend/src/components/Modals/CallLogDetailModal.vue:391
+#: frontend/src/components/Modals/CallLogDetailModal.vue:393
 #, python-brace-format
 msgid "Error creating lead: {0}"
 msgstr ""
@@ -4241,7 +4255,7 @@ msgstr ""
 msgid "Failed to add reaction to the message"
 msgstr ""
 
-#: crm/integrations/twilio/api.py:180
+#: crm/integrations/twilio/api.py:202
 msgid "Failed to capture Twilio recording"
 msgstr ""
 
@@ -4277,7 +4291,7 @@ msgstr ""
 msgid "Failed to edit scheduled email"
 msgstr ""
 
-#: crm/api/exchange_rate.py:156
+#: crm/api/exchange_rate.py:176
 #, python-brace-format
 msgid "Failed to fetch exchange rate from {0} to {1} on {2}. Please check your internet connection or try again later."
 msgstr ""
@@ -4346,7 +4360,7 @@ msgstr ""
 msgid "Failed to start sync"
 msgstr ""
 
-#: crm/integrations/twilio/api.py:207
+#: crm/integrations/twilio/api.py:229
 msgid "Failed to update Twilio call status"
 msgstr ""
 
@@ -4559,7 +4573,7 @@ msgstr ""
 msgid "Forecasted Revenue"
 msgstr ""
 
-#: crm/api/dashboard.py:717
+#: crm/api/dashboard.py:776
 msgid "Forecasted revenue"
 msgstr ""
 
@@ -4704,7 +4718,7 @@ msgstr ""
 msgid "Funnel Conversion"
 msgstr ""
 
-#: crm/api/dashboard.py:786
+#: crm/api/dashboard.py:838
 msgid "Funnel conversion"
 msgstr ""
 
@@ -4729,7 +4743,7 @@ msgstr ""
 msgid "General Settings"
 msgstr ""
 
-#: crm/api/dashboard.py:1067
+#: crm/api/dashboard.py:1145
 msgid "Geographic distribution of deals and revenue"
 msgstr ""
 
@@ -4739,6 +4753,10 @@ msgstr ""
 
 #: frontend/src/components/Modals/AboutModal.vue:58
 msgid "GitHub Repository"
+msgstr ""
+
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:228
+msgid "Give a view name or a DocType"
 msgstr ""
 
 #: frontend/src/components/Settings/AssignmentRules/AssignmentRuleView.vue:564
@@ -5061,7 +5079,7 @@ msgstr ""
 msgid "Incoming call..."
 msgstr ""
 
-#: crm/api/user.py:32
+#: crm/api/user.py:33
 msgid "Incorrect current password. Please try again."
 msgstr ""
 
@@ -5154,7 +5172,7 @@ msgstr ""
 msgid "Introduction"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:57
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:58
 msgid "Invalid Account SID or Auth Token."
 msgstr ""
 
@@ -5174,23 +5192,27 @@ msgstr ""
 msgid "Invalid GeoJSON"
 msgstr ""
 
-#: crm/integrations/twilio/api.py:20
+#: crm/integrations/twilio/api.py:24
 msgid "Invalid Twilio account"
 msgstr ""
 
-#: crm/integrations/twilio/api.py:25
+#: crm/integrations/twilio/api.py:29
 msgid "Invalid Twilio application"
+msgstr ""
+
+#: crm/integrations/twilio/api.py:42
+msgid "Invalid Twilio request signature"
 msgstr ""
 
 #: frontend/src/utils/index.js:304
 msgid "Invalid Website URL"
 msgstr ""
 
-#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:169
+#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:168
 msgid "Invalid access token provided for Facebook."
 msgstr ""
 
-#: crm/api/dashboard.py:88
+#: crm/api/dashboard.py:104
 msgid "Invalid chart name"
 msgstr ""
 
@@ -5198,7 +5220,17 @@ msgstr ""
 msgid "Invalid credentials"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:409
+#: crm/api/exchange_rate.py:14
+#, python-brace-format
+msgid "Invalid currency code: {0}"
+msgstr ""
+
+#: crm/api/exchange_rate.py:23
+#, python-brace-format
+msgid "Invalid date: {0}. Use YYYY-MM-DD."
+msgstr ""
+
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:412
 msgid "Invalid deal"
 msgstr ""
 
@@ -5211,7 +5243,7 @@ msgstr ""
 msgid "Invalid email address"
 msgstr ""
 
-#: crm/api/contact.py:81 crm/api/contact.py:109
+#: crm/api/contact.py:72 crm/api/contact.py:100
 msgid "Invalid field"
 msgstr ""
 
@@ -5232,7 +5264,7 @@ msgstr ""
 msgid "Invalid format. Try: 1h 30m 45s, 1:30:45, 90s"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:317
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:346
 msgid "Invalid lead details supplied."
 msgstr ""
 
@@ -5240,8 +5272,8 @@ msgstr ""
 msgid "Invalid maximum pages"
 msgstr ""
 
-#: crm/api/__init__.py:104 crm/api/__init__.py:108
-#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:71
+#: crm/api/__init__.py:111 crm/api/__init__.py:115
+#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:74
 msgid "Invalid or expired key"
 msgstr ""
 
@@ -5249,8 +5281,8 @@ msgstr ""
 msgid "Invalid page or not permitted to access"
 msgstr ""
 
-#: crm/integrations/api.py:201 crm/integrations/api.py:205
-#: crm/integrations/api.py:243
+#: crm/integrations/api.py:203 crm/integrations/api.py:207
+#: crm/integrations/api.py:245
 msgid "Invalid recording URL"
 msgstr ""
 
@@ -5258,7 +5290,7 @@ msgstr ""
 msgid "Invalid site URL"
 msgstr ""
 
-#: frontend/src/components/Settings/InviteUserPage.vue:188
+#: frontend/src/components/Settings/InviteUserPage.vue:197
 msgid "Invitations sent successfully"
 msgstr ""
 
@@ -5317,7 +5349,7 @@ msgid "Is"
 msgstr ""
 
 #. Label of the is_default (Check) field in DocType 'CRM View Settings'
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:194
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:196
 msgid "Is Default"
 msgstr ""
 
@@ -5388,11 +5420,11 @@ msgstr ""
 msgid "Item Group"
 msgstr ""
 
-#: crm/api/doc.py:877
+#: crm/api/doc.py:892
 msgid "Items are required"
 msgstr ""
 
-#: crm/api/doc.py:881
+#: crm/api/doc.py:896
 msgid "Items must be a list"
 msgstr ""
 
@@ -5680,12 +5712,12 @@ msgstr ""
 msgid "Lead field for {0}"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:335
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:364
 #, python-brace-format
 msgid "Lead from call {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:984
+#: crm/api/dashboard.py:1052
 msgid "Lead generation channel analysis"
 msgstr ""
 
@@ -5716,7 +5748,7 @@ msgstr ""
 msgid "Lead temperature must be one of {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:787
+#: crm/api/dashboard.py:839
 msgid "Lead to deal conversion pipeline"
 msgstr ""
 
@@ -5736,7 +5768,7 @@ msgstr ""
 msgid "Leads by Source"
 msgstr ""
 
-#: crm/api/dashboard.py:983
+#: crm/api/dashboard.py:1051
 msgid "Leads by source"
 msgstr ""
 
@@ -5926,7 +5958,7 @@ msgstr ""
 msgid "Lost Reason is required"
 msgstr ""
 
-#: crm/api/dashboard.py:936
+#: crm/api/dashboard.py:999
 msgid "Lost deal reasons"
 msgstr ""
 
@@ -5977,7 +6009,7 @@ msgstr ""
 msgid "Makes \"Expected Closure Date\" and \"Expected Deal Value\" mandatory for deal value forecasting"
 msgstr ""
 
-#: frontend/src/components/UserDropdown.vue:152
+#: frontend/src/components/UserDropdown.vue:165
 msgid "Manage Billing"
 msgstr ""
 
@@ -6238,7 +6270,7 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
-#: crm/api/dashboard.py:720
+#: crm/api/dashboard.py:779
 msgid "Month"
 msgstr ""
 
@@ -6469,7 +6501,7 @@ msgstr ""
 msgid "New password cannot be the same as current password"
 msgstr ""
 
-#: crm/api/user.py:25
+#: crm/api/user.py:26
 msgid "New password cannot be the same as current password. Please choose a different password."
 msgstr ""
 
@@ -6884,13 +6916,13 @@ msgid "Not now"
 msgstr ""
 
 #: crm/api/activities.py:27 crm/api/activities.py:196 crm/api/contact.py:34
-#: crm/api/contact.py:70 crm/api/contact.py:91 crm/api/form.py:239
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:232
+#: crm/api/contact.py:61 crm/api/contact.py:82 crm/api/form.py:239
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:247
 #: crm/fcrm/doctype/crm_deal/api.py:8
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:136
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:165
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:415
-#: crm/integrations/api.py:90 crm/integrations/api.py:115
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:150
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:179
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:418
+#: crm/integrations/api.py:91 crm/integrations/api.py:116
 msgid "Not permitted"
 msgstr ""
 
@@ -6909,6 +6941,11 @@ msgstr ""
 
 #: frontend/src/components/Settings/WorkflowAutomations/WorkflowConditionEditor.vue:37
 msgid "Not something filters can express. Edit it below."
+msgstr ""
+
+#. Description of the 'Is Default' (Check) field in DocType 'CRM View Settings'
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:192
+msgid "Not used. A user's default view is the user default crm_default_view:<DocType>."
 msgstr ""
 
 #. Label of the note (Link) field in DocType 'CRM Call Log'
@@ -7006,11 +7043,11 @@ msgstr ""
 msgid "Number Format"
 msgstr ""
 
-#: crm/api/dashboard.py:1074 crm/api/dashboard.py:1137
+#: crm/api/dashboard.py:1152 crm/api/dashboard.py:1218
 msgid "Number of deals"
 msgstr ""
 
-#: crm/api/dashboard.py:1130
+#: crm/api/dashboard.py:1211
 msgid "Number of deals and total value per salesperson"
 msgstr ""
 
@@ -7089,19 +7126,19 @@ msgstr ""
 msgid "Ongoing Deals"
 msgstr ""
 
-#: crm/api/dashboard.py:189
+#: crm/api/dashboard.py:216
 msgid "Ongoing deals"
 msgstr ""
 
-#: crm/api/user.py:127 crm/api/user.py:161
+#: crm/api/user.py:129 crm/api/user.py:163
 msgid "Only System Managers can assign the Sales Manager role"
 msgstr ""
 
-#: crm/api/user.py:124 crm/api/user.py:155
+#: crm/api/user.py:126 crm/api/user.py:157
 msgid "Only System Managers can assign the System Manager role"
 msgstr ""
 
-#: crm/api/user.py:158 crm/api/user.py:203
+#: crm/api/user.py:160 crm/api/user.py:205
 msgid "Only System Managers can modify other System Managers"
 msgstr ""
 
@@ -7238,11 +7275,11 @@ msgstr ""
 msgid "Organization Name"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:507
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:510
 msgid "Organization does not match the CRM Deal"
 msgstr ""
 
-#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:689
+#: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.py:692
 msgid "Organization or a primary Contact is required to create a customer"
 msgstr ""
 
@@ -7321,7 +7358,7 @@ msgstr ""
 msgid "Password"
 msgstr ""
 
-#: crm/api/user.py:46
+#: crm/api/user.py:48
 msgid "Password Updated Successfully"
 msgstr ""
 
@@ -7334,7 +7371,7 @@ msgstr ""
 msgid "Password is required"
 msgstr ""
 
-#: crm/api/user.py:43
+#: crm/api/user.py:44
 #, python-brace-format
 msgid "Password is too weak. {0}"
 msgstr ""
@@ -7543,7 +7580,7 @@ msgstr ""
 msgid "Playback Speed"
 msgstr ""
 
-#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:189
+#: crm/lead_syncing/doctype/lead_sync_source/facebook.py:188
 msgid "Please check your access token"
 msgstr ""
 
@@ -7789,7 +7826,7 @@ msgstr ""
 msgid "Profile updated successfully"
 msgstr ""
 
-#: crm/api/dashboard.py:718
+#: crm/api/dashboard.py:777
 msgid "Projected vs actual revenue based on deal probability"
 msgstr ""
 
@@ -7901,7 +7938,7 @@ msgstr ""
 msgid "Read-only if"
 msgstr ""
 
-#: crm/api/dashboard.py:939
+#: crm/api/dashboard.py:1002
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:30
 msgid "Reason"
 msgstr ""
@@ -7951,11 +7988,11 @@ msgstr ""
 msgid "Recording URL"
 msgstr ""
 
-#: crm/integrations/api.py:209
+#: crm/integrations/api.py:211
 msgid "Recording URL is not allowed"
 msgstr ""
 
-#: crm/integrations/api.py:290
+#: crm/integrations/api.py:292
 msgid "Recording URL not found"
 msgstr ""
 
@@ -8113,7 +8150,7 @@ msgstr ""
 msgid "Remove step"
 msgstr ""
 
-#: crm/api/user.py:177
+#: crm/api/user.py:179
 msgid "Remove this user from the sales hierarchy before changing their role to Sales User"
 msgstr ""
 
@@ -8311,7 +8348,7 @@ msgstr ""
 msgid "Reused Deal {0}"
 msgstr ""
 
-#: crm/api/dashboard.py:726
+#: crm/api/dashboard.py:785
 msgid "Revenue"
 msgstr ""
 
@@ -8353,7 +8390,7 @@ msgstr ""
 msgid "Role"
 msgstr ""
 
-#: crm/api/user.py:235
+#: crm/api/user.py:237
 msgid "Role Profile Assigned"
 msgstr ""
 
@@ -8362,7 +8399,7 @@ msgstr ""
 msgid "Role for teammate {0}"
 msgstr ""
 
-#: crm/api/user.py:232
+#: crm/api/user.py:234
 #, python-brace-format
 msgid "Roles of user {0} are managed by a Role Profile. Update the Role Profile instead."
 msgstr ""
@@ -8575,7 +8612,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:127
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:116
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:157
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:226
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:228
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:143
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:103
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:214
@@ -8618,7 +8655,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_task/crm_task.json:132
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:139
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:128
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:238
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:240
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:151
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:115
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:222
@@ -8642,11 +8679,11 @@ msgstr ""
 msgid "Sales hierarchy enabled"
 msgstr ""
 
-#: crm/api/dashboard.py:637
+#: crm/api/dashboard.py:691
 msgid "Sales trend"
 msgstr ""
 
-#: crm/api/dashboard.py:1132
+#: crm/api/dashboard.py:1213
 msgid "Salesperson"
 msgstr ""
 
@@ -8880,6 +8917,10 @@ msgstr ""
 
 #: frontend/src/components/Settings/Sla/WorkDayModal.vue:15
 msgid "Select Workday"
+msgstr ""
+
+#: crm/api/__init__.py:62
+msgid "Select a CRM lead or deal"
 msgstr ""
 
 #: frontend/src/components/Settings/Telephony/TwilioSettings.vue:71
@@ -9223,7 +9264,7 @@ msgstr ""
 msgid "Setup rating"
 msgstr ""
 
-#: crm/api/exchange_rate.py:150
+#: crm/api/exchange_rate.py:170
 #, python-brace-format
 msgid "Setup the Exchange Rate Provider other than 'Frankfurter' in settings, as default provider does not support currency conversion for {0} to {1}."
 msgstr ""
@@ -9473,7 +9514,7 @@ msgstr ""
 msgid "Split the run into two arms on a condition."
 msgstr ""
 
-#: crm/api/dashboard.py:789 crm/api/dashboard.py:847
+#: crm/api/dashboard.py:841 crm/api/dashboard.py:902
 msgid "Stage"
 msgstr ""
 
@@ -9799,7 +9840,7 @@ msgstr ""
 #: crm/fcrm/doctype/crm_telephony_agent/crm_telephony_agent.json:115
 #: crm/fcrm/doctype/crm_territory/crm_territory.json:104
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json:137
-#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:214
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.json:216
 #: crm/fcrm/doctype/erpnext_crm_settings/erpnext_crm_settings.json:133
 #: crm/fcrm/doctype/fcrm_note/fcrm_note.json:91
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json:204
@@ -9920,7 +9961,7 @@ msgstr ""
 #. Label of the territory (Link) field in DocType 'CRM Deal'
 #. Label of the territory (Link) field in DocType 'CRM Lead'
 #. Label of the territory (Link) field in DocType 'CRM Organization'
-#: crm/api/dashboard.py:1069 crm/fcrm/doctype/crm_deal/crm_deal.json:242
+#: crm/api/dashboard.py:1147 crm/fcrm/doctype/crm_deal/crm_deal.json:242
 #: crm/fcrm/doctype/crm_lead/crm_lead.json:318
 #: crm/fcrm/doctype/crm_organization/crm_organization.json:72
 msgid "Territory"
@@ -10248,11 +10289,11 @@ msgstr ""
 msgid "Tomorrow"
 msgstr ""
 
-#: crm/api/user.py:21
+#: crm/api/user.py:22
 msgid "Too many failed attempts. Please try again after some time."
 msgstr ""
 
-#: crm/integrations/api.py:272
+#: crm/integrations/api.py:274
 msgid "Too many redirects while fetching recording"
 msgstr ""
 
@@ -10279,19 +10320,19 @@ msgstr ""
 msgid "Total after discount"
 msgstr ""
 
-#: crm/api/dashboard.py:130
+#: crm/api/dashboard.py:152
 msgid "Total leads"
 msgstr ""
 
-#: crm/api/dashboard.py:131
+#: crm/api/dashboard.py:153
 msgid "Total number of leads"
 msgstr ""
 
-#: crm/api/dashboard.py:190
+#: crm/api/dashboard.py:217
 msgid "Total number of non won/lost deals"
 msgstr ""
 
-#: crm/api/dashboard.py:307
+#: crm/api/dashboard.py:342
 msgid "Total number of won deals based on its closure date"
 msgstr ""
 
@@ -10355,8 +10396,8 @@ msgstr ""
 msgid "Twilio"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:85
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:86
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:88
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:89
 msgid "Twilio API credential creation error."
 msgstr ""
 
@@ -10383,7 +10424,7 @@ msgstr ""
 msgid "Twilio Settings"
 msgstr ""
 
-#: crm/integrations/twilio/api.py:16
+#: crm/integrations/twilio/api.py:18 crm/integrations/twilio/api.py:38
 msgid "Twilio configuration is missing"
 msgstr ""
 
@@ -10426,7 +10467,7 @@ msgstr ""
 msgid "URL"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:117
+#: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.py:121
 msgid "Unable to connect to Twilio account to fetch applications."
 msgstr ""
 
@@ -10746,7 +10787,7 @@ msgstr ""
 msgid "User {0} has been removed"
 msgstr ""
 
-#: crm/api/user.py:221
+#: crm/api/user.py:223
 #, python-brace-format
 msgid "User {0} has been removed from CRM roles."
 msgstr ""
@@ -10824,6 +10865,11 @@ msgstr ""
 msgid "View documentation"
 msgstr ""
 
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:258
+#, python-brace-format
+msgid "View {0} has no DocType"
+msgstr ""
+
 #: frontend/src/components/Layouts/AppSidebar.vue:646
 msgid "Views"
 msgstr ""
@@ -10869,7 +10915,7 @@ msgstr ""
 msgid "Watch one field and run when it moves to a new value."
 msgstr ""
 
-#: crm/integrations/twilio/api.py:108
+#: crm/integrations/twilio/api.py:130
 msgid "We're unable to connect your call right now. Please try again later."
 msgstr ""
 
@@ -10972,7 +11018,7 @@ msgstr ""
 msgid "Won Deals"
 msgstr ""
 
-#: crm/api/dashboard.py:306
+#: crm/api/dashboard.py:341
 msgid "Won deals"
 msgstr ""
 
@@ -11041,7 +11087,7 @@ msgstr ""
 msgid "You"
 msgstr ""
 
-#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:128
+#: crm/fcrm/doctype/crm_invitation/crm_invitation.py:131
 #, python-brace-format
 msgid "You are not allowed to invite {0}"
 msgstr ""
@@ -11054,11 +11100,11 @@ msgstr ""
 msgid "You are not permitted to access this resource."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:313
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:342
 msgid "You are not permitted to create leads."
 msgstr ""
 
-#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:310
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:339
 msgid "You are not permitted to update this call log."
 msgstr ""
 
@@ -11078,8 +11124,27 @@ msgstr ""
 msgid "You can only change emails you scheduled"
 msgstr ""
 
-#: crm/api/user.py:195
+#: crm/api/dashboard.py:35
+msgid "You can only see the figures of your own team."
+msgstr ""
+
+#: crm/permissions/reference_records.py:146
+#, python-brace-format
+msgid "You cannot link to {0} {1}, which you cannot open."
+msgstr ""
+
+#: crm/fcrm/doctype/crm_call_log/crm_call_log.py:67
+#, python-brace-format
+msgid "You cannot link {0} {1}, which you cannot open."
+msgstr ""
+
+#: crm/api/user.py:197
 msgid "You cannot remove yourself."
+msgstr ""
+
+#: crm/fcrm/doctype/crm_view_settings/crm_view_settings.py:256
+#, python-brace-format
+msgid "You cannot see view {0}"
 msgstr ""
 
 #: crm/integrations/exotel/handler.py:96
@@ -11102,7 +11167,7 @@ msgstr ""
 msgid "You do not have permission to access this document"
 msgstr ""
 
-#: crm/api/__init__.py:166
+#: crm/api/__init__.py:179
 msgid "You don't have permission to delete this attachment"
 msgstr ""
 
@@ -11114,7 +11179,7 @@ msgstr ""
 msgid "You have unsaved changes. Do you wish to exit?"
 msgstr ""
 
-#: crm/api/user.py:17
+#: crm/api/user.py:18
 msgid "You must be logged in to change your password"
 msgstr ""
 
@@ -11138,7 +11203,7 @@ msgstr ""
 msgid "YouTube"
 msgstr ""
 
-#: crm/integrations/twilio/api.py:71
+#: crm/integrations/twilio/api.py:93
 msgid "Your account is not configured with a phone number. Please contact your administrator."
 msgstr ""
 

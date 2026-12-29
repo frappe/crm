@@ -2,10 +2,11 @@
 # See license.txt
 
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 
+from crm.lead_syncing.doctype.lead_sync_source import facebook
 from crm.lead_syncing.doctype.lead_sync_source.facebook import SYNC_OVERLAP_SECONDS, FacebookSyncSource
 from crm.tests import CRMTestCase as FrappeTestCase
 
@@ -57,7 +58,7 @@ class IntegrationTestLeadSyncSource(FrappeTestCase):
 	def sync(self, leads, last_synced_at=None, started_at=datetime(2026, 9, 16, 14, 37)):
 		self.source.db_set("last_synced_at", last_synced_at)
 		with (
-			patch(f"{FACEBOOK}.make_get_request", return_value={"data": leads}) as request,
+			patch(f"{FACEBOOK}.get_from_facebook", return_value={"data": leads}) as request,
 			patch(f"{FACEBOOK}.now_datetime", return_value=started_at),
 		):
 			FacebookSyncSource("test-token", FORM_ID, self.source.name).sync()
@@ -66,7 +67,7 @@ class IntegrationTestLeadSyncSource(FrappeTestCase):
 	def test_filter_keeps_time_of_day_in_site_time_zone(self):
 		request = self.sync([], last_synced_at="2026-09-16 14:37:00")
 
-		filtering = frappe.parse_json(request.call_args.kwargs["params"]["filtering"])
+		filtering = frappe.parse_json(request.call_args.args[2]["filtering"])
 		# 14:37 in Karachi (UTC+5) is 09:37 UTC, less the overlap
 		self.assertEqual(
 			filtering[0]["value"],
@@ -76,7 +77,7 @@ class IntegrationTestLeadSyncSource(FrappeTestCase):
 	def test_first_sync_fetches_without_filter(self):
 		request = self.sync([])
 
-		self.assertNotIn("filtering", request.call_args.kwargs["params"])
+		self.assertNotIn("filtering", request.call_args.args[2])
 
 	def test_last_synced_at_is_when_the_sync_started(self):
 		self.sync([], started_at=datetime(2026, 9, 16, 1, 5))
@@ -133,6 +134,20 @@ class IntegrationTestLeadSyncSource(FrappeTestCase):
 		self.assertTrue(
 			frappe.db.exists("Failed Lead Sync Log", {"source": self.source.name, "type": "Duplicate"})
 		)
+
+	def test_sync_sends_the_decrypted_token(self):
+		with patch(f"{FACEBOOK}.get_from_facebook", return_value={"data": []}) as request:
+			frappe.get_doc("Lead Sync Source", self.source.name)._sync_leads()
+
+		self.assertEqual(request.call_args.args[1], "test-token")
+
+	def test_the_token_is_a_header_and_not_in_the_address(self):
+		session = MagicMock()
+		with patch(f"{FACEBOOK}.get_request_session", return_value=session):
+			facebook.get_from_facebook("https://graph.facebook.com/me", "test-token", {"limit": 1})
+		request = session.get.call_args
+		self.assertEqual(request.kwargs["headers"], {"Authorization": "Bearer test-token"})
+		self.assertNotIn("test-token", f"{request.args} {request.kwargs['params']}")
 
 
 def meta_lead(lead_id):

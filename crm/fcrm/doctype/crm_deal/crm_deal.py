@@ -11,6 +11,7 @@ from crm.fcrm.doctype.crm_products.crm_products import set_product_totals
 from crm.fcrm.doctype.crm_service_level_agreement.utils import get_sla
 from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 from crm.fcrm.doctype.utils import add_or_remove_lost_reason_section_in_sidepanel
+from crm.integrations.sla import keep_server_set_fields
 
 
 class CRMDeal(Document):
@@ -85,9 +86,11 @@ class CRMDeal(Document):
 		enrich_form_submission(self)
 
 	def before_validate(self):
+		keep_server_set_fields(self)
 		self.set_sla()
 
 	def validate(self):
+		self.validate_lead()
 		self.validate_status()
 		self.set_primary_contact()
 		self.set_primary_email_mobile_no()
@@ -105,7 +108,15 @@ class CRMDeal(Document):
 		if self.organization and (self.is_new() or self.has_value_changed("organization")):
 			self.copy_enrichment_from_organization()
 
+	def validate_lead(self):
+		"""The lead's conversion and replies follow its deal, so linking one needs write access to it."""
+		if self.lead and self.has_value_changed("lead") and not self.flags.ignore_permissions:
+			frappe.has_permission("CRM Lead", "write", self.lead, throw=True)
+
 	def after_insert(self):
+		from crm.api.form import link_after_submission
+
+		link_after_submission(self)
 		if self.deal_owner:
 			if self.deal_owner != frappe.session.user:
 				self.share_with_agent(self.deal_owner)
@@ -507,5 +518,5 @@ def create_deal(doc: dict):
 
 	deal.update(doc)
 
-	deal.insert(ignore_permissions=True)
+	deal.insert()
 	return deal.name

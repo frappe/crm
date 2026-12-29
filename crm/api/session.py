@@ -163,11 +163,4 @@ def get_user_info(users: str | list):
 def get_organizations():
 	get_session_role_flags()
 
-	organizations = frappe.qb.get_query(
-		"CRM Organization",
-		fields=["*"],
-		order_by="name asc",
-		distinct=True,
-	).run(as_dict=1)
-
-	return organizations
+	return frappe.get_list("CRM Organization", fields=["*"], order_by="name asc", limit_page_length=0)
