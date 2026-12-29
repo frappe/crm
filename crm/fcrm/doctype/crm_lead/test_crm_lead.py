@@ -461,6 +461,37 @@ class TestCRMLead(IntegrationTestCase):
 		self.assertEqual(org.organization_name, "API Test Corp")
 		self.assertEqual(org.annual_revenue, 300000)
 
+	def test_convert_links_reused_contact_to_organization(self):
+		"""A contact without a company joins the deal's organization"""
+		contact = create_contact("reused@example.com")
+		organization = create_organization("Thermal Lab / Data Center")
+		lead = create_lead(first_name="Reused", email="reused@example.com", organization=organization)
+
+		deal = convert_to_deal(lead=lead.name, existing_organization=organization)
+
+		self.assertEqual(frappe.get_list("Contact", {"company_name": organization}, pluck="name"), [contact])
+		self.assertEqual(frappe.get_list("CRM Deal", {"organization": organization}, pluck="name"), [deal])
+
+	def test_convert_keeps_company_of_reused_contact(self):
+		"""A contact that already has a company is not moved to the deal's organization"""
+		contact = create_contact("employed@example.com", company_name="Current Employer")
+		organization = create_organization("Another Org")
+		lead = create_lead(first_name="Employed", email="employed@example.com", organization=organization)
+
+		convert_to_deal(lead=lead.name, existing_contact=contact, existing_organization=organization)
+
+		self.assertEqual(frappe.db.get_value("Contact", contact, "company_name"), "Current Employer")
+
+	def test_convert_links_new_contact_to_chosen_organization(self):
+		"""A new contact gets the organization chosen on conversion, not the lead's old one"""
+		organization = create_organization("Chosen Org")
+		lead = create_lead(first_name="Fresh", email="fresh@example.com", organization="Typed Org")
+
+		deal = convert_to_deal(lead=lead.name, existing_organization=organization)
+
+		contact = frappe.get_doc("CRM Deal", deal).contacts[0].contact
+		self.assertEqual(frappe.db.get_value("Contact", contact, "company_name"), organization)
+
 	def test_cannot_convert_lost_lead_to_deal(self):
 		"""Lost leads cannot be converted to deals."""
 		if not frappe.db.exists("CRM Lost Reason", "Not interested"):
@@ -763,6 +794,16 @@ class TestCRMLead(IntegrationTestCase):
 			create_lead(first_name="Test", email=owner.email, lead_owner=owner.name)
 
 		self.assertIn("Lead Owner cannot be same as the Lead Email Address", str(context.exception))
+
+
+def create_contact(email, **kwargs):
+	contact = frappe.new_doc("Contact", first_name="Test", **kwargs)
+	contact.append("email_ids", {"email_id": email, "is_primary": 1})
+	return contact.insert().name
+
+
+def create_organization(name):
+	return frappe.new_doc("CRM Organization", organization_name=name).insert().name
 
 
 def create_lead(**kwargs):
