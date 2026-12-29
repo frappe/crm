@@ -654,6 +654,24 @@ def create_customer_on_sales_order(doc, method):
 		doc.customer = customer
 
 
+def drop_unlinked_deal_contact(doc, method):
+	"""Clear a contact copied from a deal's quotation when ERPNext would refuse it for the customer."""
+	if not doc.is_new() or not doc.customer or not doc.contact_person:
+		return
+	quotations = {item.get("prevdoc_docname") for item in doc.items if item.get("prevdoc_docname")}
+	if not quotations or not is_deal_quotation_contact(quotations, doc.contact_person):
+		return
+	link = {"parenttype": "Contact", "link_doctype": "Customer", "link_name": doc.customer}
+	if not frappe.db.exists("Dynamic Link", {**link, "parent": doc.contact_person}):
+		for field in ("person", "display", "email", "mobile", "phone"):
+			doc.set(f"contact_{field}", None)
+
+
+def is_deal_quotation_contact(quotations: set[str], contact: str) -> bool:
+	filters = {"name": ("in", list(quotations)), "quotation_to": "CRM Deal", "contact_person": contact}
+	return bool(frappe.db.exists("Quotation", filters))
+
+
 def check_customer_for_deal(crm_deal: str):
 	"""Return the ERPNext Customer for the deal and create it if it doesn't exist"""
 	erpnext_crm_settings = frappe.get_single("ERPNext CRM Settings")
