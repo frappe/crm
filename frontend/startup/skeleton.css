@@ -13,6 +13,7 @@
   --startup-text: oklch(43.9% 0 0);
   --startup-button: oklch(20.5% 0 0);
   --startup-button-hover: oklch(34.1% 0 0);
+  --startup-button-active: oklch(43.9% 0 0);
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -33,6 +34,7 @@
   --startup-text: oklch(68.3% 0 0);
   --startup-button: oklch(97.9% 0 0);
   --startup-button-hover: oklch(88.5% 0 0);
+  --startup-button-active: oklch(75.4% 0 0);
 }
 .startup * {
   box-sizing: border-box;
@@ -279,18 +281,26 @@
   color: var(--startup-title);
 }
 .startup-error button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
   height: 28px;
   margin-top: 16px;
   padding: 0 8px;
   border: 0;
   border-radius: 8px;
   background: var(--startup-button);
-  line-height: 1.35;
+  line-height: 1.15;
   color: var(--startup-base);
   cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .startup-error button:hover {
   background: var(--startup-button-hover);
+}
+.startup-error button:active {
+  background: var(--startup-button-active);
 }
 .startup-failed .startup-bar {
   animation: none;
