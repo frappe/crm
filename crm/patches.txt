@@ -64,5 +64,8 @@ crm.patches.v1_0.add_customize_sidebar_menu_item
 crm.patches.v1_0.keep_communication_status_settings
 =======
 crm.patches.v1_0.backfill_inbox_item_senders
+<<<<<<< HEAD
 crm.patches.v1_0.link_deal_contacts_to_deals
 >>>>>>> 3d9faa0 (chore: register deal contact links patch)
+=======
+>>>>>>> 5f9517f (chore: unregister the deal contact links patch)
