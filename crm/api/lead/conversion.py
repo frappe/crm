@@ -7,6 +7,7 @@ from crm.api.inbox.writers import move_to_deal
 from crm.api.integrations.ui import is_whatsapp_installed
 from crm.api.whatsapp_conversation import move_conversations
 from crm.automation.events import emit_lead_converted
+from crm.fcrm.doctype.crm_status_change_log.crm_status_change_log import add_status_change_log
 
 
 def convert(
@@ -33,6 +34,7 @@ def convert(
 		frappe.throw(_("Cannot convert a lead with status {0}").format(lead.status))
 
 	if not is_trusted(doc):
+		validate_status_workflow(lead)
 		deal = {**get_permitted_values(deal or {}), "lead": lead.name}
 	contact = lead.create_contact(existing_contact, False)
 	organization = lead.create_organization(existing_organization)
@@ -93,8 +95,29 @@ def settle_converted(lead, deal: str, if_converted: str) -> str:
 	return deal
 
 
-def mark_converted(lead):
-	if frappe.db.exists("CRM Lead Status", "Qualified"):
+def will_qualify(lead: Document) -> bool:
+	return lead.status != "Qualified" and bool(frappe.db.exists("CRM Lead Status", "Qualified"))
+
+
+def validate_status_workflow(lead: Document):
+	"""mark_converted does not save the lead, so a Workflow on its status is checked here, before
+	anything is created."""
+	if not will_qualify(lead):
+		return
+	qualified = frappe.get_doc("CRM Lead", lead.name)
+	qualified._doc_before_save = lead
+	qualified.status = "Qualified"
+	qualified._action = "save"
+	qualified.validate_workflow()
+
+
+def mark_converted(lead: Document):
+	if will_qualify(lead):
+		# no save: it would check fields that a conversion does not need
+		lead._doc_before_save = frappe.get_doc("CRM Lead", lead.name)
+		lead.status = "Qualified"
+		add_status_change_log(lead)
+		lead.update_child_table("status_change_log")
 		lead.db_set("status", "Qualified")
 	lead.db_set("converted", 1)
 	if lead.sla and frappe.db.exists("CRM Communication Status", "Replied"):
