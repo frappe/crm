@@ -1,12 +1,8 @@
 import frappe
 from frappe import _
 
-<<<<<<< HEAD
 from crm.api.form import ALLOWED_DOCTYPES, FORM_MODULE, guest_can_select
-=======
-from crm.api.settings.web_forms import ALLOWED_DOCTYPES, FORM_MODULE, guest_can_select
 from crm.install import add_web_form_custom_fields
->>>>>>> 9333bb0 (fix: add web form fields before the patch that reads them)
 
 
 def execute():
