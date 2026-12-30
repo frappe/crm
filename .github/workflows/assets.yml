@@ -4,6 +4,7 @@ name: Pre-build assets
 # is also advertised in frappe/marketplace as that branch's stable release, once its assets exist.
 
 on:
+  workflow_dispatch: # on_release.yml starts it for the release commit
   push:
     # develop needs the whatsapp app at build time, which the Pilot build does not check out yet.
     branches: [main, version-16]
@@ -26,7 +27,14 @@ jobs:
   marketplace:
     name: Open the marketplace release PR
     needs: assets
+<<<<<<< HEAD
     if: startsWith(github.event.head_commit.message, 'chore(release):')
+=======
+    if: >-
+      github.ref_name == 'develop' ||
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.head_commit.message, 'chore(release):')
+>>>>>>> a8019c3 (ci: let the release job start the asset build)
     uses: frappe/marketplace/.github/workflows/publish-release.yml@main
     with:
       app: crm
