@@ -11,6 +11,11 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
     steps:
       - name: Checkout Entire Repository
         uses: actions/checkout@v2
@@ -26,6 +31,7 @@ jobs:
           npm install @semantic-release/git @semantic-release/exec --no-save
       - name: Create Release
         env:
+<<<<<<< HEAD
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GIT_AUTHOR_NAME: "Frappe PR Bot"
@@ -33,3 +39,27 @@ jobs:
           GIT_COMMITTER_NAME: "Frappe PR Bot"
           GIT_COMMITTER_EMAIL: "developers@frappe.io"
         run: npx semantic-release
+=======
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+        run: npx semantic-release
+      # Pushes and releases made with the built-in token do not start other workflows
+      - name: Start the release workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+            echo "No new release."
+            exit 0
+          fi
+          TAG=$(git describe --tags --exact-match)
+          gh workflow run builds.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run builds.yml --ref "$TAG"
+          gh workflow run assets.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run release_notes.yml -f tag_name="$TAG"
+          gh workflow run changelog.yml -f tag_name="$TAG" -f dry_run=false
+>>>>>>> 79fb344 (ci: release with the built-in GitHub token)
