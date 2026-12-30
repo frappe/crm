@@ -43,16 +43,24 @@ jobs:
         run: npx semantic-release
       # Pushes and releases made with the built-in token do not start other workflows
       - name: Start the release workflows
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+          # The release commit follows the pushed commit, so a re-run finds it too
+          git fetch --quiet --prune --prune-tags origin
+          RELEASE=$(git for-each-ref --format='%(parent) %(objectname) %(refname:short)' 'refs/tags/v*' \
+            | awk -v pushed="$GITHUB_SHA" '$1 == pushed { print $2, $3 }')
+          if [ -z "$RELEASE" ]; then
             echo "No new release."
             exit 0
           fi
-          TAG=$(git describe --tags --exact-match)
-          gh workflow run builds.yml --ref "$GITHUB_REF_NAME"
-          gh workflow run builds.yml --ref "$TAG"
-          gh workflow run assets.yml --ref "$GITHUB_REF_NAME"
-          gh workflow run release_notes.yml -f tag_name="$TAG"
-          gh workflow run changelog.yml -f tag_name="$TAG" -f dry_run=false
+          read -r COMMIT TAG <<< "$RELEASE"
+          failed=0
+          start() { gh workflow run "$@" || failed=1; }
+          start builds.yml --ref "$GITHUB_REF_NAME"
+          start builds.yml --ref "$TAG"
+          start assets.yml --ref "$GITHUB_REF_NAME" -f release_commit="$COMMIT"
+          start release_notes.yml -f tag_name="$TAG"
+          start changelog.yml -f tag_name="$TAG" -f dry_run=false
+          exit "$failed"
