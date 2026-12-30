@@ -20,6 +20,8 @@ import { activityHashFor } from '@/utils/activityHash'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
+import { exploreEntries, loadExploreCatalog, openExplore } from '@/data/explore'
+import { searchExplore } from '@/utils/exploreSearch'
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
@@ -146,6 +148,7 @@ function buildCommands(context) {
     ...navigationCommands(tracked, views, state.doctypes.value),
     ...createCommands(tracked, emit, showModal),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
+    ...exploreCommands(tracked),
     ...(state.error.value ? [searchErrorCommand()] : []),
     ...state.recent.value.map((item) => recordCommand(item, 'Recent', tracked)),
     ...state.records.value.map((item) =>
@@ -193,6 +196,44 @@ function onVisibility(open, context) {
   if (!open) return
   context.capture('command_palette_opened')
   fetchRecords(commandPaletteQuery.value, context)
+  loadExploreCatalog().catch((error) =>
+    console.error('Could not load CRM guides', error),
+  )
+}
+
+function exploreCommands(tracked) {
+  const query = commandPaletteQuery.value.trim()
+  const home = {
+    id: 'explore-crm',
+    title: 'Explore CRM',
+    icon: 'compass',
+    group: 'Navigate',
+    keywords: 'help documentation knowledge base features guides whats new',
+    perform: () => openExplore(),
+  }
+  const entries = query
+    ? searchExplore(
+        (exploreEntries.value || []).filter((e) => e.kind !== 'release'),
+        query,
+      ).slice(0, 4)
+    : []
+  return [home, ...entries.map((entry) => exploreCommand(entry, query))].map(
+    (command) => tracked(command, 'explore'),
+  )
+}
+
+function exploreCommand(entry, query) {
+  return {
+    id: `explore-${entry.id}`,
+    title: entry.title,
+    translate: false,
+    subtitle: entry.summary,
+    icon: 'book-open',
+    group: 'Explore CRM',
+    keywords: [query, ...entry.keywords].join(' '),
+    weight: 0.65,
+    perform: () => openExplore(entry.id),
+  }
 }
 
 function scheduleSearch(query, context) {

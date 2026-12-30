@@ -150,6 +150,7 @@
 
         <div class="mt-auto flex flex-col gap-2 pt-2">
           <SidebarNoticeStack v-if="!mobile" :isCollapsed="isCollapsed" />
+          <ExploreSidebarItem :isCollapsed="isCollapsed" />
           <SidebarItem
             v-if="canSendFeedback"
             :label="__('Feedback')"
@@ -180,6 +181,7 @@
 <script setup>
 import CollapsibleSection from '@/components/CollapsibleSection.vue'
 import Icon from '@/components/Icon.vue'
+import ExploreSidebarItem from '@/components/Explore/ExploreSidebarItem.vue'
 import UserDropdown from '@/components/UserDropdown.vue'
 import { doctypeLinkKey, getSidebarSections } from '@/utils/navigation'
 import { getDoctypeFromSlug } from '@/utils/doctypeRoutes'

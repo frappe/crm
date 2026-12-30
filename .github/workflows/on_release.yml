@@ -14,6 +14,11 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
     steps:
       - name: Checkout Entire Repository
         uses: actions/checkout@v2
@@ -27,21 +32,35 @@ jobs:
       - name: Setup dependencies
         run: |
           npm install @semantic-release/git @semantic-release/exec --no-save
-      - name: Get Frappe Release Bot token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.FRAPPE_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.FRAPPE_BOT_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
       - name: Create Release
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          GIT_AUTHOR_NAME: "frappe-release-bot[bot]"
-          GIT_AUTHOR_EMAIL: "346168705+frappe-release-bot[bot]@users.noreply.github.com"
-          GIT_COMMITTER_NAME: "frappe-release-bot[bot]"
-          GIT_COMMITTER_EMAIL: "346168705+frappe-release-bot[bot]@users.noreply.github.com"
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
         run: npx semantic-release
+      # Pushes and releases made with the built-in token do not start other workflows
+      - name: Start the release workflows
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release commit follows the pushed commit, so a re-run finds it too
+          git fetch --quiet --prune --prune-tags origin
+          RELEASE=$(git for-each-ref --format='%(parent) %(objectname) %(refname:short)' 'refs/tags/v*' \
+            | awk -v pushed="$GITHUB_SHA" '$1 == pushed { print $2, $3 }')
+          if [ -z "$RELEASE" ]; then
+            echo "No new release."
+            exit 0
+          fi
+          read -r COMMIT TAG <<< "$RELEASE"
+          failed=0
+          start() { gh workflow run "$@" || failed=1; }
+          start builds.yml --ref "$GITHUB_REF_NAME"
+          start builds.yml --ref "$TAG"
+          start assets.yml --ref "$GITHUB_REF_NAME" -f release_commit="$COMMIT"
+          start release_notes.yml -f tag_name="$TAG"
+          start changelog.yml -f tag_name="$TAG" -f dry_run=false
+          exit "$failed"
