@@ -4,7 +4,11 @@ name: Pre-build assets
 # is also advertised in frappe/marketplace as that branch's stable release, once its assets exist.
 
 on:
-  workflow_dispatch: # on_release.yml starts it for the release commit
+  workflow_dispatch:
+    inputs:
+      release_commit:
+        description: "Set by on_release.yml: the release commit to build and advertise"
+        type: string
   push:
     # develop needs the whatsapp app at build time, which the Pilot build does not check out yet.
     branches: [main, version-15, version-16]
@@ -19,6 +23,7 @@ jobs:
     name: Pre-build assets
     uses: frappe/pilot/.github/workflows/app-assets.yml@develop
     with:
+      ref: ${{ inputs.release_commit }}
       # main supports Frappe v15 and v16, and Pilot benches run v16 or later; version-NN builds on its own frappe.
       frappe-branch: ${{ github.ref_name == 'main' && 'version-16' || github.ref_name }}
     permissions:
@@ -32,14 +37,19 @@ jobs:
 =======
     if: >-
       github.ref_name == 'develop' ||
-      github.event_name == 'workflow_dispatch' ||
+      inputs.release_commit != '' ||
       startsWith(github.event.head_commit.message, 'chore(release):')
 >>>>>>> a8019c3 (ci: let the release job start the asset build)
     uses: frappe/marketplace/.github/workflows/publish-release.yml@main
     with:
       app: crm
       branch: ${{ github.ref_name }}
+<<<<<<< HEAD
       commit: ${{ github.sha }}
       channel: stable
+=======
+      commit: ${{ inputs.release_commit || github.sha }}
+      channel: ${{ github.ref_name == 'develop' && 'nightly' || 'stable' }}
+>>>>>>> 60372b5 (ci: build and advertise only the release commit)
     secrets:
       registry_token: ${{ secrets.MARKETPLACE_PR_TOKEN }}
