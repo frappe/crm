@@ -29,6 +29,10 @@ jobs:
     timeout-minutes: 60
     name: Playwright E2E Tests
 
+<<<<<<< HEAD
+=======
+    # Pilot's own MariaDB is a systemd user unit, so use a service container instead.
+>>>>>>> 957eded (ci: run every workflow on GitHub's runners)
     services:
       redis-cache:
         image: redis:alpine
@@ -106,8 +110,15 @@ jobs:
         id: bench-cache
         uses: actions/cache/restore@v4
         with:
+<<<<<<< HEAD
           path: ~/frappe-bench
           key: ${{ runner.os }}-bench-${{ env.FRAPPE_BRANCH }}-py${{ steps.setup-python.outputs.python-version }}-${{ steps.week.outputs.week }}
+=======
+          path: |
+            ~/pilot/benches
+            ~/.local/share/uv/python
+          key: ${{ runner.os }}-pilot-bench-${{ env.FRAPPE_BRANCH }}-py${{ steps.setup-python.outputs.python-version }}-${{ steps.week.outputs.week }}-gh
+>>>>>>> 957eded (ci: run every workflow on GitHub's runners)
 
       - name: Setup Bench
         run: |

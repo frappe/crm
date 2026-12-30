@@ -48,9 +48,15 @@ jobs:
               uses: actions/cache@v4
               with:
                   path: frontend/node_modules
+<<<<<<< HEAD
                   key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/yarn.lock') }}
                   restore-keys: |
                       node-modules-${{ runner.os }}-node24-
+=======
+                  key: node-modules-${{ runner.os }}-node24-gh-${{ hashFiles('frontend/yarn.lock') }}
+                  restore-keys: |
+                      node-modules-${{ runner.os }}-node24-gh-
+>>>>>>> 957eded (ci: run every workflow on GitHub's runners)
 
             # No whatsapp checkout beside CRM: the build uses the pinned release in
             # frontend/whatsapp-ui.js, as the prebuilt assets do.
