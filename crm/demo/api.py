@@ -11,6 +11,7 @@ DEMO_CALL_LOGS_KEY = "crm_demo_call_logs"
 DEMO_ACTIVITIES_KEY = "crm_demo_activities"
 DEMO_DEALS_KEY = "crm_demo_deals"
 DEMO_HOME_KEY = "crm_demo_home"
+DEMO_AUTOMATIONS_KEY = "crm_demo_automations"
 DEMO_DISCARDED_KEY = "crm_demo_data_discarded"
 DEMO_JOB_ID = "crm_demo_data"
 
@@ -27,6 +28,7 @@ def create_demo_data(_args: dict | None = None):
 		return
 
 	from crm.demo.activities import create_demo_activities
+	from crm.demo.automations import create_demo_automations
 	from crm.demo.call_logs import create_demo_call_logs
 	from crm.demo.deals import create_demo_deals
 	from crm.demo.leads import create_demo_leads
@@ -57,6 +59,7 @@ def create_demo_data(_args: dict | None = None):
 	frappe.db.set_default(DEMO_CALL_LOGS_KEY, json.dumps(call_log_names))
 	frappe.db.set_default(DEMO_ACTIVITIES_KEY, json.dumps(activity_data))
 	frappe.db.set_default(DEMO_DEALS_KEY, json.dumps(deal_data))
+	frappe.db.set_default(DEMO_AUTOMATIONS_KEY, json.dumps(create_demo_automations()))
 	frappe.db.set_default(DEMO_STATE_KEY, "1")
 	clear_home_cache()
 
@@ -99,6 +102,7 @@ def _clear_demo_data():
 		return
 
 	from crm.demo.activities import delete_demo_activities
+	from crm.demo.automations import delete_demo_automations
 	from crm.demo.call_logs import delete_demo_call_logs
 	from crm.demo.deals import delete_demo_deals
 	from crm.demo.home import clear_home_cache, delete_home_signals
@@ -114,6 +118,7 @@ def _clear_demo_data():
 	activity_data = json.loads(frappe.db.get_default(DEMO_ACTIVITIES_KEY) or "{}")
 	deal_data = json.loads(frappe.db.get_default(DEMO_DEALS_KEY) or "{}")
 	delete_home_signals(json.loads(frappe.db.get_default(DEMO_HOME_KEY) or "{}"))
+	delete_demo_automations(json.loads(frappe.db.get_default(DEMO_AUTOMATIONS_KEY) or "[]"))
 	delete_demo_deals(deal_data, lead_names)
 	delete_demo_activities(activity_data)
 	delete_demo_notes(note_names)
@@ -128,6 +133,7 @@ def _clear_demo_data():
 	frappe.db.set_default(DEMO_ACTIVITIES_KEY, None)
 	frappe.db.set_default(DEMO_DEALS_KEY, None)
 	frappe.db.set_default(DEMO_HOME_KEY, None)
+	frappe.db.set_default(DEMO_AUTOMATIONS_KEY, None)
 	frappe.db.set_default(DEMO_STATE_KEY, None)
 	clear_home_cache()
 
