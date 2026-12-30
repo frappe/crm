@@ -5,6 +5,11 @@ name: Pre-build assets
 # Every develop push is advertised as the nightly release.
 
 on:
+  workflow_dispatch:
+    inputs:
+      release_commit:
+        description: "Set by on_release.yml: the release commit to build and advertise"
+        type: string
   push:
     branches: [develop, main, version-15, version-16]
 
@@ -18,6 +23,7 @@ jobs:
     name: Pre-build assets
     uses: frappe/pilot/.github/workflows/app-assets.yml@develop
     with:
+      ref: ${{ inputs.release_commit }}
       # main supports Frappe v15 and v16, and Pilot benches run v16 or later; version-NN builds on its own frappe.
       frappe-branch: ${{ github.ref_name == 'main' && 'version-16' || github.ref_name }}
     permissions:
@@ -28,12 +34,13 @@ jobs:
     needs: assets
     if: >-
       github.ref_name == 'develop' ||
+      inputs.release_commit != '' ||
       startsWith(github.event.head_commit.message, 'chore(release):')
     uses: frappe/marketplace/.github/workflows/publish-release.yml@main
     with:
       app: crm
       branch: ${{ github.ref_name }}
-      commit: ${{ github.sha }}
+      commit: ${{ inputs.release_commit || github.sha }}
       channel: ${{ github.ref_name == 'develop' && 'nightly' || 'stable' }}
     secrets:
       registry_token: ${{ secrets.MARKETPLACE_PR_TOKEN }}
