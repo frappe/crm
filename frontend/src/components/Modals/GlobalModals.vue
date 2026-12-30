@@ -20,11 +20,8 @@
     v-if="showTrialFeedbackModal"
     v-model="showTrialFeedbackModal"
   />
-<<<<<<< HEAD
   <NoteViewModal v-if="showNoteView" />
-=======
   <ExploreDialog />
->>>>>>> caab28b (fix: avoid a conflict in global modals)
   <MentionHoverCard />
   <FieldLayoutDialogContainer />
   <CommandPalette />

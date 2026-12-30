@@ -20,42 +20,8 @@ import { activityHashFor } from '@/utils/activityHash'
 import { activityCommand } from './activityCommands'
 import { navigateCommands } from './navigateCommands'
 import { askFlowCommands } from './askFlowCommands'
-<<<<<<< HEAD
-=======
-import { getAppPaletteCommands } from './appCommands'
-import { shortcutsCommand } from './shortcutsList'
-import { usePaletteKeys } from './paletteKeys'
-import { getCommands } from '@/pageFiles/apps'
-import { flatPageCommand, getSettingsCommands } from './settingsCommands'
-import { userMenuCommands } from './userMenuCommands'
-import { createPaletteSearch } from './paletteSearch'
-import { createRelatedRecords } from './relatedRecords'
-import { searchableDoctypes } from './searchableDoctypes'
 import { exploreEntries, loadExploreCatalog, openExplore } from '@/data/explore'
 import { searchExplore } from '@/utils/exploreSearch'
-import {
-  canScope,
-  getListRouteDoctype,
-  getPageDoctype,
-  scopeCommand,
-  scopeHintCommand,
-  scopeTab,
-  typedScopeCommand,
-} from './paletteScope'
-import { recordCommands } from './recordRows'
-import { standardPageCommands } from './standardPageCommands'
-import { doctypePageCommands } from './doctypePageCommands'
-import { recordActionsTab } from './recordActionsLevel'
-import { peopleRows } from './peopleCommands'
-import { personLevel } from './personLevel'
-import {
-  createTypeCommands,
-  findCommand,
-  getCreateTextCommand,
-  getSentenceNoun,
-  getTextDoctype,
-} from './typedTextCommands'
->>>>>>> a69b8d4 (feat: explore commands in the command palette)
 import TaskIcon from '@/components/Icons/TaskIcon.vue'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { prettyDate } from '@/utils'
@@ -179,57 +145,14 @@ function buildCommands(context) {
       ? []
       : upcomingCommands(state.upcoming.value, tracked)),
     ...contextualCommands(tracked),
-<<<<<<< HEAD
     ...navigationCommands(tracked, views, state.doctypes.value),
     ...createCommands(tracked, emit, showModal),
     ...settingsCommands(tracked, isManager, whatsappInstalled.value),
+    ...exploreCommands(tracked),
     ...(state.error.value ? [searchErrorCommand()] : []),
     ...state.recent.value.map((item) => recordCommand(item, 'Recent', tracked)),
     ...state.records.value.map((item) =>
       recordCommand(item, 'Records', tracked),
-=======
-    ...[
-      ...standardPageCommands(context.route),
-      ...doctypePageCommands(context.route),
-    ].map((command) => tracked(linked(command), 'contextual')),
-    ...navigate,
-    ...scopeRows,
-    ...create,
-    ...createTypes,
-    ...settings,
-    ...account,
-    ...apps,
-    ...helpCommands(context, tracked),
-    ...exploreCommands(tracked),
-    ...(search.hasRecordError(query) ? [searchErrorCommand()] : []),
-    // the rows a recent command can be: they run the same from any page
-    ...(typed
-      ? []
-      : recentCommands(context, tracked, [
-          ...navigate,
-          ...create,
-          ...settings,
-          ...account,
-          ...apps,
-        ])),
-    ...recordRowCommands(records, query, tracked, recordOptions(context)),
-    ...personCommands(query, tracked),
-    ...(!records.length && search.isSearchingRecords(query)
-      ? [searchingCommand('records', 'Searching records…', 'Records')]
-      : []),
-    ...search
-      .activity(query)
-      .map((hit) => tracked(activityCommand(hit, openActivity), 'activity')),
-    ...(search.isSearchingActivity(query)
-      ? [searchingCommand('activity', 'Searching activity…', 'In activity')]
-      : []),
-    // text that names a record type asks for its list or a new one, not a record of that name
-    ...(scopeRows.length || createTypes.length
-      ? []
-      : createTextCommands(context, tracked, null, records)),
-    ...askFlowCommands(query, context.route).map((command) =>
-      tracked(command, 'ask-flow'),
->>>>>>> a69b8d4 (feat: explore commands in the command palette)
     ),
     ...state.activity.value.map((hit) =>
       tracked(activityCommand(hit, openActivity), 'activity'),
@@ -272,12 +195,7 @@ function installWatchers(context) {
 function onVisibility(open, context) {
   if (!open) return
   context.capture('command_palette_opened')
-<<<<<<< HEAD
   fetchRecords(commandPaletteQuery.value, context)
-=======
-  context.search.open()
-  context.search.search(commandPaletteQuery.value, commandPaletteScope.value)
-  context.related.load(getRouteRecord(context.route))
   loadExploreCatalog().catch((error) =>
     console.error('Could not load CRM guides', error),
   )
@@ -316,7 +234,6 @@ function exploreCommand(entry, query) {
     weight: 0.65,
     perform: () => openExplore(entry.id),
   }
->>>>>>> a69b8d4 (feat: explore commands in the command palette)
 }
 
 function scheduleSearch(query, context) {
