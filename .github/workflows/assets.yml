@@ -5,6 +5,7 @@ name: Pre-build assets
 # Every develop push is advertised as the nightly release.
 
 on:
+  workflow_dispatch: # on_release.yml starts it for the release commit
   push:
     branches: [develop, main, version-15, version-16]
 
@@ -28,6 +29,7 @@ jobs:
     needs: assets
     if: >-
       github.ref_name == 'develop' ||
+      github.event_name == 'workflow_dispatch' ||
       startsWith(github.event.head_commit.message, 'chore(release):')
     uses: frappe/marketplace/.github/workflows/publish-release.yml@main
     with:
