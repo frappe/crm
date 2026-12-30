@@ -1,2 +1,2 @@
-__version__ = "16.10.0"
+__version__ = "16.11.0"
 __title__ = "Frappe CRM"
