@@ -32,24 +32,15 @@ jobs:
   marketplace:
     name: Open the marketplace release PR
     needs: assets
-<<<<<<< HEAD
-    if: startsWith(github.event.head_commit.message, 'chore(release):')
-=======
     if: >-
       github.ref_name == 'develop' ||
       inputs.release_commit != '' ||
       startsWith(github.event.head_commit.message, 'chore(release):')
->>>>>>> a8019c3 (ci: let the release job start the asset build)
     uses: frappe/marketplace/.github/workflows/publish-release.yml@main
     with:
       app: crm
       branch: ${{ github.ref_name }}
-<<<<<<< HEAD
-      commit: ${{ github.sha }}
-      channel: stable
-=======
       commit: ${{ inputs.release_commit || github.sha }}
       channel: ${{ github.ref_name == 'develop' && 'nightly' || 'stable' }}
->>>>>>> 60372b5 (ci: build and advertise only the release commit)
     secrets:
       registry_token: ${{ secrets.MARKETPLACE_PR_TOKEN }}
