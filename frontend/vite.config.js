@@ -7,6 +7,7 @@ import frappeui from 'frappe-ui/vite'
 import frameworkUI from '../../frappe/ui/vite/index.js'
 import { whatsappUISource } from './whatsapp-ui.js'
 import { appPages } from './app-pages.js'
+import { startupSkeleton } from './startup/plugin.js'
 import {
   absentCodePackAliases,
   frameworkUIExportAliases,
@@ -20,6 +21,7 @@ export default defineConfig(() => {
       ...frameworkUI(),
       // other bench apps' crm_pages folders: virtual:app-pages
       appPages(),
+      startupSkeleton(),
       vue(),
       vueJsx(),
       VitePWA({

@@ -3,7 +3,10 @@
     <NotPermitted v-if="$route.name === 'Not Permitted'" />
     <router-view v-else-if="$route.name === 'Setup'" />
     <!-- no shell until the first route resolves, which may be the setup -->
-    <Layout v-else-if="session.isLoggedIn && $route.name" class="isolate">
+    <Layout
+      v-else-if="session.isLoggedIn && $route.name && isLayoutLoaded"
+      class="isolate"
+    >
       <router-view :key="getViewKey(pageRoute)" :route="pageRoute" />
     </Layout>
     <Dialogs />
@@ -25,6 +28,7 @@ import { FrappeUIProvider, setConfig } from 'frappe-ui'
 import { initColorScheme } from '@/utils/colorScheme'
 import { layoutFor } from '@/components/Layouts/layouts'
 import { usePageRoute } from '@/composables/pageRoute'
+import { useStartup } from '@/composables/startup'
 import { useDialogSubmitKey } from '@/composables/dialogSubmitKey'
 import { getViewPath } from '@/components/GenericRecord/customize/arrangeModeUrl'
 import { isDataImportUsed } from '@/composables/dataImportDialog'
@@ -40,6 +44,7 @@ provide('session', session)
 
 initColorScheme()
 
+const { isLayoutLoaded } = useStartup()
 const Layout = computed(() => layoutFor(window.innerWidth))
 const pageRoute = usePageRoute()
 // ⌘↵ presses the primary button of the dialog on top

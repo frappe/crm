@@ -56,6 +56,22 @@ def get_team_users(include_all: bool) -> tuple[list, list]:
 	return users, crm_users
 
 
+def get_session_user() -> dict:
+	"""The session user as get_team_users returns them, for the page boot; empty without a CRM role."""
+	name = frappe.session.user
+	users = frappe.qb.get_query("User", fields=USER_FIELDS, filters={"name": name, "enabled": 1}).run(
+		as_dict=1
+	)
+	crm_users = add_user_details(users, get_roles_by_user({name}))
+	if not crm_users:
+		return {}
+	user = crm_users[0]
+	# the page writes the boot with plain JSON, which has no datetime
+	if user.crm_availability_changed_on:
+		user.crm_availability_changed_on = str(user.crm_availability_changed_on)
+	return user
+
+
 def get_roles_by_user(user_names: set | None) -> dict[str, list[str]]:
 	# an IN list of every enabled user costs more than reading all Has Role rows of users
 	role_filters = {"parenttype": "User"}

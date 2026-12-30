@@ -15,6 +15,7 @@ import {
 import { getDefaultViewType, getViewTypes } from '@/pageFiles/views'
 import { withLayerHash } from '@/utils/layerHash'
 import { hasChatPage } from '@/utils/chat'
+import { failStartup } from '@/utils/startup'
 import {
   afterRecordDialogNavigation,
   getRecordDialogRedirect,
@@ -405,6 +406,10 @@ let router = createRouter({
   routes,
 })
 
+router.onError((error, to, from) => {
+  if (from === START_LOCATION) failStartup(error)
+})
+
 // a page script changed since this tab loaded: the next page reloads once its URL is in place
 let pageScriptsChanged = false
 
@@ -434,12 +439,14 @@ router.beforeEach(async (to, from, routerNext) => {
     if (redirect) return next(redirect)
   }
 
-  if (isLoggedIn && !users.fetched) {
+  // the page boot usually answers this; wait for the list only when it does not
+  if (isLoggedIn && !users.fetched && !isCrmUser()) {
     try {
       await users.promise
     } catch (error) {
       console.error('Error loading users', error)
       if (error?.exc_type !== 'PermissionError') {
+        if (from === START_LOCATION) failStartup(error)
         return next(false)
       }
     }
@@ -463,6 +470,7 @@ router.beforeEach(async (to, from, routerNext) => {
     else next()
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
+    next(false)
   } else if (to.name === 'Chat' && !hasChatPage()) {
     next({ name: 'Home' })
   } else if (to.matched.length === 0) {

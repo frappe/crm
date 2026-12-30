@@ -84,6 +84,7 @@ def get_boot():
 	from crm.api.connector import has_pending_return
 	from crm.api.setup.entry import get_flow_setup_state
 	from crm.api.system import get_build_version
+	from crm.api.team.users import get_session_user
 	from crm.fcrm.sidebar import get_items_for_boot
 
 	flow_setup_eligible, flow_setup_left = get_flow_setup_state()
@@ -92,6 +93,7 @@ def get_boot():
 			"frappe_version": frappe.__version__,
 			"build_version": get_build_version(),
 			"default_route": get_default_route(),
+			"crm_session_user": get_session_user(),
 			"site_name": frappe.local.site,
 			"socketio_port": frappe.conf.socketio_port,
 			"read_only_mode": frappe.flags.read_only,
