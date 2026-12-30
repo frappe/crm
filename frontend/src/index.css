@@ -39,3 +39,15 @@
 .mention[data-id] {
   cursor: default;
 }
+
+/* frappe-ui's Inter font-face skips U+2000-2BFF, so currency signs such as ₹
+   fall back to a system font, or a missing-glyph box where none has them */
+@font-face {
+  font-family: 'InterVar';
+  font-weight: 100 900;
+  font-display: swap;
+  font-style: normal;
+  src: url('../node_modules/frappe-ui/src/fonts/Inter/Inter.var.woff2?v=3.19')
+    format('woff2');
+  unicode-range: U+20A0-20CF;
+}
