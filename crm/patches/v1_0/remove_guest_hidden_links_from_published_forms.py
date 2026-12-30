@@ -1,7 +1,12 @@
 import frappe
 from frappe import _
 
+<<<<<<< HEAD
 from crm.api.form import ALLOWED_DOCTYPES, FORM_MODULE, guest_can_select
+=======
+from crm.api.settings.web_forms import ALLOWED_DOCTYPES, FORM_MODULE, guest_can_select
+from crm.install import add_web_form_custom_fields
+>>>>>>> 9333bb0 (fix: add web form fields before the patch that reads them)
 
 
 def execute():
@@ -9,6 +14,8 @@ def execute():
 
 	The forms stay published with their other fields, unless a dropped field was required.
 	"""
+	# after_migrate adds these fields too, but only once every patch has run
+	add_web_form_custom_fields()
 	forms = frappe.get_all(
 		"Web Form",
 		filters={"module": FORM_MODULE, "doc_type": ["in", ALLOWED_DOCTYPES]},
