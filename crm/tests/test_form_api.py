@@ -231,6 +231,17 @@ class TestFormAPI(IntegrationTestCase):
 
 		self.assertEqual(guest_form_fields(name), ["first_name"])
 
+	def test_patch_adds_the_form_fields_before_it_reads_them(self):
+		module = remove_guest_hidden_links_from_published_forms
+		calls = []
+		with (
+			patch.object(module, "add_web_form_custom_fields", side_effect=lambda: calls.append("add")),
+			patch.object(module.frappe, "get_all", side_effect=lambda *a, **kw: calls.append("read") or []),
+		):
+			module.execute()
+
+		self.assertEqual(calls, ["add", "read"])
+
 	def test_patch_unpublishes_a_form_whose_removed_link_was_required(self):
 		industry = {"fieldname": "industry", "fieldtype": "Link", "reqd": 1}
 		name = make_form("link-reqd", fields=[FIRST_NAME, industry])
