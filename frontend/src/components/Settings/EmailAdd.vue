@@ -160,8 +160,10 @@ const addEmailRes = createResource({
     completeStep('connect_your_email')
     emit('update:step', 'email-list')
   },
-  onError: () => {
-    error.value = __('Failed to create email account: invalid credentials')
+  onError: (err) => {
+    error.value =
+      err?.messages?.[0] ||
+      __('Failed to create email account: invalid credentials')
   },
 })
 
