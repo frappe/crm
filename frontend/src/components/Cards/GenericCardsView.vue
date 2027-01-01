@@ -8,9 +8,8 @@
   >
     <ScrollArea ref="scroll" class="min-h-0 flex-1">
       <div class="px-5 pb-5 pt-1" :class="{ 'pb-20': selection.length }">
-        <slot v-if="!loading && !rows.length" name="empty" />
         <CardGrid
-          v-else
+          v-if="loading || rows.length"
           ref="grid"
           v-model:selection="selection"
           :doctype="doctype"
@@ -24,6 +23,12 @@
         />
       </div>
     </ScrollArea>
+    <div
+      v-if="!loading && !rows.length"
+      class="absolute inset-0 m-auto size-max max-w-full"
+    >
+      <slot name="empty" />
+    </div>
     <Transition
       enterActiveClass="transition duration-150 ease-out"
       enterFromClass="translate-y-2 opacity-0"

@@ -125,10 +125,17 @@
         </span>
         <template v-else>{{ column.label }}</template>
       </template>
-      <template v-if="$slots.empty" #empty>
-        <slot name="empty" />
-      </template>
+      <!-- a blank for the List's own "No records" -->
+      <template v-if="$slots.empty" #empty><span /></template>
     </List>
+    <!-- over the table, below its header: inside, it would centre on the
+         columns' full width, not on what the page shows -->
+    <div
+      v-if="$slots.empty"
+      class="absolute inset-x-0 bottom-0 top-8 m-auto size-max max-w-full"
+    >
+      <slot name="empty" />
+    </div>
     <Transition
       enterActiveClass="transition duration-150 ease-out"
       enterFromClass="translate-y-2 opacity-0"

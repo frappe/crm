@@ -172,18 +172,16 @@
           @export="openExport"
         >
           <template #empty>
-            <!-- flex: its menu's trigger fills the space -->
-            <div class="flex h-64">
-              <EmptyState
-                :name="doctype"
-                icon="funnel-x"
-                top="2.5rem"
-                :title="__('No matching records')"
-                :description="__('Change or clear the filters to see more.')"
-                :actions="[clearFiltersAction]"
-                menu
-              />
-            </div>
+            <EmptyState
+              inline
+              centered
+              :name="doctype"
+              icon="funnel-x"
+              :title="__('No matching records')"
+              :description="__('Change or clear the filters to see more.')"
+              :actions="[clearFiltersAction]"
+              menu
+            />
           </template>
         </GenericCardsView>
         <GenericListView
@@ -226,18 +224,16 @@
           @export="openExport"
         >
           <template v-if="isEmpty" #empty>
-            <!-- flex: its menu's trigger fills the space -->
-            <div class="flex h-64">
-              <EmptyState
-                :name="doctype"
-                icon="funnel-x"
-                top="2.5rem"
-                :title="__('No matching records')"
-                :description="__('Change or clear the filters to see more.')"
-                :actions="[clearFiltersAction]"
-                menu
-              />
-            </div>
+            <EmptyState
+              inline
+              centered
+              :name="doctype"
+              icon="funnel-x"
+              :title="__('No matching records')"
+              :description="__('Change or clear the filters to see more.')"
+              :actions="[clearFiltersAction]"
+              menu
+            />
           </template>
         </GenericListView>
       </div>
