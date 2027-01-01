@@ -20,13 +20,13 @@
           v-if="isDirty"
           :label="__('Update')"
           variant="solid"
-          :loading="settings.loading"
+          :loading="saveDefaults.loading"
           @click="updateSettings"
         />
       </div>
     </div>
 
-    <div v-if="settings.doc" class="flex-1 flex flex-col overflow-y-auto">
+    <div v-if="defaults" class="flex-1 flex flex-col overflow-y-auto">
       <div
         class="flex items-center justify-between gap-4 py-3 px-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
       >
@@ -44,7 +44,7 @@
         </div>
         <div>
           <Link
-            v-model="settings.doc.currency"
+            v-model="defaults.currency"
             :sheet-title="__('Currency')"
             doctype="Currency"
             class="w-24 max-sm:w-full"
@@ -64,7 +64,7 @@
         </div>
         <div>
           <Select
-            v-model="settings.doc.currency_precision"
+            v-model="defaults.currency_precision"
             :sheet-title="__('Currency Precision')"
             :options="getOptions('currency_precision')"
             placeholder="3"
@@ -90,7 +90,7 @@
         </div>
         <div>
           <Select
-            v-model="settings.doc.number_format"
+            v-model="defaults.number_format"
             :sheet-title="__('Number Format')"
             :options="getOptions('number_format')"
             class="!w-32 max-sm:!w-full"
@@ -110,7 +110,7 @@
         </div>
         <div>
           <Select
-            v-model="settings.doc.float_precision"
+            v-model="defaults.float_precision"
             :sheet-title="__('Float Precision')"
             :options="getOptions('float_precision')"
             placeholder="3"
@@ -132,7 +132,7 @@
         </div>
         <div>
           <Select
-            v-model="settings.doc.date_format"
+            v-model="defaults.date_format"
             :sheet-title="__('Date Format')"
             :options="getOptions('date_format')"
             class="!w-32 max-sm:!w-full"
@@ -152,7 +152,7 @@
         </div>
         <div>
           <Select
-            v-model="settings.doc.time_format"
+            v-model="defaults.time_format"
             :sheet-title="__('Time Format')"
             :options="getOptions('time_format')"
             class="!w-28 max-sm:!w-full"
@@ -168,38 +168,49 @@ import Link from '@/components/Controls/Link.vue'
 import Select from '@/components/Controls/Select.vue'
 import { useSettingsSaveBar } from '@/components/Settings/settingsPhone'
 import { getMeta } from '@/stores/meta'
-import { Button, toast, createDocumentResource } from 'frappe-ui'
-import { computed } from 'vue'
+import { Button, createResource, toast } from 'frappe-ui'
+import { computed, ref } from 'vue'
 
 const { getFields } = getMeta('System Settings')
 
-const settings = createDocumentResource({
-  doctype: 'System Settings',
-  name: 'System Settings',
+const defaults = ref(null)
+
+const savedDefaults = createResource({
+  url: 'crm.api.settings.get_system_defaults',
+  method: 'GET',
+  auto: true,
+  onSuccess: (data) => (defaults.value = { ...data }),
+  onError: (error) =>
+    toast.error(error?.messages?.[0] || __('Failed to load settings')),
 })
 
-const isDirty = computed(() => {
-  return JSON.stringify(settings.doc) !== JSON.stringify(settings.originalDoc)
+const saveDefaults = createResource({
+  url: 'crm.api.settings.save_system_defaults',
+  makeParams: () => ({ values: defaults.value }),
+  onSuccess: (data) => {
+    savedDefaults.setData(data)
+    defaults.value = { ...data }
+    toast.success(__('Settings updated successfully'))
+  },
+  onError: (error) =>
+    toast.error(error?.messages?.[0] || __('Failed to save settings')),
 })
+
+const isDirty = computed(
+  () =>
+    Boolean(defaults.value) &&
+    JSON.stringify(defaults.value) !== JSON.stringify(savedDefaults.data),
+)
 
 useSettingsSaveBar({
   isDirty: () => isDirty.value,
-  saving: () => settings.save.loading,
+  saving: () => saveDefaults.loading,
   save: updateSettings,
-  discard: () =>
-    (settings.doc = JSON.parse(JSON.stringify(settings.originalDoc))),
+  discard: () => (defaults.value = { ...savedDefaults.data }),
 })
 
 function updateSettings() {
-  settings.save.submit(null, {
-    onSuccess: () => {
-      toast.success(__('Settings updated successfully'))
-    },
-    onError(error) {
-      const message = error?.messages?.[0] || __('Failed to save settings')
-      toast.error(message)
-    },
-  })
+  saveDefaults.submit()
 }
 
 const fieldsMeta = computed(() => getFields() || [])
