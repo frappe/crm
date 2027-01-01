@@ -38,7 +38,7 @@ export const usersStore = defineStore('crm-users', () => {
     },
   })
 
-  // Background full-list fetch fired on browser idle. Only System Manager
+  // Background full-list fetch fired on browser idle. Only manager
   // sessions receive a larger payload here; for others the server returns
   // the same crm-users-only list. Populates usersByName so existing
   // getUser(email) call sites keep working for non-CRM emails (comment
