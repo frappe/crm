@@ -1,7 +1,7 @@
 <template>
   <!-- a phone's column widths are sized against this box (cqw) -->
   <div
-    class="flex min-h-0 flex-1 flex-col px-3 max-sm:[container-type:inline-size] sm:px-5"
+    class="relative flex min-h-0 flex-1 flex-col px-3 max-sm:[container-type:inline-size] sm:px-5"
     @click="tableHasRowClick ? undefined : onClick($event)"
   >
     <!-- CRM's lists have a grey header bar; frappe-ui's list exposes data-slot hooks to style it.
@@ -41,7 +41,15 @@
           }}</span>
         </div>
       </template>
+      <template #empty><span /></template>
     </GroupByTable>
+    <!-- over the table, below its header, to centre on the visible width -->
+    <div
+      v-if="!groups.loading.value && !groups.rows.value.length"
+      class="pointer-events-none absolute inset-x-0 bottom-0 top-10 flex items-center justify-center text-base-medium text-ink-gray-7"
+    >
+      {{ __('No records') }}
+    </div>
   </div>
   <ListFooter
     v-if="groups.rowCount.value"
