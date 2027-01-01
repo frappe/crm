@@ -7,10 +7,12 @@ from crm.api import settings as settings_api
 from crm.api import trial_feedback as old_trial_feedback
 from crm.api.settings import ui as settings_ui
 from crm.demo import api as old_demo_api
+from crm.install import SALES_MANAGER_SETTINGS_DOCTYPES, add_sales_manager_settings_permissions
 from crm.tests.test_record_api import AgentApiRules, DeprecatedPathRules
 from crm.tests.test_user_role_profile import make_user
 
 SALES_USER = "settings-api-sales@example.com"
+SALES_MANAGER = "settings-api-manager@example.com"
 NO_CRM_ROLE_USER = "settings-api-no-role@example.com"
 RULE = "Settings API Rule"
 
@@ -31,9 +33,19 @@ class TestSettingsApiRules(AgentApiRules, IntegrationTestCase):
 			"delete_form",
 			"list_booking_pages",
 			"create_booking_page",
+			"get_system_defaults",
+			"save_system_defaults",
 		}
 	)
-	reads = frozenset({"get_assignment_rules_list", "list_forms", "get_form_config", "list_booking_pages"})
+	reads = frozenset(
+		{
+			"get_assignment_rules_list",
+			"list_forms",
+			"get_form_config",
+			"list_booking_pages",
+			"get_system_defaults",
+		}
+	)
 
 	def test_reads_are_read_only(self):
 		for name in self.reads:
@@ -155,6 +167,50 @@ class TestEmailAccount(IntegrationTestCase):
 	def test_unknown_service_throws(self):
 		with self.assertRaises(frappe.ValidationError):
 			settings_api.create_email_account({"service": "Carrier Pigeon", "email_id": "a@example.com"})
+
+
+class TestSalesManagerSettings(IntegrationTestCase):
+	def setUp(self):
+		for email, role in ((SALES_USER, "Sales User"), (SALES_MANAGER, "Sales Manager")):
+			if not frappe.db.exists("User", email):
+				make_user(email).add_roles(role)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_manager_has_full_access_to_the_settings_doctypes(self):
+		add_sales_manager_settings_permissions()
+		for doctype in SALES_MANAGER_SETTINGS_DOCTYPES:
+			for ptype in ("read", "write", "create", "delete"):
+				self.assertTrue(frappe.has_permission(doctype, ptype, user=SALES_MANAGER), (doctype, ptype))
+
+	def test_manager_reads_and_saves_the_system_defaults(self):
+		frappe.set_user(SALES_MANAGER)
+		defaults = settings_api.get_system_defaults()
+		self.assertEqual(
+			set(defaults),
+			{
+				"currency",
+				"currency_precision",
+				"number_format",
+				"float_precision",
+				"date_format",
+				"time_format",
+			},
+		)
+		saved = settings_api.save_system_defaults({"date_format": "dd/mm/yyyy"})
+		self.assertEqual(saved, {**defaults, "date_format": "dd/mm/yyyy"})
+
+	def test_saving_the_defaults_ignores_other_system_settings(self):
+		before = frappe.db.get_single_value("System Settings", "session_expiry")
+		frappe.set_user(SALES_MANAGER)
+		settings_api.save_system_defaults({"session_expiry": "01:23"})
+		self.assertEqual(frappe.db.get_single_value("System Settings", "session_expiry"), before)
+
+	def test_system_defaults_need_a_manager(self):
+		frappe.set_user(SALES_USER)
+		with self.assertRaises(frappe.PermissionError):
+			settings_api.get_system_defaults()
+		with self.assertRaises(frappe.PermissionError):
+			settings_api.save_system_defaults({"date_format": "dd/mm/yyyy"})
 
 
 class TestManagerChecks(IntegrationTestCase):

@@ -162,12 +162,16 @@ class TestTeamUsers(IntegrationTestCase):
 		self.assertIn(outsider.name, {user.name for user in all_users})
 		self.assertNotIn(outsider.name, {user.name for user in crm_users})
 
-	def test_include_all_needs_a_system_manager(self):
+	def test_include_all_needs_a_manager(self):
 		outsider = get_or_make_user("team-api-outsider@example.com")
 		manager = get_or_make_user("team-api-manager@example.com")
 		manager.add_roles("Sales Manager")
-		frappe.set_user(manager.name)
+		agent = get_or_make_user("team-api-agent@example.com")
+		agent.add_roles("Sales User")
 		self.addCleanup(frappe.set_user, "Administrator")
+		frappe.set_user(manager.name)
+		self.assertIn(outsider.name, {user.name for user in team_api.get_users(include_all=True)[0]})
+		frappe.set_user(agent.name)
 		all_users, crm_users = team_api.get_users(include_all=True)
 		self.assertEqual(all_users, crm_users)
 		self.assertNotIn(outsider.name, {user.name for user in all_users})

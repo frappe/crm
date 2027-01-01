@@ -21,13 +21,13 @@ def get_users(include_all: bool = False) -> tuple[list[dict], list[dict]]:
 	highest of System Manager, Sales Manager, Sales User, else Guest), is_telephony_agent
 	and session_user (set on the current user). crm_users holds the users with a CRM role.
 	By default both lists are the CRM users. Needs a CRM role.
-	include_all: all_users holds every enabled user; only a System Manager gets them.
+	include_all: all_users holds every enabled user; only a Sales Manager or System Manager gets them.
 	"""
 	session_roles = get_session_role_flags()
 	# a query string sends "1" or "true"
 	if isinstance(include_all, str):
 		include_all = include_all.lower() in ("1", "true", "yes")
-	return get_team_users(include_all and session_roles["is_system_manager"])
+	return get_team_users(include_all and not session_roles["is_sales_user"])
 
 
 @frappe.whitelist(methods=["POST"])
