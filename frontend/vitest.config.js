@@ -13,6 +13,7 @@ export default defineConfig({
   // appPages([]): no other app's folder, so tests do not depend on the bench
   plugins: [vue(), vueJsx(), appPages([])],
   test: {
+    server: { deps: { inline: ['frappe-ui'] } },
     globals: true,
     environment: 'happy-dom',
     root: import.meta.dirname,
