@@ -2,7 +2,7 @@ import frappe
 from frappe.utils import get_system_timezone
 
 from crm.api.booking import WEEKDAYS, valid_timezone
-from crm.api.settings import web_forms
+from crm.api.settings import system_defaults, web_forms
 from crm.api.settings.email_accounts import (  # released import path
 	email_service_config,
 	make_email_account,
@@ -89,6 +89,27 @@ def save_holiday_list(name: str, values: dict) -> str:
 		frappe.db.rollback(save_point="save_holiday_list")
 		raise
 	return name
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_system_defaults() -> dict:
+	"""Return the site's currency, number, date and time formats. Needs a manager.
+
+	The keys are currency, currency_precision, number_format, float_precision, date_format
+	and time_format.
+	"""
+	return system_defaults.get_system_defaults()
+
+
+@frappe.whitelist(methods=["POST"])
+def save_system_defaults(values: dict) -> dict:
+	"""Save the formats and return them as get_system_defaults does.
+
+	Needs a manager.
+	values: the formats to change, by the keys of get_system_defaults. Other keys are ignored.
+	"""
+	return system_defaults.save_system_defaults(values)
 
 
 @frappe.whitelist(methods=["POST"])
