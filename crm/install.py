@@ -85,8 +85,12 @@ def after_install(force=False):
 <<<<<<< HEAD
 =======
 	add_automation_flow_permissions()
+<<<<<<< HEAD
 	add_assignment_rule_permissions()
 >>>>>>> bc13972 (fix: let sales managers manage assignment rules)
+=======
+	add_sales_manager_settings_permissions()
+>>>>>>> b00870e (feat: let sales managers manage email accounts and templates)
 	seed_default_rules_and_mappings()
 	add_assignment_index()
 	frappe.db.commit()  # persist seeded defaults, also run from restore_defaults  # nosemgrep
@@ -808,6 +812,7 @@ def add_automation_flow_permissions():
 				update_permission_property(doctype, role, 0, ptype, 1)
 
 
+<<<<<<< HEAD
 def add_assignment_rule_permissions():
 	"""Sales Managers manage assignment rules in CRM settings. A rule the site already set for the role is kept."""
 	if frappe.db.exists(
@@ -818,3 +823,16 @@ def add_assignment_rule_permissions():
 	for ptype in ("write", "create", "delete"):
 		update_permission_property("Assignment Rule", "Sales Manager", 0, ptype, 1)
 >>>>>>> bc13972 (fix: let sales managers manage assignment rules)
+=======
+SALES_MANAGER_SETTINGS_DOCTYPES = ("Assignment Rule", "Email Account", "Email Template")
+
+
+def add_sales_manager_settings_permissions():
+	"""Sales Managers manage these in CRM settings. A permission the site already set for the role is kept."""
+	for doctype in SALES_MANAGER_SETTINGS_DOCTYPES:
+		if frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": "Sales Manager", "permlevel": 0}):
+			continue
+		add_permission(doctype, "Sales Manager", 0)
+		for ptype in ("write", "create", "delete"):
+			update_permission_property(doctype, "Sales Manager", 0, ptype, 1)
+>>>>>>> b00870e (feat: let sales managers manage email accounts and templates)
