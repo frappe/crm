@@ -10,9 +10,7 @@ vi.mock('@framework/ui/experimental/List', async () => {
     setup(props, { slots, expose }) {
       expose({ viewportElement: null })
       return () =>
-        h(
-          'div',
-          { 'data-slot': 'list' },
+        h('div', { 'data-slot': 'list' }, [
           props.rows.map((row) =>
             h(
               'a',
@@ -24,10 +22,16 @@ vi.mock('@framework/ui/experimental/List', async () => {
               ),
             ),
           ),
-        )
+          props.rows.length ? null : slots.empty?.(),
+        ])
     },
   })
   return { List }
+})
+
+vi.mock('@/components/ListViews/GenericGroupedList.vue', async () => {
+  const { h } = await import('vue')
+  return { default: { render: () => h('div', { 'data-slot': 'list' }) } }
 })
 
 vi.mock('@/components/ListViews/GenericCell.vue', async () => {
@@ -110,24 +114,28 @@ let app
 let root
 let events
 
-async function mountList(props = {}) {
+async function mountList(props = {}, slots = {}) {
   events = reactive({ selections: [], count: 0 })
   root = document.createElement('div')
   document.body.replaceChildren(root)
   app = createApp(
     defineComponent({
       render: () =>
-        h(GenericListView, {
-          doctype: 'ToDo',
-          list: { data: { permissions: {} }, reload: () => {} },
-          columns: [{ key: 'description', label: 'Description' }],
-          rows: ROWS,
-          totalCount: 1000,
-          rowCount: 3,
-          onSelectionsChanged: (set) => events.selections.push([...set]),
-          onCount: () => events.count++,
-          ...props,
-        }),
+        h(
+          GenericListView,
+          {
+            doctype: 'ToDo',
+            list: { data: { permissions: {} }, reload: () => {} },
+            columns: [{ key: 'description', label: 'Description' }],
+            rows: ROWS,
+            totalCount: 1000,
+            rowCount: 3,
+            onSelectionsChanged: (set) => events.selections.push([...set]),
+            onCount: () => events.count++,
+            ...props,
+          },
+          slots,
+        ),
     }),
   )
   app.config.globalProperties.__ = globalThis.__
@@ -255,6 +263,17 @@ describe('generic list table', () => {
     await nextTick()
     expect(event.defaultPrevented).toBe(false)
     expect(menus).toHaveLength(0)
+  })
+
+  it.each([
+    ['a list', null],
+    ['a Group by view', []],
+  ])('draws the empty message of %s outside its table', async (_, groups) => {
+    const empty = () => h('p', { 'data-test': 'empty' }, 'No matching records')
+    await mountList({ rows: [], groups }, { empty })
+    const message = root.querySelector('[data-test=empty]')
+    expect(message).not.toBeNull()
+    expect(message.closest('[data-slot=list]')).toBeNull()
   })
 
   it('leaves room under the rows while the save bar shows', async () => {
