@@ -64,4 +64,4 @@ crm.patches.v1_0.keep_communication_status_settings
 crm.patches.v1_0.clean_saved_web_forms
 crm.patches.v1_0.remove_guest_hidden_links_from_published_forms
 crm.patches.v1_0.apply_record_permissions_on_crm_forms
-crm.patches.v1_0.add_assignment_rule_permissions
+crm.patches.v1_0.add_sales_manager_settings_permissions
