@@ -2,7 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from crm.api.settings import duplicate_assignment_rule, get_assignment_rules_list
-from crm.install import add_assignment_rule_permissions
+from crm.install import add_sales_manager_settings_permissions
 
 SALES_USER = "assignment.rule.agent@example.com"
 SALES_MANAGER = "assignment.rule.manager@example.com"
@@ -17,7 +17,7 @@ class TestAssignmentRuleAPI(IntegrationTestCase):
 					{"doctype": "User", "email": email, "first_name": "Agent", "send_welcome_email": 0}
 				).insert(ignore_permissions=True)
 			frappe.get_doc("User", email).add_roles(role)
-		add_assignment_rule_permissions()
+		add_sales_manager_settings_permissions()
 		if not frappe.db.exists("Assignment Rule", RULE):
 			frappe.get_doc(
 				{
@@ -62,5 +62,5 @@ class TestAssignmentRuleAPI(IntegrationTestCase):
 		perm = {"parent": "Assignment Rule", "role": "Sales Manager", "permlevel": 0}
 		frappe.db.set_value("Custom DocPerm", perm, "write", 0)
 		self.addCleanup(frappe.db.set_value, "Custom DocPerm", perm, "write", 1)
-		add_assignment_rule_permissions()
+		add_sales_manager_settings_permissions()
 		self.assertEqual(frappe.db.get_value("Custom DocPerm", perm, "write"), 0)
