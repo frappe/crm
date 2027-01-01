@@ -87,6 +87,7 @@ def after_install(force=False):
 	add_assignment_rule_property_setters()
 	add_data_import_permissions()
 	add_automation_flow_permissions()
+	add_assignment_rule_permissions()
 	seed_default_rules_and_mappings()
 	add_assignment_index()
 	create_site_default_views()
@@ -676,3 +677,14 @@ def add_automation_flow_permissions():
 			add_permission(doctype, role, 0)
 			for ptype in ptypes:
 				update_permission_property(doctype, role, 0, ptype, 1)
+
+
+def add_assignment_rule_permissions():
+	"""Sales Managers manage assignment rules in CRM settings. A rule the site already set for the role is kept."""
+	if frappe.db.exists(
+		"Custom DocPerm", {"parent": "Assignment Rule", "role": "Sales Manager", "permlevel": 0}
+	):
+		return
+	add_permission("Assignment Rule", "Sales Manager", 0)
+	for ptype in ("write", "create", "delete"):
+		update_permission_property("Assignment Rule", "Sales Manager", 0, ptype, 1)
