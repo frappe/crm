@@ -4,12 +4,15 @@
 import frappe
 
 from crm.api.booking import booking_form, get_page, public_page
+from crm.api.booking_invites.page import invite_context
 from crm.www.crm_form import form_fields_context, set_embedding_headers
 
 no_cache = 1
 
 
 def get_context(context):
+	if token := frappe.form_dict.get("invite"):
+		frappe.local.response_headers["Referrer-Policy"] = "no-referrer"
 	page = get_page(resolve_route())
 	set_embedding_headers(page)
 	context.no_cache = 1
@@ -23,6 +26,8 @@ def get_context(context):
 	form = booking_form(page)
 	context.update(form_fields_context(form) if form else {"fields": [], "layout": [], "link_options": {}})
 	context.draft_preview = not page.enabled
+	if token:
+		context.invite = invite_context(page, token)
 	return context
 
 

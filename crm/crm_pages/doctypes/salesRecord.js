@@ -198,6 +198,8 @@ function scheduleEvent(record, page) {
   showComponentDialog(EventModal, {
     doctype: record.doctype,
     docname: page.doc.name,
+    record: page.doc,
+    onEmailOpened: () => page.tabs.activate('activity'),
   })
 }
 

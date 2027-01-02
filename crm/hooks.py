@@ -148,6 +148,7 @@ permission_query_conditions = {
 	"Data Import": "crm.permissions.data_import.get_permission_query_conditions",
 	"File": "crm.permissions.files.get_permission_query_conditions",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.get_permission_query_conditions",
+	"CRM Booking Invite": "crm.fcrm.doctype.crm_booking_invite.crm_booking_invite.get_permission_query_conditions",
 	"Automation Run": "crm.permissions.automation_flow.get_run_permission_query_conditions",
 	"CRM Telephony Agent": "crm.permissions.telephony_agent.get_permission_query_conditions",
 }
@@ -163,6 +164,7 @@ has_permission = {
 	"CRM Enrichment Run": "crm.domain_enrichment.doctype.crm_enrichment_run.crm_enrichment_run.has_permission",
 	"Data Import": "crm.permissions.data_import.has_permission",
 	"CRM Booking": "crm.fcrm.doctype.crm_booking.crm_booking.has_permission",
+	"CRM Booking Invite": "crm.fcrm.doctype.crm_booking_invite.crm_booking_invite.has_permission",
 	"CRM Booking Page": "crm.fcrm.doctype.crm_booking_page.crm_booking_page.has_permission",
 	"Automation Run": "crm.permissions.automation_flow.has_run_permission",
 	"CRM View Settings": "crm.permissions.view_settings.has_permission",
@@ -300,6 +302,7 @@ doc_events = {
 			"crm.utils.on_communication_insert",
 			"crm.api.inbox.unmatched.hooks.on_email",
 			"crm.automation.events.on_communication",
+			"crm.api.booking_invites.email.on_communication",
 		],
 		"on_update": ["crm.utils.on_communication_update", "crm.api.inbox.unmatched.hooks.on_email_update"],
 		"on_change": ["crm.api.activity.email.stamp_send_time"],

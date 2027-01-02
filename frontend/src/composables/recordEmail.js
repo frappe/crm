@@ -1,6 +1,6 @@
 import { usersStore } from '@/stores/users'
 import * as composer from '@framework/ui/components/Composer'
-import { call } from 'frappe-ui'
+import { call, frappeRequest } from 'frappe-ui'
 import { onScopeDispose } from 'vue'
 
 const sentListeners = new Set()
@@ -31,12 +31,30 @@ export function openRecordEmail(doctype, doc, to) {
     return composer.openEmail(doctype, doc.name, { to: [to] })
   }
   const draft = composer.getEmailDraft(doctype, doc.name)
+  composer.openEmail(doctype, doc.name, recordRecipients(draft, doc.email))
+}
+
+/** `{ to }` for a draft that has no recipient of its own and does not quote another email. */
+export function recordRecipients(draft, email) {
   const keepsRecipients = draft?.to.length || draft?.quoted
-  composer.openEmail(
-    doctype,
-    doc.name,
-    !keepsRecipients && doc.email ? { to: [doc.email] } : {},
-  )
+  return !keepsRecipients && email ? { to: [email] } : {}
+}
+
+export function loadUserSignature() {
+  return frappeRequest({
+    url: '/api/method/crm.api.activity.ui.get_user_signature',
+    method: 'GET',
+  })
+}
+
+/**
+ * The user's signature as the writer puts it under a new email: after an empty
+ * paragraph, where the user writes (the server's leading break was that line).
+ */
+export async function getEmailSignature() {
+  const signature = await loadUserSignature()
+  if (!signature) return ''
+  return `<p></p>${signature.replace(/^<br>/, '').replace(/\n/g, '<br>')}`
 }
 
 /** The addresses that opted out of the record's emails, for the writer's warning. */

@@ -6,6 +6,8 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
         var BREAKS = { "Section Break": 1, "Column Break": 1 };
 {% include "crm/templates/includes/crm_form_logic.js" %}
         const CSRF = {{ (csrf_token or "") | tojson }};
+        // a rep's link (?invite=): its state, and for an open one the guest's name and masked email
+        const INVITE = {{ (invite or none) | tojson }};
         const T = {
           minutes: {{ _("{0} minutes") | tojson }},
           noSlots: {{ _("No open times this month. Try the next one.") | tojson }},
@@ -38,6 +40,19 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           badPhone: {{ _("{0} isn't a valid phone number") | tojson }},
           missingOne: {{ _("Please fill in the required field: {0}") | tojson }},
           missingMany: {{ _("Please fill in all required fields.") | tojson }},
+          invite: {
+            pickTime: {{ _("Pick a time, {0}") | tojson }},
+            sentBy: {{ _("{0} sent you this link") | tojson }},
+            titles: {
+              booked: {{ _("This link was already used") | tojson }},
+              expired: {{ _("This link has expired") | tojson }},
+              dead: {{ _("This link no longer works") | tojson }},
+            },
+            notes: {
+              booked: {{ _("Check your email to change the meeting.") | tojson }},
+              expired: {{ _("Ask {0} for a new one.") | tojson }},
+            },
+          },
         };
         const $ = (id) => document.getElementById(id);
         const params = new URLSearchParams(location.search);
@@ -52,7 +67,11 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           booking: null, // from the API when managing one
           rescheduling: false,
           loadId: 0,
+          invite: INVITE ? params.get("invite") : null,
         };
+        const inviteOpen = !!INVITE && INVITE.state === "open";
+        // filled from the lead or deal on the server; the guest can't change them
+        const LOCKED = { first_name: "first_name", last_name: "last_name", email: "email_masked" };
 
         // About panel
 
@@ -70,7 +89,24 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
             logo.onerror = () => (logo.hidden = true);
             logo.hidden = false;
           }
-          $("host-names").textContent = PAGE.hosts.length === 1 ? PAGE.hosts[0].full_name : "";
+          $("host-names").textContent = inviteOpen
+            ? T.invite.sentBy.replace("{0}", INVITE.rep_first_name || INVITE.rep_name)
+            : PAGE.hosts.length === 1
+              ? PAGE.hosts[0].full_name
+              : "";
+        }
+
+        function pickTitle() {
+          return inviteOpen && INVITE.guest.first_name ? T.invite.pickTime.replace("{0}", INVITE.guest.first_name) : T.pickTime;
+        }
+
+        function prefillGuest() {
+          Object.keys(LOCKED).forEach((fieldname) => {
+            const el = document.getElementById(fieldname);
+            if (!el) return;
+            el.value = INVITE.guest[LOCKED[fieldname]];
+            el.disabled = true;
+          });
         }
 
         // Time helpers. All dates are real instants; "day keys" are calendar dates in state.tz.
@@ -125,6 +161,7 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           if (!res.ok) {
             const err = new Error(serverMessage(data) || T.generic);
             err.status = res.status;
+            err.type = data.exc_type;
             throw err;
           }
           return data.message;
@@ -150,9 +187,24 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
         // Steps
 
         function show(step) {
-          ["pick", "details", "move", "cancel", "done"].forEach((s) => ($("step-" + s).hidden = s !== step));
-          $("card").classList.toggle("narrow", step === "done" || step === "cancel" || step === "move");
+          ["pick", "details", "move", "cancel", "done", "link"].forEach((s) => ($("step-" + s).hidden = s !== step));
+          $("card").classList.toggle("narrow", ["done", "cancel", "move", "link"].includes(step));
           showError("");
+        }
+
+        function isDeadLink(err) {
+          return err.type === "InviteLinkError";
+        }
+
+        // `kind` is booked, expired or dead: a rep's link that can't book any more
+        function showLinkState(kind) {
+          const icon = { booked: "upcoming", expired: "time", dead: "cancelled" }[kind];
+          $("link-icon").innerHTML = $("icon-" + icon).innerHTML;
+          $("link-title").textContent = T.invite.titles[kind];
+          const note = T.invite.notes[kind] || "";
+          $("link-note").textContent = note.replace("{0}", INVITE.rep_first_name || INVITE.rep_name);
+          $("link-note").hidden = !note;
+          show("link");
         }
 
         // Month calendar
@@ -202,6 +254,7 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           const end = new Date(Date.UTC(state.year, state.month + 1, 1) + 86400000);
           const args = { route: PAGE.route, start: start.toISOString(), end: end.toISOString() };
           if (state.rescheduling) args.token = state.booking.token;
+          else if (state.invite) args.invite = state.invite;
           try {
             const slots = await api("get_slots", args);
             if (loadId !== state.loadId) return;
@@ -218,6 +271,7 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
             renderSlots();
           } catch (e) {
             if (loadId !== state.loadId) return;
+            if (isDeadLink(e)) return showLinkState("dead");
             showError(e.message);
             $("slots-head").textContent = "";
           }
@@ -293,7 +347,7 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           $("chosen-time").textContent = formatRange(date, slotEnd(date));
           show("details");
           // the form's first input
-          const firstInput = $("details-form").querySelector("input, select, textarea");
+          const firstInput = $("details-form").querySelector("input:enabled, select:enabled, textarea:enabled");
           if (firstInput) firstInput.focus();
         }
 
@@ -333,7 +387,7 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           const missing = [];
           const invalid = [];
           FIELDS.forEach((f) => {
-            if (BREAKS[f.fieldtype]) return;
+            if (BREAKS[f.fieldtype] || (inviteOpen && LOCKED[f.fieldname])) return;
             const el = document.getElementById(f.fieldname);
             if (!el) return;
             el.classList.remove("has-error");
@@ -371,7 +425,7 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
             showError(invalid[0].message);
           }
           const email = document.getElementById("email");
-          if (!first && email && !/^\S+@\S+\.\S+$/.test(email.value.trim())) {
+          if (!first && email && !inviteOpen && !/^\S+@\S+\.\S+$/.test(email.value.trim())) {
             email.classList.add("has-error");
             first = email;
           }
@@ -382,19 +436,14 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           const btn = $("confirm-btn");
           btn.disabled = true;
           try {
-            const booking = await api(
-              "book",
-              {
-                route: PAGE.route,
-                start: state.slot.toISOString(),
-                values: values,
-                timezone: state.tz,
-              },
-              true
-            );
+            const args = { route: PAGE.route, start: state.slot.toISOString(), values: values, timezone: state.tz };
+            if (state.invite) args.invite = state.invite;
+            const booking = await api("book", args, true);
             showBooking(booking, "booked");
           } catch (err) {
-            if (err.status === 409) {
+            if (isDeadLink(err)) {
+              showLinkState("dead");
+            } else if (err.status === 409) {
               // the slot went; go back and pick again with fresh times
               show("pick");
               showError(err.message);
@@ -485,8 +534,11 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
           const params = new URLSearchParams(location.search);
           params.delete("booking");
           const query = params.toString();
-          history.replaceState(null, "", location.pathname + (query ? `?${query}` : ""));
-          $("pick-title").textContent = T.pickTime;
+          const url = location.pathname + (query ? `?${query}` : "");
+          // a cancelled booking reopens its link: reload to read the link afresh
+          if (state.invite) return location.replace(url);
+          history.replaceState(null, "", url);
+          $("pick-title").textContent = pickTitle();
           show("pick");
           setMonthFromToday();
           loadMonth();
@@ -564,6 +616,8 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
             refreshDeps();
           })
         );
+        if (inviteOpen) prefillGuest();
+        $("pick-title").textContent = pickTitle();
         refreshDeps();
         setMonthFromToday();
 
@@ -588,6 +642,8 @@ or cancelling. Rendered with the page, so its Jinja (strings, PAGE) still applie
               showError(err.message);
               loadMonth();
             });
+        } else if (INVITE && !inviteOpen) {
+          showLinkState(INVITE.state);
         } else {
           loadMonth();
         }

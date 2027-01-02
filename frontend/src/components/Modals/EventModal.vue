@@ -37,202 +37,244 @@
       </div>
     </template>
     <template #default>
+      <DefineTimeFields>
+        <div
+          :class="
+            bookingMode
+              ? 'grid grid-cols-3 gap-2 max-sm:grid-cols-2'
+              : 'flex gap-2 w-9/12 max-sm:w-full'
+          "
+        >
+          <DatePicker
+            :class="
+              bookingMode
+                ? 'max-sm:col-span-2'
+                : [
+                    'max-sm:min-w-0 max-sm:flex-1',
+                    _event.isFullDay ? 'w-full' : 'w-[158px]',
+                  ]
+            "
+            variant="outline"
+            :label="bookingMode ? __('Date') : undefined"
+            :modelValue="_event.fromDate"
+            :format="getFormat('', '', true, false, false)"
+            :placeholder="__('Select date')"
+            :clearable="bookingMode"
+            @update:modelValue="(date) => updateDate(date, true)"
+          >
+            <template #suffix="{ open, setOpen }">
+              <span
+                class="lucide-chevron-down h-4 w-4 cursor-pointer"
+                aria-hidden="true"
+                @click="setOpen(!open)"
+              />
+            </template>
+          </DatePicker>
+          <TimePicker
+            v-if="!_event.isFullDay"
+            :class="!bookingMode && 'max-w-[112px] max-sm:max-w-[92px]'"
+            variant="outline"
+            :label="bookingMode ? __('Start') : undefined"
+            :modelValue="_event.fromTime"
+            :placeholder="__('Start Time')"
+            @update:modelValue="(time) => updateTime(time, true)"
+          />
+          <TimePicker
+            v-if="!_event.isFullDay"
+            :class="!bookingMode && 'max-w-[112px] max-sm:max-w-[92px]'"
+            variant="outline"
+            :label="bookingMode ? __('End') : undefined"
+            :modelValue="_event.toTime"
+            :options="toOptions"
+            :placeholder="__('End Time')"
+            placement="bottom-end"
+            @update:modelValue="(time) => updateTime(time)"
+          />
+        </div>
+      </DefineTimeFields>
       <div class="flex flex-col gap-4">
-        <div v-if="isPhone && mode === 'edit'" class="-mb-2 flex justify-end">
-          <Button
-            variant="ghost"
-            icon="lucide-copy"
-            :label="__('Duplicate')"
-            @click="duplicateEvent"
-          />
-          <Button
-            variant="ghost"
-            icon="lucide-trash-2"
-            :label="__('Delete')"
-            @click="deleteEvent"
-          />
-        </div>
-        <div :class="CENTERED_ROW">
-          <div :class="LABEL">
-            {{ __('Title') }}
-          </div>
-          <div class="flex gap-1 w-9/12 max-sm:w-full">
-            <Dropdown class="" :options="colors">
-              <div
-                class="flex items-center justify-center size-7 shrink-0 border border-outline-gray-2 bg-surface-base hover:border-outline-gray-3 hover:shadow-sm rounded-4 cursor-pointer"
-              >
-                <div
-                  class="size-2.5 rounded-full cursor-pointer"
-                  :style="{
-                    backgroundColor: _event.color || '#30A66D',
-                  }"
-                />
-              </div>
-            </Dropdown>
-            <TextInput
-              ref="title"
-              v-model="_event.title"
-              class="w-full"
-              size="sm"
-              :placeholder="__('Call with John Doe')"
-              variant="outline"
-              required
-            />
-          </div>
-        </div>
-        <div class="flex items-center max-sm:justify-between">
-          <div :class="['w-3/12 text-base text-ink-gray-7', PHONE_LABEL]">
-            {{ __('All Day') }}
-          </div>
-          <Switch v-model="_event.isFullDay" />
-        </div>
-        <div class="border-t border-outline-gray-1" />
-        <div :class="CENTERED_ROW">
-          <div :class="LABEL">
-            {{ __('Date & Time') }}
-          </div>
-          <div class="flex gap-2 w-9/12 max-sm:w-full">
-            <DatePicker
-              class="max-sm:min-w-0 max-sm:flex-1"
-              :class="[_event.isFullDay ? 'w-full' : 'w-[158px]']"
-              variant="outline"
-              :modelValue="_event.fromDate"
-              :format="getFormat('', '', true, false, false)"
-              :placeholder="__('Select date')"
-              :clearable="false"
-              @update:modelValue="(date) => updateDate(date, true)"
-            >
-              <template #suffix="{ open, setOpen }">
-                <span
-                  class="lucide-chevron-down h-4 w-4 cursor-pointer"
-                  aria-hidden="true"
-                  @click="setOpen(!open)"
-                />
-              </template>
-            </DatePicker>
-            <TimePicker
-              v-if="!_event.isFullDay"
-              class="max-w-[112px] max-sm:max-w-[92px]"
-              variant="outline"
-              :modelValue="_event.fromTime"
-              :placeholder="__('Start Time')"
-              @update:modelValue="(time) => updateTime(time, true)"
-            />
-            <TimePicker
-              v-if="!_event.isFullDay"
-              class="max-w-[112px] max-sm:max-w-[92px]"
-              variant="outline"
-              :modelValue="_event.toTime"
-              :options="toOptions"
-              :placeholder="__('End Time')"
-              placement="bottom-end"
-              @update:modelValue="(time) => updateTime(time)"
-            />
-          </div>
-        </div>
-        <div :class="ROW">
-          <div :class="[LABEL, 'mt-1.5']">
-            {{ __('Attendees') }}
-          </div>
-          <div class="w-9/12 max-sm:w-full">
-            <Attendee
-              v-model="peoples"
-              :validate="validateEmail"
-              :error-message="
-                (value) => __('{0} is an invalid email address', [value])
-              "
-            />
-          </div>
-        </div>
-        <div :class="ROW">
-          <div :class="[LABEL, 'mt-1.5']">
-            {{ __('Visibility') }}
-          </div>
-          <div class="w-9/12 max-sm:w-full">
-            <FormControl
-              v-model="_event.eventType"
-              class="w-full"
-              type="select"
-              :options="[
-                {
-                  label: __('Private'),
-                  value: 'Private',
-                },
-                {
-                  label: __('Public'),
-                  value: 'Public',
-                },
-              ]"
-              variant="outline"
-              :placeholder="__('Private or Public')"
-            />
-          </div>
-        </div>
-        <div :class="ROW">
-          <div :class="[LABEL, 'mt-1.5']">
-            {{ __('Location') }}
-          </div>
-          <div class="w-9/12 max-sm:w-full">
-            <TextInput
-              v-model="_event.location"
-              class="w-full"
-              size="sm"
-              variant="outline"
-              :placeholder="__('Add Location')"
-            />
-          </div>
-        </div>
-        <div v-if="meetLink" :class="CENTERED_ROW">
-          <div :class="LABEL">
-            {{ __('Meeting Link') }}
-          </div>
-          <div class="flex w-9/12 items-center gap-2 max-sm:w-full">
-            <a
-              :href="meetLink"
-              target="_blank"
-              rel="noopener"
-              class="min-w-0 flex-1 truncate text-base text-ink-gray-8 hover:underline"
-              :title="meetLink"
-            >
-              {{ meetLink.replace(/^https?:\/\//, '') }}
-            </a>
+        <template v-if="bookingMode">
+          <BookingLinkSection :booking="booking" />
+          <ReuseTimeFields />
+          <div v-if="datePicked" class="border-t border-outline-gray-1" />
+        </template>
+        <template v-if="!bookingMode || datePicked">
+          <div v-if="isPhone && mode === 'edit'" class="-mb-2 flex justify-end">
             <Button
-              size="sm"
-              variant="solid"
-              :label="__('Join')"
-              :href="meetLink"
+              variant="ghost"
+              icon="lucide-copy"
+              :label="__('Duplicate')"
+              @click="duplicateEvent"
+            />
+            <Button
+              variant="ghost"
+              icon="lucide-trash-2"
+              :label="__('Delete')"
+              @click="deleteEvent"
             />
           </div>
-        </div>
-        <div :class="ROW">
-          <div :class="[LABEL, 'mt-2']">
-            {{ __('Description') }}
+          <div :class="CENTERED_ROW">
+            <div :class="LABEL">
+              {{ __('Title') }}
+            </div>
+            <div class="flex gap-1 w-9/12 max-sm:w-full">
+              <Dropdown class="" :options="colors">
+                <div
+                  class="flex items-center justify-center size-7 shrink-0 border border-outline-gray-2 bg-surface-base hover:border-outline-gray-3 hover:shadow-sm rounded-4 cursor-pointer"
+                >
+                  <div
+                    class="size-2.5 rounded-full cursor-pointer"
+                    :style="{
+                      backgroundColor: _event.color || '#30A66D',
+                    }"
+                  />
+                </div>
+              </Dropdown>
+              <TextInput
+                ref="title"
+                v-model="_event.title"
+                class="w-full"
+                size="sm"
+                :placeholder="__('Call with John Doe')"
+                variant="outline"
+                required
+              />
+            </div>
           </div>
-          <div class="w-9/12 max-sm:w-full">
-            <RichTextField
-              editor-class="!prose-sm overflow-auto min-h-[80px] max-h-80 py-1.5 px-2 rounded-4 border border-outline-gray-2 placeholder-ink-gray-4 hover:border-outline-gray-3 hover:border-outline-elevation-2 hover:shadow-sm focus:bg-surface-base focus:border-outline-gray-4 focus:ring-0 focus-visible:ring-2 focus-visible:ring-outline-gray-3 text-ink-gray-8 transition-colors"
-              :content="_event.description"
-              :placeholder="__('Add Description.')"
-              @change="(val) => (_event.description = val)"
-            />
+          <div class="flex items-center max-sm:justify-between">
+            <div :class="['w-3/12 text-base text-ink-gray-7', PHONE_LABEL]">
+              {{ __('All Day') }}
+            </div>
+            <Switch v-model="_event.isFullDay" />
           </div>
-        </div>
-        <div class="border-t border-outline-gray-1" />
-        <div :class="ROW">
-          <div :class="[LABEL, 'mt-1.5']">
-            {{ __('Notifications') }}
+          <template v-if="!bookingMode">
+            <div class="border-t border-outline-gray-1" />
+            <div :class="CENTERED_ROW">
+              <div :class="LABEL">
+                {{ __('Date & Time') }}
+              </div>
+              <ReuseTimeFields />
+            </div>
+          </template>
+          <div :class="ROW">
+            <div :class="[LABEL, 'mt-1.5']">
+              {{ __('Attendees') }}
+            </div>
+            <div class="w-9/12 max-sm:w-full">
+              <Attendee
+                v-model="peoples"
+                :validate="validateEmail"
+                :error-message="
+                  (value) => __('{0} is an invalid email address', [value])
+                "
+              />
+            </div>
           </div>
-          <div class="w-9/12 max-sm:w-full">
-            <EventNotifications
-              v-model="_event.notifications"
-              :isAllDay="_event.isFullDay"
-            />
+          <div :class="ROW">
+            <div :class="[LABEL, 'mt-1.5']">
+              {{ __('Visibility') }}
+            </div>
+            <div class="w-9/12 max-sm:w-full">
+              <FormControl
+                v-model="_event.eventType"
+                class="w-full"
+                type="select"
+                :options="[
+                  {
+                    label: __('Private'),
+                    value: 'Private',
+                  },
+                  {
+                    label: __('Public'),
+                    value: 'Public',
+                  },
+                ]"
+                variant="outline"
+                :placeholder="__('Private or Public')"
+              />
+            </div>
           </div>
-        </div>
+          <div :class="ROW">
+            <div :class="[LABEL, 'mt-1.5']">
+              {{ __('Location') }}
+            </div>
+            <div class="w-9/12 max-sm:w-full">
+              <TextInput
+                v-model="_event.location"
+                class="w-full"
+                size="sm"
+                variant="outline"
+                :placeholder="__('Add Location')"
+              />
+            </div>
+          </div>
+          <div v-if="meetLink" :class="CENTERED_ROW">
+            <div :class="LABEL">
+              {{ __('Meeting Link') }}
+            </div>
+            <div class="flex w-9/12 items-center gap-2 max-sm:w-full">
+              <a
+                :href="meetLink"
+                target="_blank"
+                rel="noopener"
+                class="min-w-0 flex-1 truncate text-base text-ink-gray-8 hover:underline"
+                :title="meetLink"
+              >
+                {{ meetLink.replace(/^https?:\/\//, '') }}
+              </a>
+              <Button
+                size="sm"
+                variant="solid"
+                :label="__('Join')"
+                :href="meetLink"
+              />
+            </div>
+          </div>
+          <div :class="ROW">
+            <div :class="[LABEL, 'mt-2']">
+              {{ __('Description') }}
+            </div>
+            <div class="w-9/12 max-sm:w-full">
+              <RichTextField
+                editor-class="!prose-sm overflow-auto min-h-[80px] max-h-80 py-1.5 px-2 rounded-4 border border-outline-gray-2 placeholder-ink-gray-4 hover:border-outline-gray-3 hover:border-outline-elevation-2 hover:shadow-sm focus:bg-surface-base focus:border-outline-gray-4 focus:ring-0 focus-visible:ring-2 focus-visible:ring-outline-gray-3 text-ink-gray-8 transition-colors"
+                :content="_event.description"
+                :placeholder="__('Add Description.')"
+                @change="(val) => (_event.description = val)"
+              />
+            </div>
+          </div>
+          <div class="border-t border-outline-gray-1" />
+          <div :class="ROW">
+            <div :class="[LABEL, 'mt-1.5']">
+              {{ __('Notifications') }}
+            </div>
+            <div class="w-9/12 max-sm:w-full">
+              <EventNotifications
+                v-model="_event.notifications"
+                :isAllDay="_event.isFullDay"
+              />
+            </div>
+          </div>
+        </template>
       </div>
     </template>
     <template #actions>
-      <div v-if="eventsResource && isPhone" class="flex flex-col gap-2">
+      <div
+        v-if="bookingMode"
+        class="flex w-full items-center justify-end gap-2 max-sm:flex-col max-sm:items-stretch"
+      >
+        <ErrorMessage v-if="error" class="mr-auto" :message="__(error)" />
+        <Button
+          variant="solid"
+          :size="isPhone ? 'lg' : 'sm'"
+          :iconLeft="primary.icon"
+          :label="primary.label"
+          :disabled="primary.disabled || loadingEvent"
+          :loading="primary.action === 'create' ? submitting : sendingLink"
+          @click="primary.action === 'create' ? update() : sendLink()"
+        />
+      </div>
+      <div v-else-if="eventsResource && isPhone" class="flex flex-col gap-2">
         <ErrorMessage v-if="error" :message="__(error)" />
         <Button
           size="lg"
@@ -270,6 +312,12 @@ import EventNotifications from '@/components/Calendar/EventNotifications.vue'
 import Attendee from '@/components/Calendar/Attendee.vue'
 import RichTextField from '@/components/RichTextField.vue'
 import SheetDialog from '@/components/SheetDialog.vue'
+import BookingLinkSection from '@/components/Modals/BookingLinkSection.vue'
+import {
+  bookingPrimaryAction,
+  useBookingInvite,
+} from '@/composables/bookingInvite'
+import { createReusableTemplate } from '@vueuse/core'
 import { isPhone } from '@/composables/phone'
 import {
   Switch,
@@ -305,7 +353,11 @@ const props = defineProps({
   event: { type: Object, default: () => ({}) },
   doctype: { type: String, default: '' },
   docname: { type: String, default: '' },
+  record: { type: Object, default: null },
 })
+
+const emit = defineEmits(['emailOpened'])
+const [DefineTimeFields, ReuseTimeFields] = createReusableTemplate()
 
 const { $dialog } = globalStore()
 
@@ -333,12 +385,40 @@ const mode = computed(() => {
       : 'create'
 })
 
+const bookingMode = Boolean(
+  props.record &&
+    ['CRM Lead', 'CRM Deal'].includes(props.doctype) &&
+    props.docname &&
+    !props.event?.name,
+)
+const booking = bookingMode
+  ? useBookingInvite(props.doctype, props.record)
+  : null
+const datePicked = computed(() => Boolean(_event.value.fromDate))
+const primary = computed(() =>
+  bookingPrimaryAction(booking.state, datePicked.value),
+)
+const sendingLink = ref(false)
+
+async function sendLink() {
+  sendingLink.value = true
+  try {
+    await booking.sendEmail()
+  } finally {
+    sendingLink.value = false
+  }
+  show.value = false
+  emit('emailOpened')
+}
+
 const heading = computed(() =>
-  mode.value === 'edit'
-    ? __('Edit an Event')
-    : mode.value === 'duplicate'
-      ? __('Duplicate an Event')
-      : __('Create an Event'),
+  bookingMode
+    ? __('Schedule with {0}', [booking.recordName])
+    : mode.value === 'edit'
+      ? __('Edit an Event')
+      : mode.value === 'duplicate'
+        ? __('Duplicate an Event')
+        : __('Create an Event'),
 )
 const submitLabel = computed(() =>
   mode.value === 'edit'
@@ -414,13 +494,26 @@ onMounted(() => {
       notifications: props.event.notifications || [],
     }
 
+    if (bookingMode) startBooking()
     oldEvent.value = JSON.parse(JSON.stringify(_event.value))
     meetLink.value = props.event.google_meet_link || ''
 
-    setTimeout(() => title.value?.el?.focus(), 100)
+    if (!bookingMode) setTimeout(() => title.value?.el?.focus(), 100)
     if (props.event.name) loadEventRows(props.event.name)
   }
 })
+
+// the person the link was for is the first attendee when the rep picks the time
+function startBooking() {
+  _event.value.fromDate = _event.value.toDate = ''
+  _event.value.event_participants = normalizeParticipants([
+    {
+      email: props.record.email,
+      reference_doctype: props.doctype,
+      reference_docname: props.docname,
+    },
+  ])
+}
 
 // the list holds only some of the events' participants and notifications, and
 // saving fewer would delete the rest
@@ -440,7 +533,7 @@ async function loadEventRows(name) {
 }
 
 function updateDate(d) {
-  _event.value.toDate = spanFrom(_event.value, d)
+  _event.value.toDate = d ? spanFrom(_event.value, d) : ''
   _event.value.fromDate = d
 }
 

@@ -19,55 +19,46 @@
         <div
           class="mb-1 flex items-center justify-stretch gap-2 py-1 text-base"
         >
-          <div class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5">
+          <div
+            v-if="event.booking_details"
+            class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5"
+          >
+            <Avatar :label="event.booking_details.name" size="md" />
+            <span class="font-medium text-ink-gray-8 ml-1">
+              {{ event.booking_details.name }}
+            </span>
+            <span>{{
+              __('booked', null, 'Noah Kim booked Product demo')
+            }}</span>
+            <span class="font-medium text-ink-gray-8">
+              {{ event.booking_details.page_title }}
+            </span>
+          </div>
+          <div
+            v-else
+            class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5"
+          >
             <UserAvatar :user="ownerOf(event)" size="md" />
             <span class="font-medium text-ink-gray-8 ml-1">
               {{ getUserLabel(ownerOf(event)) }}
             </span>
-            <span>{{ 'has created an event' }}</span>
+            <span>{{ __('has created an event') }}</span>
           </div>
           <div class="ml-auto whitespace-nowrap">
             <TimelineTimestamp :date="event.creation" />
           </div>
         </div>
-        <div
-          class="flex gap-2 border cursor-pointer border-outline-elevation-2 rounded-6 bg-surface-elevation-1 px-2.5 py-2.5 text-ink-gray-9"
+        <EventCard
+          :event="event"
+          :time="startEndTime(event.starts_on, event.ends_on, event.all_day)"
+          :date="startDate(event.starts_on, undefined, event.all_day)"
           @click="showEvent(event)"
-        >
-          <div
-            class="flex w-[2px] rounded-6"
-            :style="{ backgroundColor: event.color || '#30A66D' }"
-          />
-          <div class="flex-1 flex flex-col gap-1 text-base">
-            <div
-              class="flex items-center justify-between gap-2 font-medium text-ink-gray-7"
-            >
-              <div>{{ event.subject }}</div>
-              <MultipleAvatar
-                v-if="event.participants?.length > 1"
-                :avatars="event.participants"
-                size="sm"
-              />
-            </div>
-            <div
-              class="flex justify-between gap-2 items-center text-ink-gray-6"
-            >
-              <div>
-                {{
-                  startEndTime(event.starts_on, event.ends_on, event.all_day)
-                }}
-              </div>
-              <div>
-                {{ startDate(event.starts_on, undefined, event.all_day) }}
-              </div>
-            </div>
-          </div>
-        </div>
+        />
       </div>
     </div>
   </div>
   <EmptyState
-    v-else
+    v-else-if="loaded"
     inline
     :name="__('Events')"
     :title="__('No events yet')"
@@ -87,12 +78,13 @@
 <script setup>
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import CalendarIcon from '@/components/Icons/CalendarIcon.vue'
-import MultipleAvatar from '@/components/MultipleAvatar.vue'
-import { useEvent, showEventModal, activeEvent } from '@/composables/event'
+import EventCard from '@/components/Activities/EventCard.vue'
+import { showEventModal, activeEvent } from '@/composables/event'
+import { useRecordEvents } from '@/composables/recordEvents'
 import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { usersStore } from '@/stores/users'
-import { Button } from 'frappe-ui'
+import { Avatar, Button } from 'frappe-ui'
 
 const { getUserLabel } = usersStore()
 
@@ -111,7 +103,7 @@ function showEvent(e = {}) {
   activeEvent.value = e
 }
 
-const { events, startEndTime, startDate } = useEvent({
+const { events, loaded, startEndTime, startDate } = useRecordEvents({
   doctype: props.doctype,
   docname: props.docname,
 })

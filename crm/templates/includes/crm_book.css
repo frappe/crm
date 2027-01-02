@@ -61,6 +61,8 @@
         background: var(--field); border-radius: 9px; padding: 10px 12px; font-size: 14px; margin-bottom: 20px;
       }
       .chosen strong { color: var(--ink-strong); font-weight: 500; }
+      /* name and email filled from a rep's link */
+      .field input:disabled { color: var(--muted); cursor: default; }
       .link-btn { font: inherit; font-size: 13px; border: none; background: none; color: var(--ink-strong); text-decoration: underline; cursor: pointer; padding: 0; }
       .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
       .actions.split { justify-content: space-between; }

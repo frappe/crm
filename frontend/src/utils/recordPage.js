@@ -480,6 +480,7 @@ export const NOT_CONNECTIONS = [
   'Activity Log',
   'Comment',
   'Communication',
+  'CRM Booking Invite',
   'CRM Call Log',
   'CRM Notification',
   'CRM Task',
