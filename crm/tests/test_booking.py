@@ -4,7 +4,7 @@ from unittest.mock import patch
 from urllib.parse import urlparse
 
 import frappe
-from frappe.tests import IntegrationTestCase
+from frappe.tests import IntegrationTestCase, change_settings
 
 from crm.api.booking import (
 	MAX_MOVES_PER_DAY,
@@ -13,6 +13,7 @@ from crm.api.booking import (
 	cancel_booking,
 	cancel_by_host,
 	custom_link,
+	format_when,
 	get_slots,
 	reschedule_booking,
 	send_booking_emails,
@@ -1689,3 +1690,15 @@ class TestBooking(IntegrationTestCase):
 		form = frappe.get_doc("Web Form", self.page.web_form)
 		email = next(f for f in form.web_form_fields if f.fieldname == "email")
 		self.assertEqual((email.reqd, email.depends_on), (1, ""))
+
+	def test_booking_dates_use_site_language(self):
+		booking = frappe._dict(starts_on="2026-12-15 12:00:00", ends_on="2026-12-15 12:30:00")
+		with change_settings("System Settings", language="de"):
+			de = format_when(booking, "Europe/Berlin")
+		with change_settings("System Settings", language="en"):
+			en = format_when(booking, "Europe/Berlin")
+		self.assertIn("Dezember", de)
+		self.assertNotIn("AM", de)
+		self.assertNotIn("PM", de)
+		self.assertIn("December", en)
+		self.assertTrue("AM" in en or "PM" in en)
