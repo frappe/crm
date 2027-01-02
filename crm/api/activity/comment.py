@@ -18,7 +18,7 @@ def on_update(self, method):
 
 
 def notify_mentions(doc):
-	"""Notify each user @mentioned in a comment on a record that opens in CRM.
+	"""Notify each user @mentioned in a comment on a record that opens in CRM, once, when first added.
 
 	`content` must have `HTML` content.
 	"""
@@ -28,15 +28,32 @@ def notify_mentions(doc):
 		return
 	if not doctype_opens_in_crm(doc.reference_doctype):
 		return
-	mentions = extract_mentions(content)
-	if not mentions:
+	before = doc.get_doc_before_save()
+	# an edited comment notifies only the people it newly mentions
+	already_mentioned = {m.email for m in extract_mentions(before.content)} if before else set()
+	mentioned = {m.email for m in extract_mentions(content)} - already_mentioned
+	if mentioned:
+		# a mention removed and added back later shouldn't notify the same person again
+		mentioned -= set(
+			frappe.get_all(
+				"CRM Notification",
+				filters={
+					"type": "Mention",
+					"notification_type_doctype": "Comment",
+					"notification_type_doc": doc.name,
+					"to_user": ("in", list(mentioned)),
+				},
+				pluck="to_user",
+			)
+		)
+	if not mentioned:
 		return
 	notification_text = get_mention_text(doc)
-	for mention in mentions:
+	for email in mentioned:
 		notify_user(
 			{
 				"owner": doc.owner,
-				"assigned_to": mention.email,
+				"assigned_to": email,
 				"notification_type": "Mention",
 				"message": doc.content,
 				"notification_text": notification_text,
