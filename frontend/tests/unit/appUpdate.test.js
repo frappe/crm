@@ -109,6 +109,23 @@ describe('watchForAppUpdate', () => {
     expect(toast.getToasts()).toHaveLength(1)
   })
 
+  it('keeps a closed toast closed when an earlier reconnect answers late', async () => {
+    const answers = []
+    const fetchVersion = () => new Promise((resolve) => answers.push(resolve))
+    const { socket } = watch({ fetchVersion })
+    await reconnect(socket)
+    await reconnect(socket)
+    await reconnect(socket)
+
+    answers[1]('2')
+    await flush()
+    toast.dismiss(toast.getToasts()[0].id)
+
+    answers[0]('2')
+    await flush()
+    expect(toast.getToasts()).toHaveLength(0)
+  })
+
   it.each([
     ['the version is the same', { fetchVersion: async () => '1' }],
     ['the site has no version', { fetchVersion: async () => null }],

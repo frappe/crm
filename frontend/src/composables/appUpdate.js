@@ -26,10 +26,11 @@ export function watchForAppUpdate(
 
   const offerReload = () => showReloadToast(title)
 
-  async function checkVersion(oldVersion) {
-    if (!oldVersion) return
+  // reads the old version again after the request: another check can change it meanwhile
+  async function checkVersion(getOldVersion) {
+    if (!getOldVersion()) return
     const version = await fetchVersion().catch(() => null)
-    if (!version || version === oldVersion) return
+    if (!version || version === getOldVersion()) return
     knownVersion = version
     offerReload()
   }
@@ -37,12 +38,14 @@ export function watchForAppUpdate(
   socket.on('version-update', offerReload)
   socket.on('connect', () => {
     // once per build: a toast the user closed stays closed on the next reconnect
-    if (hasConnected) checkVersion(knownVersion)
+    if (hasConnected) checkVersion(() => knownVersion)
     hasConnected = true
   })
   // Vite also sends this when an ad blocker or another server fails an import, so it is no
   // proof of an update
-  window.addEventListener('vite:preloadError', () => checkVersion(bootVersion))
+  window.addEventListener('vite:preloadError', () =>
+    checkVersion(() => bootVersion),
+  )
 }
 
 // the fixed id keeps it to one toast, however many signs arrive
