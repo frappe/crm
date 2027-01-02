@@ -24,9 +24,16 @@ function watch(options = {}) {
   return { socket, fetchVersion }
 }
 
+const flush = () => new Promise((resolve) => setTimeout(resolve))
+
 async function reconnect(socket) {
   socket.emit('connect')
-  await new Promise((resolve) => setTimeout(resolve))
+  await flush()
+}
+
+async function failImport() {
+  window.dispatchEvent(new Event('vite:preloadError'))
+  await flush()
 }
 
 describe('watchForAppUpdate', () => {
@@ -114,10 +121,29 @@ describe('watchForAppUpdate', () => {
     expect(toast.getToasts()).toHaveLength(0)
   })
 
-  it('shows the toast when a chunk of the old build fails to load', () => {
+  it('shows the toast when an import fails after an update', async () => {
     watch()
-    window.dispatchEvent(new Event('vite:preloadError'))
+    await failImport()
     expect(toast.getToasts()).toHaveLength(1)
+  })
+
+  it('shows a closed toast again when another import fails', async () => {
+    watch()
+    await failImport()
+    toast.dismiss(toast.getToasts()[0].id)
+
+    await failImport()
+    expect(toast.getToasts()).toHaveLength(1)
+  })
+
+  it.each([
+    ['the version is the same', { fetchVersion: async () => '1' }],
+    ['the boot had no version', { bootVersion: null }],
+    ['the request fails', { fetchVersion: () => Promise.reject(new Error()) }],
+  ])('shows nothing after a failed import when %s', async (_, options) => {
+    watch(options)
+    await failImport()
+    expect(toast.getToasts()).toHaveLength(0)
   })
 
   it('does nothing on the vite dev server', async () => {
@@ -126,7 +152,7 @@ describe('watchForAppUpdate', () => {
     socket.emit('version-update')
     await reconnect(socket)
     await reconnect(socket)
-    window.dispatchEvent(new Event('vite:preloadError'))
+    await failImport()
     expect(fetchVersion).not.toHaveBeenCalled()
     expect(toast.getToasts()).toHaveLength(0)
   })
